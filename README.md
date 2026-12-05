@@ -1,0 +1,125 @@
+# The Old World Campaign
+
+A shared campaign map for Warhammer: The Old World. Everyone opens the same
+link, picks their general, and gives orders in turn. When the last order is
+in, the armies march, the dice fall and the battles are fought — on every
+player's screen at the same moment.
+
+**Playing:** https://hobbywitholi.github.io/oldworld/
+
+## How a round goes
+
+1. The host starts the round.
+2. Each general, in turn, picks where their army marches. Orders are hidden —
+   the next player learns nothing from the screen.
+3. Once everyone has ordered, the host reveals. The armies march, each roll of
+   the d100 is read out, and any battles are called.
+4. Fight the battles on the table. Record who won. The losers fall back.
+5. The host begins the next round.
+
+### The travel roll
+
+Every army that marches rolls d100 on arrival. The result applies to the
+battle it fights there, and lasts until it marches again.
+
+| Roll | Meaning |
+|---|---|
+| 1–40 | A setback on the road |
+| 41–60 | An uneventful march |
+| 61–100 | The road was kind |
+
+A mountain pass takes 10 off the roll, a sea crossing 5. Results are capped
+at 1 and 100.
+
+### Falling back
+
+A beaten army retreats to the best ground it can reach, in this order:
+
+1. Adjacent ground its general owns — no penalty
+2. Adjacent neutral ground — no penalty
+3. Adjacent ground held by someone other than the victor — minor penalty (1–40)
+4. Nowhere to go: it stands in the field it just lost — major penalty (1–20)
+
+Within a tier, empty regions are preferred and one is drawn at random.
+
+## Campaigns and codes
+
+Everyone typing the same **campaign code** shares a campaign. The code is in
+the link, so `index.html#agincourt` puts you straight into one called
+`agincourt`. Change the code to start a fresh campaign; the old one is left
+untouched and can be returned to by typing its code again.
+
+The code is shown next to the map title, and tapping it lets you change it.
+
+## Where the shared state lives
+
+A Firebase Realtime Database. `src/config.js` holds the database URL — that
+is the whole configuration, because the Realtime Database is the only
+Firebase product in use. There is no web app to register and no API key: a
+key is for Auth, Storage and Analytics, none of which this uses.
+
+Neither the URL nor the project id is a secret. They identify the database;
+they do not open it. What decides who may read and write is the rules.
+
+### Database rules
+
+Paste these into **Realtime Database → Rules** and publish:
+
+```json
+{
+  "rules": {
+    "campaigns": {
+      "$code": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}
+```
+
+Anyone who knows a campaign code can read and write that campaign, and
+nothing else in the database is reachable. **Do not leave the default test
+rules in place** — they stop working after 30 days without warning, and the
+campaign simply stops syncing.
+
+With no database configured the campaign still runs, but only on the screen
+it is open on. The chip by the title reads `local` rather than `shared`.
+
+## Working on it
+
+```
+src/app.jsx     the campaign itself
+src/net.js      shared state: Firebase, or this browser alone
+src/sound.js    every sound, built from oscillators at the moment it plays
+src/config.js   which database, and the default campaign code
+assets/map.webp the map artwork
+build.mjs       compiles src/app.jsx into app.js
+```
+
+GitHub Pages serves files exactly as committed and has no build step, so the
+JSX is compiled here instead of in the browser. After changing anything in
+`src/`:
+
+```
+npm install @babel/core @babel/preset-react
+node build.mjs
+```
+
+Then commit both your change and the rebuilt `app.js`.
+
+Nothing is bundled. React arrives from a CDN as an ES module and the Firebase
+SDK is loaded only if a database is configured.
+
+## Notes
+
+- **Hidden orders are hidden by the interface, not by encryption.** A player
+  determined to read someone else's pending order could find it. This is a
+  game between friends, not a secure system.
+- Region names appear on hover. Admin → *Show every name at once* pins them
+  all on, which is usually what you want on a large screen.
+- The map zooms with the widget in its top-left corner, the mouse wheel, or
+  two fingers. Drag to pan once zoomed in.
+- Sound is synthesised in the browser, so there are no audio files. The
+  toggle by the title mutes it, and the choice is remembered.
+- Take a backup from Admin → Backup after a session worth keeping.

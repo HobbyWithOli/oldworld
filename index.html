@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Old World Campaign</title>
+<meta name="description" content="A campaign map for Warhammer: The Old World.">
+<meta name="theme-color" content="#101a1f">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="assets/map.webp">
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #101a1f; }
+  /* The campaign fills the window on a desktop and never scrolls the page;
+     each panel scrolls inside itself instead. A phone falls back to an
+     ordinary tall page, which is what the layout expects below 760px. */
+  @media (min-width: 761px) { html, body { overflow: hidden; } }
+  #root { height: 100%; }
+  body {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    color: #e9e3d3;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* A quiet scrollbar, so the sidebar doesn't put a bright stripe down
+     the middle of the parchment. */
+  * { scrollbar-width: thin; scrollbar-color: #26404a transparent; }
+  *::-webkit-scrollbar { width: 9px; height: 9px; }
+  *::-webkit-scrollbar-thumb { background: #26404a; border-radius: 5px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+
+  #boot {
+    position: fixed; inset: 0; display: flex; align-items: center;
+    justify-content: center; flex-direction: column; gap: 14px;
+    background: #101a1f; color: #7f8d94; z-index: 99;
+    font-family: Georgia, 'Times New Roman', serif; font-size: 1.1rem;
+  }
+  #boot.gone { display: none; }
+  #boot .bar { width: 160px; height: 2px; background: #22363f; overflow: hidden; }
+  #boot .bar i { display: block; height: 100%; width: 40%; background: #7fa8c9;
+                 animation: sweep 1.1s ease-in-out infinite; }
+  @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+</style>
+</head>
+<body>
+  <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
+  <div id="root"></div>
+  <script type="module" src="app.js"></script>
+  <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
+    This campaign map needs JavaScript switched on.
+  </noscript>
+</body>
+</html>

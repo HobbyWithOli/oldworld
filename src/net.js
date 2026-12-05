@@ -1,0 +1,141 @@
+/* ---------------------------------------------------------------------
+   SHARED CAMPAIGN STATE
+
+   The app talks to storage through window.storage.get / .set, exactly as
+   it did before. This file decides where that storage actually lives:
+
+     shared = true   the campaign itself, in Firebase, seen by everyone
+     shared = false  this player's own choice of general, in this
+                     browser only — it should never reach anyone else
+
+   With no Firebase details in config.js everything falls back to this
+   browser's own storage, so the campaign still runs on one screen.
+--------------------------------------------------------------------- */
+
+import { FIREBASE, DEFAULT_CAMPAIGN_CODE } from "./config.js";
+
+const CODE_KEY = "oldworld-campaign-code";
+
+/* A code in the link wins, then one chosen earlier, then the default. */
+export function campaignCode() {
+  const fromUrl = decodeURIComponent(location.hash.replace(/^#/, "")).trim();
+  if (fromUrl) {
+    try { localStorage.setItem(CODE_KEY, fromUrl); } catch {}
+    return fromUrl.toLowerCase();
+  }
+  try {
+    const saved = localStorage.getItem(CODE_KEY);
+    if (saved) return saved.toLowerCase();
+  } catch {}
+  return DEFAULT_CAMPAIGN_CODE;
+}
+
+export function setCampaignCode(code) {
+  const c = String(code || "").trim().toLowerCase();
+  if (!c) return;
+  try { localStorage.setItem(CODE_KEY, c); } catch {}
+  location.hash = encodeURIComponent(c);
+  location.reload();
+}
+
+/* The Realtime Database needs only its URL. */
+const configured = !!FIREBASE.databaseURL;
+
+/* ---- this browser only ---- */
+const localGet = (key) => {
+  const v = localStorage.getItem(key);
+  return v === null ? null : { value: v };
+};
+const localSet = (key, value) => localStorage.setItem(key, value);
+
+/* ---- everyone ---- */
+let db = null;
+let ref = null, onValue = null, runTransaction = null, get = null;
+let connected = false;
+const listeners = new Map();
+
+export async function connect() {
+  if (!configured) return false;
+  const [{ initializeApp }, rtdb] = await Promise.all([
+    import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
+    import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js"),
+  ]);
+  ({ ref, onValue, runTransaction, get } = rtdb);
+  db = rtdb.getDatabase(initializeApp(FIREBASE));
+  connected = true;
+  return true;
+}
+
+export const isShared = () => connected;
+export const isConfigured = () => configured;
+
+const path = (key) => `campaigns/${campaignCode()}/${key}`;
+
+/* Tell me the moment anyone changes this key. This is what makes a
+   reveal land on all four screens at once instead of up to eight
+   seconds later. */
+export function subscribe(key, cb) {
+  if (!connected) return () => {};
+  const existing = listeners.get(key);
+  if (existing) existing();
+  const stop = onValue(ref(db, path(key)), (snap) => {
+    const v = snap.val();
+    if (v !== null && v !== undefined) cb(v);
+  });
+  listeners.set(key, stop);
+  return stop;
+}
+
+/* A write that refuses to overwrite someone else's newer one.
+
+   This is the bug that killed simultaneous orders before: two players
+   saved at the same moment and the slower write replaced the faster
+   one, losing an order. A transaction re-reads immediately before
+   writing, so the later write sees the earlier one and stands down. */
+async function sharedSet(key, value) {
+  let stamp = 0;
+  try { stamp = JSON.parse(value).updatedAt || 0; } catch {}
+
+  const res = await runTransaction(ref(db, path(key)), (current) => {
+    if (current && stamp) {
+      let theirs = 0;
+      try { theirs = JSON.parse(current).updatedAt || 0; } catch {}
+      if (theirs > stamp) return current; // someone got there first — leave theirs
+    }
+    return value;
+  });
+  const committed = res.snapshot.val();
+  if (committed !== value && stamp) {
+    const e = new Error("overtaken");
+    e.overtaken = true;
+    e.current = committed;
+    throw e;
+  }
+}
+
+async function sharedGet(key) {
+  const snap = await get(ref(db, path(key)));
+  const v = snap.val();
+  return v === null || v === undefined ? null : { value: v };
+}
+
+/* The interface the app already expects. */
+export function install() {
+  window.storage = {
+    async get(key, shared) {
+      if (shared && connected) {
+        try { return await sharedGet(key); } catch { return localGet(key); }
+      }
+      return localGet(key);
+    },
+    async set(key, value, shared) {
+      if (shared && connected) {
+        await sharedSet(key, value);
+        try { localSet(key, value); } catch {} // a copy to fall back on
+        return;
+      }
+      localSet(key, value);
+    },
+    subscribe,
+  };
+}

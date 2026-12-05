@@ -1,0 +1,5771 @@
+import { useState, useEffect, useRef, useMemo, useCallback } from "https://esm.sh/react@18.3.1";
+import sfx from "./src/sound.js";
+import { campaignCode, setCampaignCode, isShared, isConfigured } from "./src/net.js";
+
+/* ------------------------------------------------------------------
+   Starting provinces. These are only a seed — once you draw your own
+   in the border editor, the campaign carries your shapes instead.
+   Coordinates match the proportions of the official Old World map
+   (1500 x 1440).
+------------------------------------------------------------------ */
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
+const SEED = [
+// --- The North ---
+{
+  id: "norsca",
+  name: "Norsca",
+  realm: "The North",
+  d: "M 400 470 L 400 400 L 470 320 L 590 232 L 730 145 L 860 78 L 965 62 L 1060 100 L 1105 175 L 1080 265 L 1000 330 L 890 400 L 770 455 L 640 490 L 505 495 L 428 490 Z"
+}, {
+  id: "troll-country",
+  name: "Troll Country",
+  realm: "The North",
+  d: "M 990 335 L 1070 300 L 1160 308 L 1235 345 L 1242 425 L 1185 472 L 1090 490 L 1012 458 L 980 400 Z"
+}, {
+  id: "kislev",
+  name: "Kislev",
+  realm: "The North",
+  d: "M 1235 345 L 1300 292 L 1400 288 L 1468 332 L 1474 452 L 1432 520 L 1330 552 L 1232 540 L 1185 472 L 1242 425 Z"
+},
+// --- The Empire ---
+{
+  id: "wasteland",
+  name: "The Wasteland",
+  realm: "The Empire",
+  d: "M 786 596 L 838 592 L 854 640 L 838 692 L 792 686 L 776 640 Z",
+  fs: 17
+}, {
+  id: "nordland",
+  name: "Nordland",
+  realm: "The Empire",
+  d: "M 840 592 L 900 552 L 990 540 L 1050 556 L 1040 610 L 950 630 L 866 634 Z"
+}, {
+  id: "ostland",
+  name: "Ostland",
+  realm: "The Empire",
+  d: "M 1050 556 L 1140 546 L 1200 578 L 1180 634 L 1096 640 L 1040 610 Z"
+}, {
+  id: "hochland",
+  name: "Hochland",
+  realm: "The Empire",
+  d: "M 1040 610 L 1096 640 L 1104 692 L 1030 702 L 998 662 Z",
+  fs: 18
+}, {
+  id: "middenland",
+  name: "Middenland",
+  realm: "The Empire",
+  d: "M 866 634 L 950 630 L 998 662 L 1030 702 L 990 754 L 908 748 L 858 700 Z"
+}, {
+  id: "talabecland",
+  name: "Talabecland",
+  realm: "The Empire",
+  d: "M 1030 702 L 1104 692 L 1176 712 L 1186 768 L 1112 804 L 1034 784 L 990 754 Z"
+}, {
+  id: "ostermark",
+  name: "Ostermark",
+  realm: "The Empire",
+  d: "M 1180 634 L 1260 620 L 1322 654 L 1312 710 L 1240 730 L 1176 712 L 1104 692 Z"
+}, {
+  id: "sylvania",
+  name: "Sylvania",
+  realm: "The Empire",
+  d: "M 1240 730 L 1312 710 L 1360 750 L 1340 812 L 1258 822 L 1206 786 Z"
+}, {
+  id: "stirland",
+  name: "Stirland",
+  realm: "The Empire",
+  d: "M 1112 804 L 1186 768 L 1206 786 L 1258 822 L 1226 872 L 1136 878 L 1084 844 Z"
+}, {
+  id: "averland",
+  name: "Averland",
+  realm: "The Empire",
+  d: "M 1034 784 L 1112 804 L 1084 844 L 1062 894 L 992 888 L 966 834 Z"
+}, {
+  id: "wissenland",
+  name: "Wissenland",
+  realm: "The Empire",
+  d: "M 908 748 L 990 754 L 966 834 L 992 888 L 922 904 L 878 852 L 872 792 Z"
+}, {
+  id: "reikland",
+  name: "Reikland",
+  realm: "The Empire",
+  d: "M 858 700 L 908 748 L 872 792 L 878 852 L 848 862 L 830 782 L 838 722 Z",
+  fs: 17
+},
+// --- Bretonnia ---
+{
+  id: "l-anguille",
+  name: "L'Anguille",
+  realm: "Bretonnia",
+  d: "M 478 660 L 530 618 L 592 604 L 596 668 L 570 712 L 500 706 Z",
+  fs: 17
+}, {
+  id: "couronne",
+  name: "Couronne",
+  realm: "Bretonnia",
+  d: "M 592 604 L 668 592 L 706 618 L 700 674 L 630 690 L 596 668 Z",
+  fs: 17
+}, {
+  id: "gisoreux",
+  name: "Gisoreux",
+  realm: "Bretonnia",
+  d: "M 706 618 L 762 636 L 774 692 L 722 714 L 700 674 Z",
+  fs: 17
+}, {
+  id: "lyonesse",
+  name: "Lyonesse",
+  realm: "Bretonnia",
+  d: "M 500 706 L 570 712 L 588 764 L 560 806 L 502 792 L 482 742 Z",
+  fs: 17
+}, {
+  id: "bastonne",
+  name: "Bastonne",
+  realm: "Bretonnia",
+  d: "M 596 668 L 630 690 L 700 674 L 722 714 L 700 772 L 622 780 L 588 764 L 570 712 Z",
+  fs: 17
+}, {
+  id: "montfort",
+  name: "Montfort",
+  realm: "Bretonnia",
+  d: "M 722 714 L 774 692 L 786 754 L 744 786 L 700 772 Z",
+  fs: 17
+}, {
+  id: "bordeleaux",
+  name: "Bordeleaux",
+  realm: "Bretonnia",
+  d: "M 502 792 L 560 806 L 622 780 L 640 838 L 592 878 L 526 862 Z",
+  fs: 17
+}, {
+  id: "quenelles",
+  name: "Quenelles",
+  realm: "Bretonnia",
+  d: "M 622 780 L 700 772 L 744 786 L 752 848 L 690 880 L 640 838 Z",
+  fs: 17
+}, {
+  id: "aquitaine",
+  name: "Aquitaine",
+  realm: "Bretonnia",
+  d: "M 526 862 L 592 878 L 588 934 L 528 950 L 496 906 Z",
+  fs: 17
+}, {
+  id: "carcassonne",
+  name: "Carcassonne",
+  realm: "Bretonnia",
+  d: "M 592 878 L 640 838 L 690 880 L 694 944 L 630 978 L 572 962 L 588 934 Z",
+  fs: 17
+},
+// --- Wilds & Mountains ---
+{
+  id: "grey-mountains",
+  name: "Grey Mountains",
+  realm: "Wilds & Mountains",
+  d: "M 772 690 L 812 698 L 836 800 L 840 900 L 806 948 L 780 880 L 768 780 Z",
+  fs: 16
+}, {
+  id: "athel-loren",
+  name: "Athel Loren",
+  realm: "Wilds & Mountains",
+  d: "M 838 902 L 892 872 L 958 898 L 968 958 L 908 998 L 846 972 Z",
+  fs: 18
+}, {
+  id: "black-mountains",
+  name: "Black Mountains",
+  realm: "Wilds & Mountains",
+  d: "M 850 1010 L 980 988 L 1120 1000 L 1250 1030 L 1290 1075 L 1140 1090 L 990 1080 L 880 1070 Z"
+}, {
+  id: "worlds-edge",
+  name: "Worlds Edge",
+  realm: "Wilds & Mountains",
+  d: "M 1330 560 L 1420 545 L 1478 604 L 1472 800 L 1428 950 L 1352 962 L 1322 800 L 1312 660 Z"
+},
+// --- The South ---
+{
+  id: "border-princes",
+  name: "Border Princes",
+  realm: "The South",
+  d: "M 1060 1080 L 1200 1080 L 1330 1055 L 1390 1110 L 1300 1170 L 1150 1170 L 1055 1130 Z"
+}, {
+  id: "badlands",
+  name: "The Badlands",
+  realm: "The South",
+  d: "M 1150 1170 L 1300 1170 L 1390 1110 L 1430 1200 L 1350 1300 L 1190 1310 L 1090 1245 Z"
+}, {
+  id: "tilea",
+  name: "Tilea",
+  realm: "The South",
+  d: "M 800 1140 L 920 1130 L 1050 1160 L 1080 1250 L 985 1320 L 880 1300 L 812 1230 Z"
+}, {
+  id: "estalia",
+  name: "Estalia",
+  realm: "The South",
+  d: "M 400 1150 L 420 1060 L 520 1010 L 660 1000 L 770 1040 L 790 1130 L 700 1200 L 560 1250 L 430 1240 Z"
+}];
+const VB_W = 979;
+const VB_H = 1010;
+
+/* Territories are stored as point lists so they can be reshaped by dragging. */
+const parsePath = d => {
+  const n = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+  const pts = [];
+  for (let i = 0; i + 1 < n.length; i += 2) pts.push([n[i], n[i + 1]]);
+  return pts;
+};
+const toPath = pts => pts.length ? `M ${pts.map(p => `${p[0]} ${p[1]}`).join(" L ")} Z` : "";
+const centroid = pts => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+
+/* Cut a polygon with the infinite line through a and b, returning both halves.
+   Half-plane clip: keep every vertex on one side, plus the crossing points. */
+const splitPolygon = (pts, a, b) => {
+  const side = p => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+  const clip = keepPositive => {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const cur = pts[i];
+      const nxt = pts[(i + 1) % pts.length];
+      const sc = side(cur);
+      const sn = side(nxt);
+      const inC = keepPositive ? sc >= 0 : sc <= 0;
+      const inN = keepPositive ? sn >= 0 : sn <= 0;
+      if (inC) out.push(cur);
+      if (inC !== inN && sc !== sn) {
+        const t = sc / (sc - sn);
+        out.push([Math.round(cur[0] + t * (nxt[0] - cur[0])), Math.round(cur[1] + t * (nxt[1] - cur[1]))]);
+      }
+    }
+    // drop duplicate neighbours
+    return out.filter((p, i) => {
+      const q = out[(i + 1) % out.length];
+      return Math.abs(p[0] - q[0]) > 1 || Math.abs(p[1] - q[1]) > 1;
+    });
+  };
+  return [clip(true), clip(false)];
+};
+const BUILTIN = SEED.map(t => ({
+  id: t.id,
+  name: t.name,
+  realm: t.realm,
+  fs: t.fs,
+  points: parsePath(t.d)
+}));
+
+/* --- Route types --- */
+const ROUTE_STYLES = {
+  land: {
+    label: "Road",
+    color: "#d8c9a3",
+    dash: "16 12",
+    glyph: null
+  },
+  mountain: {
+    label: "Mountain pass",
+    color: "#c3aed6",
+    dash: "3 14",
+    glyph: "mountain"
+  },
+  sea: {
+    label: "Sea crossing",
+    color: "#79b0c9",
+    dash: "28 14",
+    glyph: "sea"
+  }
+};
+
+/* --- Route curve fitting ---------------------------------------------
+   A route should only pass over the two regions it joins. We try a range
+   of bows to either side and keep the gentlest curve that clears every
+   other polygon, falling back to the least intrusive one if none is. */
+
+const pointInPoly = (x, y, pts) => {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i];
+    const [xj, yj] = pts[j];
+    if (yi > y !== yj > y && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+const bboxOf = pts => {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const [x, y] of pts) {
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  return [x0, y0, x1, y1];
+};
+const SAMPLES = 56;
+const CLEARANCE = 9; // keep the line's own width off the border
+const MARGIN = 20;
+const lerp = (P, Q, t) => [P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t];
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+const cubicAt = ([P0, P1, P2, P3], t) => {
+  const u = 1 - t;
+  const a = u * u * u,
+    b = 3 * u * u * t,
+    c = 3 * u * t * t,
+    d = t * t * t;
+  return [a * P0[0] + b * P1[0] + c * P2[0] + d * P3[0], a * P0[1] + b * P1[1] + c * P2[1] + d * P3[1]];
+};
+
+/* de Casteljau splits — used to cut the curve back to each region's border
+   without altering the shape of the part that remains. */
+const splitRight = ([P0, P1, P2, P3], t) => {
+  const A = lerp(P0, P1, t),
+    B = lerp(P1, P2, t),
+    C = lerp(P2, P3, t);
+  const D = lerp(A, B, t),
+    E = lerp(B, C, t);
+  return [lerp(D, E, t), E, C, P3];
+};
+const splitLeft = ([P0, P1, P2, P3], t) => {
+  const A = lerp(P0, P1, t),
+    B = lerp(P1, P2, t),
+    C = lerp(P2, P3, t);
+  const D = lerp(A, B, t),
+    E = lerp(B, C, t);
+  return [P0, A, D, lerp(D, E, t)];
+};
+
+/* Candidate control-point offsets at the third points, as fractions of the
+   route's length. Two independent offsets allow asymmetric bulges and
+   S-curves, so a route can hug one coast and swing round an obstacle.
+   Ordered gentlest first so the search stops at the mildest clean curve. */
+const OFFSETS = [0.06, -0.06, 0.14, -0.14, 0.24, -0.24, 0.36, -0.36, 0.5, -0.5, 0.68, -0.68];
+const CANDIDATES = (() => {
+  const out = [];
+  for (const a of OFFSETS) for (const b of OFFSETS) out.push([a, b]);
+  const cost = ([a, b]) => Math.abs(a) + Math.abs(b) + Math.abs(a - b) * 0.6;
+  return out.sort((p, q) => cost(p) - cost(q));
+})();
+const routeCurve = (A, B, obstacles, polyA, polyB, mode = "border", manual = null) => {
+  const dx = B[0] - A[0];
+  const dy = B[1] - A[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len,
+    uy = dy / len;
+  const nx = -uy,
+    ny = ux;
+  const controls = (o1, o2) => [A, [clamp(A[0] + ux * len * 0.33 + nx * o1, MARGIN, VB_W - MARGIN), clamp(A[1] + uy * len * 0.33 + ny * o1, MARGIN, VB_H - MARGIN)], [clamp(A[0] + ux * len * 0.67 + nx * o2, MARGIN, VB_W - MARGIN), clamp(A[1] + uy * len * 0.67 + ny * o2, MARGIN, VB_H - MARGIN)], B];
+  const hitsFor = P => {
+    let hits = 0;
+    for (let i = 1; i < SAMPLES; i++) {
+      const [px, py] = cubicAt(P, i / SAMPLES);
+      let blocked = false;
+      for (let k = -1; k <= 1 && !blocked; k++) {
+        const qx = px + nx * CLEARANCE * k;
+        const qy = py + ny * CLEARANCE * k;
+        for (const o of obstacles) {
+          const bb = o.bbox;
+          if (qx < bb[0] || qx > bb[2] || qy < bb[1] || qy > bb[3]) continue;
+          if (pointInPoly(qx, qy, o.points)) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+      if (blocked) hits++;
+    }
+    return hits;
+  };
+  let P;
+  let clean;
+  if (manual !== null && manual !== undefined) {
+    P = controls(manual, manual);
+    clean = hitsFor(P) === 0;
+  } else {
+    let best = null;
+    for (const [a, b] of CANDIDATES) {
+      const cand = controls(a * len, b * len);
+      const hits = hitsFor(cand);
+      if (!best || hits < best.hits) best = {
+        P: cand,
+        hits
+      };
+      if (hits === 0) break; // gentlest clean curve wins
+    }
+    P = best.P;
+    clean = best.hits === 0;
+  }
+
+  // Cut the ends back to each region's border.
+  let t0 = 0;
+  let t1 = 1;
+  if (mode === "centre") {
+    const e = Math.min(0.12, 26 / len);
+    t0 = e;
+    t1 = 1 - e;
+  } else {
+    const STEP = 1 / 240;
+    const gap = Math.min(0.05, 10 / len);
+    for (let t = 0; t <= 1; t += STEP) {
+      const [px, py] = cubicAt(P, t);
+      if (!polyA || !pointInPoly(px, py, polyA)) {
+        t0 = Math.min(t + gap, 0.48);
+        break;
+      }
+    }
+    for (let t = 1; t >= 0; t -= STEP) {
+      const [px, py] = cubicAt(P, t);
+      if (!polyB || !pointInPoly(px, py, polyB)) {
+        t1 = Math.max(t - gap, 0.52);
+        break;
+      }
+    }
+    // Neighbouring regions share a border, which would leave an invisible stub.
+    const target = Math.min(len * 0.6, 130);
+    for (let guard = 0; guard < 80; guard++) {
+      const p0 = cubicAt(P, t0);
+      const p1 = cubicAt(P, t1);
+      if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) >= target) break;
+      if (t0 <= 0 && t1 >= 1) break;
+      t0 = Math.max(0, t0 - 0.015);
+      t1 = Math.min(1, t1 + 0.015);
+    }
+  }
+  if (t1 <= t0) {
+    t0 = 0.4;
+    t1 = 0.6;
+  }
+  const right = splitRight(P, t0);
+  const Q = splitLeft(right, t1 === 1 ? 1 : (t1 - t0) / (1 - t0));
+  const f = n => n.toFixed(1);
+  return {
+    d: `M ${f(Q[0][0])} ${f(Q[0][1])} C ${f(Q[1][0])} ${f(Q[1][1])} ${f(Q[2][0])} ${f(Q[2][1])} ${f(Q[3][0])} ${f(Q[3][1])}`,
+    apex: cubicAt(Q, 0.5),
+    normal: [nx, ny],
+    mid: [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2],
+    clean
+  };
+};
+
+/* closest approach between two polygons, used when suggesting routes */
+const polyDist = (A, B) => {
+  let m = Infinity;
+  for (const p of A) for (const q of B) {
+    const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
+    if (d < m) m = d;
+  }
+  return Math.sqrt(m);
+};
+
+/* --- d100 on the road -------------------------------------------------
+   Rolled when an army completes a march. The result applies to any battle
+   it fights in the region it has just entered, and lasts until it marches
+   again. 1–40 are setbacks, 41–60 are quiet or mixed, 61–100 are boons.
+   Terrain shifts the roll: a mountain pass is -10, a sea crossing -5. */
+
+const ROAD_MODIFIER = {
+  land: 0,
+  mountain: -10,
+  sea: -5
+};
+const D100 = [[1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit may use its standard's re-roll in the first battle round."], [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."], [3, "Powder Soaked Through", "Black powder weapons misfire on a 1 or a 2 for the first two turns."], [4, "The Guide Was Paid Twice", "Your opponent chooses which table edge you deploy from."], [5, "Sleepless Nights", "-1 Leadership for every unit in the first battle round."], [6, "A Mired Column", "Your army may not march in its first turn."], [7, "Bowstrings Slack with Damp", "-1 to hit with all missile fire in your first turn."], [8, "The Ford Ran High", "One unit of your opponent's choice begins the battle disordered."], [9, "Bad Water", "Your General is -1 Leadership for the battle."], [10, "The Scouts Never Returned", "You may make no scouting or vanguard deployments this battle."], [11, "Horses Lamed", "All cavalry are -1 Movement for the battle."], [12, "Rust and Rot", "Armour saves in your Core units are one worse in the first battle round."], [13, "Two Days Lost", "Your opponent adds +1 to the roll for first turn."], [14, "Quarrelling Officers", "Your battle standard grants no re-roll in the first battle round."], [15, "A Toll Too High", "You begin the first magic phase with one fewer power dice."], [16, "Ravens Followed the Column", "One unit of your choice takes a panic test at the start of the battle."], [17, "Provisions Spoiled", "-1 to every Leadership test you take in your first turn."], [18, "The Wrong Valley", "Deploy one unit of your opponent's choosing after all other units."], [19, "Blistered Feet", "Infantry are -1 to charge distance in the first turn."], [20, "Whispers of Desertion", "Your army's first panic test is taken at -1 Leadership."], [21, "Snapped Lance Shafts", "Cavalry are -1 to wound in the first round of combat."], [22, "Cracked Shields", "One unit of your choice loses the benefit of its shields for the battle."], [23, "A Fog That Would Not Lift", "An extra -1 to hit at long range for the first two turns."], [24, "Restless Beasts", "Monsters and chariots may not charge in your first turn."], [25, "Bandits Took the Standard", "One unit begins the battle without its standard."], [26, "Sour Omens", "Your wizards suffer -1 on their first casting attempt."], [27, "Rain-Rotted Fletchings", "Bows and crossbows are -1 Strength for the first turn."], [28, "A Missed Muster", "One unit arrives late, entering from your table edge at the start of turn two."], [29, "Broken Wheel Ruts", "War machines may not fire in your first turn."], [30, "Grumbling in the Ranks", "Your General's inspiring presence has half its usual range in the first turn."], [31, "Nightmares of the Pass", "-1 to your first break test."], [32, "Thin Rations", "Units of yours that flee add +1\" to their flee distance."], [33, "The Sergeant Never Woke", "One unit counts one rank fewer in the first round of combat."], [34, "Salt-Stiffened Rope", "War machines take -1 on their first to-hit or artillery roll."], [35, "Cursed Milestones", "Your opponent may re-roll the roll for first turn."], [36, "A Long Way Round", "You must deploy first this battle."], [37, "Bruised and Footsore", "Infantry are -1 to hit in the first round of combat."], [38, "A Sullen Camp", "One unit of your opponent's choice is -1 Leadership for the battle."], [39, "The Map Was Lost", "You may make no pre-battle moves or redeployments."], [40, "A Trail of Ravens", "Your opponent may swap the positions of two of their units after deployment."], [41, "An Uneventful March", "No effect."], [42, "A Quiet Road", "No effect."], [43, "Nothing but Rain", "No effect."], [44, "Old Ruins Passed at Dusk", "No effect, though the sentries will talk about it for weeks."], [45, "A Pedlar's Company", "No effect, but you carry the local gossip into the region."], [46, "A Wayside Shrine", "You may re-roll this result once. The second stands."], [47, "Songs Traded with a Caravan", "No effect."], [48, "A Cold Camp", "No effect."], [49, "Fair Weather", "No effect."], [50, "The Road Was Kind", "No effect."], [51, "A Broken Cart, Repaired", "No effect."], [52, "A Stray Dog Adopted", "No effect. Name it; it marches with you until you roll on this table again."], [53, "Mixed Fortune", "+1 to hit in the first round of combat, but -1 Leadership for the first turn."], [54, "A Costly Shortcut", "You may choose your deployment edge, but you deploy first."], [55, "Fresh Horses Bought", "Cavalry gain +1\" Movement, but no standard re-rolls in your first turn."], [56, "Recruits from the Villages", "One unit gains a model, but is -1 Leadership for the battle."], [57, "A Hard Pace Set", "+1 to the roll for first turn, but infantry are -1 to charge distance in turn one."], [58, "Plunder on the Way", "You gain a re-roll for one break test. So does your opponent."], [59, "Rumours Ahead", "Your opponent declares one unit's position before deployment, then deploys after you."], [60, "A Toll Paid in Blood", "One unit is a model down, but gains +1 Leadership on its first break test."], [61, "Dry Roads", "Your army may march in its first turn even close to the enemy."], [62, "Well Fed", "+1 Leadership for your first panic test."], [63, "A Local Guide", "You may redeploy one unit once deployment is complete."], [64, "Sharpened on the March", "One unit of your choice is +1 to wound in the first round of combat."], [65, "Fresh Fletchings", "+1 to hit with missile fire in your first turn."], [66, "A Following Wind", "+1\" Movement for all units in the first turn."], [67, "The Old Road Found", "+1 to the roll for first turn."], [68, "Scouts Ranged Wide", "You choose your deployment edge."], [69, "Rested Horses", "Cavalry add +1\" to charge distance in the first turn."], [70, "Repaired on the Road", "One war machine may re-roll its first misfire."], [71, "Camp Followers with Needles", "One unit of your choice has +1 to its armour save in the first battle round."], [72, "The Column Was Blessed", "Re-roll one failed panic test this battle."], [73, "First to the Field", "Your opponent deploys first."], [74, "Good Omens in the Sky", "Your wizards add +1 to their first casting attempt."], [75, "The Spoils Sold Well", "One character gains a single re-roll of any one dice roll this battle."], [76, "Drilled on the March", "One unit is +1 to hit in the first round of combat."], [77, "Word Ran Ahead of You", "One enemy unit of your choice takes a panic test at the start of the battle."], [78, "A Warm Billet", "+1 Leadership for all units in the first battle round."], [79, "A March Stolen", "One unit may move up to 6\" before the first turn."], [80, "The Standard Restitched", "Your battle standard's re-roll may be used twice in your first turn."], [81, "A Bridge Held Open", "Your army ignores the first dangerous terrain test it is called on to take."], [82, "Powder from a Dwarf Trader", "Black powder weapons cannot misfire on their first shot."], [83, "Veterans Rejoined", "One Core unit gains two models."], [84, "Shod Anew", "All cavalry gain +1\" Movement for the battle."], [85, "Bright Steel", "+1 to wound in the first round of combat, army-wide."], [86, "The Enemy's Courier Taken", "You may read your opponent's army list before deployment."], [87, "A Legend Marches With You", "One character gains +1 Attack in the first round of combat."], [88, "The Sky Cleared", "Ignore long range penalties for shooting in your first turn."], [89, "Loot Enough for All", "+1 Leadership for every unit on its first break test."], [90, "The Ambush Turned", "One enemy unit begins the battle disordered."], [91, "Perfect Order", "You choose whether to deploy first or second."], [92, "A Prince's Welcome", "Add one power dice to your first magic phase."], [93, "A Fortified Camp", "One unit of your choice begins the battle in cover."], [94, "Old Rivals Reconciled", "Re-roll all failed Leadership tests in the first battle round."], [95, "A Gift of Horses", "One infantry unit gains +2\" Movement for the battle."], [96, "The Road Sang", "+1 to hit in the first round of combat, army-wide."], [97, "Blessed at the Shrine", "Re-roll one failed save at any point this battle."], [98, "The Enemy Marched Worse", "Your opponent takes -1 on the roll for first turn."], [99, "A Hero's Return", "One character gains a re-roll of any one dice roll and +1 Leadership for the battle."], [100, "Everything Went Right", "Choose any result from 61 to 99 and apply that instead."]].map(([n, title, effect]) => ({
+  n,
+  title,
+  effect
+}));
+const bandOf = n => n <= 40 ? "ill" : n <= 60 ? "even" : "fair";
+const BAND_COLOR = {
+  ill: "#c9683f",
+  even: "#9aa7ad",
+  fair: "#6f9f6a"
+};
+const ROAD_MODIFIER_LABEL = {
+  land: "",
+  mountain: "-10 for the pass",
+  sea: "-5 for the crossing"
+};
+
+/* Flavour shown when an army sets out. A region can carry its own list
+   (set in the border editor); otherwise these stand in by route type. */
+const PERILS = {
+  land: ["Bandits work the hedgerows along this stretch. Keep the baggage close.", "Autumn rain has churned the road to mud. Expect broken wheels and slow going.", "A toll bridge stands halfway, and the keeper's price rises with the size of your column.", "The villages along the way have been stripped bare. Your foragers will come back empty.", "Deserters from some broken army haunt these lanes, and they have nothing left to lose.", "The milestones have been turned to face the wrong way. Someone wanted you lost."],
+  mountain: ["The pass is narrow enough that three men abreast is a crowd. One rockfall could hold you for days.", "Snow came early to the high ground. Some of your baggage will not come down the far side.", "Drums echo off the walls of the gorge, and they are not keeping time for you.", "The old dwarf road has fallen in at three places. Your engineers will earn their pay.", "Thin air and thinner rations. Men will straggle, and stragglers do not catch up.", "Something dens in the scree above the track. It hunts at dusk."],
+  sea: ["The captain swears the weather will hold. The captain has said this before.", "Reaver sails have been sighted off this coast all season.", "Horses fare badly at sea. You will land with fewer than you boarded with.", "The fog off the headland has wrecked better fleets than yours.", "The tide serves only at dawn. Miss it and you wait another day on open water.", "Half your men have never seen the sea. They will be no use for a day after landing."],
+  none: ["The way ahead is unfamiliar, and the maps are older than anyone will admit.", "Word of your march will arrive before you do.", "Your scouts report nothing — right up until the day they don't return.", "Supply lines stretch thinner with every mile.", "The country between here and there answers to no one."]
+};
+
+/* A heater shield. The colour is the general's banner; if they've uploaded
+   heraldry it fills the shield, clipped to its outline. */
+const shieldPath = (w, h) => `M 0 0 L ${w} 0 L ${w} ${h * 0.54} C ${w} ${h * 0.84} ${w * 0.72} ${h * 0.96} ${w / 2} ${h} C ${w * 0.28} ${h * 0.96} 0 ${h * 0.84} 0 ${h * 0.54} Z`;
+function Shield({
+  x,
+  y,
+  w = 46,
+  color,
+  heraldry,
+  initial,
+  uid,
+  dim = false
+}) {
+  const h = w * 1.22;
+  const d = shieldPath(w, h);
+  return _jsxs("g", {
+    transform: `translate(${x - w / 2} ${y - h / 2})`,
+    pointerEvents: "none",
+    opacity: dim ? 0.45 : 1,
+    children: [_jsx("defs", {
+      children: _jsx("clipPath", {
+        id: `shield-${uid}`,
+        children: _jsx("path", {
+          d: d
+        })
+      })
+    }), _jsx("path", {
+      d: d,
+      fill: color
+    }), heraldry && _jsx("image", {
+      href: heraldry,
+      x: "0",
+      y: "0",
+      width: w,
+      height: h,
+      preserveAspectRatio: "xMidYMid slice",
+      clipPath: `url(#shield-${uid})`
+    }), !heraldry && initial && _jsx("text", {
+      x: w / 2,
+      y: h * 0.66,
+      textAnchor: "middle",
+      fill: INK.paper,
+      style: {
+        ...serif,
+        fontSize: w * 0.62
+      },
+      children: initial
+    }), _jsx("path", {
+      d: d,
+      fill: "none",
+      stroke: INK.night,
+      strokeWidth: w * 0.09
+    }), _jsx("path", {
+      d: d,
+      fill: "none",
+      stroke: INK.paper,
+      strokeOpacity: "0.5",
+      strokeWidth: w * 0.035
+    })]
+  });
+}
+
+/* --- The generals a fresh campaign starts with. Not a fixed list:
+   generals are added and removed in the Generals panel, and every name,
+   faction and colour can be edited there. --- */
+const FIXED_GENERALS = [{
+  id: "oli",
+  name: "Oli",
+  faction: "Bretonnia",
+  color: "#2e5f96"
+}, {
+  id: "josh",
+  name: "Josh",
+  faction: "Chaos",
+  color: "#9c2b2f"
+}, {
+  id: "jonny",
+  name: "Jonny",
+  faction: "Night Goblins",
+  color: "#35643c"
+}, {
+  id: "nick",
+  name: "Nick",
+  faction: "Wood Elves",
+  color: "#b0762f"
+}];
+
+/* Hand-picked colours first, so the early generals look chosen rather than
+   generated. Past those, colours are spun off the golden angle, which keeps
+   neighbouring hues apart however many generals join. */
+const SPARE_COLORS = ["#77488a", "#2f7f7f", "#c9b892", "#5a6bb0", "#8a6a3c", "#a8437a"];
+const hslHex = (h, s, l) => {
+  const f = n => {
+    const k = (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const v = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(v * 255).toString(16).padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+};
+
+/* A colour no general is already using. Never runs out. */
+const nextColor = used => {
+  const taken = new Set(used.map(c => String(c).toLowerCase()));
+  const spare = SPARE_COLORS.find(c => !taken.has(c.toLowerCase()));
+  if (spare) return spare;
+  for (let i = 0; i < 360; i++) {
+    const c = hslHex(i * 137.508 % 360, 0.42, i % 2 ? 0.38 : 0.55);
+    if (!taken.has(c)) return c;
+  }
+  return "#6b7d85";
+};
+const INK = {
+  night: "#101a1f",
+  sea: "#16262e",
+  seaLine: "#20353f",
+  land: "#b5ad98",
+  stroke: "#0b1216",
+  paper: "#e9e3d3",
+  muted: "#7f8d94",
+  panel: "#182930",
+  panelHi: "#22363f",
+  rule: "#26404a",
+  accent: "#7fa8c9"
+};
+const STORAGE_KEY = "oldworld-campaign-v3";
+const IMG_KEY = "oldworld-backdrop-v2";
+const HERALDRY_KEY = "oldworld-heraldry-v1";
+const ME_KEY = "oldworld-me"; // personal, not shared: which general this device plays
+
+/* Whoever runs the campaign. Only this general may start a round, reveal it,
+   or move on to the next. A device that hasn't claimed anyone can still do it,
+   so the map is usable for setup and testing.
+
+   The host is part of the campaign now, not the code: whoever holds the crown
+   in the Generals panel. This is only the fallback for a campaign that has
+   never named one, and for one whose host has since left the table. */
+const DEFAULT_HOST_ID = "oli";
+const hostOf = c => {
+  const list = c?.generals || [];
+  if (c?.hostId && list.some(g => g.id === c.hostId)) return c.hostId;
+  if (list.some(g => g.id === DEFAULT_HOST_ID)) return DEFAULT_HOST_ID;
+  return list[0]?.id || null;
+};
+const POLL_MS = 8000;
+const POLL_MS_LIVE = 3000; // during a running round, devices need to keep closer step
+const LOG_CAP = 100;
+
+/* ---------------------------------------------------------------------
+   BUILT-IN CAMPAIGN
+
+   Paste an exported campaign object here and it becomes the starting map
+   for anyone who opens this, with no storage needed. Saved play still
+   overrides it — this is only what a fresh, empty slate looks like.
+
+   Leave it null and the starter regions below are used instead.
+--------------------------------------------------------------------- */
+/* The campaign map artwork, built in so it needs no upload.
+   Warhammer Community's Old World map, re-encoded for size. */
+const DEFAULT_BACKDROP = {
+  src: "assets/map.webp",
+  x: 0,
+  y: 0,
+  scale: 1,
+  opacity: 1
+};
+const SAVED_CAMPAIGN = {
+  title: "The Old World Campaign",
+  round: 1,
+  hostId: "oli",
+  generals: [{
+    "id": "oli",
+    "name": "Oli",
+    "faction": "Bretonnia",
+    "color": "#2e5f96"
+  }, {
+    "id": "josh",
+    "name": "Josh",
+    "faction": "Chaos",
+    "color": "#9c2b2f"
+  }, {
+    "id": "jonny",
+    "name": "Jonny",
+    "faction": "Night Goblins",
+    "color": "#35643c"
+  }, {
+    "id": "nick",
+    "name": "Nick",
+    "faction": "Wood Elves",
+    "color": "#b0762f"
+  }],
+  territories: [{
+    "id": "t-athel-loren",
+    "name": "Athel Loren",
+    "realm": "",
+    "points": [[291, 674], [291, 680], [286, 687], [295, 699], [295, 712], [298, 716], [297, 725], [301, 731], [300, 739], [308, 759], [326, 767], [336, 765], [352, 773], [362, 768], [371, 768], [380, 774], [387, 773], [393, 778], [404, 775], [415, 768], [416, 762], [407, 751], [404, 735], [389, 722], [387, 717], [374, 712], [371, 704], [364, 701], [359, 694], [350, 692], [344, 685], [330, 680], [326, 674], [312, 666], [299, 667]]
+  }, {
+    "id": "t-averland-stirland",
+    "name": "Averland & Stirland",
+    "realm": "",
+    "points": [[507, 649], [481, 632], [474, 618], [462, 615], [451, 617], [434, 626], [414, 625], [395, 634], [378, 637], [366, 646], [352, 650], [343, 646], [331, 648], [324, 644], [312, 665], [326, 673], [330, 679], [344, 684], [350, 691], [359, 693], [372, 704], [374, 711], [387, 716], [404, 734], [436, 711], [451, 709], [462, 694], [469, 693], [497, 677], [504, 664]]
+  }, {
+    "id": "t-bilbali-novareno",
+    "name": "Bilbali & Novareno",
+    "realm": "",
+    "points": [[96, 707], [94, 712], [94, 724], [96, 729], [105, 736], [112, 735], [116, 740], [121, 741], [132, 753], [136, 752], [145, 759], [152, 759], [159, 764], [169, 763], [180, 768], [190, 767], [197, 762], [195, 757], [196, 752], [193, 748], [194, 736], [188, 729], [180, 731], [179, 738], [176, 740], [173, 738], [172, 733], [165, 732], [161, 726], [156, 724], [147, 726], [144, 720], [140, 721], [135, 718], [133, 714], [134, 710], [131, 708], [121, 708], [111, 702], [103, 703]]
+  }, {
+    "id": "t-black-fire-pass",
+    "name": "Black Fire Pass",
+    "realm": "",
+    "points": [[531, 695], [516, 686], [510, 686], [498, 677], [490, 680], [469, 694], [462, 695], [451, 710], [436, 712], [430, 718], [424, 720], [420, 726], [406, 733], [405, 741], [408, 745], [408, 751], [417, 761], [436, 746], [443, 746], [461, 733], [471, 732], [477, 740], [483, 743], [483, 748], [487, 755], [494, 761], [511, 744], [511, 738], [517, 730], [520, 716], [531, 700]]
+  }, {
+    "id": "t-bretonnia-south",
+    "name": "Bretonnia (South)",
+    "realm": "",
+    "points": [[179, 692], [176, 702], [181, 722], [188, 727], [195, 726], [209, 735], [205, 741], [199, 734], [195, 735], [194, 748], [200, 764], [211, 768], [237, 758], [252, 761], [261, 758], [268, 758], [272, 761], [282, 759], [297, 764], [306, 758], [299, 739], [300, 731], [296, 725], [294, 699], [286, 688], [263, 693], [249, 687], [235, 685], [227, 679], [220, 680], [208, 675], [199, 680], [196, 679]]
+  }, {
+    "id": "t-couronne-gisoreux",
+    "name": "Couronne & Gisoreux",
+    "realm": "",
+    "points": [[173, 530], [165, 541], [167, 547], [157, 549], [159, 558], [152, 563], [173, 586], [175, 596], [170, 611], [161, 617], [161, 626], [186, 643], [180, 657], [194, 672], [195, 678], [211, 674], [268, 692], [285, 687], [290, 674], [299, 666], [311, 665], [324, 643], [321, 629], [310, 615], [296, 608], [285, 608], [273, 598], [265, 572], [244, 556], [236, 540], [226, 538], [214, 544], [212, 551], [205, 546], [197, 549], [194, 546], [197, 539], [181, 528]]
+  }, {
+    "id": "t-crooked-moon-territory",
+    "name": "Crooked Moon Territory",
+    "realm": "",
+    "points": [[556, 603], [543, 614], [532, 629], [508, 649], [499, 677], [510, 685], [516, 685], [529, 692], [532, 696], [559, 691], [587, 703], [606, 718], [612, 716], [618, 706], [614, 693], [622, 683], [618, 668], [622, 659], [621, 650], [632, 642], [626, 630], [626, 622], [623, 616], [610, 606], [610, 601], [606, 598], [586, 594], [575, 600], [568, 599], [560, 604]]
+  }, {
+    "id": "t-danya-strona",
+    "name": "Danya'strona",
+    "realm": "",
+    "points": [[597, 355], [598, 362], [610, 369], [615, 377], [621, 378], [627, 386], [635, 384], [649, 390], [658, 401], [659, 409], [679, 424], [690, 425], [693, 429], [702, 431], [713, 430], [722, 438], [735, 439], [757, 427], [765, 417], [767, 408], [753, 405], [750, 399], [739, 393], [735, 387], [720, 385], [722, 395], [719, 398], [710, 395], [681, 367], [675, 366], [672, 363], [673, 358], [665, 354], [652, 355], [646, 350], [632, 351], [622, 346]]
+  }, {
+    "id": "t-dolgam-lands",
+    "name": "Dolgam Lands",
+    "realm": "",
+    "points": [[638, 206], [631, 214], [628, 235], [614, 254], [622, 261], [623, 272], [644, 273], [647, 285], [655, 288], [662, 299], [675, 301], [693, 318], [706, 319], [711, 315], [721, 320], [741, 318], [753, 305], [790, 283], [808, 265], [822, 234], [781, 218], [760, 236], [740, 229], [720, 255], [723, 238], [732, 231], [737, 217], [734, 203], [713, 178], [656, 199], [651, 205]]
+  }, {
+    "id": "t-dragonback-mountains",
+    "name": "Dragonback Mountains",
+    "realm": "",
+    "points": [[439, 797], [425, 798], [409, 806], [410, 810], [408, 814], [398, 822], [398, 827], [390, 831], [386, 837], [387, 840], [383, 844], [379, 843], [380, 848], [376, 851], [376, 860], [382, 865], [382, 871], [396, 865], [402, 856], [402, 852], [414, 841], [414, 836], [421, 831], [421, 822], [431, 814], [431, 808], [437, 805]]
+  }, {
+    "id": "t-estalia",
+    "name": "Estalia",
+    "realm": "",
+    "points": [[46, 725], [50, 764], [33, 809], [23, 809], [14, 824], [20, 851], [32, 848], [35, 828], [57, 836], [79, 811], [80, 822], [96, 827], [124, 812], [130, 834], [144, 837], [154, 849], [169, 841], [182, 862], [208, 860], [215, 820], [206, 804], [209, 767], [147, 761], [93, 731], [86, 718], [65, 711]]
+  }, {
+    "id": "t-lyonesse",
+    "name": "Lyonesse",
+    "realm": "",
+    "points": [[109, 573], [104, 581], [107, 589], [102, 601], [111, 615], [109, 623], [112, 630], [121, 634], [125, 645], [131, 647], [139, 643], [143, 651], [149, 651], [153, 655], [159, 649], [165, 655], [180, 654], [185, 643], [172, 634], [167, 634], [160, 626], [160, 617], [173, 604], [172, 586], [158, 572], [150, 573], [147, 562], [140, 563], [137, 568], [130, 563]]
+  }, {
+    "id": "t-mad-dog-pass",
+    "name": "Mad Dog Pass",
+    "realm": "",
+    "points": [[533, 697], [527, 710], [521, 716], [518, 730], [512, 738], [512, 744], [493, 762], [485, 779], [490, 787], [517, 807], [530, 805], [540, 806], [546, 811], [556, 810], [562, 814], [601, 815], [603, 800], [594, 789], [593, 776], [584, 769], [583, 762], [587, 756], [588, 742], [601, 732], [602, 724], [606, 719], [587, 704], [559, 692]]
+  }, {
+    "id": "t-middenland-talabecland",
+    "name": "Middenland & Talabecland",
+    "realm": "",
+    "points": [[515, 584], [502, 562], [477, 558], [473, 552], [451, 541], [445, 534], [442, 520], [429, 513], [417, 499], [384, 486], [359, 501], [357, 519], [361, 526], [361, 540], [350, 558], [330, 569], [325, 581], [327, 591], [310, 614], [322, 629], [326, 645], [343, 645], [352, 649], [414, 624], [434, 625], [462, 614], [475, 617], [503, 599]]
+  }, {
+    "id": "t-miragliano",
+    "name": "Miragliano",
+    "realm": "",
+    "points": [[207, 782], [212, 791], [212, 795], [218, 801], [215, 806], [229, 815], [238, 810], [240, 803], [245, 800], [245, 791], [248, 788], [254, 792], [258, 786], [266, 787], [272, 785], [278, 779], [283, 778], [289, 771], [293, 770], [295, 765], [289, 764], [282, 760], [272, 762], [268, 759], [261, 759], [256, 762], [252, 762], [246, 759], [237, 759], [233, 762], [226, 762], [223, 765], [212, 768], [211, 773], [207, 778]]
+  }, {
+    "id": "t-norsca-north",
+    "name": "Norsca (North)",
+    "realm": "",
+    "points": [[459, 332], [414, 303], [376, 296], [362, 274], [363, 267], [356, 264], [347, 268], [333, 291], [324, 297], [323, 305], [312, 314], [308, 327], [290, 319], [277, 319], [252, 331], [240, 329], [226, 337], [232, 349], [221, 358], [212, 358], [209, 364], [237, 367], [250, 358], [265, 358], [283, 345], [297, 347], [306, 338], [323, 343], [342, 333], [372, 330], [384, 324], [400, 330], [425, 328]]
+  }, {
+    "id": "t-peak-pass",
+    "name": "Peak Pass",
+    "realm": "",
+    "points": [[557, 588], [554, 585], [549, 584], [546, 580], [539, 579], [537, 576], [528, 582], [516, 584], [503, 600], [498, 601], [492, 607], [486, 608], [480, 615], [475, 618], [476, 622], [480, 626], [481, 631], [486, 633], [493, 640], [498, 641], [502, 645], [509, 648], [513, 646], [524, 635], [527, 630], [532, 628], [536, 624], [537, 620], [541, 617], [545, 611], [548, 611], [550, 607], [557, 602], [557, 598], [555, 595]]
+  }, {
+    "id": "t-praag",
+    "name": "Praag",
+    "realm": "",
+    "points": [[443, 520], [446, 534], [451, 540], [455, 541], [460, 546], [465, 546], [473, 551], [477, 557], [484, 560], [491, 560], [494, 562], [502, 561], [509, 569], [509, 575], [515, 583], [528, 581], [536, 576], [543, 567], [543, 564], [549, 558], [549, 554], [546, 550], [549, 542], [545, 537], [545, 533], [540, 529], [532, 511], [525, 506], [524, 501], [518, 497], [509, 497], [499, 493], [487, 508], [470, 516], [457, 516], [452, 519]]
+  }, {
+    "id": "t-the-badlands",
+    "name": "The Badlands",
+    "realm": "",
+    "points": [[478, 779], [464, 786], [453, 786], [440, 796], [432, 814], [422, 822], [422, 831], [415, 836], [415, 841], [403, 852], [394, 868], [381, 872], [365, 896], [370, 908], [381, 918], [429, 934], [449, 979], [461, 988], [483, 996], [501, 981], [508, 965], [486, 950], [480, 914], [493, 900], [491, 883], [495, 878], [495, 866], [513, 849], [514, 836], [521, 824], [517, 819], [517, 808], [490, 788], [484, 779]]
+  }, {
+    "id": "t-the-blasted-wastes",
+    "name": "The Blasted Wastes",
+    "realm": "",
+    "points": [[126, 32], [116, 32], [106, 44], [101, 42], [94, 45], [86, 68], [72, 77], [70, 84], [72, 91], [67, 97], [66, 106], [70, 113], [68, 118], [70, 127], [75, 132], [102, 125], [103, 119], [108, 119], [109, 114], [116, 115], [120, 111], [125, 99], [121, 90], [130, 85], [132, 80], [130, 74], [135, 67], [133, 53], [124, 51], [128, 38]]
+  }, {
+    "id": "t-the-border-princes",
+    "name": "The Border Princes",
+    "realm": "",
+    "points": [[492, 761], [482, 748], [482, 743], [477, 741], [473, 734], [461, 734], [449, 744], [438, 746], [431, 750], [427, 755], [417, 762], [416, 768], [413, 771], [407, 773], [404, 776], [394, 778], [392, 780], [394, 791], [398, 795], [399, 799], [402, 799], [407, 804], [411, 799], [418, 799], [418, 796], [425, 790], [449, 788], [451, 786], [460, 787], [466, 784], [469, 780], [484, 778], [486, 771], [492, 766]]
+  }, {
+    "id": "t-the-chaos-wastes",
+    "name": "The Chaos Wastes",
+    "realm": "",
+    "points": [[965, 65], [906, 11], [865, 9], [859, 102], [843, 103], [819, 85], [781, 119], [752, 71], [747, 110], [712, 110], [630, 11], [629, 48], [650, 122], [635, 122], [618, 141], [580, 146], [576, 184], [550, 204], [556, 224], [544, 239], [554, 267], [570, 277], [597, 273], [638, 205], [706, 178], [736, 205], [733, 234], [760, 235], [779, 219], [825, 232], [863, 216], [877, 183], [937, 158], [964, 98], [957, 77]]
+  }, {
+    "id": "t-the-eastern-steppe",
+    "name": "The Eastern Steppe",
+    "realm": "",
+    "points": [[871, 221], [842, 220], [819, 241], [829, 260], [804, 287], [739, 320], [711, 316], [680, 325], [676, 333], [706, 348], [719, 344], [708, 362], [720, 384], [737, 387], [753, 404], [775, 405], [797, 391], [806, 371], [835, 357], [835, 336], [850, 318], [879, 322], [878, 314], [868, 312], [882, 280], [868, 257], [876, 234]]
+  }, {
+    "id": "t-the-frozen-shore",
+    "name": "The Frozen Shore",
+    "realm": "",
+    "points": [[540, 142], [522, 144], [520, 152], [512, 155], [512, 162], [506, 164], [505, 174], [509, 181], [509, 191], [504, 195], [504, 200], [498, 202], [489, 217], [476, 223], [478, 231], [476, 249], [481, 255], [492, 258], [496, 265], [513, 266], [517, 269], [528, 266], [553, 267], [553, 262], [558, 258], [551, 251], [551, 245], [547, 242], [547, 234], [557, 222], [556, 216], [549, 213], [549, 204], [559, 196], [562, 190], [562, 177], [565, 174], [560, 165], [543, 160]]
+  }, {
+    "id": "t-the-goromadny",
+    "name": "The Goromadny",
+    "realm": "",
+    "points": [[533, 408], [538, 419], [538, 426], [543, 434], [549, 435], [558, 432], [565, 435], [577, 435], [583, 442], [588, 443], [592, 450], [605, 456], [620, 445], [627, 446], [632, 442], [639, 442], [643, 436], [651, 432], [652, 426], [661, 419], [652, 415], [644, 416], [638, 410], [630, 406], [625, 408], [619, 407], [609, 412], [598, 404], [593, 404], [588, 399], [583, 400], [576, 395], [568, 394], [561, 396], [557, 400], [552, 399], [545, 405], [538, 403]]
+  }, {
+    "id": "t-the-norscan-wastes",
+    "name": "The Norscan Wastes",
+    "realm": "",
+    "points": [[560, 395], [537, 378], [525, 338], [489, 310], [457, 335], [384, 325], [323, 344], [306, 339], [237, 368], [162, 365], [118, 390], [128, 404], [100, 412], [125, 421], [95, 423], [94, 436], [79, 442], [104, 455], [82, 460], [91, 466], [89, 480], [127, 468], [136, 486], [150, 482], [161, 493], [175, 485], [184, 493], [228, 483], [234, 467], [249, 473], [273, 467], [301, 424], [322, 412], [369, 426], [427, 410], [468, 422]]
+  }, {
+    "id": "t-the-plain-of-illusion",
+    "name": "The Plain of Illusion",
+    "realm": "",
+    "points": [[508, 181], [503, 172], [498, 176], [492, 170], [492, 161], [477, 161], [476, 169], [443, 192], [431, 194], [419, 190], [409, 195], [398, 191], [394, 197], [395, 207], [402, 219], [401, 225], [423, 239], [434, 241], [441, 232], [449, 231], [452, 237], [436, 248], [459, 259], [468, 255], [467, 251], [479, 236], [475, 223], [492, 213], [494, 201], [503, 200]]
+  }, {
+    "id": "t-the-plains-of-ash",
+    "name": "The Plains of Ash",
+    "realm": "",
+    "points": [[44, 188], [77, 224], [93, 216], [90, 207], [100, 201], [112, 207], [113, 215], [127, 221], [137, 217], [142, 224], [152, 219], [155, 209], [162, 214], [168, 211], [179, 218], [178, 224], [186, 224], [185, 230], [193, 230], [191, 236], [199, 235], [207, 243], [234, 227], [217, 206], [207, 208], [168, 188], [153, 187], [150, 172], [129, 163], [117, 140], [108, 150], [101, 142], [68, 160], [60, 170], [61, 180]]
+  }, {
+    "id": "t-the-plains-of-bone",
+    "name": "The Plains of Bone",
+    "realm": "",
+    "points": [[299, 159], [290, 154], [276, 168], [264, 168], [292, 141], [288, 106], [267, 119], [266, 110], [258, 109], [247, 118], [241, 142], [231, 135], [249, 109], [255, 86], [249, 79], [238, 91], [226, 89], [225, 109], [203, 101], [188, 134], [186, 119], [174, 116], [175, 102], [161, 126], [148, 128], [131, 150], [172, 186], [212, 200], [237, 198], [245, 190], [257, 195]]
+  }, {
+    "id": "t-the-withered-wastes",
+    "name": "The Withered Wastes",
+    "realm": "",
+    "points": [[510, 101], [505, 99], [499, 102], [473, 129], [464, 131], [459, 128], [451, 131], [447, 139], [441, 135], [429, 148], [424, 145], [419, 152], [421, 158], [437, 165], [422, 174], [421, 180], [411, 178], [412, 189], [436, 193], [454, 186], [464, 175], [463, 171], [468, 164], [476, 159], [474, 151], [482, 144], [477, 139], [501, 119], [510, 107]]
+  }, {
+    "id": "t-tilea",
+    "name": "Tilea",
+    "realm": "",
+    "points": [[390, 776], [371, 769], [352, 774], [306, 759], [283, 779], [255, 794], [257, 801], [248, 804], [246, 810], [251, 815], [251, 832], [261, 837], [261, 850], [251, 856], [249, 873], [235, 888], [237, 913], [243, 918], [252, 917], [257, 929], [265, 927], [272, 932], [292, 928], [297, 918], [292, 905], [295, 892], [314, 882], [314, 874], [341, 854], [356, 830], [362, 835], [358, 844], [346, 850], [326, 882], [328, 887], [342, 881], [360, 852], [371, 844], [375, 826], [398, 800]]
+  }, {
+    "id": "t-troll-country",
+    "name": "Troll Country",
+    "realm": "",
+    "points": [[542, 435], [530, 407], [522, 407], [510, 413], [486, 414], [468, 423], [456, 423], [445, 416], [436, 416], [427, 411], [409, 418], [398, 418], [392, 424], [382, 427], [361, 424], [355, 432], [366, 446], [380, 446], [381, 455], [393, 460], [392, 465], [401, 470], [408, 488], [415, 491], [413, 495], [429, 512], [442, 519], [470, 515], [487, 507], [499, 492], [497, 483], [502, 471], [532, 451], [540, 443]]
+  }, {
+    "id": "t-westerland",
+    "name": "Westerland",
+    "realm": "",
+    "points": [[349, 498], [343, 499], [329, 495], [321, 503], [314, 503], [307, 496], [298, 499], [289, 497], [271, 505], [269, 512], [257, 520], [256, 525], [260, 530], [253, 534], [250, 539], [252, 552], [257, 552], [263, 560], [262, 568], [267, 574], [266, 580], [272, 587], [274, 598], [285, 607], [296, 607], [301, 612], [309, 614], [317, 600], [326, 591], [324, 581], [329, 569], [352, 555], [352, 549], [360, 540], [358, 536], [360, 526], [356, 519], [357, 503], [354, 504]]
+  }, {
+    "id": "t-world-s-edge-mountains-north",
+    "name": "World's Edge Mountains (North)",
+    "realm": "",
+    "points": [[556, 433], [543, 435], [541, 443], [532, 452], [503, 471], [498, 487], [502, 493], [522, 498], [526, 506], [533, 511], [550, 542], [547, 548], [550, 558], [538, 576], [558, 587], [596, 574], [606, 561], [606, 548], [613, 542], [613, 538], [628, 526], [629, 515], [645, 501], [637, 486], [615, 473], [604, 456], [592, 451], [590, 446], [577, 436]]
+  }],
+  routes: [{
+    "id": "r-000",
+    "a": "t-the-blasted-wastes",
+    "b": "t-the-plains-of-ash",
+    "kind": "land"
+  }, {
+    "id": "r-001",
+    "a": "t-the-chaos-wastes",
+    "b": "t-the-frozen-shore",
+    "kind": "land"
+  }, {
+    "id": "r-002",
+    "a": "t-the-chaos-wastes",
+    "b": "t-dolgam-lands",
+    "kind": "land"
+  }, {
+    "id": "r-003",
+    "a": "t-the-chaos-wastes",
+    "b": "t-the-eastern-steppe",
+    "kind": "land"
+  }, {
+    "id": "r-004",
+    "a": "t-norsca-north",
+    "b": "t-the-frozen-shore",
+    "kind": "sea"
+  }, {
+    "id": "r-005",
+    "a": "t-norsca-north",
+    "b": "t-the-norscan-wastes",
+    "kind": "land"
+  }, {
+    "id": "r-006",
+    "a": "t-norsca-north",
+    "b": "t-the-plains-of-ash",
+    "kind": "sea"
+  }, {
+    "id": "r-007",
+    "a": "t-the-frozen-shore",
+    "b": "t-troll-country",
+    "kind": "mountain"
+  }, {
+    "id": "r-008",
+    "a": "t-the-frozen-shore",
+    "b": "t-the-plain-of-illusion",
+    "kind": "land"
+  }, {
+    "id": "r-009",
+    "a": "t-dolgam-lands",
+    "b": "t-the-eastern-steppe",
+    "kind": "land"
+  }, {
+    "id": "r-010",
+    "a": "t-the-eastern-steppe",
+    "b": "t-danya-strona",
+    "kind": "land"
+  }, {
+    "id": "r-011",
+    "a": "t-the-norscan-wastes",
+    "b": "t-the-goromadny",
+    "kind": "land"
+  }, {
+    "id": "r-012",
+    "a": "t-the-norscan-wastes",
+    "b": "t-westerland",
+    "kind": "sea"
+  }, {
+    "id": "r-013",
+    "a": "t-the-norscan-wastes",
+    "b": "t-troll-country",
+    "kind": "land"
+  }, {
+    "id": "r-014",
+    "a": "t-the-norscan-wastes",
+    "b": "t-lyonesse",
+    "kind": "sea"
+  }, {
+    "id": "r-015",
+    "a": "t-the-norscan-wastes",
+    "b": "t-couronne-gisoreux",
+    "kind": "sea"
+  }, {
+    "id": "r-016",
+    "a": "t-the-goromadny",
+    "b": "t-danya-strona",
+    "kind": "land"
+  }, {
+    "id": "r-017",
+    "a": "t-the-goromadny",
+    "b": "t-troll-country",
+    "kind": "land"
+  }, {
+    "id": "r-018",
+    "a": "t-the-goromadny",
+    "b": "t-world-s-edge-mountains-north",
+    "kind": "mountain"
+  }, {
+    "id": "r-019",
+    "a": "t-westerland",
+    "b": "t-couronne-gisoreux",
+    "kind": "land"
+  }, {
+    "id": "r-020",
+    "a": "t-westerland",
+    "b": "t-middenland-talabecland",
+    "kind": "land"
+  }, {
+    "id": "r-021",
+    "a": "t-troll-country",
+    "b": "t-praag",
+    "kind": "land"
+  }, {
+    "id": "r-022",
+    "a": "t-troll-country",
+    "b": "t-world-s-edge-mountains-north",
+    "kind": "mountain"
+  }, {
+    "id": "r-023",
+    "a": "t-troll-country",
+    "b": "t-middenland-talabecland",
+    "kind": "land"
+  }, {
+    "id": "r-024",
+    "a": "t-praag",
+    "b": "t-world-s-edge-mountains-north",
+    "kind": "mountain"
+  }, {
+    "id": "r-025",
+    "a": "t-praag",
+    "b": "t-middenland-talabecland",
+    "kind": "land"
+  }, {
+    "id": "r-026",
+    "a": "t-praag",
+    "b": "t-peak-pass",
+    "kind": "mountain"
+  }, {
+    "id": "r-027",
+    "a": "t-world-s-edge-mountains-north",
+    "b": "t-peak-pass",
+    "kind": "mountain"
+  }, {
+    "id": "r-028",
+    "a": "t-world-s-edge-mountains-north",
+    "b": "t-crooked-moon-territory",
+    "kind": "mountain"
+  }, {
+    "id": "r-029",
+    "a": "t-lyonesse",
+    "b": "t-couronne-gisoreux",
+    "kind": "land"
+  }, {
+    "id": "r-030",
+    "a": "t-lyonesse",
+    "b": "t-bilbali-novareno",
+    "kind": "sea"
+  }, {
+    "id": "r-031",
+    "a": "t-couronne-gisoreux",
+    "b": "t-middenland-talabecland",
+    "kind": "land"
+  }, {
+    "id": "r-032",
+    "a": "t-couronne-gisoreux",
+    "b": "t-bretonnia-south",
+    "kind": "land"
+  }, {
+    "id": "r-033",
+    "a": "t-couronne-gisoreux",
+    "b": "t-athel-loren",
+    "kind": "land"
+  }, {
+    "id": "r-034",
+    "a": "t-couronne-gisoreux",
+    "b": "t-averland-stirland",
+    "kind": "land"
+  }, {
+    "id": "r-035",
+    "a": "t-middenland-talabecland",
+    "b": "t-peak-pass",
+    "kind": "mountain"
+  }, {
+    "id": "r-036",
+    "a": "t-middenland-talabecland",
+    "b": "t-averland-stirland",
+    "kind": "land"
+  }, {
+    "id": "r-037",
+    "a": "t-peak-pass",
+    "b": "t-crooked-moon-territory",
+    "kind": "mountain"
+  }, {
+    "id": "r-038",
+    "a": "t-peak-pass",
+    "b": "t-averland-stirland",
+    "kind": "mountain"
+  }, {
+    "id": "r-039",
+    "a": "t-crooked-moon-territory",
+    "b": "t-averland-stirland",
+    "kind": "mountain"
+  }, {
+    "id": "r-040",
+    "a": "t-crooked-moon-territory",
+    "b": "t-black-fire-pass",
+    "kind": "mountain"
+  }, {
+    "id": "r-041",
+    "a": "t-crooked-moon-territory",
+    "b": "t-mad-dog-pass",
+    "kind": "mountain"
+  }, {
+    "id": "r-042",
+    "a": "t-bilbali-novareno",
+    "b": "t-bretonnia-south",
+    "kind": "land"
+  }, {
+    "id": "r-043",
+    "a": "t-bilbali-novareno",
+    "b": "t-estalia",
+    "kind": "sea"
+  }, {
+    "id": "r-044",
+    "a": "t-the-plains-of-ash",
+    "b": "t-the-plains-of-bone",
+    "kind": "land"
+  }, {
+    "id": "r-045",
+    "a": "t-bretonnia-south",
+    "b": "t-athel-loren",
+    "kind": "land"
+  }, {
+    "id": "r-046",
+    "a": "t-bretonnia-south",
+    "b": "t-estalia",
+    "kind": "land"
+  }, {
+    "id": "r-047",
+    "a": "t-bretonnia-south",
+    "b": "t-miragliano",
+    "kind": "land"
+  }, {
+    "id": "r-048",
+    "a": "t-bretonnia-south",
+    "b": "t-tilea",
+    "kind": "land"
+  }, {
+    "id": "r-049",
+    "a": "t-athel-loren",
+    "b": "t-averland-stirland",
+    "kind": "land"
+  }, {
+    "id": "r-050",
+    "a": "t-athel-loren",
+    "b": "t-the-border-princes",
+    "kind": "land"
+  }, {
+    "id": "r-051",
+    "a": "t-athel-loren",
+    "b": "t-black-fire-pass",
+    "kind": "mountain"
+  }, {
+    "id": "r-052",
+    "a": "t-athel-loren",
+    "b": "t-miragliano",
+    "kind": "land"
+  }, {
+    "id": "r-053",
+    "a": "t-athel-loren",
+    "b": "t-tilea",
+    "kind": "land"
+  }, {
+    "id": "r-054",
+    "a": "t-averland-stirland",
+    "b": "t-black-fire-pass",
+    "kind": "mountain"
+  }, {
+    "id": "r-055",
+    "a": "t-the-border-princes",
+    "b": "t-black-fire-pass",
+    "kind": "mountain"
+  }, {
+    "id": "r-056",
+    "a": "t-the-border-princes",
+    "b": "t-mad-dog-pass",
+    "kind": "mountain"
+  }, {
+    "id": "r-057",
+    "a": "t-the-border-princes",
+    "b": "t-tilea",
+    "kind": "land"
+  }, {
+    "id": "r-058",
+    "a": "t-the-border-princes",
+    "b": "t-dragonback-mountains",
+    "kind": "mountain"
+  }, {
+    "id": "r-059",
+    "a": "t-the-border-princes",
+    "b": "t-the-badlands",
+    "kind": "land"
+  }, {
+    "id": "r-060",
+    "a": "t-black-fire-pass",
+    "b": "t-mad-dog-pass",
+    "kind": "mountain"
+  }, {
+    "id": "r-061",
+    "a": "t-mad-dog-pass",
+    "b": "t-the-badlands",
+    "kind": "mountain"
+  }, {
+    "id": "r-062",
+    "a": "t-estalia",
+    "b": "t-miragliano",
+    "kind": "land"
+  }, {
+    "id": "r-063",
+    "a": "t-estalia",
+    "b": "t-tilea",
+    "kind": "sea"
+  }, {
+    "id": "r-064",
+    "a": "t-the-plains-of-bone",
+    "b": "t-the-plain-of-illusion",
+    "kind": "land"
+  }, {
+    "id": "r-065",
+    "a": "t-the-plains-of-bone",
+    "b": "t-the-withered-wastes",
+    "kind": "land"
+  }, {
+    "id": "r-066",
+    "a": "t-miragliano",
+    "b": "t-tilea",
+    "kind": "land"
+  }, {
+    "id": "r-067",
+    "a": "t-tilea",
+    "b": "t-dragonback-mountains",
+    "kind": "mountain"
+  }, {
+    "id": "r-068",
+    "a": "t-tilea",
+    "b": "t-the-badlands",
+    "kind": "sea"
+  }, {
+    "id": "r-069",
+    "a": "t-dragonback-mountains",
+    "b": "t-the-badlands",
+    "kind": "mountain"
+  }, {
+    "id": "r-070",
+    "a": "t-the-plain-of-illusion",
+    "b": "t-the-withered-wastes",
+    "kind": "land"
+  }, {
+    "id": "r-071",
+    "a": "t-the-blasted-wastes",
+    "b": "t-the-plains-of-bone",
+    "kind": "land"
+  }],
+  ownership: {},
+  armies: {},
+  effects: {},
+  turn: {
+    running: false,
+    index: 0,
+    orders: {},
+    reveal: null,
+    battles: []
+  },
+  log: [],
+  updatedAt: 0
+};
+const emptyCampaign = () => SAVED_CAMPAIGN ? {
+  ...JSON.parse(JSON.stringify(SAVED_CAMPAIGN)),
+  updatedAt: 0
+} : {
+  title: "The Old World Campaign",
+  round: 1,
+  generals: FIXED_GENERALS,
+  territories: BUILTIN,
+  routes: [],
+  ownership: {},
+  armies: {},
+  effects: {},
+  turn: {
+    running: false,
+    index: 0,
+    orders: {},
+    reveal: null,
+    battles: []
+  },
+  log: [],
+  updatedAt: 0
+};
+const serif = {
+  fontFamily: "Georgia, 'Iowan Old Style', 'Times New Roman', serif"
+};
+const sans = {
+  fontFamily: "'Helvetica Neue', Helvetica, Arial, sans-serif"
+};
+const ghost = {
+  backgroundColor: "transparent",
+  color: INK.muted,
+  border: `1px solid ${INK.rule}`,
+  cursor: "pointer"
+};
+function OldWorldCampaignMap() {
+  const [campaign, setCampaign] = useState(emptyCampaign);
+  const [claiming, setClaiming] = useState(null); // territory id awaiting a holder
+  const [hover, setHover] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [removing, setRemoving] = useState(null);
+  const [showLog, setShowLog] = useState(false);
+  const [backdrop, setBackdrop] = useState(DEFAULT_BACKDROP);
+  const [showBackdropPanel, setShowBackdropPanel] = useState(false);
+  const [showLabels, setShowLabels] = useState(false);
+  const [imgNote, setImgNote] = useState("");
+
+  // --- border editor ---
+  const [editing, setEditing] = useState(false);
+  const [drawing, setDrawing] = useState(null); // array of points while tracing
+  const [pending, setPending] = useState(null); // finished shape awaiting a name
+  const [pendingName, setPendingName] = useState("");
+  const [selected, setSelected] = useState(null); // territory id
+  const [dragIdx, setDragIdx] = useState(null);
+  const [dragPts, setDragPts] = useState(null); // live points while dragging
+  const [splitting, setSplitting] = useState(null); // points of the cut line
+  const [splitNote, setSplitNote] = useState("");
+  const [wipeAll, setWipeAll] = useState(false);
+
+  /* --- zoom and pan ---------------------------------------------------
+     zoom is how many times in we are; pan is the top-left corner of what
+     is on screen, in map units. Everything else on the map is drawn in
+     map units, so the whole picture follows the viewBox for free — but
+     clicks arrive in screen pixels, so toVB below has to undo this. */
+  const MAX_ZOOM = 6;
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState([0, 0]);
+  const panDrag = useRef(null); // a pan in progress
+  const pinch = useRef(null); // two fingers on a phone
+  const movedRef = useRef(false); // a drag must not land as a click
+  const viewW = VB_W / zoom;
+  const viewH = VB_H / zoom;
+
+  /* Keep the map filling the frame: never scroll past its edges. */
+  const clampPan = (p, z = zoom) => {
+    const w = VB_W / z,
+      h = VB_H / z;
+    return [Math.min(Math.max(p[0], 0), Math.max(0, VB_W - w)), Math.min(Math.max(p[1], 0), Math.max(0, VB_H - h))];
+  };
+
+  /* Zoom about a fixed point, so whatever you aimed at stays put. */
+  const zoomAbout = (nextZoom, focus) => {
+    const z = Math.min(MAX_ZOOM, Math.max(1, nextZoom));
+    setZoom(z);
+    setPan(prev => {
+      if (z === 1) return [0, 0];
+      const f = focus || [prev[0] + VB_W / zoom / 2, prev[1] + VB_H / zoom / 2];
+      return clampPan([f[0] - (f[0] - prev[0]) * (zoom / z), f[1] - (f[1] - prev[1]) * (zoom / z)], z);
+    });
+  };
+  const zoomBy = factor => zoomAbout(zoom * factor, null);
+  const resetView = () => {
+    setZoom(1);
+    setPan([0, 0]);
+  };
+
+  // --- routes ---
+  const [routing, setRouting] = useState(false);
+  const [routeKind, setRouteKind] = useState("land");
+  const [routePick, setRoutePick] = useState(null);
+  const [selectedRoute, setSelectedRoute] = useState(null);
+  const [showRoutes, setShowRoutes] = useState(true);
+  const [hoverRoute, setHoverRoute] = useState(null);
+  const [endStyle, setEndStyle] = useState("border"); // "border" | "centre"
+  const [bowDrag, setBowDrag] = useState(null); // { id, offset }
+  const [heraldry, setHeraldry] = useState({}); // generalId -> data URL
+  const [showArmies, setShowArmies] = useState(true);
+  const [heraldryNote, setHeraldryNote] = useState("");
+  const [armySel, setArmySel] = useState(null); // general id whose army is selected
+  const [march, setMarch] = useState(null); // { generalId, to, kind, peril }
+  const [marchNote, setMarchNote] = useState("");
+  const [handoff, setHandoff] = useState(false);
+
+  /* --- the reveal, played out ------------------------------------------
+     When the orders are revealed, the armies march, the dice fall and the
+     battles join, rather than the new positions simply appearing. Because
+     it is driven by the reveal arriving in shared state, it plays on every
+     player's screen at the same moment, not just the host's. */
+  const [cine, setCine] = useState(null); // { phase, t, moves, battles }
+  const cineRaf = useRef(null);
+  const cineSeen = useRef(null);
+  const [muted, setMuted] = useState(sfx.isMuted());
+  const shared = isShared();
+  const [me, setMe] = useState(null); // this device's general
+  const [meLoaded, setMeLoaded] = useState(false); // has the identity read come back yet
+  const [skipMe, setSkipMe] = useState(false); // "just setting up", this session only
+  const [narrow, setNarrow] = useState(false);
+  const [loadedSaved, setLoadedSaved] = useState(null); // null until the first read returns
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [showBackup, setShowBackup] = useState(false);
+  const [backupText, setBackupText] = useState("");
+  const [backupArt, setBackupArt] = useState(false);
+  const [backupNote, setBackupNote] = useState("");
+  const backupRef = useRef(null);
+  const [showCampaign, setShowCampaign] = useState(true);
+  const [battleAt, setBattleAt] = useState(null); // region id being resolved
+  const [victors, setVictors] = useState([]);
+  const [retreatPick, setRetreatPick] = useState({}); // generalId -> chosen region
+  const [takeRegion, setTakeRegion] = useState(true);
+  const [confirmSuggest, setConfirmSuggest] = useState(false);
+  const svgRef = useRef(null);
+  const stateRef = useRef(campaign);
+  const busy = useRef(false);
+  stateRef.current = campaign;
+  const territories = campaign.territories || BUILTIN;
+  const routes = campaign.routes || [];
+  const cent = useMemo(() => Object.fromEntries(territories.map(t => [t.id, centroid(t.points)])), [territories]);
+  const obstacles = useMemo(() => territories.map(t => ({
+    id: t.id,
+    points: t.points,
+    bbox: bboxOf(t.points)
+  })), [territories]);
+  const routeGeom = useMemo(() => {
+    const out = {};
+    const poly = Object.fromEntries(territories.map(t => [t.id, t.points]));
+    for (const r of routes) {
+      const A = cent[r.a];
+      const B = cent[r.b];
+      if (!A || !B) continue;
+      out[r.id] = routeCurve(A, B, obstacles.filter(o => o.id !== r.a && o.id !== r.b), poly[r.a], poly[r.b], endStyle, r.bow ?? null);
+    }
+    return out;
+  }, [routes, obstacles, cent, territories, endStyle]);
+  const routeCount = id => routes.filter(r => r.a === id || r.b === id).length;
+  const selectedT = territories.find(t => t.id === selected) || null;
+
+  /* ---- shared state ---- */
+  const pull = useCallback(async () => {
+    if (busy.current) return;
+    try {
+      const res = await window.storage.get(STORAGE_KEY, true);
+      const remote = res ? JSON.parse(res.value) : null;
+      if (remote && remote.updatedAt > stateRef.current.updatedAt) setCampaign(remote);
+      if (remote) setLoadedSaved(true);else setLoadedSaved(v => v === null ? false : v);
+      setStatus("synced");
+    } catch {
+      // nothing saved under this key yet
+      setLoadedSaved(v => v === null ? false : v);
+      setStatus(s => s === "loading" ? "synced" : s);
+    }
+    try {
+      const img = await window.storage.get(IMG_KEY, true);
+      if (img) setBackdrop(JSON.parse(img.value));
+    } catch {
+      // no backdrop yet
+    }
+    try {
+      const h = await window.storage.get(HERALDRY_KEY, true);
+      if (h) setHeraldry(JSON.parse(h.value));
+    } catch {
+      // no heraldry yet
+    }
+    try {
+      const m = await window.storage.get(ME_KEY, false);
+      if (m) setMe(m.value);
+    } catch {
+      // this device hasn't picked a general
+    } finally {
+      setMeLoaded(true);
+    }
+  }, []);
+
+  /* Phones can't spare the middle of the map for a floating panel, so
+     everything docks to the bottom of the screen instead. */
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 760px)");
+    const apply = () => setNarrow(mq.matches);
+    apply();
+    mq.addEventListener ? mq.addEventListener("change", apply) : mq.addListener(apply);
+    return () => mq.removeEventListener ? mq.removeEventListener("change", apply) : mq.removeListener(apply);
+  }, []);
+
+  // Start collapsed on a phone so the sheet is a thin bar until it's wanted.
+  useEffect(() => {
+    if (narrow) setShowCampaign(false);
+  }, [narrow]);
+  const live = (campaign.turn || {}).running;
+  useEffect(() => {
+    pull();
+    /* When the campaign is shared, the database tells us the instant
+       anyone changes anything — a reveal lands on every screen at once.
+       The interval is only a safety net for a dropped connection, and
+       the sole means of keeping up when playing on one machine. */
+    const stop = window.storage.subscribe ? window.storage.subscribe(STORAGE_KEY, raw => {
+      try {
+        const remote = JSON.parse(raw);
+        if (remote && remote.updatedAt > stateRef.current.updatedAt) {
+          setCampaign(remote);
+          setStatus("synced");
+        }
+      } catch {
+        // a half-written value; the next push will be whole
+      }
+    }) : null;
+    const t = setInterval(pull, stop ? 30000 : live ? POLL_MS_LIVE : POLL_MS);
+    return () => {
+      clearInterval(t);
+      if (stop) stop();
+    };
+  }, [pull, live]);
+  const commit = useCallback(async (mutate, entry) => {
+    const prev = stateRef.current;
+    const changed = mutate(prev);
+    const log = entry ? [{
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      at: Date.now(),
+      undone: false,
+      ...entry
+    }, ...prev.log].slice(0, LOG_CAP) : prev.log;
+    const next = {
+      ...changed,
+      log,
+      updatedAt: Date.now()
+    };
+    setCampaign(next);
+    busy.current = true;
+    setStatus("saving");
+    try {
+      await window.storage.set(STORAGE_KEY, JSON.stringify(next), true);
+      setStatus("synced");
+    } catch (err) {
+      if (err && err.overtaken) {
+        /* Someone saved a heartbeat before us. Theirs stands; take it
+           on rather than quietly keeping a version nobody else has. */
+        try {
+          const theirs = JSON.parse(err.current);
+          setCampaign(theirs);
+          setStatus("synced");
+        } catch {
+          setStatus("offline");
+        }
+      } else {
+        setStatus("offline");
+      }
+    } finally {
+      busy.current = false;
+    }
+  }, []);
+  const nameOf = id => {
+    if (!id) return "no one";
+    const g = campaign.generals.find(p => p.id === id);
+    return g ? g.name : "a departed general";
+  };
+  const territoryName = id => territories.find(t => t.id === id)?.name || id;
+
+  /* --- running the reveal ---------------------------------------------
+     Three movements: the armies march, then each roll of the dice is
+     read out, then the battles join. Driven by one animation frame loop
+     so the map stays smooth. */
+  const CINE = {
+    march: 1700,
+    roll: 620,
+    battle: 1500
+  };
+  useEffect(() => {
+    const reveal = (campaign.turn || {}).reveal;
+    if (!reveal) {
+      cineSeen.current = null;
+      setCine(null);
+      return;
+    }
+
+    /* Each reveal plays once per screen, however often state arrives. */
+    const key = JSON.stringify(reveal.moves?.map(m => [m.generalId, m.to, m.roll?.n]) || []);
+    if (cineSeen.current === key) return;
+    cineSeen.current = key;
+    const moved = (reveal.moves || []).filter(m => !m.held && m.from && m.to);
+    const battles = (campaign.turn || {}).battles || [];
+    const rolls = (reveal.moves || []).filter(m => m.roll);
+    const marchMs = moved.length ? CINE.march : 0;
+    const rollMs = rolls.length * CINE.roll;
+    const battleMs = battles.length ? CINE.battle : 0;
+    const total = marchMs + rollMs + battleMs;
+    if (!total) return;
+    if (moved.length) sfx.march();
+    const t0 = performance.now();
+    let lastRoll = -1;
+    let clashed = false;
+    const step = now => {
+      const ms = now - t0;
+      if (ms >= total) {
+        setCine(null);
+        cineRaf.current = null;
+        return;
+      }
+      let phase, t;
+      if (ms < marchMs) {
+        phase = "march";
+        t = marchMs ? ms / marchMs : 1;
+      } else if (ms < marchMs + rollMs) {
+        phase = "roll";
+        const into = ms - marchMs;
+        const idx = Math.min(rolls.length - 1, Math.floor(into / CINE.roll));
+        t = into % CINE.roll / CINE.roll;
+        if (idx !== lastRoll) {
+          lastRoll = idx;
+          sfx.diceRoll(CINE.roll / 1600);
+          const r = rolls[idx].roll;
+          setTimeout(() => sfx.rollResult((r?.n || 50) > 60), CINE.roll * 0.62);
+        }
+        setCine({
+          phase,
+          t,
+          rollIdx: idx,
+          rolls,
+          moved,
+          battles
+        });
+        cineRaf.current = requestAnimationFrame(step);
+        return;
+      } else {
+        phase = "battle";
+        t = battleMs ? (ms - marchMs - rollMs) / battleMs : 1;
+        if (!clashed) {
+          clashed = true;
+          sfx.clash();
+          sfx.warDrums(4);
+        }
+      }
+      setCine({
+        phase,
+        t,
+        moved,
+        battles,
+        rolls
+      });
+      cineRaf.current = requestAnimationFrame(step);
+    };
+    cineRaf.current = requestAnimationFrame(step);
+    return () => {
+      if (cineRaf.current) cancelAnimationFrame(cineRaf.current);
+      cineRaf.current = null;
+    };
+  }, [campaign.turn]);
+
+  /* Where an army is right now: part-way along its road while marching,
+     otherwise wherever it stands. */
+  const armyAt = gid => {
+    if (cine && cine.phase === "march") {
+      const m = (cine.moved || []).find(x => x.generalId === gid);
+      if (m && cent[m.from] && cent[m.to]) {
+        const e = cine.t < 0.5 ? 2 * cine.t * cine.t : 1 - Math.pow(-2 * cine.t + 2, 2) / 2; // ease
+        const A = cent[m.from],
+          B = cent[m.to];
+        /* A shallow arc, so the march reads as travel rather than a slide. */
+        const lift = -Math.sin(e * Math.PI) * Math.min(60, Math.hypot(B[0] - A[0], B[1] - A[1]) * 0.12);
+        return [A[0] + (B[0] - A[0]) * e, A[1] + (B[1] - A[1]) * e + lift];
+      }
+    }
+    return cent[armies[gid]] || null;
+  };
+
+  /* ---- campaign actions ---- */
+  const claim = (territoryId, after) => {
+    setClaiming(null);
+    const before = campaign.ownership[territoryId] || null;
+    if (before === after) return;
+    commit(c => {
+      const ownership = {
+        ...c.ownership
+      };
+      if (after) ownership[territoryId] = after;else delete ownership[territoryId];
+      return {
+        ...c,
+        ownership
+      };
+    }, {
+      text: after ? `${nameOf(after)} took ${territoryName(territoryId)}${before ? ` from ${nameOf(before)}` : ""}` : `${territoryName(territoryId)} released${before ? ` by ${nameOf(before)}` : ""}`,
+      revert: {
+        kind: "ownership",
+        patch: {
+          [territoryId]: before
+        }
+      }
+    });
+  };
+  const changeRound = delta => {
+    const before = campaign.round;
+    const after = Math.max(1, before + delta);
+    if (before === after) return;
+    commit(c => ({
+      ...c,
+      round: after
+    }), {
+      text: `Round set to ${after}`,
+      revert: {
+        kind: "round",
+        value: before
+      }
+    });
+  };
+  const clearAll = () => {
+    setConfirmClear(false);
+    const before = {
+      ...campaign.ownership
+    };
+    const held = Object.keys(before).length;
+    if (!held) return;
+    commit(c => ({
+      ...c,
+      ownership: {}
+    }), {
+      text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released`,
+      revert: {
+        kind: "ownership",
+        patch: Object.fromEntries(territories.map(t => [t.id, before[t.id] || null]))
+      }
+    });
+  };
+  const addGeneral = () => {
+    const color = nextColor(campaign.generals.map(g => g.color));
+    const id = `g-${Date.now().toString(36)}`;
+    commit(c => ({
+      ...c,
+      generals: [...c.generals, {
+        id,
+        name: "New general",
+        faction: "",
+        color
+      }]
+    }), {
+      text: "A new general joined the campaign",
+      revert: null
+    });
+    setBrush(id);
+  };
+  const removeGeneral = g => {
+    setRemoving(null);
+    if (campaign.generals.length <= 1) return;
+    const index = campaign.generals.findIndex(x => x.id === g.id);
+    const patch = Object.fromEntries(Object.entries(campaign.ownership).filter(([, o]) => o === g.id).map(([tid]) => [tid, g.id]));
+    const held = Object.keys(patch).length;
+    commit(c => {
+      const ownership = {
+        ...c.ownership
+      };
+      for (const tid of Object.keys(patch)) delete ownership[tid];
+      return {
+        ...c,
+        generals: c.generals.filter(x => x.id !== g.id),
+        ownership
+      };
+    }, {
+      text: `${g.name} left the campaign${held ? ` — ${held} province${held === 1 ? "" : "s"} released` : ""}`,
+      revert: {
+        kind: "general",
+        general: g,
+        index,
+        patch
+      }
+    });
+    if (claiming) setClaiming(null);
+  };
+
+  /* ---- routes ---- */
+  const addRoute = (a, b) => {
+    if (a === b) return;
+    if (routes.some(r => r.a === a && r.b === b || r.a === b && r.b === a)) return;
+    const before = routes;
+    const r = {
+      id: `r-${Date.now().toString(36)}`,
+      a,
+      b,
+      kind: routeKind
+    };
+    commit(c => ({
+      ...c,
+      routes: [...(c.routes || []), r]
+    }), {
+      text: `${ROUTE_STYLES[routeKind].label} opened: ${territoryName(a)} to ${territoryName(b)}`,
+      revert: {
+        kind: "routes",
+        before
+      }
+    });
+  };
+  const retypeRoute = (id, kind) => {
+    const before = routes;
+    const r = routes.find(x => x.id === id);
+    if (!r || r.kind === kind) return;
+    commit(c => ({
+      ...c,
+      routes: (c.routes || []).map(x => x.id === id ? {
+        ...x,
+        kind
+      } : x)
+    }), {
+      text: `${territoryName(r.a)} to ${territoryName(r.b)} is now a ${ROUTE_STYLES[kind].label.toLowerCase()}`,
+      revert: {
+        kind: "routes",
+        before
+      }
+    });
+  };
+  const removeRoute = id => {
+    const before = routes;
+    const r = routes.find(x => x.id === id);
+    if (!r) return;
+    commit(c => ({
+      ...c,
+      routes: (c.routes || []).filter(x => x.id !== id)
+    }), {
+      text: `Route closed: ${territoryName(r.a)} to ${territoryName(r.b)}`,
+      revert: {
+        kind: "routes",
+        before
+      }
+    });
+    setSelectedRoute(null);
+  };
+  const clearRoutes = () => {
+    if (!routes.length) return;
+    const before = routes;
+    commit(c => ({
+      ...c,
+      routes: []
+    }), {
+      text: `All ${before.length} routes closed`,
+      revert: {
+        kind: "routes",
+        before
+      }
+    });
+    setSelectedRoute(null);
+  };
+
+  /* Link every region to its nearest neighbours, aiming for two each. */
+  const suggestRoutes = () => {
+    setConfirmSuggest(false);
+    const before = routes;
+    const deg = Object.fromEntries(territories.map(t => [t.id, routeCount(t.id)]));
+    const taken = new Set(routes.map(r => [r.a, r.b].sort().join("|")));
+    const pairs = [];
+    for (let i = 0; i < territories.length; i++) for (let j = i + 1; j < territories.length; j++) pairs.push({
+      a: territories[i].id,
+      b: territories[j].id,
+      d: polyDist(territories[i].points, territories[j].points)
+    });
+    pairs.sort((x, y) => x.d - y.d);
+    const added = [];
+    for (const p of pairs) {
+      const key = [p.a, p.b].sort().join("|");
+      if (taken.has(key)) continue;
+      if (deg[p.a] >= 3 || deg[p.b] >= 3) continue;
+      if (deg[p.a] >= 2 && deg[p.b] >= 2) continue;
+      taken.add(key);
+      deg[p.a] += 1;
+      deg[p.b] += 1;
+      added.push({
+        id: `r-${Date.now().toString(36)}-${added.length}`,
+        a: p.a,
+        b: p.b,
+        kind: "land"
+      });
+    }
+    if (!added.length) return;
+    commit(c => ({
+      ...c,
+      routes: [...(c.routes || []), ...added]
+    }), {
+      text: `${added.length} routes suggested between neighbouring regions`,
+      revert: {
+        kind: "routes",
+        before
+      }
+    });
+  };
+
+  /* ---- armies ---- */
+  const armies = campaign.armies || {};
+  const turn = campaign.turn || {
+    running: false,
+    index: 0,
+    orders: {},
+    reveal: null,
+    battles: []
+  };
+  const orders = turn.orders || {};
+  const battles = turn.battles || [];
+  /* Whose turn it is comes from who still owes an order, not from the stored
+     index. A general joining or leaving mid-round shifts that index under us;
+     reading it off the orders themselves can't go stale. */
+  const awaitingIdx = turn.reveal ? -1 : campaign.generals.findIndex(g => !orders[g.id]);
+  const currentGeneral = turn.running && awaitingIdx >= 0 ? campaign.generals[awaitingIdx] : null;
+  const allOrdered = turn.running && campaign.generals.every(g => orders[g.id]);
+  // On one shared screen anyone may act. Once a device claims a general,
+  // only that general may give orders from it.
+  const myTurn = !turn.running || !currentGeneral || !me || me === currentGeneral.id;
+  // Viewing is open to everyone. Moving needs it to be your army, and your turn.
+  const canOrderFor = gid => turn.running ? !!currentGeneral && currentGeneral.id === gid && myTurn : !me || me === gid;
+  const hostId = hostOf(campaign);
+  const isHost = !me || me === hostId;
+  const hostName = campaign.generals.find(g => g.id === hostId)?.name || "the host";
+  const moveArmy = (generalId, territoryId, via = null) => {
+    const before = armies;
+    const from = armies[generalId] || null;
+    if (from === territoryId) return;
+    const g = campaign.generals.find(x => x.id === generalId);
+    commit(c => {
+      const next = {
+        ...(c.armies || {})
+      };
+      const fx = {
+        ...(c.effects || {})
+      };
+      if (territoryId) next[generalId] = territoryId;else {
+        delete next[generalId];
+        delete fx[generalId];
+      }
+      return {
+        ...c,
+        armies: next,
+        effects: fx
+      };
+    }, {
+      text: territoryId ? `${g?.name || "A general"}'s army marches to ${territoryName(territoryId)}${from ? ` from ${territoryName(from)}` : ""}${via ? ` by ${via.toLowerCase()}` : ""}` : `${g?.name || "A general"}'s army withdraws from ${territoryName(from)}`,
+      revert: {
+        kind: "armies",
+        before,
+        beforeEffects: campaign.effects || {}
+      }
+    });
+  };
+  const routeBetween = (a, b) => routes.find(r => r.a === a && r.b === b || r.a === b && r.b === a) || null;
+  const reachable = armySel && armies[armySel] && canOrderFor(armySel) ? routes.filter(r => r.a === armies[armySel] || r.b === armies[armySel]).map(r => r.a === armies[armySel] ? r.b : r.a) : [];
+  const perilFor = (destId, kind) => {
+    const t = territories.find(x => x.id === destId);
+    const custom = (t?.perils || []).map(p => p.trim()).filter(Boolean);
+    const pool = custom.length ? custom : PERILS[kind] || PERILS.none;
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+  const attemptMarch = (generalId, destId) => {
+    const from = armies[generalId] || null;
+    setMarchNote("");
+    if (!canOrderFor(generalId)) {
+      const g = campaign.generals.find(x => x.id === generalId);
+      setMarchNote(turn.running && currentGeneral && currentGeneral.id !== generalId ? `It is ${currentGeneral.name}'s turn to give orders.` : `${g?.name || "That"} army isn't yours to move.`);
+      return;
+    }
+    if (destId === from) return setArmySel(null);
+    if (!from) {
+      // Not yet on the map — first placement needs no road.
+      moveArmy(generalId, destId);
+      setArmySel(null);
+      return;
+    }
+    const route = routeBetween(from, destId);
+    if (!route) {
+      setMarchNote(`No route runs from ${territoryName(from)} to ${territoryName(destId)}.`);
+      return;
+    }
+    setMarch({
+      generalId,
+      to: destId,
+      kind: route.kind,
+      peril: perilFor(destId, route.kind)
+    });
+  };
+  const confirmMarch = () => {
+    if (!march) return;
+    if (turn.running) return giveOrder(march.generalId, march.to);
+    const mod = ROAD_MODIFIER[march.kind] ?? 0;
+    const raw = 1 + Math.floor(Math.random() * 100);
+    const n = Math.max(1, Math.min(100, raw + mod));
+    const entry = D100[n - 1];
+    const result = {
+      raw,
+      mod,
+      n,
+      title: entry.title,
+      effect: entry.effect,
+      region: march.to,
+      kind: march.kind
+    };
+    const beforeArmies = armies;
+    const beforeEffects = campaign.effects || {};
+    const g = campaign.generals.find(x => x.id === march.generalId);
+    const from = armies[march.generalId] || null;
+    commit(c => ({
+      ...c,
+      armies: {
+        ...(c.armies || {}),
+        [march.generalId]: march.to
+      },
+      effects: {
+        ...(c.effects || {}),
+        [march.generalId]: result
+      }
+    }), {
+      text: `${g?.name || "A general"}'s army marches to ${territoryName(march.to)}${from ? ` from ${territoryName(from)}` : ""} by ${ROUTE_STYLES[march.kind]?.label.toLowerCase()} — rolled ${n}, ${entry.title}`,
+      revert: {
+        kind: "armies",
+        before: beforeArmies,
+        beforeEffects
+      }
+    });
+    setMarch({
+      ...march,
+      result
+    });
+    setArmySel(null);
+  };
+
+  /* ---- running the campaign ---- */
+  const rollTravel = (kind, destId) => {
+    const mod = ROAD_MODIFIER[kind] ?? 0;
+    const raw = 1 + Math.floor(Math.random() * 100);
+    const n = Math.max(1, Math.min(100, raw + mod));
+    const e = D100[n - 1];
+    return {
+      raw,
+      mod,
+      n,
+      title: e.title,
+      effect: e.effect,
+      region: destId,
+      kind
+    };
+  };
+  const chooseMe = async gid => {
+    setMe(gid);
+    try {
+      await window.storage.set(ME_KEY, gid, false);
+    } catch {
+      // personal storage unavailable; identity lasts this session only
+    }
+  };
+  const startCampaign = () => {
+    sfx.horn();
+    commit(c => ({
+      ...c,
+      turn: {
+        running: true,
+        index: 0,
+        orders: {},
+        reveal: null,
+        battles: []
+      }
+    }), {
+      text: `Round ${campaign.round} begins — orders are being given`,
+      revert: null
+    });
+  };
+  const stopCampaign = () => commit(c => ({
+    ...c,
+    turn: {
+      running: false,
+      index: 0,
+      orders: {},
+      reveal: null,
+      battles: []
+    }
+  }), {
+    text: "Turn order set aside — the map is free to edit again",
+    revert: null
+  });
+  const moveGeneral = (from, to) => {
+    const list = [...campaign.generals];
+    if (to < 0 || to >= list.length) return;
+    const [g] = list.splice(from, 1);
+    list.splice(to, 0, g);
+    commit(c => ({
+      ...c,
+      generals: list
+    }), {
+      text: `Turn order changed — ${g.name} now marches ${to + 1}${["st", "nd", "rd"][to] || "th"}`,
+      revert: null
+    });
+  };
+
+  /* An order is stored but never shown, so the next player learns nothing. */
+  const giveOrder = (generalId, to) => {
+    const next = {
+      ...orders,
+      [generalId]: {
+        to: to || null
+      }
+    };
+    const idx = campaign.generals.findIndex(g => !next[g.id]);
+    const g = campaign.generals.find(x => x.id === generalId);
+    sfx.seal();
+    commit(c => ({
+      ...c,
+      turn: {
+        ...(c.turn || turn),
+        orders: next,
+        index: idx
+      }
+    }), {
+      text: `${g?.name || "A general"} has given their orders`,
+      revert: null
+    });
+    setMarch(null);
+    setArmySel(null);
+    if (!me) setHandoff(true);
+  };
+  const revealRound = () => {
+    const nextArmies = {
+      ...armies
+    };
+    const nextEffects = {
+      ...(campaign.effects || {})
+    };
+    const moves = [];
+    for (const g of campaign.generals) {
+      const o = orders[g.id];
+      if (!o || !o.to) {
+        moves.push({
+          generalId: g.id,
+          held: true,
+          from: armies[g.id] || null
+        });
+        continue;
+      }
+      const from = armies[g.id] || null;
+      const route = from ? routeBetween(from, o.to) : null;
+      const roll = rollTravel(route?.kind || "land", o.to);
+      nextArmies[g.id] = o.to;
+      nextEffects[g.id] = roll;
+      moves.push({
+        generalId: g.id,
+        from,
+        to: o.to,
+        kind: route?.kind || null,
+        roll
+      });
+    }
+
+    // Anywhere two or more armies now stand is a battle.
+    const byRegion = {};
+    for (const [gid, tid] of Object.entries(nextArmies)) (byRegion[tid] = byRegion[tid] || []).push(gid);
+    const newBattles = Object.entries(byRegion).filter(([, gids]) => gids.length > 1).map(([region, gids]) => ({
+      region,
+      generals: gids
+    }));
+    commit(c => ({
+      ...c,
+      armies: nextArmies,
+      effects: nextEffects,
+      turn: {
+        ...(c.turn || turn),
+        index: -1,
+        reveal: {
+          moves
+        },
+        battles: newBattles
+      }
+    }), {
+      text: `Round ${campaign.round} revealed — ${moves.filter(m => !m.held).length} armies on the march, ${newBattles.length} battle${newBattles.length === 1 ? "" : "s"}`,
+      revert: {
+        kind: "state",
+        armies,
+        effects: campaign.effects || {},
+        ownership: campaign.ownership
+      }
+    });
+  };
+
+  /* Where a beaten army can go, in order of preference:
+       1. adjacent ground it owns            — no penalty
+       2. adjacent neutral ground            — no penalty
+       3. adjacent enemy ground, but not the
+          victor's                           — minor penalty
+       4. nowhere: it stands in the field it
+          just lost                          — major penalty
+     Within a tier, regions with nobody else standing in them come first. */
+  const retreatOptions = (gid, region, victorIds) => {
+    const adj = routes.filter(r => r.a === region || r.b === region).map(r => r.a === region ? r.b : r.a).filter(id => territories.some(t => t.id === id));
+    const own = campaign.ownership;
+    const unoccupied = id => !Object.entries(armies).some(([g, t]) => t === id && g !== gid);
+    const prefer = list => {
+      const clear = list.filter(unoccupied);
+      return clear.length ? clear : list;
+    };
+    const friendly = adj.filter(id => own[id] === gid);
+    if (friendly.length) return {
+      tier: "friendly",
+      penalty: null,
+      options: prefer(friendly)
+    };
+    const neutral = adj.filter(id => !own[id]);
+    if (neutral.length) return {
+      tier: "neutral",
+      penalty: null,
+      options: prefer(neutral)
+    };
+    const otherEnemy = adj.filter(id => own[id] && own[id] !== gid && !victorIds.includes(own[id]));
+    if (otherEnemy.length) return {
+      tier: "enemy",
+      penalty: "minor",
+      options: prefer(otherEnemy)
+    };
+    return {
+      tier: "stand",
+      penalty: "major",
+      options: [region]
+    };
+  };
+  const RETREAT_TEXT = {
+    friendly: "friendly ground — no penalty",
+    neutral: "neutral ground — no penalty",
+    enemy: "hostile ground — minor penalty",
+    stand: "nowhere to go — stands in the field, major penalty"
+  };
+
+  /* Penalties reuse the setbacks end of the travel table: a minor one rolls
+     in the top 40, a major one in the worst 20. */
+  const rollPenalty = (severity, regionId) => {
+    const n = 1 + Math.floor(Math.random() * (severity === "major" ? 20 : 40));
+    const e = D100[n - 1];
+    return {
+      raw: n,
+      mod: 0,
+      n,
+      title: e.title,
+      effect: e.effect,
+      region: regionId,
+      kind: null,
+      penalty: severity
+    };
+  };
+
+  /* Victors hold the field; the beaten fall back. */
+  const resolveBattle = (region, victorIds, takeRegion) => {
+    const beforeArmies = {
+      ...armies
+    };
+    const beforeEffects = {
+      ...(campaign.effects || {})
+    };
+    const beforeOwnership = {
+      ...campaign.ownership
+    };
+    const b = battles.find(x => x.region === region);
+    if (!b) return;
+    const nextArmies = {
+      ...armies
+    };
+    const nextEffects = {
+      ...(campaign.effects || {})
+    };
+    const retreated = [];
+    for (const gid of b.generals) {
+      if (victorIds.includes(gid)) continue;
+      const opt = retreatOptions(gid, region, victorIds);
+      const chosen = opt.options.includes(retreatPick[gid]) ? retreatPick[gid] : opt.options[Math.floor(Math.random() * opt.options.length)];
+      nextArmies[gid] = chosen;
+      if (opt.penalty) nextEffects[gid] = rollPenalty(opt.penalty, chosen);else delete nextEffects[gid];
+      retreated.push({
+        gid,
+        to: chosen,
+        tier: opt.tier,
+        roll: opt.penalty ? nextEffects[gid] : null
+      });
+    }
+    const nextOwnership = {
+      ...campaign.ownership
+    };
+    if (takeRegion && victorIds.length === 1) nextOwnership[region] = victorIds[0];
+    const names = ids => ids.map(id => campaign.generals.find(g => g.id === id)?.name || "?").join(" and ");
+    commit(c => ({
+      ...c,
+      armies: nextArmies,
+      effects: nextEffects,
+      ownership: nextOwnership,
+      turn: {
+        ...(c.turn || turn),
+        battles: (c.turn?.battles || []).filter(x => x.region !== region)
+      }
+    }), {
+      text: `Battle at ${territoryName(region)} — ${names(victorIds) || "no one"} holds the field${retreated.length ? `; ${retreated.map(r => {
+        const nm = campaign.generals.find(g => g.id === r.gid)?.name;
+        if (r.tier === "stand") return `${nm} is pinned in ${territoryName(region)} (${r.roll.n} ${r.roll.title})`;
+        return `${nm} falls back to ${territoryName(r.to)}${r.roll ? ` through hostile country (${r.roll.n} ${r.roll.title})` : ""}`;
+      }).join(", ")}` : ""}${takeRegion && victorIds.length === 1 ? `, and takes the region` : ""}`,
+      revert: {
+        kind: "state",
+        armies: beforeArmies,
+        effects: beforeEffects,
+        ownership: beforeOwnership
+      }
+    });
+  };
+  const endRound = () => commit(c => ({
+    ...c,
+    round: c.round + 1,
+    turn: {
+      running: true,
+      index: 0,
+      orders: {},
+      reveal: null,
+      battles: []
+    }
+  }), {
+    text: `Round ${campaign.round + 1} begins`,
+    revert: null
+  });
+  const saveHeraldry = async next => {
+    setHeraldry(next);
+    try {
+      await window.storage.set(HERALDRY_KEY, JSON.stringify(next), true);
+      setHeraldryNote("Heraldry shared with the group.");
+    } catch {
+      setHeraldryNote("Too large to share — showing on this device only. Try an image under 200 KB.");
+    }
+  };
+  const pickHeraldry = (generalId, file) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setHeraldryNote("That isn't an image file.");
+    const reader = new FileReader();
+    reader.onload = () => saveHeraldry({
+      ...heraldry,
+      [generalId]: reader.result
+    });
+    reader.onerror = () => setHeraldryNote("Couldn't read that file.");
+    reader.readAsDataURL(file);
+  };
+  const clearHeraldry = generalId => {
+    const next = {
+      ...heraldry
+    };
+    delete next[generalId];
+    saveHeraldry(next);
+  };
+  const setRouteBow = (id, bow) => {
+    const before = routes;
+    const r = routes.find(x => x.id === id);
+    if (!r) return;
+    commit(c => ({
+      ...c,
+      routes: (c.routes || []).map(x => x.id === id ? {
+        ...x,
+        bow
+      } : x)
+    }), {
+      text: bow === null ? `${territoryName(r.a)} to ${territoryName(r.b)} back to an automatic curve` : `${territoryName(r.a)} to ${territoryName(r.b)} curve set by hand`,
+      revert: {
+        kind: "routes",
+        before
+      }
+    });
+  };
+  const pickForRoute = id => {
+    setSelectedRoute(null);
+    if (!routePick) return setRoutePick(id);
+    if (routePick === id) return setRoutePick(null);
+    addRoute(routePick, id);
+    setRoutePick(null);
+  };
+  const handleTerritoryClick = id => {
+    if (movedRef.current) {
+      movedRef.current = false;
+      return;
+    } // released from a pan
+    if (editing) return setSelected(id);
+    if (routing) return pickForRoute(id);
+    if (armySel) return attemptMarch(armySel, id);
+    setClaiming(id);
+  };
+
+  /* ---- border editor actions ---- */
+  /* Screen pixels to map units. Reads the live viewBox, so it stays
+     correct at any zoom — without this, editing borders while zoomed in
+     would drop every point in the wrong place. */
+  const toVB = e => {
+    const r = svgRef.current.getBoundingClientRect();
+    return [Math.round(pan[0] + (e.clientX - r.left) / r.width * viewW), Math.round(pan[1] + (e.clientY - r.top) / r.height * viewH)];
+  };
+  const onSvgClick = e => {
+    if (movedRef.current) {
+      movedRef.current = false;
+      return;
+    } // that was a pan, not a click
+    if (splitting) {
+      const next = [...splitting, toVB(e)];
+      if (next.length === 2) doSplit(next[0], next[1]);else setSplitting(next);
+      return;
+    }
+    if (!drawing) {
+      if (selectedRoute) setSelectedRoute(null);
+      return;
+    }
+    setDrawing([...drawing, toVB(e)]);
+  };
+  const doSplit = (a, b) => {
+    setSplitting(null);
+    const orig = territories.find(t => t.id === selected);
+    if (!orig) return;
+    const [left, right] = splitPolygon(orig.points, a, b);
+    if (left.length < 3 || right.length < 3) {
+      setSplitNote("That line missed the province — draw it right across.");
+      return;
+    }
+    setSplitNote("");
+
+    // Subdividing groups the halves under the original name.
+    const group = orig.group || orig.name;
+    let n = 2;
+    while (territories.some(t => t.name === `${orig.name} ${n}`)) n += 1;
+    const index = territories.findIndex(t => t.id === orig.id);
+    const idA = `t-${Date.now().toString(36)}a`;
+    const idB = `t-${Date.now().toString(36)}b`;
+    const owner = campaign.ownership[orig.id] || null;
+    const a1 = {
+      id: idA,
+      name: orig.name,
+      group,
+      realm: orig.realm,
+      fs: orig.fs,
+      points: left
+    };
+    const b1 = {
+      id: idB,
+      name: `${orig.name} ${n}`,
+      group,
+      realm: orig.realm,
+      fs: orig.fs,
+      points: right
+    };
+    commit(c => {
+      const list = [...(c.territories || BUILTIN)];
+      list.splice(index, 1, a1, b1);
+      const ownership = {
+        ...c.ownership
+      };
+      delete ownership[orig.id];
+      if (owner) {
+        ownership[idA] = owner;
+        ownership[idB] = owner;
+      }
+      return {
+        ...c,
+        territories: list,
+        ownership
+      };
+    }, {
+      text: `${orig.name} split into two`,
+      revert: {
+        kind: "split",
+        index,
+        before: orig,
+        newIds: [idA, idB],
+        owner
+      }
+    });
+    setSelected(idB);
+  };
+  const finishShape = () => {
+    if (!drawing || drawing.length < 3) return;
+    setPending(drawing);
+    setPendingName("");
+    setDrawing(null);
+  };
+  const saveShape = () => {
+    if (!pending) return;
+    const name = pendingName.trim() || "Unnamed province";
+    const id = `t-${Date.now().toString(36)}`;
+    const t = {
+      id,
+      name,
+      realm: "Drawn",
+      points: pending
+    };
+    commit(c => ({
+      ...c,
+      territories: [...(c.territories || BUILTIN), t]
+    }), {
+      text: `${name} drawn onto the map`,
+      revert: {
+        kind: "territory",
+        id,
+        index: territories.length,
+        before: null
+      }
+    });
+    setPending(null);
+    setPendingName("");
+    setSelected(id);
+  };
+  const patchTerritory = (id, patch, text) => {
+    const index = territories.findIndex(t => t.id === id);
+    const before = territories[index];
+    if (!before) return;
+    commit(c => ({
+      ...c,
+      territories: (c.territories || BUILTIN).map(t => t.id === id ? {
+        ...t,
+        ...patch
+      } : t)
+    }), text ? {
+      text,
+      revert: {
+        kind: "territory",
+        id,
+        index,
+        before
+      }
+    } : undefined);
+  };
+  const deleteTerritory = id => {
+    const index = territories.findIndex(t => t.id === id);
+    const before = territories[index];
+    if (!before) return;
+    commit(c => {
+      const ownership = {
+        ...c.ownership
+      };
+      delete ownership[id];
+      return {
+        ...c,
+        territories: (c.territories || BUILTIN).filter(t => t.id !== id),
+        ownership
+      };
+    }, {
+      text: `${before.name} removed from the map`,
+      revert: {
+        kind: "territory",
+        id,
+        index,
+        before,
+        owner: campaign.ownership[id] || null
+      }
+    });
+    setSelected(null);
+  };
+  const wipeTerritories = () => {
+    setWipeAll(false);
+    if (!territories.length) return;
+    const before = territories;
+    commit(c => ({
+      ...c,
+      territories: [],
+      ownership: {}
+    }), {
+      text: `All ${before.length} provinces removed — starting a fresh trace`,
+      revert: {
+        kind: "territories",
+        before,
+        ownership: campaign.ownership
+      }
+    });
+    setSelected(null);
+  };
+
+  /* --- dragging the map itself ---------------------------------------
+     Only when zoomed in and not editing, so it never steals a click from
+     claiming a region or moving an army. */
+  const twoFingerGap = () => {
+    const [a, b] = [...pinch.current.points.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const onPointerDown = e => {
+    if (pinch.current) {
+      pinch.current.points.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY
+      });
+      if (pinch.current.points.size === 2) {
+        pinch.current.gap = twoFingerGap();
+        pinch.current.zoom = zoom;
+        panDrag.current = null;
+      }
+      return;
+    }
+    pinch.current = {
+      points: new Map([[e.pointerId, {
+        x: e.clientX,
+        y: e.clientY
+      }]]),
+      gap: 0,
+      zoom
+    };
+    if (zoom === 1 || editing || routing || drawing || splitting || dragIdx !== null || bowDrag) return;
+    panDrag.current = {
+      x: e.clientX,
+      y: e.clientY,
+      pan
+    };
+    movedRef.current = false;
+  };
+  const onPointerMoveMap = e => {
+    if (pinch.current?.points.has(e.pointerId)) {
+      pinch.current.points.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY
+      });
+    }
+    if (pinch.current && pinch.current.points.size === 2 && pinch.current.gap) {
+      movedRef.current = true;
+      const r = svgRef.current.getBoundingClientRect();
+      const [a, b] = [...pinch.current.points.values()];
+      const mid = [(a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top];
+      zoomAbout(pinch.current.zoom * (twoFingerGap() / pinch.current.gap), [pan[0] + mid[0] / r.width * viewW, pan[1] + mid[1] / r.height * viewH]);
+      return;
+    }
+    if (panDrag.current) {
+      const r = svgRef.current.getBoundingClientRect();
+      const dx = (e.clientX - panDrag.current.x) / r.width * viewW;
+      const dy = (e.clientY - panDrag.current.y) / r.height * viewH;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) movedRef.current = true;
+      setPan(clampPan([panDrag.current.pan[0] - dx, panDrag.current.pan[1] - dy]));
+      return;
+    }
+    onPointerMove(e);
+  };
+  const onPointerUpMap = e => {
+    if (pinch.current) {
+      pinch.current.points.delete(e.pointerId);
+      if (pinch.current.points.size === 0) pinch.current = null;else pinch.current.gap = 0;
+    }
+    panDrag.current = null;
+    endDrag();
+  };
+
+  /* The wheel zooms the map rather than scrolling the page past it. */
+  const onWheel = e => {
+    if (e.ctrlKey) return; // leave the browser's own page zoom alone
+    const r = svgRef.current.getBoundingClientRect();
+    zoomAbout(zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18), [pan[0] + (e.clientX - r.left) / r.width * viewW, pan[1] + (e.clientY - r.top) / r.height * viewH]);
+  };
+
+  /* dragging a vertex */
+  const onPointerMove = e => {
+    if (bowDrag) {
+      const g = routeGeom[bowDrag.id];
+      if (!g) return;
+      const p = toVB(e);
+      const offset = (p[0] - g.mid[0]) * g.normal[0] + (p[1] - g.mid[1]) * g.normal[1];
+      setBowDrag({
+        ...bowDrag,
+        offset: Math.max(-600, Math.min(600, offset))
+      });
+      return;
+    }
+    if (dragIdx === null || !selectedT) return;
+    const pts = [...(dragPts || selectedT.points)];
+    pts[dragIdx] = toVB(e);
+    setDragPts(pts);
+  };
+  const endDrag = () => {
+    if (bowDrag) {
+      setRouteBow(bowDrag.id, Math.round(bowDrag.offset));
+      setBowDrag(null);
+      return;
+    }
+    if (dragIdx !== null && dragPts && selectedT) {
+      patchTerritory(selectedT.id, {
+        points: dragPts
+      }, `${selectedT.name} reshaped`);
+    }
+    setDragIdx(null);
+    setDragPts(null);
+  };
+  const dropPoint = i => {
+    if (!selectedT || selectedT.points.length <= 3) return;
+    patchTerritory(selectedT.id, {
+      points: selectedT.points.filter((_, k) => k !== i)
+    }, `${selectedT.name} reshaped`);
+  };
+
+  /* The retreat takes the least bad option available. Where a tier offers
+     several regions, one is drawn at random — settled here so the battle
+     window shows the actual destination before you confirm. */
+  useEffect(() => {
+    if (!battleAt || victors.length === 0) return;
+    const b = battles.find(x => x.region === battleAt);
+    if (!b) return;
+    const picks = {};
+    for (const gid of b.generals) {
+      if (victors.includes(gid)) continue;
+      const opt = retreatOptions(gid, battleAt, victors);
+      picks[gid] = opt.options[Math.floor(Math.random() * opt.options.length)];
+    }
+    setRetreatPick(picks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [battleAt, victors.join(",")]);
+
+  /* Escape cancels a trace */
+  useEffect(() => {
+    const onKey = e => {
+      if (e.key !== "Escape") return;
+      if (march) setMarch(null);else if (armySel) {
+        setArmySel(null);
+        setMarchNote("");
+      } else if (claiming) setClaiming(null);else if (selectedRoute) setSelectedRoute(null);else if (routePick) setRoutePick(null);else if (splitting) setSplitting(null);else if (drawing) setDrawing(null);else if (pending) setPending(null);else setSelected(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawing, pending, splitting, claiming, routePick, selectedRoute, armySel, march]);
+
+  /* ---- backdrop ---- */
+  const saveBackdrop = async next => {
+    setBackdrop(next);
+    try {
+      // stored as null rather than deleted, so "remove" survives a reload
+      await window.storage.set(IMG_KEY, JSON.stringify(next), true);
+      setImgNote(next ? "Backdrop shared with the group." : "");
+    } catch {
+      setImgNote("Too large to share — showing on this device only. Try an image under 2 MB.");
+    }
+  };
+  const pickImage = file => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setImgNote("That isn't an image file.");
+    setImgNote("Reading image…");
+    const reader = new FileReader();
+    reader.onload = () => saveBackdrop({
+      src: reader.result,
+      x: 0,
+      y: 0,
+      scale: 1,
+      opacity: 1
+    });
+    reader.onerror = () => setImgNote("Couldn't read that file.");
+    reader.readAsDataURL(file);
+  };
+  const adjust = (field, value) => backdrop && saveBackdrop({
+    ...backdrop,
+    [field]: value
+  });
+  const editGeneral = (id, field, value) => commit(c => ({
+    ...c,
+    generals: c.generals.map(g => g.id === id ? {
+      ...g,
+      [field]: value
+    } : g)
+  }));
+
+  /* ---- undo ---- */
+  const undo = entry => {
+    if (!entry.revert || entry.undone) return;
+    commit(c => {
+      const marked = {
+        ...c,
+        log: c.log.map(e => e.id === entry.id ? {
+          ...e,
+          undone: true
+        } : e)
+      };
+      const r = entry.revert;
+      if (r.kind === "round") return {
+        ...marked,
+        round: r.value
+      };
+      if (r.kind === "state") return {
+        ...marked,
+        armies: r.armies,
+        effects: r.effects,
+        ownership: r.ownership
+      };
+      if (r.kind === "armies") return {
+        ...marked,
+        armies: r.before,
+        effects: r.beforeEffects || {}
+      };
+      if (r.kind === "routes") return {
+        ...marked,
+        routes: r.before
+      };
+      if (r.kind === "territories") return {
+        ...marked,
+        territories: r.before,
+        ownership: r.ownership || {}
+      };
+      if (r.kind === "split") {
+        const list = (marked.territories || BUILTIN).filter(t => !r.newIds.includes(t.id));
+        list.splice(Math.min(r.index, list.length), 0, r.before);
+        const ownership = {
+          ...marked.ownership
+        };
+        for (const id of r.newIds) delete ownership[id];
+        if (r.owner) ownership[r.before.id] = r.owner;
+        return {
+          ...marked,
+          territories: list,
+          ownership
+        };
+      }
+      if (r.kind === "territory") {
+        const list = [...(marked.territories || BUILTIN)];
+        const at = list.findIndex(t => t.id === r.id);
+        if (r.before === null) {
+          if (at >= 0) list.splice(at, 1);
+        } else if (at >= 0) {
+          list[at] = r.before;
+        } else {
+          list.splice(Math.min(r.index, list.length), 0, r.before);
+        }
+        const ownership = {
+          ...marked.ownership
+        };
+        if (r.owner) ownership[r.id] = r.owner;
+        return {
+          ...marked,
+          territories: list,
+          ownership
+        };
+      }
+      let generals = marked.generals;
+      if (r.kind === "general" && !generals.some(x => x.id === r.general.id)) {
+        generals = [...generals];
+        generals.splice(Math.min(r.index, generals.length), 0, r.general);
+      }
+      const ownership = {
+        ...marked.ownership
+      };
+      for (const [tid, owner] of Object.entries(r.patch || {})) {
+        if (owner) ownership[tid] = owner;else delete ownership[tid];
+      }
+      return {
+        ...marked,
+        generals,
+        ownership
+      };
+    }, {
+      text: `Undone: ${entry.text}`,
+      revert: null
+    });
+  };
+
+  /* ---- derived ---- */
+  const colorOf = tid => campaign.generals.find(g => g.id === campaign.ownership[tid])?.color || INK.land;
+  const countFor = gid => Object.values(campaign.ownership).filter(v => v === gid).length;
+  const unclaimed = territories.length - Object.keys(campaign.ownership).length;
+  const selRoute = routes.find(r => r.id === selectedRoute) || null;
+  const selRouteGeom = selRoute ? routeGeom[selRoute.id] || null : null;
+  const crossingRoutes = routes.filter(r => routeGeom[r.id] && !routeGeom[r.id].clean);
+  const shortOfRoutes = territories.filter(t => routeCount(t.id) < 2);
+  const overRoutes = territories.filter(t => routeCount(t.id) > 3);
+  const activeId = editing ? selected || hover : hover;
+  const activeT = territories.find(t => t.id === activeId) || null;
+
+  /* Map units to a percentage across the frame. Follows the zoom, so a
+     panel still points at its region when zoomed in. */
+  const onScreen = (p, padX = 18, padY = 22) => [Math.min(Math.max((p[0] - pan[0]) / viewW * 100, padX), 100 - padX), Math.min(Math.max((p[1] - pan[1]) / viewH * 100, padY), 100 - padY)];
+  const claimingT = !editing && !routing && !armySel && !march ? territories.find(t => t.id === claiming) || null : null;
+  const claimPos = claimingT ? onScreen(centroid(claimingT.points), 18, 22) : [50, 50];
+
+  /* On a phone every panel becomes a sheet pinned to the bottom of the
+     viewport; on a larger screen it keeps its place on the map. */
+  const sheet = (desktop, z) => narrow ? {
+    position: "fixed",
+    left: 8,
+    right: 8,
+    bottom: 8,
+    width: "auto",
+    maxWidth: "none",
+    maxHeight: "56vh",
+    overflowY: "auto",
+    zIndex: z
+  } : desktop;
+  const overlayBusy = !!(armySel || claiming || march || battleAt);
+  const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "Not syncing. Changes stay on this device only." : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "Shared with everyone who has this map open";
+  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or hold.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected. Tap a dashed region or its route to march. Escape to cancel.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Tap any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the region it connects to.` : "Tap two regions to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the province." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the province a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a province to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : "Tap a province, then choose who holds it.";
+  return _jsx("div", {
+    className: "w-full p-3 md:p-4",
+    style: {
+      backgroundColor: INK.night,
+      color: INK.paper,
+      ...sans,
+      /* Fills the window on a desktop and never scrolls the page:
+         the map takes the room that is left and each panel scrolls
+         inside itself. A phone goes back to an ordinary tall page. */
+      height: narrow ? "auto" : "100dvh",
+      minHeight: narrow ? "100%" : undefined,
+      overflow: narrow ? "visible" : "hidden"
+    },
+    children: _jsxs("div", {
+      className: "flex flex-col lg:flex-row gap-4 mx-auto",
+      style: {
+        paddingBottom: narrow ? 64 : 0,
+        height: narrow ? "auto" : "100%",
+        maxWidth: 1800
+      },
+      children: [_jsxs("div", {
+        className: "flex-1 min-w-0 flex flex-col",
+        style: {
+          minHeight: 0
+        },
+        children: [_jsx("input", {
+          value: campaign.title,
+          onChange: e => commit(c => ({
+            ...c,
+            title: e.target.value
+          })),
+          className: "w-full bg-transparent border-none outline-none mb-1",
+          style: {
+            ...serif,
+            fontSize: "1.55rem",
+            color: INK.paper
+          },
+          "aria-label": "Campaign name"
+        }), _jsxs("div", {
+          className: "flex items-center gap-3 mb-2 flex-wrap",
+          children: [_jsx("p", {
+            className: "text-xs flex-1 min-w-0",
+            style: {
+              color: INK.muted
+            },
+            children: statusLine
+          }), _jsxs("button", {
+            onClick: () => {
+              const next = window.prompt("Campaign code — everyone who types the same code plays the same campaign.", campaignCode());
+              if (next && next.trim().toLowerCase() !== campaignCode()) setCampaignCode(next);
+            },
+            title: shared ? "Shared with everyone using this code" : "Not shared — this screen only",
+            className: "text-xs rounded px-2 py-1 shrink-0",
+            style: {
+              ...ghost,
+              color: shared ? INK.accent : INK.muted
+            },
+            children: [_jsxs("span", {
+              style: {
+                opacity: 0.7
+              },
+              children: [shared ? "shared" : "local", " ·"]
+            }), " ", campaignCode()]
+          }), _jsx("button", {
+            onClick: () => setMuted(sfx.toggleMute()),
+            "aria-label": muted ? "Turn sound on" : "Turn sound off",
+            title: muted ? "Turn sound on" : "Turn sound off",
+            className: "text-xs rounded px-2 py-1 shrink-0",
+            style: ghost,
+            children: muted ? "♪ off" : "♪ on"
+          })]
+        }), _jsxs("div", {
+          className: "rounded overflow-hidden relative",
+          style: {
+            border: `1px solid ${editing ? INK.accent : INK.rule}`,
+            /* On a desktop the map takes whatever height is left over,
+               so the whole campaign fits the window with no scrolling.
+               The frame keeps the map's own proportions and sits in the
+               middle, rather than being a wide box with the map adrift
+               in the centre of it. */
+            flex: narrow ? undefined : "1 1 auto",
+            minHeight: 0,
+            display: "flex",
+            aspectRatio: narrow ? undefined : `${VB_W} / ${VB_H}`,
+            maxWidth: "100%",
+            margin: narrow ? undefined : "0 auto"
+          },
+          children: [_jsxs("svg", {
+            ref: svgRef,
+            viewBox: `${pan[0]} ${pan[1]} ${viewW} ${viewH}`,
+            className: "block",
+            style: {
+              width: "100%",
+              height: narrow ? "auto" : "100%",
+              cursor: drawing ? "crosshair" : panDrag.current ? "grabbing" : zoom > 1 && !editing && !routing ? "grab" : "default",
+              touchAction: dragIdx !== null || zoom > 1 ? "none" : "auto"
+            },
+            onClick: onSvgClick,
+            onWheel: onWheel,
+            onPointerDown: onPointerDown,
+            onPointerMove: onPointerMoveMap,
+            onPointerUp: onPointerUpMap,
+            onPointerCancel: onPointerUpMap,
+            onPointerLeave: onPointerUpMap,
+            role: "img",
+            "aria-label": "Campaign map of the Old World",
+            children: [_jsx("rect", {
+              x: "0",
+              y: "0",
+              width: VB_W,
+              height: VB_H,
+              fill: backdrop ? INK.night : INK.sea
+            }), backdrop && _jsx("image", {
+              href: backdrop.src,
+              x: backdrop.x,
+              y: backdrop.y,
+              width: VB_W * backdrop.scale,
+              height: VB_H * backdrop.scale,
+              opacity: backdrop.opacity,
+              preserveAspectRatio: "xMidYMid meet",
+              pointerEvents: "none"
+            }), !backdrop && _jsxs(_Fragment, {
+              children: [_jsx("text", {
+                x: "720",
+                y: "520",
+                textAnchor: "middle",
+                fill: INK.seaLine,
+                style: {
+                  ...serif,
+                  fontSize: 30,
+                  fontStyle: "italic",
+                  letterSpacing: "0.16em"
+                },
+                children: "Sea of Claws"
+              }), _jsx("text", {
+                x: "330",
+                y: "900",
+                textAnchor: "middle",
+                fill: INK.seaLine,
+                style: {
+                  ...serif,
+                  fontSize: 28,
+                  fontStyle: "italic",
+                  letterSpacing: "0.16em"
+                },
+                children: "The Great Ocean"
+              }), _jsx("text", {
+                x: "1420",
+                y: "1240",
+                textAnchor: "middle",
+                fill: INK.seaLine,
+                style: {
+                  ...serif,
+                  fontSize: 28,
+                  fontStyle: "italic",
+                  letterSpacing: "0.16em"
+                },
+                children: "The Black Gulf"
+              })]
+            }), territories.map(t => {
+              const pts = dragPts && selected === t.id ? dragPts : t.points;
+              const isHover = hover === t.id;
+              const isSel = editing && selected === t.id;
+              const isReach = reachable.includes(t.id);
+              const owned = !!campaign.ownership[t.id];
+              const fillOpacity = editing ? owned ? 0.45 : 0.16 : backdrop ? owned ? 0.5 : 0 : owned ? 0.92 : 1;
+              return _jsx("path", {
+                d: toPath(pts),
+                fill: colorOf(t.id),
+                fillOpacity: fillOpacity,
+                pointerEvents: drawing || splitting ? "none" : "all",
+                stroke: isSel ? INK.accent : isReach ? "#8fd18a" : isHover ? INK.paper : INK.stroke,
+                strokeWidth: isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.2,
+                strokeDasharray: isReach ? "20 12" : undefined,
+                strokeOpacity: backdrop && !isHover && !isSel && !isReach ? 0.45 : 1,
+                strokeLinejoin: "round",
+                tabIndex: 0,
+                role: "button",
+                "aria-label": `${t.name}, held by ${nameOf(campaign.ownership[t.id])}`,
+                style: {
+                  cursor: "pointer",
+                  outline: "none"
+                },
+                onClick: () => handleTerritoryClick(t.id),
+                onKeyDown: e => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    editing ? setSelected(t.id) : handleTerritoryClick(t.id);
+                  }
+                },
+                onMouseEnter: () => setHover(t.id),
+                onMouseLeave: () => setHover(h => h === t.id ? null : h),
+                onFocus: () => setHover(t.id),
+                onBlur: () => setHover(h => h === t.id ? null : h)
+              }, t.id);
+            }), showRoutes && routes.map(r => {
+              const A = cent[r.a];
+              const B = cent[r.b];
+              if (!A || !B) return null;
+              const st = ROUTE_STYLES[r.kind] || ROUTE_STYLES.land;
+              const geom = bowDrag && bowDrag.id === r.id ? routeCurve(A, B, obstacles.filter(o => o.id !== r.a && o.id !== r.b), territories.find(t => t.id === r.a)?.points, territories.find(t => t.id === r.b)?.points, endStyle, bowDrag.offset) : routeGeom[r.id];
+              if (!geom) return null;
+              const {
+                d,
+                apex
+              } = geom;
+              const isSel = selectedRoute === r.id;
+              const isHov = hoverRoute === r.id && !isSel;
+              return _jsxs("g", {
+                children: [_jsx("path", {
+                  d: d,
+                  fill: "none",
+                  stroke: "transparent",
+                  strokeWidth: routing ? 30 : 18,
+                  pointerEvents: "stroke",
+                  style: {
+                    cursor: "pointer"
+                  },
+                  onClick: e => {
+                    e.stopPropagation();
+                    if (armySel && armies[armySel] && (r.a === armies[armySel] || r.b === armies[armySel])) {
+                      attemptMarch(armySel, r.a === armies[armySel] ? r.b : r.a);
+                      return;
+                    }
+                    setRoutePick(null);
+                    setClaiming(null);
+                    setSelectedRoute(r.id === selectedRoute ? null : r.id);
+                  },
+                  onMouseEnter: () => setHoverRoute(r.id),
+                  onMouseLeave: () => setHoverRoute(h => h === r.id ? null : h)
+                }), _jsx("path", {
+                  d: d,
+                  fill: "none",
+                  stroke: INK.night,
+                  strokeOpacity: "0.5",
+                  strokeWidth: isSel ? 17 : isHov ? 16 : 14,
+                  strokeLinecap: "round",
+                  pointerEvents: "none"
+                }), _jsx("path", {
+                  d: d,
+                  fill: "none",
+                  stroke: isSel ? INK.paper : st.color,
+                  strokeWidth: isSel ? 9 : isHov ? 8 : 6.5,
+                  strokeDasharray: st.dash,
+                  strokeLinecap: "round",
+                  pointerEvents: "none"
+                }), st.glyph === "mountain" && _jsx("path", {
+                  d: `M ${apex[0] - 13} ${apex[1] + 9} L ${apex[0]} ${apex[1] - 11} L ${apex[0] + 13} ${apex[1] + 9} Z`,
+                  fill: st.color,
+                  stroke: INK.night,
+                  strokeWidth: "2.5",
+                  pointerEvents: "none"
+                }), st.glyph === "sea" && _jsx("circle", {
+                  cx: apex[0],
+                  cy: apex[1],
+                  r: "9",
+                  fill: st.color,
+                  stroke: INK.night,
+                  strokeWidth: "2.5",
+                  pointerEvents: "none"
+                }), routing && selectedRoute === r.id && _jsx("circle", {
+                  cx: apex[0],
+                  cy: apex[1],
+                  r: bowDrag && bowDrag.id === r.id ? 20 : 15,
+                  fill: INK.paper,
+                  stroke: INK.accent,
+                  strokeWidth: "4",
+                  style: {
+                    cursor: "grab"
+                  },
+                  onPointerDown: e => {
+                    e.stopPropagation();
+                    setBowDrag({
+                      id: r.id,
+                      offset: r.bow ?? 0
+                    });
+                  }
+                })]
+              }, r.id);
+            }), routing && territories.map(t => {
+              const [cx, cy] = cent[t.id];
+              const n = routeCount(t.id);
+              const ok = n >= 2 && n <= 3;
+              const picked = routePick === t.id;
+              return _jsxs("g", {
+                pointerEvents: "none",
+                children: [_jsx("circle", {
+                  cx: cx,
+                  cy: cy,
+                  r: picked ? 26 : 20,
+                  fill: picked ? INK.accent : INK.night,
+                  fillOpacity: picked ? 1 : 0.85,
+                  stroke: ok ? "#6f9f6a" : "#d0a04a",
+                  strokeWidth: "4"
+                }), _jsx("text", {
+                  x: cx,
+                  y: cy + 9,
+                  textAnchor: "middle",
+                  fill: picked ? INK.night : INK.paper,
+                  style: {
+                    ...sans,
+                    fontSize: 24,
+                    fontWeight: 600
+                  },
+                  children: n
+                })]
+              }, `rc-${t.id}`);
+            }), selRoute && selRouteGeom && !routing && (() => {
+              const st = ROUTE_STYLES[selRoute.kind] || ROUTE_STYLES.land;
+              const ends = [selRoute.a, selRoute.b].map(id => ({
+                name: territoryName(id),
+                owner: campaign.ownership[id] || null,
+                color: colorOf(id)
+              }));
+              const NAME = 26;
+              const w = Math.max(st.label.length * 19 * 0.6, ...ends.map(e => e.name.length * NAME * 0.56 + 30)) + 46;
+              const h = 142;
+              const x = Math.min(Math.max(selRouteGeom.apex[0] - w / 2, 10), VB_W - w - 10);
+              const y = Math.min(Math.max(selRouteGeom.apex[1] - h / 2, 10), VB_H - h - 10);
+              return _jsxs("g", {
+                pointerEvents: "none",
+                children: [_jsx("rect", {
+                  x: x,
+                  y: y,
+                  width: w,
+                  height: h,
+                  rx: "12",
+                  fill: INK.night,
+                  fillOpacity: "0.92",
+                  stroke: st.color,
+                  strokeOpacity: "0.7",
+                  strokeWidth: "2.5"
+                }), _jsx("text", {
+                  x: x + w / 2,
+                  y: y + 34,
+                  textAnchor: "middle",
+                  fill: st.color,
+                  style: {
+                    ...sans,
+                    fontSize: 19,
+                    letterSpacing: "0.09em"
+                  },
+                  children: st.label
+                }), ends.map((e, i) => _jsxs("g", {
+                  children: [_jsx("circle", {
+                    cx: x + 26,
+                    cy: y + 70 + i * 40,
+                    r: "9",
+                    fill: e.owner ? e.color : INK.muted
+                  }), _jsx("text", {
+                    x: x + 44,
+                    y: y + 78 + i * 40,
+                    fill: INK.paper,
+                    style: {
+                      ...serif,
+                      fontSize: NAME
+                    },
+                    children: e.name
+                  })]
+                }, i))]
+              });
+            })(), showLabels && territories.map(t => {
+              const pts = dragPts && selected === t.id ? dragPts : t.points;
+              const [cx, cy] = centroid(pts);
+              return _jsx("text", {
+                x: cx,
+                y: cy,
+                textAnchor: "middle",
+                fill: INK.stroke,
+                pointerEvents: "none",
+                style: {
+                  ...serif,
+                  fontSize: t.fs || 22,
+                  letterSpacing: "0.05em"
+                },
+                children: t.name
+              }, `l-${t.id}`);
+            }), !showLabels && activeT && !drawing && !splitting && !selRoute && (() => {
+              const pts = dragPts && selected === activeT.id ? dragPts : activeT.points;
+              const [cx, cy] = centroid(pts);
+              const owner = campaign.ownership[activeT.id];
+              const holder = owner ? nameOf(owner) : "Unclaimed";
+              const FS = 36;
+              const SUB = 22;
+              const nameW = activeT.name.length * FS * 0.52;
+              const holderW = holder.length * SUB * 0.55 + 26; // swatch + gap
+              const w = Math.max(nameW, holderW) + 48;
+              const h = 96;
+              // Armies sit at the centre too, so lift the plaque clear of them.
+              const armiesHere = Object.values(armies).filter(tid => tid === activeT.id).length;
+              const lift = armiesHere ? 82 : 0;
+              const x = Math.min(Math.max(cx - w / 2, 10), VB_W - w - 10);
+              const y = Math.min(Math.max(cy - h / 2 - lift, 10), VB_H - h - 10);
+              const midX = x + w / 2;
+              const holderStart = midX - holderW / 2;
+              return _jsxs("g", {
+                pointerEvents: "none",
+                children: [_jsx("rect", {
+                  x: x,
+                  y: y,
+                  width: w,
+                  height: h,
+                  rx: "12",
+                  fill: INK.night,
+                  fillOpacity: "0.9",
+                  stroke: INK.paper,
+                  strokeOpacity: "0.35",
+                  strokeWidth: "2"
+                }), _jsx("text", {
+                  x: midX,
+                  y: y + 44,
+                  textAnchor: "middle",
+                  fill: INK.paper,
+                  style: {
+                    ...serif,
+                    fontSize: FS,
+                    letterSpacing: "0.03em"
+                  },
+                  children: activeT.name
+                }), _jsx("circle", {
+                  cx: holderStart + 8,
+                  cy: y + 70,
+                  r: "8",
+                  fill: owner ? colorOf(activeT.id) : INK.muted
+                }), _jsx("text", {
+                  x: holderStart + 26,
+                  y: y + 78,
+                  fill: INK.paper,
+                  fillOpacity: owner ? 0.9 : 0.55,
+                  style: {
+                    ...sans,
+                    fontSize: SUB
+                  },
+                  children: holder
+                })]
+              });
+            })(), showArmies && Object.entries(Object.entries(armies).reduce((acc, [gid, tid]) => {
+              if (!cent[tid]) return acc;
+              (acc[tid] = acc[tid] || []).push(gid);
+              return acc;
+            }, {})).map(([tid, gids]) => {
+              const [cx, cy] = cent[tid];
+              const W = 46;
+              return gids.map((gid, i) => {
+                const g = campaign.generals.find(x => x.id === gid);
+                if (!g) return null;
+                /* While the reveal plays, an army rides along its road
+                   instead of standing in the region it has reached. */
+                const live = armyAt(gid);
+                const marching = cine && cine.phase === "march" && live && (cine.moved || []).some(m => m.generalId === gid);
+                const sx = marching ? live[0] : cx + (i - (gids.length - 1) / 2) * (W + 10);
+                const cyy = marching ? live[1] : cy;
+                const picked = armySel === gid;
+                return _jsxs("g", {
+                  children: [picked && _jsx("circle", {
+                    cx: sx,
+                    cy: cyy,
+                    r: W * 0.86,
+                    fill: "none",
+                    stroke: INK.accent,
+                    strokeWidth: "5",
+                    strokeDasharray: "10 8"
+                  }), _jsx(Shield, {
+                    uid: gid,
+                    x: sx,
+                    y: cyy,
+                    w: W,
+                    color: g.color,
+                    heraldry: heraldry[gid],
+                    initial: g.name.trim().charAt(0).toUpperCase()
+                  }), (campaign.effects || {})[gid] && _jsxs("g", {
+                    pointerEvents: "none",
+                    children: [_jsx("circle", {
+                      cx: sx + W * 0.42,
+                      cy: cyy + W * 0.5,
+                      r: W * 0.28,
+                      fill: INK.night,
+                      stroke: BAND_COLOR[bandOf(campaign.effects[gid].n)],
+                      strokeWidth: "3"
+                    }), _jsx("text", {
+                      x: sx + W * 0.42,
+                      y: cyy + W * 0.5 + W * 0.11,
+                      textAnchor: "middle",
+                      fill: BAND_COLOR[bandOf(campaign.effects[gid].n)],
+                      style: {
+                        ...sans,
+                        fontSize: W * 0.3,
+                        fontWeight: 600
+                      },
+                      children: campaign.effects[gid].n
+                    })]
+                  }), !editing && !routing && _jsx("circle", {
+                    cx: sx,
+                    cy: cyy,
+                    r: W * 0.62,
+                    fill: "transparent",
+                    style: {
+                      cursor: "pointer"
+                    },
+                    onClick: e => {
+                      e.stopPropagation();
+                      setClaiming(null);
+                      setSelectedRoute(null);
+                      setMarchNote("");
+                      setArmySel(picked ? null : gid);
+                    }
+                  })]
+                }, `army-${gid}`);
+              });
+            }), drawing && drawing.length > 0 && _jsxs(_Fragment, {
+              children: [_jsx("polyline", {
+                points: drawing.map(p => p.join(",")).join(" "),
+                fill: "none",
+                stroke: INK.accent,
+                strokeWidth: "4",
+                strokeDasharray: "12 8",
+                pointerEvents: "none"
+              }), drawing.map((p, i) => _jsx("circle", {
+                cx: p[0],
+                cy: p[1],
+                r: "9",
+                fill: INK.accent,
+                stroke: INK.night,
+                strokeWidth: "2",
+                pointerEvents: "none"
+              }, i))]
+            }), pending && _jsx("path", {
+              d: toPath(pending),
+              fill: INK.accent,
+              fillOpacity: "0.3",
+              stroke: INK.accent,
+              strokeWidth: "5",
+              pointerEvents: "none"
+            }), splitting && selectedT && _jsxs(_Fragment, {
+              children: [_jsx("path", {
+                d: toPath(selectedT.points),
+                fill: INK.accent,
+                fillOpacity: "0.18",
+                stroke: INK.accent,
+                strokeWidth: "5",
+                pointerEvents: "none"
+              }), splitting.map((p, i) => _jsx("circle", {
+                cx: p[0],
+                cy: p[1],
+                r: "11",
+                fill: INK.accent,
+                stroke: INK.night,
+                strokeWidth: "3",
+                pointerEvents: "none"
+              }, i))]
+            }), editing && selectedT && !drawing && !splitting && (dragPts || selectedT.points).map((p, i) => _jsx("circle", {
+              cx: p[0],
+              cy: p[1],
+              r: dragIdx === i ? 16 : 12,
+              fill: INK.paper,
+              stroke: INK.accent,
+              strokeWidth: "4",
+              style: {
+                cursor: "grab"
+              },
+              onPointerDown: e => {
+                e.stopPropagation();
+                setDragIdx(i);
+              },
+              onDoubleClick: e => {
+                e.stopPropagation();
+                dropPoint(i);
+              }
+            }, i))]
+          }), cine && cine.phase === "roll" && (() => {
+            const m = cine.rolls[cine.rollIdx];
+            const g = campaign.generals.find(x => x.id === m.generalId);
+            const r = m.roll || {};
+            const settled = cine.t > 0.62;
+            /* The number tumbles, then lands on what was actually rolled. */
+            const shown = settled ? r.n : 1 + Math.floor(Math.random() * 100);
+            const band = BAND_COLOR[bandOf(r.n)] || INK.paper;
+            return _jsx("div", {
+              className: "absolute inset-0 flex items-center justify-center",
+              style: {
+                zIndex: 20,
+                pointerEvents: "none"
+              },
+              children: _jsxs("div", {
+                className: "rounded px-7 py-5 text-center",
+                style: {
+                  backgroundColor: "rgba(10,16,20,0.93)",
+                  border: `2px solid ${settled ? band : INK.rule}`,
+                  minWidth: 280,
+                  transform: `scale(${settled ? 1 : 0.94 + cine.t * 0.1})`,
+                  transition: "border-color 140ms linear"
+                },
+                children: [_jsxs("p", {
+                  className: "text-xs mb-1",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: [g?.name || "A general", " marches on ", territoryName(m.to)]
+                }), _jsx("p", {
+                  style: {
+                    ...serif,
+                    fontSize: "3.4rem",
+                    lineHeight: 1,
+                    color: settled ? band : INK.paper
+                  },
+                  children: shown
+                }), settled && _jsxs(_Fragment, {
+                  children: [_jsx("p", {
+                    className: "text-sm mt-1",
+                    style: {
+                      ...serif,
+                      color: INK.paper
+                    },
+                    children: r.title
+                  }), _jsx("p", {
+                    className: "text-xs mt-1 mx-auto",
+                    style: {
+                      color: INK.muted,
+                      maxWidth: 340
+                    },
+                    children: r.effect
+                  }), r.mod ? _jsxs("p", {
+                    className: "text-xs mt-2",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: ["rolled ", r.raw, ", ", r.mod, " for the ", ROUTE_STYLES[r.kind]?.label.toLowerCase()]
+                  }) : null]
+                })]
+              })
+            });
+          })(), cine && cine.phase === "battle" && _jsx("div", {
+            className: "absolute inset-0 flex items-center justify-center",
+            style: {
+              zIndex: 20,
+              pointerEvents: "none",
+              backgroundColor: `rgba(120,20,20,${0.34 * Math.max(0, 1 - cine.t * 1.5)})`
+            },
+            children: _jsxs("p", {
+              style: {
+                ...serif,
+                color: "#f2e4d0",
+                textAlign: "center",
+                fontSize: `${2.6 + cine.t * 1.1}rem`,
+                opacity: Math.max(0, 1 - Math.pow(cine.t, 2.2)),
+                textShadow: "0 2px 18px rgba(0,0,0,0.9)"
+              },
+              children: [cine.battles.length === 1 ? "Battle is joined" : `${cine.battles.length} battles are joined`, _jsx("span", {
+                className: "block text-base mt-2",
+                style: {
+                  ...sans,
+                  color: "#d8c9a3"
+                },
+                children: cine.battles.map(b => territoryName(b.region)).join(" · ")
+              })]
+            })
+          }), _jsxs("div", {
+            className: "absolute flex flex-col rounded overflow-hidden",
+            style: {
+              top: 10,
+              left: 10,
+              zIndex: 12,
+              backgroundColor: "rgba(16,26,31,0.86)",
+              border: `1px solid ${INK.rule}`,
+              backdropFilter: "blur(2px)"
+            },
+            children: [_jsx("button", {
+              onClick: () => zoomBy(1.5),
+              disabled: zoom >= MAX_ZOOM,
+              "aria-label": "Zoom in",
+              title: "Zoom in",
+              style: {
+                width: 34,
+                height: 34,
+                lineHeight: 1,
+                fontSize: 19,
+                backgroundColor: "transparent",
+                border: "none",
+                color: zoom >= MAX_ZOOM ? INK.rule : INK.paper,
+                cursor: zoom >= MAX_ZOOM ? "default" : "pointer"
+              },
+              children: "+"
+            }), _jsx("div", {
+              style: {
+                height: 1,
+                backgroundColor: INK.rule
+              }
+            }), _jsx("button", {
+              onClick: () => zoomBy(1 / 1.5),
+              disabled: zoom <= 1,
+              "aria-label": "Zoom out",
+              title: "Zoom out",
+              style: {
+                width: 34,
+                height: 34,
+                lineHeight: 1,
+                fontSize: 19,
+                backgroundColor: "transparent",
+                border: "none",
+                color: zoom <= 1 ? INK.rule : INK.paper,
+                cursor: zoom <= 1 ? "default" : "pointer"
+              },
+              children: "−"
+            }), zoom > 1 && _jsxs(_Fragment, {
+              children: [_jsx("div", {
+                style: {
+                  height: 1,
+                  backgroundColor: INK.rule
+                }
+              }), _jsxs("button", {
+                onClick: resetView,
+                "aria-label": "Fit the whole map",
+                title: "Fit the whole map",
+                style: {
+                  width: 34,
+                  height: 26,
+                  lineHeight: 1,
+                  fontSize: 10,
+                  backgroundColor: "transparent",
+                  border: "none",
+                  color: INK.muted,
+                  cursor: "pointer",
+                  ...sans
+                },
+                children: [zoom.toFixed(1).replace(/\.0$/, ""), "×"]
+              })]
+            })]
+          }), march && (() => {
+            const g = campaign.generals.find(x => x.id === march.generalId);
+            const st = ROUTE_STYLES[march.kind] || ROUTE_STYLES.land;
+            const c = cent[march.to] || [VB_W / 2, VB_H / 2];
+            const [left, top] = onScreen(c, 22, 24);
+            return _jsxs(_Fragment, {
+              children: [_jsx("div", {
+                className: "absolute inset-0",
+                style: {
+                  zIndex: 7,
+                  backgroundColor: "rgba(8,12,15,0.5)"
+                },
+                onClick: () => setMarch(null)
+              }), _jsxs("div", {
+                className: narrow ? "rounded" : "absolute rounded",
+                style: {
+                  ...sheet({
+                    position: "absolute",
+                    zIndex: 8,
+                    left: `${left}%`,
+                    top: `${top}%`,
+                    transform: "translate(-50%, -50%)",
+                    width: 320
+                  }, 9),
+                  backgroundColor: INK.panel,
+                  border: `1px solid ${st.color}`,
+                  boxShadow: "0 14px 40px rgba(0,0,0,0.6)"
+                },
+                children: [_jsxs("div", {
+                  className: "flex items-center gap-3 px-4 pt-4 pb-3",
+                  children: [_jsx("svg", {
+                    width: "34",
+                    height: "42",
+                    viewBox: "0 0 46 56",
+                    className: "shrink-0",
+                    children: _jsx(Shield, {
+                      uid: `march-${g?.id}`,
+                      x: 23,
+                      y: 28,
+                      w: 44,
+                      color: g?.color || INK.land,
+                      heraldry: heraldry[march.generalId],
+                      initial: (g?.name || "?").trim().charAt(0).toUpperCase()
+                    })
+                  }), _jsxs("div", {
+                    className: "min-w-0",
+                    children: [_jsxs("div", {
+                      style: {
+                        ...serif,
+                        fontSize: "1.05rem",
+                        color: INK.paper
+                      },
+                      children: ["You are moving your army to ", territoryName(march.to)]
+                    }), _jsx("div", {
+                      className: "text-xs",
+                      style: {
+                        color: st.color
+                      },
+                      children: st.label
+                    })]
+                  })]
+                }), march.result ? _jsxs(_Fragment, {
+                  children: [_jsxs("div", {
+                    className: "px-4 pb-2 flex items-baseline gap-3",
+                    children: [_jsx("span", {
+                      style: {
+                        ...serif,
+                        fontSize: "2.4rem",
+                        lineHeight: 1,
+                        color: BAND_COLOR[bandOf(march.result.n)]
+                      },
+                      children: march.result.n
+                    }), _jsxs("span", {
+                      className: "text-xs",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: ["rolled ", march.result.raw, march.result.mod ? `, ${ROAD_MODIFIER_LABEL[march.result.kind]}` : ""]
+                    })]
+                  }), _jsxs("div", {
+                    className: "px-4 pb-4",
+                    children: [_jsx("div", {
+                      style: {
+                        ...serif,
+                        fontSize: "1.1rem",
+                        color: INK.paper,
+                        marginBottom: 6
+                      },
+                      children: march.result.title
+                    }), _jsx("p", {
+                      className: "text-sm leading-relaxed",
+                      style: {
+                        color: INK.paper,
+                        opacity: 0.85
+                      },
+                      children: march.result.effect
+                    }), _jsxs("p", {
+                      className: "text-xs mt-3",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: ["Applies to any battle fought in ", territoryName(march.result.region), ", until this army marches again."]
+                    })]
+                  }), _jsx("div", {
+                    className: "p-3",
+                    style: {
+                      borderTop: `1px solid ${INK.rule}`
+                    },
+                    children: _jsx("button", {
+                      onClick: () => setMarch(null),
+                      className: "w-full rounded py-2 text-sm",
+                      style: {
+                        backgroundColor: BAND_COLOR[bandOf(march.result.n)],
+                        color: INK.night,
+                        border: "none",
+                        cursor: "pointer"
+                      },
+                      children: "So be it"
+                    })
+                  })]
+                }) : _jsxs(_Fragment, {
+                  children: [_jsx("div", {
+                    className: "px-4 pb-4",
+                    children: _jsx("p", {
+                      className: "text-sm leading-relaxed",
+                      style: {
+                        ...serif,
+                        color: INK.paper,
+                        opacity: 0.85,
+                        fontStyle: "italic"
+                      },
+                      children: march.peril
+                    })
+                  }), _jsxs("div", {
+                    className: "p-3 flex gap-2",
+                    style: {
+                      borderTop: `1px solid ${INK.rule}`
+                    },
+                    children: [_jsx("button", {
+                      onClick: confirmMarch,
+                      className: "flex-1 rounded py-2 text-sm",
+                      style: {
+                        backgroundColor: st.color,
+                        color: INK.night,
+                        border: "none",
+                        cursor: "pointer"
+                      },
+                      children: turn.running ? "Give the order" : "March"
+                    }), _jsx("button", {
+                      onClick: () => setMarch(null),
+                      className: "rounded py-2 px-4 text-sm",
+                      style: ghost,
+                      children: "Hold"
+                    })]
+                  })]
+                })]
+              })]
+            });
+          })(), armySel && !march && (() => {
+            const g = campaign.generals.find(x => x.id === armySel);
+            if (!g) return null;
+            const fx = (campaign.effects || {})[armySel];
+            const at = armies[armySel];
+            return _jsxs("div", {
+              className: narrow ? "rounded" : "absolute rounded",
+              style: {
+                ...sheet({
+                  position: "absolute",
+                  zIndex: 6,
+                  left: 14,
+                  top: 14,
+                  width: 272,
+                  maxWidth: "calc(100% - 28px)"
+                }, 7),
+                backgroundColor: INK.panel,
+                border: `1px solid ${g.color}`,
+                boxShadow: "0 12px 34px rgba(0,0,0,0.55)"
+              },
+              children: [_jsxs("div", {
+                className: "flex items-center gap-3 px-3 pt-3 pb-2",
+                style: {
+                  borderBottom: `1px solid ${INK.rule}`
+                },
+                children: [_jsx("svg", {
+                  width: "30",
+                  height: "37",
+                  viewBox: "0 0 46 56",
+                  className: "shrink-0",
+                  children: _jsx(Shield, {
+                    uid: `card-${g.id}`,
+                    x: 23,
+                    y: 28,
+                    w: 44,
+                    color: g.color,
+                    heraldry: heraldry[g.id],
+                    initial: g.name.trim().charAt(0).toUpperCase()
+                  })
+                }), _jsxs("div", {
+                  className: "min-w-0",
+                  children: [_jsx("div", {
+                    className: "truncate",
+                    style: {
+                      ...serif,
+                      fontSize: "1.05rem",
+                      color: INK.paper
+                    },
+                    children: g.name
+                  }), _jsx("div", {
+                    className: "text-xs truncate",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: at ? territoryName(at) : "Not deployed"
+                  })]
+                })]
+              }), _jsxs("div", {
+                className: "px-3 py-3",
+                children: [fx ? _jsxs(_Fragment, {
+                  children: [_jsxs("div", {
+                    className: "flex items-baseline gap-2 mb-1",
+                    children: [_jsx("span", {
+                      className: "tabular-nums",
+                      style: {
+                        ...serif,
+                        fontSize: "1.4rem",
+                        color: BAND_COLOR[bandOf(fx.n)],
+                        lineHeight: 1
+                      },
+                      children: fx.n
+                    }), _jsx("span", {
+                      style: {
+                        ...serif,
+                        fontSize: "0.95rem",
+                        color: INK.paper
+                      },
+                      children: fx.title
+                    })]
+                  }), _jsx("p", {
+                    className: "text-sm leading-snug",
+                    style: {
+                      color: INK.paper,
+                      opacity: 0.85
+                    },
+                    children: fx.effect
+                  }), _jsxs("p", {
+                    className: "text-xs mt-2",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: ["In force for battles in ", territoryName(fx.region), fx.kind ? `, after the ${ROUTE_STYLES[fx.kind]?.label.toLowerCase()}` : "", "."]
+                  })]
+                }) : _jsx("p", {
+                  className: "text-sm leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: "No effect in force. This army hasn't taken to the road yet."
+                }), marchNote && _jsx("p", {
+                  className: "text-xs mt-2 leading-snug",
+                  style: {
+                    color: "#d0a04a"
+                  },
+                  children: marchNote
+                }), !marchNote && at && canOrderFor(g.id) && _jsx("p", {
+                  className: "text-xs mt-2 leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: "Tap a dashed region or its route to march."
+                }), !marchNote && !canOrderFor(g.id) && _jsx("p", {
+                  className: "text-xs mt-2 leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: turn.running && currentGeneral && currentGeneral.id !== g.id ? `Viewing only — it is ${currentGeneral.name}'s turn.` : "Not your army — you can look, but not move it."
+                })]
+              }), _jsxs("div", {
+                className: "p-2 flex gap-2",
+                style: {
+                  borderTop: `1px solid ${INK.rule}`
+                },
+                children: [at && _jsx("button", {
+                  onClick: () => {
+                    moveArmy(g.id, null);
+                    setArmySel(null);
+                  },
+                  className: "flex-1 rounded py-2 text-xs",
+                  style: ghost,
+                  children: "Withdraw"
+                }), _jsx("button", {
+                  onClick: () => {
+                    setArmySel(null);
+                    setMarchNote("");
+                  },
+                  className: "rounded py-2 px-3 text-xs",
+                  style: ghost,
+                  children: "Close"
+                })]
+              })]
+            });
+          })(), meLoaded && !me && !skipMe && !editing && !routing && _jsx("div", {
+            className: "absolute inset-0 flex items-center justify-center px-4",
+            style: {
+              zIndex: 30,
+              backgroundColor: "rgba(8,12,15,0.93)"
+            },
+            children: _jsxs("div", {
+              className: "w-full",
+              style: {
+                maxWidth: 420
+              },
+              children: [_jsx("p", {
+                style: {
+                  ...serif,
+                  fontSize: "1.5rem",
+                  color: INK.paper,
+                  marginBottom: 4
+                },
+                children: "Who's playing on this device?"
+              }), _jsx("p", {
+                className: "text-sm mb-5",
+                style: {
+                  color: INK.muted
+                },
+                children: "Pick once and this device remembers you. It's how the map knows whose turn it is."
+              }), _jsx("div", {
+                className: "flex flex-col gap-2 overflow-y-auto",
+                style: {
+                  maxHeight: "58vh"
+                },
+                children: campaign.generals.map(g => _jsxs("button", {
+                  onClick: () => chooseMe(g.id),
+                  className: "flex items-center gap-3 rounded px-3 py-2 text-left bg-transparent",
+                  style: {
+                    border: `1px solid ${g.color}`,
+                    cursor: "pointer"
+                  },
+                  children: [_jsx("svg", {
+                    width: "30",
+                    height: "37",
+                    viewBox: "0 0 46 56",
+                    className: "shrink-0",
+                    children: _jsx(Shield, {
+                      uid: `pick-me-${g.id}`,
+                      x: 23,
+                      y: 28,
+                      w: 44,
+                      color: g.color,
+                      heraldry: heraldry[g.id],
+                      initial: g.name.trim().charAt(0).toUpperCase()
+                    })
+                  }), _jsxs("span", {
+                    className: "min-w-0",
+                    children: [_jsx("span", {
+                      className: "block text-sm truncate",
+                      style: {
+                        color: INK.paper
+                      },
+                      children: g.name
+                    }), g.faction && _jsx("span", {
+                      className: "block text-xs truncate",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: g.faction
+                    })]
+                  })]
+                }, g.id))
+              }), _jsx("button", {
+                onClick: () => setSkipMe(true),
+                className: "w-full rounded py-2 text-xs mt-4",
+                style: ghost,
+                children: "Not playing — just looking"
+              })]
+            })
+          }), !editing && !routing && !(narrow && overlayBusy) && _jsxs("div", {
+            className: narrow ? "rounded" : "absolute rounded",
+            style: {
+              ...sheet({
+                position: "absolute",
+                zIndex: 6,
+                right: 14,
+                top: 14,
+                width: 300,
+                maxWidth: "calc(100% - 28px)",
+                maxHeight: "calc(100% - 28px)",
+                overflowY: "auto"
+              }, 6),
+              backgroundColor: INK.panel,
+              border: `1px solid ${turn.running ? INK.accent : INK.rule}`,
+              boxShadow: "0 12px 34px rgba(0,0,0,0.5)"
+            },
+            children: [_jsxs("div", {
+              className: "flex items-center justify-between px-3 py-2",
+              style: {
+                borderBottom: showCampaign ? `1px solid ${INK.rule}` : "none"
+              },
+              children: [_jsxs("span", {
+                style: {
+                  ...serif,
+                  fontSize: "1rem",
+                  color: INK.paper
+                },
+                children: ["Round ", campaign.round, turn.running && _jsx("span", {
+                  className: "text-xs",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: " · in play"
+                })]
+              }), _jsx("button", {
+                onClick: () => setShowCampaign(v => !v),
+                className: "text-sm bg-transparent border-none p-0",
+                style: {
+                  color: INK.muted,
+                  cursor: "pointer"
+                },
+                "aria-label": "Toggle campaign panel",
+                children: showCampaign ? "▾" : "▸"
+              })]
+            }), showCampaign && _jsxs("div", {
+              className: "px-3 py-3 flex flex-col gap-3",
+              children: [_jsxs("div", {
+                children: [_jsx("div", {
+                  className: "text-xs mb-1",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: me ? "You are playing as — tap to change" : "Who is on this device?"
+                }), _jsx("div", {
+                  className: "flex gap-1 flex-wrap",
+                  children: campaign.generals.map(g => _jsx("button", {
+                    onClick: () => {
+                      setSkipMe(false);
+                      chooseMe(me === g.id ? null : g.id);
+                    },
+                    className: "rounded px-2 py-1 text-xs",
+                    style: {
+                      backgroundColor: me === g.id ? g.color : "transparent",
+                      color: me === g.id ? INK.night : INK.muted,
+                      border: `1px solid ${me === g.id ? g.color : INK.rule}`,
+                      cursor: "pointer"
+                    },
+                    children: g.name
+                  }, g.id))
+                })]
+              }), !turn.running ? _jsxs(_Fragment, {
+                children: [_jsx("div", {
+                  className: "text-xs",
+                  style: {
+                    color: INK.paper
+                  },
+                  children: campaign.generals.map((g, i) => _jsxs("span", {
+                    children: [i > 0 && _jsx("span", {
+                      style: {
+                        color: INK.muted
+                      },
+                      children: " → "
+                    }), _jsx("span", {
+                      style: {
+                        color: g.color
+                      },
+                      children: "■"
+                    }), " ", g.name]
+                  }, g.id))
+                }), _jsx("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: "Turn order. Change it with the arrows in the Armies panel."
+                }), isHost ? _jsxs("button", {
+                  onClick: startCampaign,
+                  className: "w-full rounded py-2 text-sm",
+                  style: {
+                    backgroundColor: INK.accent,
+                    color: INK.night,
+                    border: "none",
+                    cursor: "pointer"
+                  },
+                  children: ["Start round ", campaign.round]
+                }) : _jsxs("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: ["Waiting for ", hostName, " to start round ", campaign.round, "."]
+                })]
+              }) : battles.length > 0 ? _jsxs(_Fragment, {
+                children: [_jsxs("p", {
+                  className: "text-sm",
+                  style: {
+                    color: "#e08a6a"
+                  },
+                  children: [battles.length, " battle", battles.length === 1 ? "" : "s", " to settle."]
+                }), battles.map(b => _jsxs("button", {
+                  onClick: () => {
+                    setBattleAt(b.region);
+                    setVictors([]);
+                    setRetreatPick({});
+                    setTakeRegion(true);
+                  },
+                  className: "w-full rounded py-2 text-sm",
+                  style: {
+                    backgroundColor: "#9c2b2f",
+                    color: INK.paper,
+                    border: "none",
+                    cursor: "pointer"
+                  },
+                  children: [territoryName(b.region), " — ", b.generals.length, " armies"]
+                }, b.region))]
+              }) : turn.reveal ? _jsxs(_Fragment, {
+                children: [turn.reveal.moves.map(m => {
+                  const g = campaign.generals.find(x => x.id === m.generalId);
+                  if (!g) return null;
+                  return _jsxs("div", {
+                    className: "text-xs leading-snug",
+                    children: [_jsx("span", {
+                      style: {
+                        color: g.color
+                      },
+                      children: "■"
+                    }), " ", _jsx("span", {
+                      style: {
+                        color: INK.paper
+                      },
+                      children: g.name
+                    }), " ", m.held ? _jsx("span", {
+                      style: {
+                        color: INK.muted
+                      },
+                      children: "held position."
+                    }) : _jsxs(_Fragment, {
+                      children: [_jsxs("span", {
+                        style: {
+                          color: INK.muted
+                        },
+                        children: ["to ", territoryName(m.to), m.kind ? ` by ${ROUTE_STYLES[m.kind].label.toLowerCase()}` : "", "."]
+                      }), " ", _jsxs("span", {
+                        style: {
+                          color: BAND_COLOR[bandOf(m.roll.n)]
+                        },
+                        children: [m.roll.n, " ", m.roll.title]
+                      })]
+                    })]
+                  }, m.generalId);
+                }), isHost ? _jsxs("button", {
+                  onClick: endRound,
+                  className: "w-full rounded py-2 text-sm",
+                  style: {
+                    backgroundColor: INK.accent,
+                    color: INK.night,
+                    border: "none",
+                    cursor: "pointer"
+                  },
+                  children: ["Begin round ", campaign.round + 1]
+                }) : _jsxs("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: [hostName, " will begin round ", campaign.round + 1, "."]
+                })]
+              }) : allOrdered ? _jsxs(_Fragment, {
+                children: [_jsx("p", {
+                  className: "text-sm",
+                  style: {
+                    color: INK.paper
+                  },
+                  children: "All orders are in."
+                }), isHost ? _jsx("button", {
+                  onClick: revealRound,
+                  className: "w-full rounded py-2 text-sm",
+                  style: {
+                    backgroundColor: INK.accent,
+                    color: INK.night,
+                    border: "none",
+                    cursor: "pointer"
+                  },
+                  children: "Reveal the round"
+                }) : _jsxs("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: ["All orders are in. ", hostName, " reveals the round."]
+                })]
+              }) : _jsxs(_Fragment, {
+                children: [_jsx("p", {
+                  className: "text-sm",
+                  style: {
+                    color: INK.paper
+                  },
+                  children: myTurn ? "Your orders" : `Waiting for ${currentGeneral?.name}`
+                }), _jsx("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: myTurn ? "Select your army and march it, or hold. No one sees your order until the reveal." : "The map will not change until every order is in."
+                }), myTurn && currentGeneral && _jsxs("button", {
+                  onClick: () => giveOrder(currentGeneral.id, null),
+                  className: "w-full rounded py-2 text-sm",
+                  style: ghost,
+                  children: [currentGeneral.name, " holds position"]
+                }), _jsx("div", {
+                  className: "flex gap-1 flex-wrap",
+                  children: campaign.generals.map(g => _jsxs("span", {
+                    className: "text-xs rounded px-2 py-1",
+                    style: {
+                      color: orders[g.id] ? INK.night : INK.muted,
+                      backgroundColor: orders[g.id] ? g.color : "transparent",
+                      border: `1px solid ${orders[g.id] ? g.color : INK.rule}`
+                    },
+                    children: [g.name, orders[g.id] ? " ✓" : ""]
+                  }, g.id))
+                })]
+              }), turn.running && isHost && _jsx("button", {
+                onClick: stopCampaign,
+                className: "w-full rounded py-1 text-xs",
+                style: ghost,
+                children: "Stop the round"
+              })]
+            })]
+          }), handoff && turn.running && _jsx("div", {
+            className: "absolute inset-0 flex items-center justify-center",
+            style: {
+              zIndex: 20,
+              backgroundColor: "rgba(8,12,15,0.94)"
+            },
+            children: _jsxs("div", {
+              className: "text-center px-6",
+              children: [_jsx("p", {
+                className: "text-sm mb-2",
+                style: {
+                  color: INK.muted
+                },
+                children: "Orders given."
+              }), _jsx("p", {
+                style: {
+                  ...serif,
+                  fontSize: "1.6rem",
+                  color: INK.paper,
+                  marginBottom: 6
+                },
+                children: currentGeneral ? `Pass to ${currentGeneral.name}` : "All orders are in"
+              }), _jsx("p", {
+                className: "text-sm mb-5",
+                style: {
+                  color: INK.muted
+                },
+                children: currentGeneral ? "No one can see what was ordered until the round is revealed." : "Reveal the round when everyone is ready."
+              }), _jsx("button", {
+                onClick: () => setHandoff(false),
+                className: "rounded py-2 px-6 text-sm",
+                style: {
+                  backgroundColor: INK.accent,
+                  color: INK.night,
+                  border: "none",
+                  cursor: "pointer"
+                },
+                children: "Ready"
+              })]
+            })
+          }), battleAt && (() => {
+            const b = battles.find(x => x.region === battleAt);
+            if (!b) return null;
+            return _jsxs(_Fragment, {
+              children: [_jsx("div", {
+                className: "absolute inset-0",
+                style: {
+                  zIndex: 9,
+                  backgroundColor: "rgba(8,12,15,0.6)"
+                }
+              }), _jsxs("div", {
+                className: narrow ? "rounded" : "absolute rounded",
+                style: {
+                  ...sheet({
+                    position: "absolute",
+                    zIndex: 10,
+                    left: "50%",
+                    top: "50%",
+                    transform: "translate(-50%, -50%)",
+                    width: 360,
+                    maxWidth: "calc(100% - 28px)"
+                  }, 11),
+                  backgroundColor: INK.panel,
+                  border: `1px solid #9c2b2f`,
+                  boxShadow: "0 16px 44px rgba(0,0,0,0.65)"
+                },
+                children: [_jsxs("div", {
+                  className: "px-4 pt-4 pb-3",
+                  style: {
+                    borderBottom: `1px solid ${INK.rule}`
+                  },
+                  children: [_jsxs("div", {
+                    style: {
+                      ...serif,
+                      fontSize: "1.25rem",
+                      color: INK.paper
+                    },
+                    children: ["Battle at ", territoryName(b.region)]
+                  }), _jsx("div", {
+                    className: "text-xs",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: "Choose who holds the field. The rest fall back the way they came."
+                  })]
+                }), _jsx("div", {
+                  className: "px-3 py-2 max-h-72 overflow-y-auto",
+                  children: b.generals.map(gid => {
+                    const g = campaign.generals.find(x => x.id === gid);
+                    if (!g) return null;
+                    const fx = (campaign.effects || {})[gid];
+                    const won = victors.includes(gid);
+                    return _jsxs("button", {
+                      onClick: () => setVictors(v => v.includes(gid) ? v.filter(x => x !== gid) : [...v, gid]),
+                      className: "w-full flex items-start gap-3 rounded px-2 py-2 text-left bg-transparent",
+                      style: {
+                        border: `1px solid ${won ? g.color : "transparent"}`,
+                        backgroundColor: won ? INK.panelHi : "transparent",
+                        cursor: "pointer"
+                      },
+                      children: [_jsx("svg", {
+                        width: "28",
+                        height: "34",
+                        viewBox: "0 0 46 56",
+                        className: "shrink-0 mt-1",
+                        children: _jsx(Shield, {
+                          uid: `battle-${gid}`,
+                          x: 23,
+                          y: 28,
+                          w: 44,
+                          color: g.color,
+                          heraldry: heraldry[gid],
+                          initial: g.name.trim().charAt(0).toUpperCase()
+                        })
+                      }), _jsxs("span", {
+                        className: "flex-1 min-w-0",
+                        children: [_jsxs("span", {
+                          className: "block text-sm",
+                          style: {
+                            color: INK.paper
+                          },
+                          children: [g.name, " ", won && _jsx("span", {
+                            style: {
+                              color: g.color
+                            },
+                            children: "— victorious"
+                          })]
+                        }), fx ? _jsxs("span", {
+                          className: "block text-xs leading-snug",
+                          style: {
+                            color: INK.muted
+                          },
+                          children: [_jsx("span", {
+                            style: {
+                              color: BAND_COLOR[bandOf(fx.n)]
+                            },
+                            children: fx.n
+                          }), " ", fx.title, " — ", fx.effect]
+                        }) : _jsx("span", {
+                          className: "block text-xs",
+                          style: {
+                            color: INK.muted
+                          },
+                          children: "No effect from the road."
+                        })]
+                      })]
+                    }, gid);
+                  })
+                }), victors.length > 0 && b.generals.some(gid => !victors.includes(gid)) && _jsxs("div", {
+                  className: "px-4 py-2",
+                  style: {
+                    borderTop: `1px solid ${INK.rule}`
+                  },
+                  children: [_jsx("div", {
+                    className: "text-xs mb-2",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: "The beaten fall back"
+                  }), b.generals.filter(gid => !victors.includes(gid)).map(gid => {
+                    const g = campaign.generals.find(x => x.id === gid);
+                    if (!g) return null;
+                    const opt = retreatOptions(gid, b.region, victors);
+                    const chosen = opt.options.includes(retreatPick[gid]) ? retreatPick[gid] : opt.options[0];
+                    return _jsxs("div", {
+                      className: "mb-2",
+                      children: [_jsxs("div", {
+                        className: "text-sm",
+                        style: {
+                          color: INK.paper
+                        },
+                        children: [_jsx("span", {
+                          style: {
+                            color: g.color
+                          },
+                          children: "■"
+                        }), " ", g.name, " →", " ", opt.tier === "stand" ? "holds the field" : territoryName(chosen)]
+                      }), _jsx("div", {
+                        className: "text-xs",
+                        style: {
+                          color: opt.penalty ? "#d0a04a" : INK.muted
+                        },
+                        children: RETREAT_TEXT[opt.tier]
+                      }), opt.options.length > 1 && _jsxs("div", {
+                        className: "text-xs mt-1",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: ["drawn at random from ", opt.options.length, ": ", opt.options.map(id => territoryName(id)).join(", ")]
+                      })]
+                    }, gid);
+                  })]
+                }), victors.length === 1 && _jsxs("button", {
+                  onClick: () => setTakeRegion(t => !t),
+                  className: "w-full text-left px-4 py-2 text-xs bg-transparent border-none",
+                  style: {
+                    color: takeRegion ? INK.paper : INK.muted,
+                    cursor: "pointer"
+                  },
+                  children: [takeRegion ? "☑" : "☐", " The victor takes ", territoryName(b.region)]
+                }), _jsxs("div", {
+                  className: "p-3 flex gap-2",
+                  style: {
+                    borderTop: `1px solid ${INK.rule}`
+                  },
+                  children: [_jsx("button", {
+                    onClick: () => {
+                      resolveBattle(b.region, victors, takeRegion);
+                      setBattleAt(null);
+                      setVictors([]);
+                      setRetreatPick({});
+                    },
+                    disabled: victors.length === 0,
+                    className: "flex-1 rounded py-2 text-sm",
+                    style: victors.length === 0 ? {
+                      ...ghost,
+                      opacity: 0.5,
+                      cursor: "default"
+                    } : {
+                      backgroundColor: "#9c2b2f",
+                      color: INK.paper,
+                      border: "none",
+                      cursor: "pointer"
+                    },
+                    children: "Settle it"
+                  }), _jsx("button", {
+                    onClick: () => {
+                      setBattleAt(null);
+                      setVictors([]);
+                      setRetreatPick({});
+                    },
+                    className: "rounded py-2 px-4 text-sm",
+                    style: ghost,
+                    children: "Later"
+                  })]
+                })]
+              })]
+            });
+          })(), claimingT && _jsxs(_Fragment, {
+            children: [_jsx("div", {
+              className: "absolute inset-0",
+              style: {
+                zIndex: 5
+              },
+              onClick: () => setClaiming(null)
+            }), _jsxs("div", {
+              className: narrow ? "rounded" : "absolute rounded",
+              style: {
+                ...sheet({
+                  position: "absolute",
+                  zIndex: 6,
+                  left: `${claimPos[0]}%`,
+                  top: `${claimPos[1]}%`,
+                  transform: "translate(-50%, -50%)",
+                  width: 230
+                }, 7),
+                backgroundColor: INK.panel,
+                border: `1px solid ${INK.accent}`,
+                boxShadow: "0 10px 30px rgba(0,0,0,0.55)"
+              },
+              children: [_jsxs("div", {
+                className: "px-3 pt-3 pb-2",
+                style: {
+                  borderBottom: `1px solid ${INK.rule}`
+                },
+                children: [_jsx("div", {
+                  style: {
+                    ...serif,
+                    fontSize: "1.05rem",
+                    color: INK.paper
+                  },
+                  children: claimingT.name
+                }), _jsx("div", {
+                  className: "text-xs",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: "Who holds it?"
+                })]
+              }), _jsx("div", {
+                className: "py-1 max-h-64 overflow-y-auto",
+                children: campaign.generals.map(g => {
+                  const isHolder = campaign.ownership[claimingT.id] === g.id;
+                  return _jsxs("button", {
+                    onClick: () => claim(claimingT.id, g.id),
+                    className: "w-full flex items-center gap-3 px-3 py-2 text-left bg-transparent border-none",
+                    style: {
+                      cursor: "pointer",
+                      backgroundColor: isHolder ? INK.panelHi : "transparent"
+                    },
+                    children: [_jsx("span", {
+                      className: "rounded-sm shrink-0",
+                      style: {
+                        width: 18,
+                        height: 18,
+                        backgroundColor: g.color,
+                        border: `1px solid ${INK.stroke}`
+                      }
+                    }), _jsxs("span", {
+                      className: "flex-1 min-w-0",
+                      children: [_jsx("span", {
+                        className: "block text-sm truncate",
+                        style: {
+                          color: INK.paper
+                        },
+                        children: g.name
+                      }), g.faction && _jsx("span", {
+                        className: "block text-xs truncate",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: g.faction
+                      })]
+                    }), isHolder && _jsx("span", {
+                      className: "text-xs shrink-0",
+                      style: {
+                        color: INK.accent
+                      },
+                      children: "holds"
+                    })]
+                  }, g.id);
+                })
+              }), _jsxs("div", {
+                className: "px-3 py-2",
+                style: {
+                  borderTop: `1px solid ${INK.rule}`
+                },
+                children: [_jsx("div", {
+                  className: "text-xs mb-2",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: "Armies here"
+                }), _jsx("div", {
+                  className: "flex gap-2 flex-wrap",
+                  children: campaign.generals.map(g => {
+                    const here = armies[g.id] === claimingT.id;
+                    return _jsx("button", {
+                      onClick: () => moveArmy(g.id, here ? null : claimingT.id),
+                      title: here ? `Withdraw ${g.name}` : `March ${g.name} here`,
+                      "aria-label": here ? `Withdraw ${g.name}` : `March ${g.name} here`,
+                      className: "bg-transparent border-none p-0",
+                      style: {
+                        cursor: "pointer",
+                        opacity: here ? 1 : 0.4
+                      },
+                      children: _jsx("svg", {
+                        width: "30",
+                        height: "37",
+                        viewBox: "0 0 46 56",
+                        children: _jsx(Shield, {
+                          uid: `pick-${g.id}`,
+                          x: 23,
+                          y: 28,
+                          w: 44,
+                          color: g.color,
+                          heraldry: heraldry[g.id],
+                          initial: g.name.trim().charAt(0).toUpperCase()
+                        })
+                      })
+                    }, g.id);
+                  })
+                })]
+              }), _jsxs("div", {
+                className: "p-2 flex gap-2",
+                style: {
+                  borderTop: `1px solid ${INK.rule}`
+                },
+                children: [_jsx("button", {
+                  onClick: () => claim(claimingT.id, null),
+                  className: "flex-1 rounded py-2 text-xs",
+                  style: ghost,
+                  children: "Leave unclaimed"
+                }), _jsx("button", {
+                  onClick: () => setClaiming(null),
+                  className: "rounded py-2 px-3 text-xs",
+                  style: ghost,
+                  children: "Close"
+                })]
+              })]
+            })]
+          })]
+        }), _jsx("p", {
+          className: "mt-2 text-sm",
+          style: {
+            color: editing || hover ? INK.paper : INK.muted
+          },
+          children: footHint
+        })]
+      }), _jsxs("div", {
+        className: "w-full lg:w-80 shrink-0",
+        style: narrow ? undefined : {
+          height: "100%",
+          overflowY: "auto",
+          overflowX: "hidden",
+          paddingRight: 4
+        },
+        children: [_jsxs("div", {
+          className: "rounded p-4",
+          style: {
+            backgroundColor: INK.panel,
+            border: `1px solid ${INK.rule}`
+          },
+          children: [_jsxs("div", {
+            className: "flex items-center justify-between mb-4 pb-3",
+            style: {
+              borderBottom: `1px solid ${INK.rule}`
+            },
+            children: [_jsxs("span", {
+              style: {
+                ...serif,
+                fontSize: "1.05rem"
+              },
+              children: ["Round ", campaign.round]
+            }), _jsxs("div", {
+              className: "flex gap-1",
+              children: [_jsx(SmallBtn, {
+                onClick: () => changeRound(-1),
+                label: "Previous round",
+                children: "–"
+              }), _jsx(SmallBtn, {
+                onClick: () => changeRound(1),
+                label: "Next round",
+                children: "+"
+              })]
+            })]
+          }), _jsxs("div", {
+            className: "flex flex-col gap-1",
+            children: [campaign.generals.map(g => {
+              const held = countFor(g.id);
+              if (removing === g.id) {
+                return _jsxs("div", {
+                  className: "rounded px-2 py-2",
+                  style: {
+                    backgroundColor: INK.panelHi
+                  },
+                  children: [_jsxs("p", {
+                    className: "text-sm mb-2 leading-snug",
+                    style: {
+                      color: INK.paper
+                    },
+                    children: ["Remove ", g.name, "?", held > 0 && ` ${held} province${held === 1 ? "" : "s"} will be released.`]
+                  }), _jsxs("div", {
+                    className: "flex gap-2",
+                    children: [_jsx("button", {
+                      onClick: () => removeGeneral(g),
+                      className: "flex-1 rounded py-1 text-sm",
+                      style: {
+                        backgroundColor: "#9c2b2f",
+                        color: INK.paper,
+                        border: "none",
+                        cursor: "pointer"
+                      },
+                      children: "Remove"
+                    }), _jsx("button", {
+                      onClick: () => setRemoving(null),
+                      className: "rounded py-1 px-3 text-sm",
+                      style: ghost,
+                      children: "Cancel"
+                    })]
+                  })]
+                }, g.id);
+              }
+              return _jsxs("div", {
+                className: "flex items-center gap-3 rounded px-2 py-2",
+                children: [_jsx("span", {
+                  className: "rounded-sm shrink-0",
+                  style: {
+                    width: 20,
+                    height: 20,
+                    backgroundColor: g.color,
+                    border: `1px solid ${INK.stroke}`
+                  }
+                }), _jsxs("div", {
+                  className: "flex-1 min-w-0",
+                  children: [_jsx("input", {
+                    value: g.name,
+                    onChange: e => editGeneral(g.id, "name", e.target.value),
+                    className: "w-full bg-transparent border-none outline-none text-sm p-0",
+                    style: {
+                      color: INK.paper
+                    },
+                    "aria-label": "General's name"
+                  }), _jsx("input", {
+                    value: g.faction,
+                    onChange: e => editGeneral(g.id, "faction", e.target.value),
+                    placeholder: "Faction",
+                    className: "w-full bg-transparent border-none outline-none text-xs p-0",
+                    style: {
+                      color: INK.muted
+                    },
+                    "aria-label": "Faction"
+                  })]
+                }), _jsx("button", {
+                  onClick: () => commit(c => ({
+                    ...c,
+                    hostId: g.id
+                  }), {
+                    text: `${g.name} runs the campaign`,
+                    revert: null
+                  }),
+                  "aria-label": g.id === hostId ? `${g.name} runs the campaign` : `Let ${g.name} run the campaign`,
+                  title: g.id === hostId ? "Runs the campaign" : "Let them run the campaign",
+                  className: "text-sm bg-transparent border-none p-0 shrink-0 leading-none",
+                  style: {
+                    color: g.id === hostId ? INK.accent : INK.rule,
+                    cursor: "pointer",
+                    width: 16
+                  },
+                  children: "♔"
+                }), _jsx("span", {
+                  className: "text-sm tabular-nums",
+                  style: {
+                    color: INK.paper
+                  },
+                  children: held
+                }), campaign.generals.length > 1 && _jsx("button", {
+                  onClick: () => setRemoving(g.id),
+                  "aria-label": `Remove ${g.name}`,
+                  className: "text-base bg-transparent border-none p-0 shrink-0 leading-none",
+                  style: {
+                    color: INK.muted,
+                    cursor: "pointer",
+                    width: 14
+                  },
+                  children: "×"
+                })]
+              }, g.id);
+            }), _jsxs("div", {
+              className: "flex items-center gap-3 rounded px-2 py-2 mt-1",
+              style: {
+                borderTop: `1px solid ${INK.rule}`
+              },
+              children: [_jsx("span", {
+                className: "rounded-sm shrink-0",
+                style: {
+                  width: 20,
+                  height: 20,
+                  backgroundColor: INK.land,
+                  border: `1px solid ${INK.stroke}`
+                }
+              }), _jsx("span", {
+                className: "flex-1 text-sm",
+                style: {
+                  color: INK.muted
+                },
+                children: "Unclaimed"
+              }), _jsx("span", {
+                className: "text-sm tabular-nums",
+                style: {
+                  color: INK.muted
+                },
+                children: unclaimed
+              })]
+            })]
+          }), _jsxs("div", {
+            className: "mt-4 pt-3 flex flex-col gap-2",
+            style: {
+              borderTop: `1px solid ${INK.rule}`
+            },
+            children: [_jsx("button", {
+              onClick: addGeneral,
+              className: "w-full rounded py-2 text-sm",
+              style: ghost,
+              children: "Add a general"
+            }), confirmClear ? _jsxs("div", {
+              className: "flex gap-2",
+              children: [_jsx("button", {
+                onClick: clearAll,
+                className: "flex-1 rounded py-2 text-sm",
+                style: {
+                  backgroundColor: "#9c2b2f",
+                  color: INK.paper,
+                  border: "none",
+                  cursor: "pointer"
+                },
+                children: "Clear the map"
+              }), _jsx("button", {
+                onClick: () => setConfirmClear(false),
+                className: "rounded py-2 px-3 text-sm",
+                style: ghost,
+                children: "Keep"
+              })]
+            }) : _jsx("button", {
+              onClick: () => setConfirmClear(true),
+              className: "w-full rounded py-2 text-sm",
+              style: ghost,
+              children: "Release every province"
+            })]
+          })]
+        }), _jsxs("div", {
+          className: "rounded mt-3",
+          style: {
+            backgroundColor: INK.panel,
+            border: `1px solid ${INK.rule}`
+          },
+          children: [_jsxs("div", {
+            className: "flex items-center justify-between px-4 py-3",
+            children: [_jsx("span", {
+              style: {
+                ...serif,
+                fontSize: "1.05rem"
+              },
+              children: "Armies"
+            }), _jsx("button", {
+              onClick: () => setShowArmies(s => !s),
+              className: "rounded py-1 px-3 text-sm",
+              style: ghost,
+              children: showArmies ? "Hide" : "Show"
+            })]
+          }), _jsxs("div", {
+            className: "px-4 pb-4 flex flex-col gap-2",
+            children: [campaign.generals.map((g, gi) => {
+              const at = armies[g.id];
+              return _jsxs("div", {
+                className: "flex flex-col gap-2",
+                children: [_jsxs("div", {
+                  className: "flex items-center gap-3",
+                  children: [_jsxs("label", {
+                    style: {
+                      cursor: "pointer"
+                    },
+                    title: "Upload heraldry",
+                    children: [_jsx("svg", {
+                      width: "30",
+                      height: "37",
+                      viewBox: "0 0 46 56",
+                      children: _jsx(Shield, {
+                        uid: `panel-${g.id}`,
+                        x: 23,
+                        y: 28,
+                        w: 44,
+                        color: g.color,
+                        heraldry: heraldry[g.id],
+                        initial: g.name.trim().charAt(0).toUpperCase()
+                      })
+                    }), _jsx("input", {
+                      type: "file",
+                      accept: "image/*",
+                      className: "hidden",
+                      onChange: e => pickHeraldry(g.id, e.target.files?.[0])
+                    })]
+                  }), _jsxs("div", {
+                    className: "flex-1 min-w-0",
+                    children: [_jsx("span", {
+                      className: "block text-sm truncate",
+                      style: {
+                        color: INK.paper
+                      },
+                      children: g.name
+                    }), _jsx("span", {
+                      className: "block text-xs truncate",
+                      style: {
+                        color: at ? INK.paper : INK.muted
+                      },
+                      children: at ? territoryName(at) : "Not deployed"
+                    })]
+                  }), !turn.running && _jsxs("span", {
+                    className: "flex flex-col shrink-0",
+                    children: [_jsx("button", {
+                      onClick: () => moveGeneral(gi, gi - 1),
+                      "aria-label": `Move ${g.name} earlier`,
+                      className: "text-xs bg-transparent border-none p-0 leading-none",
+                      style: {
+                        color: INK.muted,
+                        cursor: "pointer"
+                      },
+                      children: "▲"
+                    }), _jsx("button", {
+                      onClick: () => moveGeneral(gi, gi + 1),
+                      "aria-label": `Move ${g.name} later`,
+                      className: "text-xs bg-transparent border-none p-0 leading-none",
+                      style: {
+                        color: INK.muted,
+                        cursor: "pointer"
+                      },
+                      children: "▼"
+                    })]
+                  }), heraldry[g.id] && _jsx("button", {
+                    onClick: () => clearHeraldry(g.id),
+                    className: "text-xs bg-transparent border-none p-0",
+                    style: {
+                      color: INK.muted,
+                      cursor: "pointer"
+                    },
+                    children: "clear"
+                  }), at && _jsx("button", {
+                    onClick: () => moveArmy(g.id, null),
+                    className: "text-xs bg-transparent border-none p-0",
+                    style: {
+                      color: INK.accent,
+                      cursor: "pointer"
+                    },
+                    children: "withdraw"
+                  })]
+                }), (campaign.effects || {})[g.id] && _jsxs("div", {
+                  className: "rounded px-3 py-2 -mt-1",
+                  style: {
+                    backgroundColor: INK.panelHi
+                  },
+                  children: [_jsxs("div", {
+                    className: "flex items-baseline gap-2",
+                    children: [_jsx("span", {
+                      className: "text-sm tabular-nums",
+                      style: {
+                        color: BAND_COLOR[bandOf(campaign.effects[g.id].n)]
+                      },
+                      children: campaign.effects[g.id].n
+                    }), _jsx("span", {
+                      className: "text-sm",
+                      style: {
+                        ...serif,
+                        color: INK.paper
+                      },
+                      children: campaign.effects[g.id].title
+                    })]
+                  }), _jsx("p", {
+                    className: "text-xs leading-snug mt-1",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: campaign.effects[g.id].effect
+                  })]
+                })]
+              }, g.id);
+            }), _jsx("p", {
+              className: "text-xs leading-snug",
+              style: {
+                color: INK.muted
+              },
+              children: "Tap a shield to upload heraldry. To move an army, tap its region on the map."
+            }), heraldryNote && _jsx("p", {
+              className: "text-xs leading-snug",
+              style: {
+                color: INK.muted
+              },
+              children: heraldryNote
+            })]
+          })]
+        }), _jsxs("div", {
+          className: "rounded mt-3",
+          style: {
+            backgroundColor: INK.panel,
+            border: `1px solid ${INK.rule}`
+          },
+          children: [_jsxs("button", {
+            onClick: () => setShowAdmin(v => !v),
+            className: "w-full flex items-center justify-between px-4 py-3 bg-transparent border-none",
+            style: {
+              color: INK.paper,
+              cursor: "pointer"
+            },
+            "aria-expanded": showAdmin,
+            children: [_jsx("span", {
+              style: {
+                ...serif,
+                fontSize: "1.05rem"
+              },
+              children: "Admin"
+            }), _jsx("span", {
+              className: "text-sm",
+              style: {
+                color: INK.muted
+              },
+              children: showAdmin ? "▾" : "▸"
+            })]
+          }), showAdmin && _jsxs("div", {
+            className: "px-2 pb-2",
+            children: [_jsx("p", {
+              className: "text-xs leading-snug px-2 pb-2",
+              style: {
+                color: INK.muted
+              },
+              children: "Setting up the map, not playing on it. Everyone sees these changes."
+            }), _jsxs("div", {
+              className: "rounded mt-3",
+              style: {
+                backgroundColor: INK.panel,
+                border: `1px solid ${editing ? INK.accent : INK.rule}`
+              },
+              children: [_jsxs("div", {
+                className: "flex items-center justify-between px-4 py-3",
+                children: [_jsx("span", {
+                  style: {
+                    ...serif,
+                    fontSize: "1.05rem"
+                  },
+                  children: "Borders"
+                }), _jsx("button", {
+                  onClick: () => {
+                    setEditing(s => !s);
+                    setDrawing(null);
+                    setPending(null);
+                    setSelected(null);
+                    setSplitting(null);
+                    setRouting(false);
+                    setRoutePick(null);
+                  },
+                  className: "rounded py-1 px-3 text-sm",
+                  style: editing ? {
+                    backgroundColor: INK.accent,
+                    color: INK.night,
+                    border: "none",
+                    cursor: "pointer"
+                  } : ghost,
+                  children: editing ? "Done" : "Edit"
+                })]
+              }), editing && _jsx("div", {
+                className: "px-4 pb-4 flex flex-col gap-3",
+                children: pending ? _jsxs(_Fragment, {
+                  children: [_jsx("p", {
+                    className: "text-xs leading-snug",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: "Name this province."
+                  }), _jsx("input", {
+                    autoFocus: true,
+                    value: pendingName,
+                    onChange: e => setPendingName(e.target.value),
+                    onKeyDown: e => e.key === "Enter" && saveShape(),
+                    placeholder: "Province name",
+                    className: "w-full rounded px-2 py-2 text-sm",
+                    style: {
+                      backgroundColor: INK.night,
+                      color: INK.paper,
+                      border: `1px solid ${INK.rule}`,
+                      outline: "none"
+                    }
+                  }), _jsxs("div", {
+                    className: "flex gap-2",
+                    children: [_jsx("button", {
+                      onClick: saveShape,
+                      className: "flex-1 rounded py-2 text-sm",
+                      style: {
+                        backgroundColor: INK.accent,
+                        color: INK.night,
+                        border: "none",
+                        cursor: "pointer"
+                      },
+                      children: "Save province"
+                    }), _jsx("button", {
+                      onClick: () => setPending(null),
+                      className: "rounded py-2 px-3 text-sm",
+                      style: ghost,
+                      children: "Discard"
+                    })]
+                  })]
+                }) : drawing ? _jsxs(_Fragment, {
+                  children: [_jsxs("p", {
+                    className: "text-xs leading-snug",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: ["Tap the map to drop corners around the province. ", drawing.length, " placed."]
+                  }), _jsxs("div", {
+                    className: "flex gap-2",
+                    children: [_jsx("button", {
+                      onClick: finishShape,
+                      disabled: drawing.length < 3,
+                      className: "flex-1 rounded py-2 text-sm",
+                      style: drawing.length < 3 ? {
+                        ...ghost,
+                        cursor: "default",
+                        opacity: 0.5
+                      } : {
+                        backgroundColor: INK.accent,
+                        color: INK.night,
+                        border: "none",
+                        cursor: "pointer"
+                      },
+                      children: "Finish"
+                    }), _jsx("button", {
+                      onClick: () => setDrawing(drawing.slice(0, -1)),
+                      className: "rounded py-2 px-3 text-sm",
+                      style: ghost,
+                      children: "Back"
+                    }), _jsx("button", {
+                      onClick: () => setDrawing(null),
+                      className: "rounded py-2 px-3 text-sm",
+                      style: ghost,
+                      children: "Cancel"
+                    })]
+                  })]
+                }) : _jsxs(_Fragment, {
+                  children: [_jsx("button", {
+                    onClick: () => {
+                      setSelected(null);
+                      setDrawing([]);
+                    },
+                    className: "w-full rounded py-2 text-sm",
+                    style: {
+                      backgroundColor: INK.accent,
+                      color: INK.night,
+                      border: "none",
+                      cursor: "pointer"
+                    },
+                    children: "Draw a new province"
+                  }), selectedT && _jsxs("div", {
+                    className: "rounded p-3 flex flex-col gap-2",
+                    style: {
+                      backgroundColor: INK.panelHi
+                    },
+                    children: [_jsx("input", {
+                      value: selectedT.name,
+                      onChange: e => patchTerritory(selectedT.id, {
+                        name: e.target.value
+                      }),
+                      className: "w-full rounded px-2 py-2 text-sm",
+                      style: {
+                        backgroundColor: INK.night,
+                        color: INK.paper,
+                        border: `1px solid ${INK.rule}`,
+                        outline: "none"
+                      },
+                      "aria-label": "Province name"
+                    }), _jsx("input", {
+                      value: selectedT.group || "",
+                      onChange: e => patchTerritory(selectedT.id, {
+                        group: e.target.value
+                      }),
+                      placeholder: "Region it belongs to",
+                      className: "w-full rounded px-2 py-2 text-xs",
+                      style: {
+                        backgroundColor: INK.night,
+                        color: INK.muted,
+                        border: `1px solid ${INK.rule}`,
+                        outline: "none"
+                      },
+                      "aria-label": "Region"
+                    }), _jsx("textarea", {
+                      value: (selectedT.perils || []).join("\n"),
+                      onChange: e => patchTerritory(selectedT.id, {
+                        perils: e.target.value.split("\n")
+                      }),
+                      placeholder: "Perils on the way here, one per line.\nLeave empty to use the defaults.",
+                      rows: 4,
+                      className: "w-full rounded px-2 py-2 text-xs",
+                      style: {
+                        backgroundColor: INK.night,
+                        color: INK.paper,
+                        border: `1px solid ${INK.rule}`,
+                        outline: "none",
+                        resize: "vertical"
+                      },
+                      "aria-label": "Peril messages for this region"
+                    }), splitting ? _jsxs(_Fragment, {
+                      children: [_jsx("p", {
+                        className: "text-xs leading-snug",
+                        style: {
+                          color: INK.accent
+                        },
+                        children: splitting.length === 0 ? "Tap where the cut starts, just outside the province." : "Now tap where it ends, on the far side."
+                      }), _jsx("button", {
+                        onClick: () => setSplitting(null),
+                        className: "w-full rounded py-2 text-sm",
+                        style: ghost,
+                        children: "Cancel the cut"
+                      })]
+                    }) : _jsx("button", {
+                      onClick: () => {
+                        setSplitNote("");
+                        setSplitting([]);
+                      },
+                      className: "w-full rounded py-2 text-sm",
+                      style: {
+                        backgroundColor: INK.accent,
+                        color: INK.night,
+                        border: "none",
+                        cursor: "pointer"
+                      },
+                      children: "Split in two"
+                    }), splitNote && _jsx("p", {
+                      className: "text-xs leading-snug",
+                      style: {
+                        color: "#d08a6a"
+                      },
+                      children: splitNote
+                    }), _jsxs("p", {
+                      className: "text-xs leading-snug",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: [selectedT.points.length, " corners. Drag one to move it, double-tap to remove it."]
+                    }), _jsxs("div", {
+                      className: "flex gap-2",
+                      children: [_jsx("button", {
+                        onClick: () => deleteTerritory(selectedT.id),
+                        className: "flex-1 rounded py-2 text-sm",
+                        style: {
+                          backgroundColor: "#9c2b2f",
+                          color: INK.paper,
+                          border: "none",
+                          cursor: "pointer"
+                        },
+                        children: "Delete province"
+                      }), _jsx("button", {
+                        onClick: () => {
+                          setSelected(null);
+                          setSplitting(null);
+                        },
+                        className: "rounded py-2 px-3 text-sm",
+                        style: ghost,
+                        children: "Deselect"
+                      })]
+                    })]
+                  }), _jsx("button", {
+                    onClick: () => setShowLabels(s => !s),
+                    className: "w-full rounded py-2 text-sm",
+                    style: ghost,
+                    children: showLabels ? "Show names on selection only" : "Show every name at once"
+                  }), wipeAll ? _jsxs("div", {
+                    className: "flex gap-2",
+                    children: [_jsxs("button", {
+                      onClick: wipeTerritories,
+                      className: "flex-1 rounded py-2 text-sm",
+                      style: {
+                        backgroundColor: "#9c2b2f",
+                        color: INK.paper,
+                        border: "none",
+                        cursor: "pointer"
+                      },
+                      children: ["Delete all ", territories.length]
+                    }), _jsx("button", {
+                      onClick: () => setWipeAll(false),
+                      className: "rounded py-2 px-3 text-sm",
+                      style: ghost,
+                      children: "Keep"
+                    })]
+                  }) : _jsx("button", {
+                    onClick: () => setWipeAll(true),
+                    className: "w-full rounded py-2 text-sm",
+                    style: ghost,
+                    children: "Delete every province"
+                  })]
+                })
+              })]
+            }), _jsxs("div", {
+              className: "rounded mt-3",
+              style: {
+                backgroundColor: INK.panel,
+                border: `1px solid ${routing ? INK.accent : INK.rule}`
+              },
+              children: [_jsxs("div", {
+                className: "flex items-center justify-between px-4 py-3",
+                children: [_jsx("span", {
+                  style: {
+                    ...serif,
+                    fontSize: "1.05rem"
+                  },
+                  children: "Routes"
+                }), _jsxs("div", {
+                  className: "flex gap-2 items-center",
+                  children: [_jsx("span", {
+                    className: "text-sm",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: routes.length
+                  }), _jsx("button", {
+                    onClick: () => {
+                      setRouting(s => !s);
+                      setRoutePick(null);
+                      setSelectedRoute(null);
+                      setEditing(false);
+                      setClaiming(null);
+                    },
+                    className: "rounded py-1 px-3 text-sm",
+                    style: routing ? {
+                      backgroundColor: INK.accent,
+                      color: INK.night,
+                      border: "none",
+                      cursor: "pointer"
+                    } : ghost,
+                    children: routing ? "Done" : "Edit"
+                  })]
+                })]
+              }), routing && _jsxs("div", {
+                className: "px-4 pb-4 flex flex-col gap-3",
+                children: [_jsx("div", {
+                  className: "flex gap-1",
+                  children: Object.entries(ROUTE_STYLES).map(([k, st]) => _jsx("button", {
+                    onClick: () => selectedRoute ? retypeRoute(selectedRoute, k) : setRouteKind(k),
+                    className: "flex-1 rounded py-2 text-xs",
+                    style: {
+                      backgroundColor: !selectedRoute && routeKind === k ? INK.panelHi : "transparent",
+                      color: st.color,
+                      border: `1px solid ${!selectedRoute && routeKind === k ? st.color : INK.rule}`,
+                      cursor: "pointer"
+                    },
+                    children: st.label
+                  }, k))
+                }), selectedRoute ? _jsxs("div", {
+                  className: "rounded p-3 flex flex-col gap-2",
+                  style: {
+                    backgroundColor: INK.panelHi
+                  },
+                  children: [_jsxs("p", {
+                    className: "text-sm leading-snug",
+                    style: {
+                      color: INK.paper
+                    },
+                    children: [territoryName(routes.find(r => r.id === selectedRoute)?.a), " to ", territoryName(routes.find(r => r.id === selectedRoute)?.b)]
+                  }), _jsx("p", {
+                    className: "text-xs",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: "Tap a type above to change it. Drag the white handle on the line to bend it by hand."
+                  }), routes.find(r => r.id === selectedRoute)?.bow != null && _jsx("button", {
+                    onClick: () => setRouteBow(selectedRoute, null),
+                    className: "w-full rounded py-2 text-xs",
+                    style: ghost,
+                    children: "Back to automatic curve"
+                  }), _jsxs("div", {
+                    className: "flex gap-2",
+                    children: [_jsx("button", {
+                      onClick: () => removeRoute(selectedRoute),
+                      className: "flex-1 rounded py-2 text-sm",
+                      style: {
+                        backgroundColor: "#9c2b2f",
+                        color: INK.paper,
+                        border: "none",
+                        cursor: "pointer"
+                      },
+                      children: "Close this route"
+                    }), _jsx("button", {
+                      onClick: () => setSelectedRoute(null),
+                      className: "rounded py-2 px-3 text-sm",
+                      style: ghost,
+                      children: "Deselect"
+                    })]
+                  })]
+                }) : _jsx("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: routePick ? `${territoryName(routePick)} picked — now tap the region it connects to.` : "Tap two regions to link them, or tap a line to change or close it. The number on each region is how many routes it has."
+                }), confirmSuggest ? _jsxs("div", {
+                  className: "flex gap-2",
+                  children: [_jsx("button", {
+                    onClick: suggestRoutes,
+                    className: "flex-1 rounded py-2 text-sm",
+                    style: {
+                      backgroundColor: INK.accent,
+                      color: INK.night,
+                      border: "none",
+                      cursor: "pointer"
+                    },
+                    children: "Link nearest neighbours"
+                  }), _jsx("button", {
+                    onClick: () => setConfirmSuggest(false),
+                    className: "rounded py-2 px-3 text-sm",
+                    style: ghost,
+                    children: "No"
+                  })]
+                }) : _jsx("button", {
+                  onClick: () => setConfirmSuggest(true),
+                  className: "w-full rounded py-2 text-sm",
+                  style: ghost,
+                  children: "Fill gaps automatically"
+                }), shortOfRoutes.length > 0 && _jsxs("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: "#d0a04a"
+                  },
+                  children: ["Under two routes: ", shortOfRoutes.map(t => t.name).join(", ")]
+                }), overRoutes.length > 0 && _jsxs("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: "#d0a04a"
+                  },
+                  children: ["More than three: ", overRoutes.map(t => t.name).join(", ")]
+                }), crossingRoutes.length > 0 && _jsxs("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: "#d0a04a"
+                  },
+                  children: [crossingRoutes.length, " route", crossingRoutes.length === 1 ? "" : "s", " can't avoid crossing another region:", " ", crossingRoutes.map(r => `${territoryName(r.a)}–${territoryName(r.b)}`).join(", ")]
+                }), _jsx("button", {
+                  onClick: clearRoutes,
+                  className: "w-full rounded py-2 text-sm",
+                  style: ghost,
+                  children: "Close every route"
+                })]
+              }), !routing && routes.length > 0 && _jsxs("div", {
+                className: "px-4 pb-4 flex flex-col gap-2",
+                children: [_jsx("button", {
+                  onClick: () => setEndStyle(s => s === "border" ? "centre" : "border"),
+                  className: "w-full rounded py-2 text-sm",
+                  style: ghost,
+                  children: endStyle === "border" ? "Lines run border to border" : "Lines run centre to centre"
+                }), _jsx("button", {
+                  onClick: () => setShowRoutes(s => !s),
+                  className: "w-full rounded py-2 text-sm",
+                  style: ghost,
+                  children: showRoutes ? "Hide routes on the map" : "Show routes on the map"
+                })]
+              })]
+            }), _jsxs("div", {
+              className: "rounded mt-3",
+              style: {
+                backgroundColor: INK.panel,
+                border: `1px solid ${INK.rule}`
+              },
+              children: [_jsxs("button", {
+                onClick: () => setShowBackdropPanel(s => !s),
+                className: "w-full flex items-center justify-between px-4 py-3 bg-transparent border-none",
+                style: {
+                  color: INK.paper,
+                  cursor: "pointer"
+                },
+                "aria-expanded": showBackdropPanel,
+                children: [_jsx("span", {
+                  style: {
+                    ...serif,
+                    fontSize: "1.05rem"
+                  },
+                  children: "Map artwork"
+                }), _jsxs("span", {
+                  className: "text-sm",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: [backdrop ? "on" : "none", " ", showBackdropPanel ? "▾" : "▸"]
+                })]
+              }), showBackdropPanel && _jsxs("div", {
+                className: "px-4 pb-4 flex flex-col gap-3",
+                children: [_jsxs("label", {
+                  className: "w-full rounded py-2 text-sm text-center",
+                  style: {
+                    ...ghost,
+                    display: "block"
+                  },
+                  children: [backdrop ? "Replace image" : "Choose your map image", _jsx("input", {
+                    type: "file",
+                    accept: "image/*",
+                    className: "hidden",
+                    onChange: e => pickImage(e.target.files?.[0])
+                  })]
+                }), imgNote && _jsx("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: imgNote
+                }), backdrop && _jsxs(_Fragment, {
+                  children: [_jsx(Slider, {
+                    label: "Artwork opacity",
+                    value: backdrop.opacity,
+                    min: 0.1,
+                    max: 1,
+                    step: 0.05,
+                    onChange: v => adjust("opacity", v),
+                    display: `${Math.round(backdrop.opacity * 100)}%`
+                  }), _jsx(Slider, {
+                    label: "Size",
+                    value: backdrop.scale,
+                    min: 0.6,
+                    max: 1.8,
+                    step: 0.01,
+                    onChange: v => adjust("scale", v),
+                    display: `${Math.round(backdrop.scale * 100)}%`
+                  }), _jsx(Slider, {
+                    label: "Move across",
+                    value: backdrop.x,
+                    min: -500,
+                    max: 500,
+                    step: 2,
+                    onChange: v => adjust("x", v),
+                    display: Math.round(backdrop.x)
+                  }), _jsx(Slider, {
+                    label: "Move down",
+                    value: backdrop.y,
+                    min: -500,
+                    max: 500,
+                    step: 2,
+                    onChange: v => adjust("y", v),
+                    display: Math.round(backdrop.y)
+                  }), _jsx("button", {
+                    onClick: () => saveBackdrop(null),
+                    className: "w-full rounded py-2 text-sm",
+                    style: ghost,
+                    children: "Remove artwork"
+                  })]
+                })]
+              })]
+            }), _jsxs("div", {
+              className: "rounded mt-3",
+              style: {
+                backgroundColor: INK.panel,
+                border: `1px solid ${INK.rule}`
+              },
+              children: [_jsxs("button", {
+                onClick: () => setShowLog(s => !s),
+                className: "w-full flex items-center justify-between px-4 py-3 bg-transparent border-none",
+                style: {
+                  color: INK.paper,
+                  cursor: "pointer"
+                },
+                "aria-expanded": showLog,
+                children: [_jsx("span", {
+                  style: {
+                    ...serif,
+                    fontSize: "1.05rem"
+                  },
+                  children: "Campaign log"
+                }), _jsxs("span", {
+                  className: "text-sm",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: [campaign.log.length, " ", showLog ? "▾" : "▸"]
+                })]
+              }), showLog && _jsx("div", {
+                className: "px-4 pb-4 max-h-96 overflow-y-auto",
+                children: campaign.log.length === 0 ? _jsx("p", {
+                  className: "text-sm",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: "Nothing has happened yet. Every change lands here."
+                }) : campaign.log.map(e => _jsxs("div", {
+                  className: "py-2 flex gap-3 items-start",
+                  style: {
+                    borderTop: `1px solid ${INK.rule}`
+                  },
+                  children: [_jsx("span", {
+                    className: "text-xs tabular-nums shrink-0 pt-0.5",
+                    style: {
+                      color: INK.muted,
+                      width: 42
+                    },
+                    children: new Date(e.at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit"
+                    })
+                  }), _jsx("span", {
+                    className: "flex-1 text-sm leading-snug",
+                    style: {
+                      color: e.undone ? INK.muted : INK.paper,
+                      textDecoration: e.undone ? "line-through" : "none"
+                    },
+                    children: e.text
+                  }), e.revert && !e.undone && _jsx("button", {
+                    onClick: () => undo(e),
+                    className: "text-xs shrink-0 bg-transparent border-none p-0",
+                    style: {
+                      color: INK.accent,
+                      cursor: "pointer"
+                    },
+                    children: "Undo"
+                  })]
+                }, e.id))
+              })]
+            }), _jsxs("div", {
+              className: "rounded mt-3",
+              style: {
+                backgroundColor: INK.panel,
+                border: `1px solid ${INK.rule}`
+              },
+              children: [_jsxs("button", {
+                onClick: () => setShowBackup(s => !s),
+                className: "w-full flex items-center justify-between px-4 py-3 bg-transparent border-none",
+                style: {
+                  color: INK.paper,
+                  cursor: "pointer"
+                },
+                "aria-expanded": showBackup,
+                children: [_jsx("span", {
+                  style: {
+                    ...serif,
+                    fontSize: "1.05rem"
+                  },
+                  children: "Backup"
+                }), _jsx("span", {
+                  className: "text-sm",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: showBackup ? "▾" : "▸"
+                })]
+              }), showBackup && _jsxs("div", {
+                className: "px-4 pb-4 flex flex-col gap-3",
+                children: [_jsx("p", {
+                  className: "text-xs leading-snug",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: "Copy this out before moving to a new link. Everything you've drawn lives in storage, not in the app."
+                }), _jsxs("label", {
+                  className: "flex items-center gap-2 text-xs",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: [_jsx("input", {
+                    type: "checkbox",
+                    checked: backupArt,
+                    onChange: e => setBackupArt(e.target.checked)
+                  }), "Include the map artwork (much larger)"]
+                }), _jsx("button", {
+                  onClick: async () => {
+                    const json = JSON.stringify({
+                      v: 3,
+                      campaign,
+                      heraldry,
+                      backdrop: backupArt ? backdrop : null
+                    });
+                    setBackupText(json);
+                    const size = json.length.toLocaleString();
+                    let copied = false;
+                    try {
+                      await navigator.clipboard.writeText(json);
+                      copied = true;
+                    } catch {
+                      // clipboard blocked in this frame; fall back to selecting it
+                      try {
+                        const el = backupRef.current;
+                        if (el) {
+                          el.focus();
+                          el.select();
+                          copied = document.execCommand("copy");
+                        }
+                      } catch {
+                        copied = false;
+                      }
+                    }
+                    setBackupNote(copied ? `Copied to your clipboard — ${size} characters. Paste it somewhere safe.` : `Ready — ${size} characters. The box below is selected; copy it now.`);
+                  },
+                  className: "w-full rounded py-2 text-sm",
+                  style: {
+                    backgroundColor: INK.accent,
+                    color: INK.night,
+                    border: "none",
+                    cursor: "pointer"
+                  },
+                  children: "Copy the campaign out"
+                }), _jsx("button", {
+                  onClick: () => {
+                    const json = backupText || JSON.stringify({
+                      v: 3,
+                      campaign,
+                      heraldry,
+                      backdrop: backupArt ? backdrop : null
+                    });
+                    try {
+                      const url = URL.createObjectURL(new Blob([json], {
+                        type: "application/json"
+                      }));
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "old-world-campaign.json";
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      setTimeout(() => URL.revokeObjectURL(url), 2000);
+                      setBackupNote(`Saved as old-world-campaign.json — ${json.length.toLocaleString()} characters.`);
+                    } catch {
+                      setBackupNote("Downloads are blocked here. Use the copy button instead.");
+                    }
+                  },
+                  className: "w-full rounded py-2 text-sm",
+                  style: ghost,
+                  children: "Save it as a file"
+                }), _jsx("textarea", {
+                  ref: backupRef,
+                  value: backupText,
+                  onChange: e => setBackupText(e.target.value),
+                  placeholder: "Your campaign appears here. Select all and copy it somewhere safe — or paste a saved one in and restore.",
+                  rows: 5,
+                  className: "w-full rounded px-2 py-2",
+                  style: {
+                    backgroundColor: INK.night,
+                    color: INK.paper,
+                    border: `1px solid ${INK.rule}`,
+                    outline: "none",
+                    fontSize: 11,
+                    fontFamily: "monospace",
+                    resize: "vertical"
+                  },
+                  "aria-label": "Campaign backup"
+                }), _jsx("button", {
+                  onClick: async () => {
+                    try {
+                      const data = JSON.parse(backupText);
+                      if (!data.campaign) throw new Error("no campaign");
+                      const next = {
+                        ...data.campaign,
+                        updatedAt: Date.now()
+                      };
+                      setCampaign(next);
+                      await window.storage.set(STORAGE_KEY, JSON.stringify(next), true);
+                      if (data.heraldry) {
+                        setHeraldry(data.heraldry);
+                        await window.storage.set(HERALDRY_KEY, JSON.stringify(data.heraldry), true);
+                      }
+                      if (data.backdrop) {
+                        setBackdrop(data.backdrop);
+                        await window.storage.set(IMG_KEY, JSON.stringify(data.backdrop), true);
+                      }
+                      setBackupNote("Restored.");
+                    } catch {
+                      setBackupNote("That doesn't look like a saved campaign.");
+                    }
+                  },
+                  className: "w-full rounded py-2 text-sm",
+                  style: ghost,
+                  children: "Restore from what's in the box"
+                }), backupNote && _jsx("p", {
+                  className: "text-xs",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: backupNote
+                })]
+              })]
+            })]
+          })]
+        })]
+      })]
+    })
+  });
+}
+function Slider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  display
+}) {
+  return _jsxs("div", {
+    children: [_jsxs("div", {
+      className: "flex justify-between text-xs mb-1",
+      style: {
+        color: INK.muted
+      },
+      children: [_jsx("span", {
+        children: label
+      }), _jsx("span", {
+        className: "tabular-nums",
+        children: display
+      })]
+    }), _jsx("input", {
+      type: "range",
+      min: min,
+      max: max,
+      step: step,
+      value: value,
+      onChange: e => onChange(parseFloat(e.target.value)),
+      className: "w-full",
+      "aria-label": label
+    })]
+  });
+}
+function SmallBtn({
+  onClick,
+  label,
+  children
+}) {
+  return _jsx("button", {
+    onClick: onClick,
+    "aria-label": label,
+    className: "rounded",
+    style: {
+      width: 28,
+      height: 28,
+      backgroundColor: "transparent",
+      color: INK.paper,
+      border: `1px solid ${INK.rule}`,
+      cursor: "pointer",
+      lineHeight: 1
+    },
+    children: children
+  });
+}
+/* ---- start ----
+   Storage is wired up before the first render, so the campaign is
+   already reading from the shared database when it paints. */
+import { createRoot } from "https://esm.sh/react-dom@18.3.1/client";
+import { createElement } from "https://esm.sh/react@18.3.1";
+/* isConfigured is already imported by the component above, so this
+   entry only asks for what it does not already have. */
+import { install, connect } from "./src/net.js";
+
+install();
+try {
+  const ok = await connect();
+  if (!ok && isConfigured()) console.warn("[oldworld] database configured but unreachable");
+} catch (err) {
+  console.warn("[oldworld] no shared campaign — playing on this screen only:", err?.message || err);
+}
+install(); // again, now that the connection is up
+
+const boot = document.getElementById("boot");
+if (boot) boot.classList.add("gone");
+createRoot(document.getElementById("root")).render(createElement(OldWorldCampaignMap));

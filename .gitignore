@@ -1,0 +1,5 @@
+node_modules/
+_shot_*.png
+_cine_*.png
+_play_*.png
+.DS_Store
