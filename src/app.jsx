@@ -67,6 +67,14 @@ const SEED = [
 const VB_W = 677;
 const VB_H = 994;
 
+/* Everything drawn on top of the map — plaques, labels, shields, roads —
+   lives in map units, so it scales with the canvas. The sizes below were
+   tuned when the canvas was 979 units wide; UI keeps them the same number
+   of screen pixels whatever the map gets cropped to next. */
+const UI = VB_W / 979;
+const u = (n) => Math.round(n * UI * 10) / 10;
+const SHIELD_W = u(46);
+
 /* Territories are stored as point lists so they can be reshaped by dragging. */
 const parsePath = (d) => {
   const n = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
@@ -1001,7 +1009,7 @@ export default function OldWorldCampaignMap() {
     const mid = routeGeom[b.road]?.apex || [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
     const dx = B[0] - A[0], dy = B[1] - A[1];
     const len = Math.hypot(dx, dy) || 1;
-    const GAP = 29; // half a shield apart, so they touch rather than overlap
+    const GAP = SHIELD_W * 0.63; // half a shield apart, so they touch rather than overlap
     const side = b.home?.[gid] === b.between[0] ? -1 : 1;
     return [mid[0] + (dx / len) * GAP * side, mid[1] + (dy / len) * GAP * side];
   };
@@ -2445,7 +2453,7 @@ export default function OldWorldCampaignMap() {
                     fill="none"
                     stroke="#f2ead6"
                     strokeOpacity="0.38"
-                    strokeWidth="5"
+                    strokeWidth={u(5)}
                     strokeLinejoin="round"
                     pointerEvents="none"
                   />
@@ -2466,8 +2474,8 @@ export default function OldWorldCampaignMap() {
                     fillOpacity={fillOpacity}
                     pointerEvents={drawing || splitting ? "none" : "all"}
                     stroke={isSel ? INK.accent : isReach ? "#8fd18a" : isHover ? INK.paper : INK.stroke}
-                    strokeWidth={isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.6}
-                    strokeDasharray={isReach ? "20 12" : undefined}
+                    strokeWidth={u(isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.6)}
+                    strokeDasharray={isReach ? `${u(20)} ${u(12)}` : undefined}
                     strokeOpacity={backdrop && !isHover && !isSel && !isReach ? 0.7 : 1}
                     strokeLinejoin="round"
                     tabIndex={0}
@@ -2513,7 +2521,7 @@ export default function OldWorldCampaignMap() {
                     <g key={r.id}>
                       <path
                         d={d} fill="none"
-                        stroke="transparent" strokeWidth={routing ? 30 : 18}
+                        stroke="transparent" strokeWidth={u(routing ? 30 : 18)}
                         pointerEvents="stroke"
                         style={{ cursor: "pointer" }}
                         onClick={(e) => {
@@ -2532,28 +2540,28 @@ export default function OldWorldCampaignMap() {
                       <path
                         d={d} fill="none"
                         stroke={INK.night} strokeOpacity="0.5"
-                        strokeWidth={isSel ? 17 : isHov ? 16 : 14} strokeLinecap="round"
+                        strokeWidth={u(isSel ? 17 : isHov ? 16 : 14)} strokeLinecap="round"
                         pointerEvents="none"
                       />
                       <path
                         d={d} fill="none"
                         stroke={isSel ? INK.paper : st.color}
-                        strokeWidth={isSel ? 9 : isHov ? 8 : 6.5}
+                        strokeWidth={u(isSel ? 9 : isHov ? 8 : 6.5)}
                         strokeDasharray={st.dash}
                         strokeLinecap="round"
                         pointerEvents="none"
                       />
                       {st.glyph === "mountain" && (
-                        <path d={`M ${apex[0] - 13} ${apex[1] + 9} L ${apex[0]} ${apex[1] - 11} L ${apex[0] + 13} ${apex[1] + 9} Z`}
-                              fill={st.color} stroke={INK.night} strokeWidth="2.5" pointerEvents="none" />
+                        <path d={`M ${apex[0] - u(13)} ${apex[1] + u(9)} L ${apex[0]} ${apex[1] - u(11)} L ${apex[0] + u(13)} ${apex[1] + u(9)} Z`}
+                              fill={st.color} stroke={INK.night} strokeWidth={u(2.5)} pointerEvents="none" />
                       )}
                       {st.glyph === "sea" && (
-                        <circle cx={apex[0]} cy={apex[1]} r="9" fill={st.color} stroke={INK.night} strokeWidth="2.5" pointerEvents="none" />
+                        <circle cx={apex[0]} cy={apex[1]} r={u(9)} fill={st.color} stroke={INK.night} strokeWidth={u(2.5)} pointerEvents="none" />
                       )}
                       {routing && selectedRoute === r.id && (
                         <circle
-                          cx={apex[0]} cy={apex[1]} r={bowDrag && bowDrag.id === r.id ? 20 : 15}
-                          fill={INK.paper} stroke={INK.accent} strokeWidth="4"
+                          cx={apex[0]} cy={apex[1]} r={u(bowDrag && bowDrag.id === r.id ? 20 : 15)}
+                          fill={INK.paper} stroke={INK.accent} strokeWidth={u(4)}
                           style={{ cursor: "grab" }}
                           onPointerDown={(e) => { e.stopPropagation(); setBowDrag({ id: r.id, offset: r.bow ?? 0 }); }}
                         />
@@ -2570,11 +2578,11 @@ export default function OldWorldCampaignMap() {
                   const picked = routePick === t.id;
                   return (
                     <g key={`rc-${t.id}`} pointerEvents="none">
-                      <circle cx={cx} cy={cy} r={picked ? 26 : 20}
+                      <circle cx={cx} cy={cy} r={u(picked ? 26 : 20)}
                               fill={picked ? INK.accent : INK.night} fillOpacity={picked ? 1 : 0.85}
-                              stroke={ok ? "#6f9f6a" : "#d0a04a"} strokeWidth="4" />
-                      <text x={cx} y={cy + 9} textAnchor="middle"
-                            fill={picked ? INK.night : INK.paper} style={{ ...sans, fontSize: 24, fontWeight: 600 }}>
+                              stroke={ok ? "#6f9f6a" : "#d0a04a"} strokeWidth={u(4)} />
+                      <text x={cx} y={cy + u(9)} textAnchor="middle"
+                            fill={picked ? INK.night : INK.paper} style={{ ...sans, fontSize: u(24), fontWeight: 600 }}>
                         {n}
                       </text>
                     </g>
@@ -2588,21 +2596,21 @@ export default function OldWorldCampaignMap() {
                   owner: campaign.ownership[id] || null,
                   color: colorOf(id),
                 }));
-                const NAME = 26;
-                const w = Math.max(st.label.length * 19 * 0.6, ...ends.map((e) => e.name.length * NAME * 0.56 + 30)) + 46;
-                const h = 142;
+                const NAME = u(26);
+                const w = Math.max(st.label.length * u(19) * 0.6, ...ends.map((e) => e.name.length * NAME * 0.56 + u(30))) + u(46);
+                const h = u(142);
                 const x = Math.min(Math.max(selRouteGeom.apex[0] - w / 2, 10), VB_W - w - 10);
                 const y = Math.min(Math.max(selRouteGeom.apex[1] - h / 2, 10), VB_H - h - 10);
                 return (
                   <g pointerEvents="none">
-                    <rect x={x} y={y} width={w} height={h} rx="12" fill={INK.night} fillOpacity="0.92" stroke={st.color} strokeOpacity="0.7" strokeWidth="2.5" />
-                    <text x={x + w / 2} y={y + 34} textAnchor="middle" fill={st.color} style={{ ...sans, fontSize: 19, letterSpacing: "0.09em" }}>
+                    <rect x={x} y={y} width={w} height={h} rx={u(12)} fill={INK.night} fillOpacity="0.92" stroke={st.color} strokeOpacity="0.7" strokeWidth={u(2.5)} />
+                    <text x={x + w / 2} y={y + u(34)} textAnchor="middle" fill={st.color} style={{ ...sans, fontSize: u(19), letterSpacing: "0.09em" }}>
                       {st.label}
                     </text>
                     {ends.map((e, i) => (
                       <g key={i}>
-                        <circle cx={x + 26} cy={y + 70 + i * 40} r="9" fill={e.owner ? e.color : INK.muted} />
-                        <text x={x + 44} y={y + 78 + i * 40} fill={INK.paper} style={{ ...serif, fontSize: NAME }}>
+                        <circle cx={x + u(26)} cy={y + u(70) + i * u(40)} r={u(9)} fill={e.owner ? e.color : INK.muted} />
+                        <text x={x + u(44)} y={y + u(78) + i * u(40)} fill={INK.paper} style={{ ...serif, fontSize: NAME }}>
                           {e.name}
                         </text>
                       </g>
@@ -2616,7 +2624,7 @@ export default function OldWorldCampaignMap() {
                   const pts = dragPts && selected === t.id ? dragPts : t.points;
                   const [cx, cy] = centroid(pts);
                   return (
-                    <text key={`l-${t.id}`} x={cx} y={cy} textAnchor="middle" fill={INK.stroke} pointerEvents="none" style={{ ...serif, fontSize: t.fs || 22, letterSpacing: "0.05em" }}>
+                    <text key={`l-${t.id}`} x={cx} y={cy} textAnchor="middle" fill={INK.stroke} pointerEvents="none" style={{ ...serif, fontSize: u(t.fs || 22), letterSpacing: "0.05em" }}>
                       {t.name}
                     </text>
                   );
@@ -2632,15 +2640,15 @@ export default function OldWorldCampaignMap() {
                    These are map units: the plaque scales with the map,
                    so a number that looks modest here is what it stays
                    at any zoom. */
-                const FS = 21;
-                const SUB = 13;
+                const FS = u(18);
+                const SUB = u(11);
                 const nameW = activeT.name.length * FS * 0.52;
-                const holderW = holder.length * SUB * 0.55 + 16; // swatch + gap
-                const w = Math.max(nameW, holderW) + 26;
-                const h = 56;
+                const holderW = holder.length * SUB * 0.55 + u(14); // swatch + gap
+                const w = Math.max(nameW, holderW) + u(22);
+                const h = u(48);
                 // Armies sit at the centre too, so lift the plaque clear of them.
                 const armiesHere = Object.values(armies).filter((tid) => tid === activeT.id).length;
-                const lift = armiesHere ? 56 : 0;
+                const lift = armiesHere ? u(50) : 0;
                 const x = Math.min(Math.max(cx - w / 2, 10), VB_W - w - 10);
                 const y = Math.min(Math.max(cy - h / 2 - lift, 10), VB_H - h - 10);
                 const midX = x + w / 2;
@@ -2648,12 +2656,12 @@ export default function OldWorldCampaignMap() {
 
                 return (
                   <g pointerEvents="none">
-                    <rect x={x} y={y} width={w} height={h} rx="7" fill={INK.night} fillOpacity="0.88" stroke={INK.paper} strokeOpacity="0.3" strokeWidth="1.5" />
-                    <text x={midX} y={y + 25} textAnchor="middle" fill={INK.paper} style={{ ...serif, fontSize: FS, letterSpacing: "0.03em" }}>
+                    <rect x={x} y={y} width={w} height={h} rx={u(6)} fill={INK.night} fillOpacity="0.88" stroke={INK.paper} strokeOpacity="0.3" strokeWidth={u(1.5)} />
+                    <text x={midX} y={y + u(21)} textAnchor="middle" fill={INK.paper} style={{ ...serif, fontSize: FS, letterSpacing: "0.03em" }}>
                       {activeT.name}
                     </text>
-                    <circle cx={holderStart + 5} cy={y + 41} r="5" fill={owner ? colorOf(activeT.id) : INK.muted} />
-                    <text x={holderStart + 16} y={y + 45} fill={INK.paper} fillOpacity={owner ? 0.9 : 0.55} style={{ ...sans, fontSize: SUB }}>
+                    <circle cx={holderStart + u(4.5)} cy={y + u(35)} r={u(4.5)} fill={owner ? colorOf(activeT.id) : INK.muted} />
+                    <text x={holderStart + u(14)} y={y + u(39)} fill={INK.paper} fillOpacity={owner ? 0.9 : 0.55} style={{ ...sans, fontSize: SUB }}>
                       {holder}
                     </text>
                   </g>
@@ -2670,7 +2678,7 @@ export default function OldWorldCampaignMap() {
                   }, {})
                 ).map(([tid, gids]) => {
                   const [cx, cy] = cent[tid];
-                  const W = 46;
+                  const W = SHIELD_W;
                   return gids.map((gid, i) => {
                     const g = campaign.generals.find((x) => x.id === gid);
                     if (!g) return null;
@@ -2681,13 +2689,13 @@ export default function OldWorldCampaignMap() {
                     const marching = cine && cine.phase === "march" &&
                       (cine.moved || []).some((m) => m.generalId === gid);
                     const offMap = !!live && (marching || !!roadClash(gid));
-                    const sx = offMap ? live[0] : cx + (i - (gids.length - 1) / 2) * (W + 10);
+                    const sx = offMap ? live[0] : cx + (i - (gids.length - 1) / 2) * (W + u(10));
                     const cyy = offMap ? live[1] : cy;
                     const picked = armySel === gid;
                     return (
                       <g key={`army-${gid}`}>
                         {picked && (
-                          <circle cx={sx} cy={cyy} r={W * 0.86} fill="none" stroke={INK.accent} strokeWidth="5" strokeDasharray="10 8" />
+                          <circle cx={sx} cy={cyy} r={W * 0.86} fill="none" stroke={INK.accent} strokeWidth={u(5)} strokeDasharray={`${u(10)} ${u(8)}`} />
                         )}
                         <Shield
                           uid={gid}
