@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "c1ab3a2a6d";
+const BUILD = "cbe00306ae";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1724,9 +1724,35 @@ function OldWorldCampaignMap() {
      the hold order doubles as one: the army stays where it is and the
      region changes hands. Nothing is given away by showing it before
      the reveal — the army was already standing there in plain sight. */
-  const holdAndClaim = generalId => {
+  /* An army standing in a region takes it — whether it was empty or
+     somebody else's. Holding ground you have marched onto is how it
+     changes hands; there is nothing else to do to it. The one case
+     that waits is an enemy army still standing there, because that is
+     a battle, not a claim. */
+  const claimState = generalId => {
     const at = armies[generalId];
-    const takeable = !!at && !campaign.ownership[at];
+    if (!at) return {
+      at: null,
+      takeable: false,
+      from: null,
+      contested: false
+    };
+    const owner = campaign.ownership[at] || null;
+    const contested = Object.entries(armies).some(([o, tid]) => o !== generalId && tid === at);
+    return {
+      at,
+      owner,
+      from: owner && owner !== generalId ? campaign.generals.find(x => x.id === owner) || null : null,
+      contested,
+      takeable: owner !== generalId && !contested
+    };
+  };
+  const holdAndClaim = generalId => {
+    const {
+      at,
+      takeable,
+      from
+    } = claimState(generalId);
     const g = campaign.generals.find(x => x.id === generalId);
     const beforeOwner = at ? campaign.ownership[at] || null : null;
 
@@ -1758,7 +1784,7 @@ function OldWorldCampaignMap() {
       };
       return out;
     }, {
-      text: takeable ? `${g?.name || "A general"} claims ${territoryName(at)} and holds it` : `${g?.name || "A general"} holds position${at ? ` in ${territoryName(at)}` : ""}`,
+      text: takeable ? from ? `${g?.name || "A general"} takes ${territoryName(at)} from ${from.name} and holds it` : `${g?.name || "A general"} claims ${territoryName(at)} and holds it` : `${g?.name || "A general"} holds position${at ? ` in ${territoryName(at)}` : ""}`,
       revert: takeable ? {
         kind: "ownership",
         patch: {
@@ -4722,11 +4748,11 @@ function OldWorldCampaignMap() {
                     borderTop: `1px solid ${INK.rule}`
                   },
                   children: [at && canOrderFor(g.id) && (() => {
-                    const free = !campaign.ownership[at];
+                    const cs = claimState(g.id);
                     return _jsx("button", {
                       onClick: () => holdAndClaim(g.id),
                       className: "flex-1 rounded py-2 text-sm",
-                      style: free ? {
+                      style: cs.takeable ? {
                         backgroundColor: g.color,
                         color: INK.night,
                         border: "none",
@@ -4736,7 +4762,8 @@ function OldWorldCampaignMap() {
                         color: INK.paper,
                         borderColor: g.color
                       },
-                      children: free ? `Claim ${territoryName(at)}` : "Hold position"
+                      title: cs.contested ? "There is an enemy army here — fight the battle first." : undefined,
+                      children: cs.takeable ? cs.from ? `Take ${territoryName(at)} from ${cs.from.name}` : `Claim ${territoryName(at)}` : "Hold position"
                     });
                   })(), at && canOrderFor(g.id) && _jsx("button", {
                     onClick: () => {

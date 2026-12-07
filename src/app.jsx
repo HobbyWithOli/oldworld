@@ -1080,9 +1080,27 @@ export default function OldWorldCampaignMap() {
      the hold order doubles as one: the army stays where it is and the
      region changes hands. Nothing is given away by showing it before
      the reveal — the army was already standing there in plain sight. */
-  const holdAndClaim = (generalId) => {
+  /* An army standing in a region takes it — whether it was empty or
+     somebody else's. Holding ground you have marched onto is how it
+     changes hands; there is nothing else to do to it. The one case
+     that waits is an enemy army still standing there, because that is
+     a battle, not a claim. */
+  const claimState = (generalId) => {
     const at = armies[generalId];
-    const takeable = !!at && !campaign.ownership[at];
+    if (!at) return { at: null, takeable: false, from: null, contested: false };
+    const owner = campaign.ownership[at] || null;
+    const contested = Object.entries(armies).some(([o, tid]) => o !== generalId && tid === at);
+    return {
+      at,
+      owner,
+      from: owner && owner !== generalId ? campaign.generals.find((x) => x.id === owner) || null : null,
+      contested,
+      takeable: owner !== generalId && !contested,
+    };
+  };
+
+  const holdAndClaim = (generalId) => {
+    const { at, takeable, from } = claimState(generalId);
     const g = campaign.generals.find((x) => x.id === generalId);
     const beforeOwner = at ? campaign.ownership[at] || null : null;
 
@@ -1101,7 +1119,9 @@ export default function OldWorldCampaignMap() {
       },
       {
         text: takeable
-          ? `${g?.name || "A general"} claims ${territoryName(at)} and holds it`
+          ? from
+            ? `${g?.name || "A general"} takes ${territoryName(at)} from ${from.name} and holds it`
+            : `${g?.name || "A general"} claims ${territoryName(at)} and holds it`
           : `${g?.name || "A general"} holds position${at ? ` in ${territoryName(at)}` : ""}`,
         revert: takeable ? { kind: "ownership", patch: { [at]: beforeOwner } } : null,
       }
@@ -3430,16 +3450,21 @@ export default function OldWorldCampaignMap() {
                         round card. On ground nobody holds it claims as
                         well — staying put is how you take a region. */}
                     {at && canOrderFor(g.id) && (() => {
-                      const free = !campaign.ownership[at];
+                      const cs = claimState(g.id);
                       return (
                         <button
                           onClick={() => holdAndClaim(g.id)}
                           className="flex-1 rounded py-2 text-sm"
-                          style={free
+                          style={cs.takeable
                             ? { backgroundColor: g.color, color: INK.night, border: "none", cursor: "pointer" }
                             : { ...ghost, color: INK.paper, borderColor: g.color }}
+                          title={cs.contested ? "There is an enemy army here — fight the battle first." : undefined}
                         >
-                          {free ? `Claim ${territoryName(at)}` : "Hold position"}
+                          {cs.takeable
+                            ? cs.from
+                              ? `Take ${territoryName(at)} from ${cs.from.name}`
+                              : `Claim ${territoryName(at)}`
+                            : "Hold position"}
                         </button>
                       );
                     })()}

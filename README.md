@@ -20,9 +20,12 @@ player's screen at the same moment.
    The losers fall back.
 5. The host begins the next round.
 
-Holding on ground nobody owns claims it: the region changes hands straight
-away and the army stays put. Claiming is visible immediately — the army was
-already standing there, so it gives nothing away before the reveal.
+Holding on ground the army does not already own claims it — empty or
+somebody else's. The region changes hands straight away and the army stays
+put. Claiming is visible immediately: the army was already standing there,
+so it gives nothing away before the reveal. The one case that waits is an
+enemy army still standing in the region, which is a battle rather than a
+claim; the button falls back to plain Hold until that is settled.
 
 Releasing every province also wipes the stored battle records, so the
 standings start over with the campaign.
