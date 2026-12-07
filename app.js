@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "a9419b44f1";
+const BUILD = "588673e8e7";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -655,8 +655,12 @@ const LOG_CAP = 100;
 --------------------------------------------------------------------- */
 /* The campaign map artwork, built in so it needs no upload.
    Warhammer Community's Old World map, re-encoded for size. */
+/* ?v= is replaced by build.mjs with a hash of the artwork. Pages caches
+   the image for ten minutes like everything else, so without this a
+   redrawn map would keep showing the old one. The path itself stays put,
+   so a campaign that saved a pointer to it still resolves. */
 const DEFAULT_BACKDROP = {
-  src: "assets/map.webp",
+  src: "assets/map.webp?v=0626548c",
   x: 0,
   y: 0,
   scale: 1,

@@ -566,7 +566,11 @@ const LOG_CAP = 100;
 --------------------------------------------------------------------- */
 /* The campaign map artwork, built in so it needs no upload.
    Warhammer Community's Old World map, re-encoded for size. */
-const DEFAULT_BACKDROP = { src: "assets/map.webp", x: 0, y: 0, scale: 1, opacity: 1 };
+/* ?v= is replaced by build.mjs with a hash of the artwork. Pages caches
+   the image for ten minutes like everything else, so without this a
+   redrawn map would keep showing the old one. The path itself stays put,
+   so a campaign that saved a pointer to it still resolves. */
+const DEFAULT_BACKDROP = { src: "assets/map.webp?v=__MAPV__", x: 0, y: 0, scale: 1, opacity: 1 };
 
 const SAVED_CAMPAIGN = {
   title: "The Old World Campaign",

@@ -84,10 +84,19 @@ const out = body + entry;
    its own URL, so a changed build is always fetched and an unchanged
    one still comes from cache. index.html itself is small and revalidates
    quickly, so it picks up the new stamp. */
-/* Hashed with the placeholder still in it, so the same source always
+/* The artwork gets a stamp of its own, so replacing the map is not
+   defeated by the ten-minute cache either. */
+const mapv = createHash("sha256")
+  .update(readFileSync(new URL("./assets/map.webp", import.meta.url)))
+  .digest("hex").slice(0, 8);
+
+/* Hashed with the placeholders still in it, so the same source always
    gives the same stamp. */
 const stamp = createHash("sha256").update(out).digest("hex").slice(0, 10);
-writeFileSync(new URL("./app.js", import.meta.url), out.replace("__BUILD__", stamp));
+writeFileSync(
+  new URL("./app.js", import.meta.url),
+  out.replace("__BUILD__", stamp).replace("__MAPV__", mapv)
+);
 
 const htmlPath = new URL("./index.html", import.meta.url);
 const html = readFileSync(htmlPath, "utf8");
