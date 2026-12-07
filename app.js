@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "917b07fbb1";
+const BUILD = "4807d9cd8d";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1382,11 +1382,57 @@ function OldWorldCampaignMap() {
     };
   }, []);
   const [muted, setMuted] = useState(sfx.isMuted());
+  const [isFull, setIsFull] = useState(false);
+  useEffect(() => {
+    const sync = () => setIsFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    sync();
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
   const shared = isShared();
   const [me, setMe] = useState(null); // this device's general
   const [meLoaded, setMeLoaded] = useState(false); // has the identity read come back yet
   const [skipMe, setSkipMe] = useState(false); // "just setting up", this session only
   const [narrow, setNarrow] = useState(false);
+
+  /* Two ways to look at the map.
+      Full width (the default): the map takes the whole column and the
+     page scrolls. The playable area is nearly square, so fitting it to
+     a widescreen leaves it stranded in the middle at about half the
+     width available — this trades a scroll for a map twice the size.
+      Fit the whole map: everything on one screen with no scrolling, for
+     seeing the whole campaign at once. */
+  const [fitMap, setFitMap] = useState(() => {
+    try {
+      return localStorage.getItem("oldworld-fitmap") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const flow = narrow || !fitMap; // laid out in flow, page scrolls
+  useEffect(() => {
+    try {
+      localStorage.setItem("oldworld-fitmap", fitMap ? "1" : "0");
+    } catch {}
+    /* index.html pins html, body and #root to exactly the window
+       height and stops them scrolling, which is right for fitting the
+       whole map and fatal for full width: nothing can grow past the
+       window, so the bottom of the map is simply cut off. Let them
+       grow, and scroll, while in full width. */
+    const els = [document.documentElement, document.body, document.getElementById("root")];
+    els.forEach(el => {
+      if (!el) return;
+      el.style.overflowY = flow ? "auto" : "hidden";
+      el.style.height = flow ? "auto" : "100%";
+      el.style.minHeight = flow ? "100%" : "";
+    });
+    return () => els.forEach(el => {
+      if (!el) return;
+      el.style.overflowY = "";
+      el.style.height = "";
+      el.style.minHeight = "";
+    });
+  }, [fitMap, flow]);
   const [loadedSaved, setLoadedSaved] = useState(null); // null until the first read returns
   const [showAdmin, setShowAdmin] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
@@ -2948,15 +2994,15 @@ function OldWorldCampaignMap() {
       /* Fills the window on a desktop and never scrolls the page:
          the map takes the room that is left and each panel scrolls
          inside itself. A phone goes back to an ordinary tall page. */
-      height: narrow ? "auto" : "100dvh",
-      minHeight: narrow ? "100%" : undefined,
-      overflow: narrow ? "visible" : "hidden"
+      height: flow ? "auto" : "100dvh",
+      minHeight: flow ? undefined : "100%",
+      overflow: flow ? "visible" : "hidden"
     },
     children: _jsxs("div", {
       className: "flex flex-col lg:flex-row gap-4 mx-auto",
       style: {
         paddingBottom: narrow ? 64 : 0,
-        height: narrow ? "auto" : "100%",
+        height: flow ? "auto" : "100%",
         maxWidth: 1800
       },
       children: [_jsxs("div", {
@@ -3021,6 +3067,32 @@ function OldWorldCampaignMap() {
             className: "text-xs rounded px-2 py-1 shrink-0",
             style: ghost,
             children: muted ? "♪ off" : "♪ on"
+          }), _jsx("button", {
+            onClick: () => setFitMap(v => !v),
+            "aria-label": fitMap ? "Show the map full width" : "Fit the whole map on screen",
+            title: fitMap ? "Full width — bigger map, the page scrolls" : "Fit the whole map on one screen",
+            className: "text-xs rounded px-2 py-1 shrink-0",
+            style: {
+              ...ghost,
+              color: fitMap ? INK.accent : INK.muted
+            },
+            children: fitMap ? "▣ whole map" : "▭ full width"
+          }), _jsx("button", {
+            onClick: async () => {
+              try {
+                if (document.fullscreenElement) await document.exitFullscreen();else await document.documentElement.requestFullscreen();
+              } catch {
+                // refused, or not supported — the button simply does nothing
+              }
+            },
+            "aria-label": isFull ? "Leave full screen" : "Fill the screen",
+            title: isFull ? "Leave full screen" : "Fill the screen",
+            className: "text-xs rounded px-2 py-1 shrink-0",
+            style: {
+              ...ghost,
+              color: isFull ? INK.accent : INK.muted
+            },
+            children: isFull ? "⤡ exit" : "⤢ full screen"
           })]
         }), _jsxs("div", {
           className: "rounded overflow-hidden relative",
@@ -3031,12 +3103,12 @@ function OldWorldCampaignMap() {
                The frame keeps the map's own proportions and sits in the
                middle, rather than being a wide box with the map adrift
                in the centre of it. */
-            flex: narrow ? undefined : "1 1 auto",
+            flex: flow ? undefined : "1 1 auto",
             minHeight: 0,
             display: "flex",
-            aspectRatio: narrow ? undefined : `${VB_W} / ${VB_H}`,
+            aspectRatio: flow ? undefined : `${VB_W} / ${VB_H}`,
             maxWidth: "100%",
-            margin: narrow ? undefined : "0 auto"
+            margin: flow ? undefined : "0 auto"
           },
           children: [_jsxs("svg", {
             ref: svgRef,
@@ -3044,7 +3116,7 @@ function OldWorldCampaignMap() {
             className: "block",
             style: {
               width: "100%",
-              height: narrow ? "auto" : "100%",
+              height: flow ? "auto" : "100%",
               cursor: drawing ? "crosshair" : panDrag.current ? "grabbing" : zoom > 1 && !editing && !routing ? "grab" : "default",
               touchAction: dragIdx !== null || zoom > 1 ? "none" : "auto"
             },
@@ -5060,7 +5132,7 @@ function OldWorldCampaignMap() {
         })]
       }), _jsxs("div", {
         className: "w-full lg:w-80 xl:w-96 2xl:w-[28rem] shrink-0",
-        style: narrow ? undefined : {
+        style: flow ? undefined : {
           height: "100%",
           overflowY: "auto",
           overflowX: "hidden",
