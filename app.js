@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "1063d6537a";
+const BUILD = "94978e70a0";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -572,18 +572,28 @@ const FIXED_GENERALS = [{
 }, {
   id: "josh",
   name: "Josh",
-  faction: "Chaos",
-  color: "#9c2b2f"
+  faction: "Chaos (Slaanesh)",
+  color: "#b0478f"
 }, {
   id: "jonny",
   name: "Jonny",
-  faction: "Night Goblins",
+  faction: "Orcs & Goblins",
   color: "#35643c"
 }, {
   id: "nick",
   name: "Nick",
+  faction: "High Elves",
+  color: "#6fb3c9"
+}, {
+  id: "phil",
+  name: "Phil",
   faction: "Wood Elves",
   color: "#b0762f"
+}, {
+  id: "alex",
+  name: "Alex",
+  faction: "Chaos (Khorne)",
+  color: "#9c2b2f"
 }];
 
 /* Hand-picked colours first, so the early generals look chosen rather than
@@ -687,18 +697,28 @@ const SAVED_CAMPAIGN = {
   }, {
     "id": "josh",
     "name": "Josh",
-    "faction": "Chaos",
-    "color": "#9c2b2f"
+    "faction": "Chaos (Slaanesh)",
+    "color": "#b0478f"
   }, {
     "id": "jonny",
     "name": "Jonny",
-    "faction": "Night Goblins",
+    "faction": "Orcs & Goblins",
     "color": "#35643c"
   }, {
     "id": "nick",
     "name": "Nick",
+    "faction": "High Elves",
+    "color": "#6fb3c9"
+  }, {
+    "id": "phil",
+    "name": "Phil",
     "faction": "Wood Elves",
     "color": "#b0762f"
+  }, {
+    "id": "alex",
+    "name": "Alex",
+    "faction": "Chaos (Khorne)",
+    "color": "#9c2b2f"
   }],
   territories: [{
     "id": "t-athel-loren",
