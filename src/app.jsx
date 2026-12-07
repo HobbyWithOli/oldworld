@@ -313,6 +313,12 @@ const polyDist = (A, B) => {
 
 const ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
 
+/* An army draws on the unbroken run of its own general's regions behind
+   it, one point a region. Capped, so a large empire still has to fight
+   its battles rather than win them on the road. */
+const SUPPLY_CAP = 10;
+const supplyBonus = (chainLength) => Math.min(SUPPLY_CAP, chainLength);
+
 const D100 = [
   [1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit may use its standard's re-roll in the first battle round."],
   [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."],
@@ -495,6 +501,35 @@ function Shield({ x, y, w = 46, color, heraldry, initial, uid, dim = false }) {
 /* --- The generals a fresh campaign starts with. Not a fixed list:
    generals are added and removed in the Generals panel, and every name,
    faction and colour can be edited there. --- */
+/* ---- the idle camp -------------------------------------------------
+   An army that sits still rots. The first round of holding is free —
+   you need it to claim the ground you have marched onto — but from
+   the second consecutive round an army rolls here, and the longer it
+   sits the further down the table it goes. The last results cost land
+   outright: a province left under an idle garrison stops obeying. */
+const STAGNATION = [
+  [1, "Rations Short", "No unit may use its standard's re-roll in the first two battle rounds."],
+  [2, "Idle Hands", "Your army may not march in its first turn."],
+  [3, "Rust in the Scabbards", "-1 to hit in the first round of combat, army-wide."],
+  [4, "Boredom and Drink", "-1 Leadership on your first break test, and your opponent adds +1 to the roll for first turn."],
+  [5, "Horses Gone Soft", "All cavalry are -1 Movement for the battle."],
+  [6, "The Quartermaster Fled", "You begin the first magic phase with one fewer power dice and your baggage is lost."],
+  [7, "Sickness in the Lines", "Choose one Core unit; it fights the battle two models short."],
+  [8, "Rumour Among the Followers", "Your army's first two panic tests are taken at -1 Leadership."],
+  [9, "The Wells Ran Foul", "-1 Leadership army-wide for the first two battle rounds."],
+  [10, "Nothing Left to Burn", "Your opponent chooses your table edge and deploys second."],
+  [11, "Desertion by Night", "Your opponent picks one Core unit; it does not fight this battle."],
+  [12, "The Flux Takes Hold", "One unit of your opponent's choice fights at half strength, rounding down."],
+  [13, "Pay Long Overdue", "No unit may be given a re-roll from any source in the first two battle rounds."],
+  [14, "Beastmen in the Treeline", "Deploy your whole army last, and one unit of your opponent's choice begins disordered."],
+  [15, "Warpstone in the Water", "Your General fights at -1 Leadership and -1 Attack for the battle."],
+  [16, "The Camp Burns", "Your battle standard grants no re-roll this battle, and the army is -1 Leadership throughout."],
+  [17, "Mutiny in the Ranks", "Your General may not use Inspiring Presence this battle, and one Core unit of your opponent's choice will not move in your first turn."],
+  [18, "Plague Pits", "Two Core units each fight the battle two models short."],
+  [19, "The Province Rises", "The region your army sits in throws off your banner. It is lost, and you fight your next battle at -1 Leadership army-wide."],
+  [20, "A Chaos Incursion", "Something came down out of the north while you sat. The region is lost, and your next battle is fought at -1 to hit and -1 Leadership, army-wide."],
+].map(([n, title, effect]) => ({ n, title, effect, revolt: n >= 19 }));
+
 const FIXED_GENERALS = [
   { id: "oli", name: "Oli", faction: "Bretonnia", color: "#2e5f96" },
   { id: "josh", name: "Josh", faction: "Chaos (Slaanesh)", color: "#b0478f" },
@@ -1457,12 +1492,66 @@ export default function OldWorldCampaignMap() {
   const routeBetween = (a, b) =>
     routes.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a)) || null;
 
+  /* ---- supply lines --------------------------------------------------
+     An army draws on the ground behind it: the unbroken run of its own
+     general's regions, reached road by road from where the army stands.
+     A long chain of held land means food, remounts and fresh shafts;
+     an army out on its own has none of that. The chain is what the
+     bonus is counted from, so cutting a region out of the middle of
+     someone's empire hurts every army beyond the break. */
+  const neighboursOf = useMemo(() => {
+    const m = {};
+    for (const t of territories) m[t.id] = [];
+    for (const r of routes) {
+      if (m[r.a]) m[r.a].push(r.b);
+      if (m[r.b]) m[r.b].push(r.a);
+    }
+    return m;
+  }, [territories, routes]);
+
+  const supplyChain = (regionId, generalId, ownership = campaign.ownership) => {
+    if (!regionId || !generalId || ownership[regionId] !== generalId) return [];
+    const seen = new Set([regionId]);
+    const queue = [regionId];
+    while (queue.length) {
+      const here = queue.shift();
+      for (const n of neighboursOf[here] || []) {
+        if (seen.has(n) || ownership[n] !== generalId) continue;
+        seen.add(n);
+        queue.push(n);
+      }
+    }
+    return [...seen];
+  };
+
+  const supplyFor = (generalId, ownership = campaign.ownership, at = armies[generalId]) =>
+    supplyChain(at, generalId, ownership).length;
+
   const reachable =
     armySel && armies[armySel] && canOrderFor(armySel)
       ? routes
           .filter((r) => r.a === armies[armySel] || r.b === armies[armySel])
           .map((r) => (r.a === armies[armySel] ? r.b : r.a))
       : [];
+
+  /* The trail drawn behind the selected army: every road that joins
+     two regions inside its supply chain. */
+  const supplyTrail = useMemo(() => {
+    /* The army being ordered, or failing that your own — so the line
+       behind you is on the map whenever you are looking at it, not
+       only while the orders panel is covering it. */
+    const gid = armySel || me;
+    const at = gid ? armies[gid] : null;
+    if (!gid || !at) return { nodes: [], edges: [], color: INK.accent };
+    const chain = supplyChain(at, gid);
+    if (chain.length < 1) return { nodes: [], edges: [], color: INK.accent };
+    const inChain = new Set(chain);
+    const edges = routes
+      .filter((r) => inChain.has(r.a) && inChain.has(r.b))
+      .map((r) => [r.a, r.b]);
+    const g = campaign.generals.find((x) => x.id === gid);
+    return { nodes: chain, edges, color: g?.color || INK.accent };
+  }, [armySel, me, armies, campaign.ownership, routes, campaign.generals, neighboursOf]);
 
   /* Which roads are drawn. All of them while someone is editing routes
      or has asked for them; otherwise only the ones leading out of the
@@ -1535,11 +1624,12 @@ export default function OldWorldCampaignMap() {
   const confirmMarch = () => {
     if (!march) return;
     if (turn.running) return giveOrder(march.generalId, march.to);
-    const mod = ROAD_MODIFIER[march.kind] ?? 0;
+    const supply = supplyFor(march.generalId);
+    const mod = (ROAD_MODIFIER[march.kind] ?? 0) + supplyBonus(supply);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const entry = D100[n - 1];
-    const result = { raw, mod, n, title: entry.title, effect: entry.effect, region: march.to, kind: march.kind };
+    const result = { raw, mod, supply, n, title: entry.title, effect: entry.effect, region: march.to, kind: march.kind };
 
     const beforeArmies = armies;
     const beforeEffects = campaign.effects || {};
@@ -1563,12 +1653,12 @@ export default function OldWorldCampaignMap() {
   };
 
   /* ---- running the campaign ---- */
-  const rollTravel = (kind, destId) => {
-    const mod = ROAD_MODIFIER[kind] ?? 0;
+  const rollTravel = (kind, destId, supply = 0) => {
+    const mod = (ROAD_MODIFIER[kind] ?? 0) + supplyBonus(supply);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const e = D100[n - 1];
-    return { raw, mod, n, title: e.title, effect: e.effect, region: destId, kind };
+    return { raw, mod, supply, n, title: e.title, effect: e.effect, region: destId, kind };
   };
 
   const chooseMe = async (gid) => {
@@ -1632,15 +1722,38 @@ export default function OldWorldCampaignMap() {
     const nextEffects = { ...(campaign.effects || {}) };
     const moves = [];
 
+    /* How many rounds running each army has stood still. The first
+       hold is free; from the second the camp starts to rot. */
+    const prevIdle = campaign.idle || {};
+    const nextIdle = {};
+    const rotted = [];
+    const revolts = [];
+
     for (const g of campaign.generals) {
       const o = orders[g.id];
       if (!o || !o.to) {
-        moves.push({ generalId: g.id, held: true, from: armies[g.id] || null });
+        const at = armies[g.id] || null;
+        const idle = (prevIdle[g.id] || 0) + 1;
+        nextIdle[g.id] = idle;
+        if (idle >= 2 && at) {
+          /* The longer it sits, the deeper into the table it goes. */
+          const raw = 1 + Math.floor(Math.random() * 20);
+          const n = Math.max(1, Math.min(STAGNATION.length, raw + (idle - 2)));
+          const e = STAGNATION[n - 1];
+          const rot = { raw, n, title: e.title, effect: e.effect, region: at, stagnation: true, idle };
+          nextEffects[g.id] = rot;
+          if (e.revolt && campaign.ownership[at] === g.id) revolts.push({ generalId: g.id, region: at });
+          rotted.push({ generalId: g.id, region: at, idle, roll: rot });
+        }
+        moves.push({ generalId: g.id, held: true, from: at, idle, rot: idle >= 2 ? nextEffects[g.id] : null });
         continue;
       }
+      nextIdle[g.id] = 0;
       const from = armies[g.id] || null;
       const route = from ? routeBetween(from, o.to) : null;
-      const roll = rollTravel(route?.kind || "land", o.to);
+      /* Supply is counted from where the army set out, before any of
+         this round's ground changes hands. */
+      const roll = rollTravel(route?.kind || "land", o.to, supplyFor(g.id, campaign.ownership, from));
       nextArmies[g.id] = o.to;
       nextEffects[g.id] = roll;
       moves.push({ generalId: g.id, from, to: o.to, kind: route?.kind || null, roll });
@@ -1714,6 +1827,11 @@ export default function OldWorldCampaignMap() {
       tookGround.push({ generalId: gid, region: cl.region, from: cl.from || null });
     }
 
+    /* A province that rises stops obeying: it goes back to nobody.
+       Applied after the claims, so ground taken this round can still
+       be lost by an army that has been sitting on it too long. */
+    for (const rv of revolts) delete nextOwnership[rv.region];
+
     const nameOfG = (id) => campaign.generals.find((g) => g.id === id)?.name || "A general";
 
     commit(
@@ -1722,7 +1840,8 @@ export default function OldWorldCampaignMap() {
         armies: nextArmies,
         effects: nextEffects,
         ownership: nextOwnership,
-        turn: { ...(c.turn || turn), index: -1, reveal: { moves, brokenClaims, tookGround }, battles: newBattles, claims: {} },
+        idle: nextIdle,
+        turn: { ...(c.turn || turn), index: -1, reveal: { moves, brokenClaims, tookGround, rotted }, battles: newBattles, claims: {} },
       }),
       {
         text: `Round ${campaign.round} revealed — ${moves.filter((m) => !m.held).length} armies on the march, ${newBattles.length} battle${newBattles.length === 1 ? "" : "s"}${
@@ -1737,8 +1856,14 @@ export default function OldWorldCampaignMap() {
                 .map((bc) => `${nameOfG(bc.generalId)}'s claim on ${territoryName(bc.region)} is contested by ${bc.by.map(nameOfG).join(" and ")}`)
                 .join(", ")}`
             : ""
-        }`,
-        revert: { kind: "state", armies, effects: campaign.effects || {}, ownership: campaign.ownership },
+        }${
+          rotted.length
+            ? `; ${rotted
+                .map((rt) => `${nameOfG(rt.generalId)}'s camp at ${territoryName(rt.region)} — ${rt.roll.title}`)
+                .join(", ")}`
+            : ""
+        }${revolts.length ? `; ${revolts.map((rv) => `${territoryName(rv.region)} is lost`).join(", ")}` : ""}`,
+        revert: { kind: "state", armies, effects: campaign.effects || {}, ownership: campaign.ownership, idle: prevIdle },
       }
     );
   };
@@ -2325,6 +2450,7 @@ export default function OldWorldCampaignMap() {
             effects: r.effects !== undefined ? r.effects : marked.effects,
             ownership: r.ownership !== undefined ? r.ownership : marked.ownership,
             stats: r.stats !== undefined ? r.stats : marked.stats,
+            idle: r.idle !== undefined ? r.idle : marked.idle,
           };
 
         if (r.kind === "armies") return { ...marked, armies: r.before, effects: r.beforeEffects || {} };
@@ -2726,6 +2852,41 @@ export default function OldWorldCampaignMap() {
                   />
                 );
               })}
+
+              {/* --- the supply line behind the selected army ---
+                   A beaded trail along the roads joining its general's
+                   unbroken run of regions, so you can see at a glance
+                   how far the ground behind you reaches and where a
+                   single lost region would cut it. */}
+              {supplyTrail.edges.length > 0 && (
+                <g pointerEvents="none">
+                  {supplyTrail.edges.map(([a2, b2], i) => {
+                    const A = cent[a2];
+                    const B = cent[b2];
+                    if (!A || !B) return null;
+                    return (
+                      <line
+                        key={`sup-${i}`}
+                        x1={A[0]} y1={A[1]} x2={B[0]} y2={B[1]}
+                        stroke={supplyTrail.color}
+                        strokeWidth={u(4)}
+                        strokeOpacity="0.75"
+                        strokeLinecap="round"
+                        strokeDasharray={`${u(2)} ${u(9)}`}
+                      />
+                    );
+                  })}
+                  {supplyTrail.nodes.map((id) => {
+                    const C = cent[id];
+                    if (!C) return null;
+                    return (
+                      <circle key={`supn-${id}`} cx={C[0]} cy={C[1]} r={u(4)}
+                              fill={supplyTrail.color} fillOpacity="0.85"
+                              stroke={INK.night} strokeWidth={u(1.2)} />
+                    );
+                  })}
+                </g>
+              )}
 
               {visibleRoutes.map((r) => {
                   const A = cent[r.a];
@@ -3316,6 +3477,30 @@ export default function OldWorldCampaignMap() {
                           <span style={{ color: "#d0a04a" }}> · you are ordering this army for {g.name}</span>
                         )}
                       </div>
+                      {/* The ground behind the army, and how long it has
+                          been sitting on it. Both decide how the next
+                          march goes, so both belong on the card. */}
+                      {at && (() => {
+                        const chain = supplyChain(at, g.id).length;
+                        const sat = (campaign.idle || {})[g.id] || 0;
+                        return (
+                          <div className="text-xs truncate mt-0.5">
+                            <span style={{ color: chain ? g.color : INK.muted }}>
+                              {chain
+                                ? `Supplied through ${chain} region${chain === 1 ? "" : "s"}${chain > SUPPLY_CAP ? " (the line is as good as it gets)" : ""}`
+                                : "Beyond supply — no ground of yours behind it"}
+                            </span>
+                            {sat >= 1 && (
+                              <span style={{ color: sat >= 2 ? "#c9683f" : "#d0a04a" }}>
+                                {" · "}
+                                {sat === 1
+                                  ? "stood still a round — hold again and the camp starts to rot"
+                                  : `camped ${sat} rounds — the rot is setting in`}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                     <button
                       onClick={() => { setArmySel(null); setMarchNote(""); }}
@@ -3503,6 +3688,7 @@ export default function OldWorldCampaignMap() {
                         well — staying put is how you take a region. */}
                     {at && canOrderFor(g.id) && (() => {
                       const cs = claimState(g.id);
+                      const sat = (campaign.idle || {})[g.id] || 0;
                       return (
                         <button
                           onClick={() => holdAndClaim(g.id)}
@@ -3510,7 +3696,13 @@ export default function OldWorldCampaignMap() {
                           style={cs.takeable
                             ? { backgroundColor: g.color, color: INK.night, border: "none", cursor: "pointer" }
                             : { ...ghost, color: INK.paper, borderColor: g.color }}
-                          title={cs.contested ? "There is an enemy army here — fight the battle first." : undefined}
+                          title={
+                            cs.contested
+                              ? "There is an enemy army here — fight the battle first."
+                              : sat >= 1
+                                ? "This army has already stood still. Another round and the camp starts to rot."
+                                : undefined
+                          }
                         >
                           {cs.takeable
                             ? cs.from
@@ -3696,6 +3888,30 @@ export default function OldWorldCampaignMap() {
                         </div>
                       )}
 
+                      {/* Camps that have sat too long. */}
+                      {((turn.reveal || {}).rotted || []).length > 0 && (
+                        <div className="mb-5">
+                          <p className="text-xs uppercase mb-2" style={{ color: "#c9683f", letterSpacing: "0.08em" }}>
+                            The idle camps
+                          </p>
+                          {(turn.reveal.rotted || []).map((rt) => {
+                            const g = campaign.generals.find((x) => x.id === rt.generalId);
+                            return (
+                              <div key={rt.generalId} className="mb-3">
+                                <p className="text-sm" style={{ color: INK.paper }}>
+                                  <span style={{ color: g?.color }}>■</span> {g?.name} — still at{" "}
+                                  {territoryName(rt.region)} after {rt.idle} rounds
+                                </p>
+                                <p className="text-sm mt-1" style={{ ...serif, fontSize: "1.1rem", color: "#c9683f" }}>
+                                  {rt.roll.title}
+                                </p>
+                                <p className="text-sm leading-snug" style={{ color: INK.muted }}>{rt.roll.effect}</p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
                       {/* Ground that changed hands without a fight. */}
                       {((turn.reveal || {}).tookGround || []).length > 0 && (
                         <div className="mb-5">
@@ -3738,6 +3954,7 @@ export default function OldWorldCampaignMap() {
 
                       {battles.length === 0 && unopposed.length === 0 &&
                         ((turn.reveal || {}).tookGround || []).length === 0 &&
+                        ((turn.reveal || {}).rotted || []).length === 0 &&
                         ((turn.reveal || {}).brokenClaims || []).length === 0 && (
                         <p className="text-sm" style={{ color: INK.muted }}>Every general held their ground.</p>
                       )}

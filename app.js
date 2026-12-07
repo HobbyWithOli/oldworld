@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "6279073988";
+const BUILD = "1983230d68";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -478,6 +478,12 @@ const ROAD_MODIFIER = {
   mountain: -10,
   sea: -5
 };
+
+/* An army draws on the unbroken run of its own general's regions behind
+   it, one point a region. Capped, so a large empire still has to fight
+   its battles rather than win them on the road. */
+const SUPPLY_CAP = 10;
+const supplyBonus = chainLength => Math.min(SUPPLY_CAP, chainLength);
 const D100 = [[1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit may use its standard's re-roll in the first battle round."], [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."], [3, "Powder Soaked Through", "Black powder weapons misfire on a 1 or a 2 for the first two turns."], [4, "The Guide Was Paid Twice", "Your opponent chooses which table edge you deploy from."], [5, "Sleepless Nights", "-1 Leadership for every unit in the first battle round."], [6, "A Mired Column", "Your army may not march in its first turn."], [7, "Bowstrings Slack with Damp", "-1 to hit with all missile fire in your first turn."], [8, "The Ford Ran High", "One unit of your opponent's choice begins the battle disordered."], [9, "Bad Water", "Your General is -1 Leadership for the battle."], [10, "The Scouts Never Returned", "You may make no scouting or vanguard deployments this battle."], [11, "Horses Lamed", "All cavalry are -1 Movement for the battle."], [12, "Rust and Rot", "Armour saves in your Core units are one worse in the first battle round."], [13, "Two Days Lost", "Your opponent adds +1 to the roll for first turn."], [14, "Quarrelling Officers", "Your battle standard grants no re-roll in the first battle round."], [15, "A Toll Too High", "You begin the first magic phase with one fewer power dice."], [16, "Ravens Followed the Column", "One unit of your choice takes a panic test at the start of the battle."], [17, "Provisions Spoiled", "-1 to every Leadership test you take in your first turn."], [18, "The Wrong Valley", "Deploy one unit of your opponent's choosing after all other units."], [19, "Blistered Feet", "Infantry are -1 to charge distance in the first turn."], [20, "Whispers of Desertion", "Your army's first panic test is taken at -1 Leadership."], [21, "Snapped Lance Shafts", "Cavalry are -1 to wound in the first round of combat."], [22, "Cracked Shields", "One unit of your choice loses the benefit of its shields for the battle."], [23, "A Fog That Would Not Lift", "An extra -1 to hit at long range for the first two turns."], [24, "Restless Beasts", "Monsters and chariots may not charge in your first turn."], [25, "Bandits Took the Standard", "One unit begins the battle without its standard."], [26, "Sour Omens", "Your wizards suffer -1 on their first casting attempt."], [27, "Rain-Rotted Fletchings", "Bows and crossbows are -1 Strength for the first turn."], [28, "A Missed Muster", "One unit arrives late, entering from your table edge at the start of turn two."], [29, "Broken Wheel Ruts", "War machines may not fire in your first turn."], [30, "Grumbling in the Ranks", "Your General's inspiring presence has half its usual range in the first turn."], [31, "Nightmares of the Pass", "-1 to your first break test."], [32, "Thin Rations", "Units of yours that flee add +1\" to their flee distance."], [33, "The Sergeant Never Woke", "One unit counts one rank fewer in the first round of combat."], [34, "Salt-Stiffened Rope", "War machines take -1 on their first to-hit or artillery roll."], [35, "Cursed Milestones", "Your opponent may re-roll the roll for first turn."], [36, "A Long Way Round", "You must deploy first this battle."], [37, "Bruised and Footsore", "Infantry are -1 to hit in the first round of combat."], [38, "A Sullen Camp", "One unit of your opponent's choice is -1 Leadership for the battle."], [39, "The Map Was Lost", "You may make no pre-battle moves or redeployments."], [40, "A Trail of Ravens", "Your opponent may swap the positions of two of their units after deployment."], [41, "An Uneventful March", "No effect."], [42, "A Quiet Road", "No effect."], [43, "Nothing but Rain", "No effect."], [44, "Old Ruins Passed at Dusk", "No effect, though the sentries will talk about it for weeks."], [45, "A Pedlar's Company", "No effect, but you carry the local gossip into the region."], [46, "A Wayside Shrine", "You may re-roll this result once. The second stands."], [47, "Songs Traded with a Caravan", "No effect."], [48, "A Cold Camp", "No effect."], [49, "Fair Weather", "No effect."], [50, "The Road Was Kind", "No effect."], [51, "A Broken Cart, Repaired", "No effect."], [52, "A Stray Dog Adopted", "No effect. Name it; it marches with you until you roll on this table again."], [53, "Mixed Fortune", "+1 to hit in the first round of combat, but -1 Leadership for the first turn."], [54, "A Costly Shortcut", "You may choose your deployment edge, but you deploy first."], [55, "Fresh Horses Bought", "Cavalry gain +1\" Movement, but no standard re-rolls in your first turn."], [56, "Recruits from the Villages", "One unit gains a model, but is -1 Leadership for the battle."], [57, "A Hard Pace Set", "+1 to the roll for first turn, but infantry are -1 to charge distance in turn one."], [58, "Plunder on the Way", "You gain a re-roll for one break test. So does your opponent."], [59, "Rumours Ahead", "Your opponent declares one unit's position before deployment, then deploys after you."], [60, "A Toll Paid in Blood", "One unit is a model down, but gains +1 Leadership on its first break test."], [61, "Dry Roads", "Your army may march in its first turn even close to the enemy."], [62, "Well Fed", "+1 Leadership for your first panic test."], [63, "A Local Guide", "You may redeploy one unit once deployment is complete."], [64, "Sharpened on the March", "One unit of your choice is +1 to wound in the first round of combat."], [65, "Fresh Fletchings", "+1 to hit with missile fire in your first turn."], [66, "A Following Wind", "+1\" Movement for all units in the first turn."], [67, "The Old Road Found", "+1 to the roll for first turn."], [68, "Scouts Ranged Wide", "You choose your deployment edge."], [69, "Rested Horses", "Cavalry add +1\" to charge distance in the first turn."], [70, "Repaired on the Road", "One war machine may re-roll its first misfire."], [71, "Camp Followers with Needles", "One unit of your choice has +1 to its armour save in the first battle round."], [72, "The Column Was Blessed", "Re-roll one failed panic test this battle."], [73, "First to the Field", "Your opponent deploys first."], [74, "Good Omens in the Sky", "Your wizards add +1 to their first casting attempt."], [75, "The Spoils Sold Well", "One character gains a single re-roll of any one dice roll this battle."], [76, "Drilled on the March", "One unit is +1 to hit in the first round of combat."], [77, "Word Ran Ahead of You", "One enemy unit of your choice takes a panic test at the start of the battle."], [78, "A Warm Billet", "+1 Leadership for all units in the first battle round."], [79, "A March Stolen", "One unit may move up to 6\" before the first turn."], [80, "The Standard Restitched", "Your battle standard's re-roll may be used twice in your first turn."], [81, "A Bridge Held Open", "Your army ignores the first dangerous terrain test it is called on to take."], [82, "Powder from a Dwarf Trader", "Black powder weapons cannot misfire on their first shot."], [83, "Veterans Rejoined", "One Core unit gains two models."], [84, "Shod Anew", "All cavalry gain +1\" Movement for the battle."], [85, "Bright Steel", "+1 to wound in the first round of combat, army-wide."], [86, "The Enemy's Courier Taken", "You may read your opponent's army list before deployment."], [87, "A Legend Marches With You", "One character gains +1 Attack in the first round of combat."], [88, "The Sky Cleared", "Ignore long range penalties for shooting in your first turn."], [89, "Loot Enough for All", "+1 Leadership for every unit on its first break test."], [90, "The Ambush Turned", "One enemy unit begins the battle disordered."], [91, "Perfect Order", "You choose whether to deploy first or second."], [92, "A Prince's Welcome", "Add one power dice to your first magic phase."], [93, "A Fortified Camp", "One unit of your choice begins the battle in cover."], [94, "Old Rivals Reconciled", "Re-roll all failed Leadership tests in the first battle round."], [95, "A Gift of Horses", "One infantry unit gains +2\" Movement for the battle."], [96, "The Road Sang", "+1 to hit in the first round of combat, army-wide."], [97, "Blessed at the Shrine", "Re-roll one failed save at any point this battle."], [98, "The Enemy Marched Worse", "Your opponent takes -1 on the roll for first turn."], [99, "A Hero's Return", "One character gains a re-roll of any one dice roll and +1 Leadership for the battle."], [100, "Everything Went Right", "Choose any result from 61 to 99 and apply that instead."]].map(([n, title, effect]) => ({
   n,
   title,
@@ -564,6 +570,18 @@ function Shield({
 /* --- The generals a fresh campaign starts with. Not a fixed list:
    generals are added and removed in the Generals panel, and every name,
    faction and colour can be edited there. --- */
+/* ---- the idle camp -------------------------------------------------
+   An army that sits still rots. The first round of holding is free —
+   you need it to claim the ground you have marched onto — but from
+   the second consecutive round an army rolls here, and the longer it
+   sits the further down the table it goes. The last results cost land
+   outright: a province left under an idle garrison stops obeying. */
+const STAGNATION = [[1, "Rations Short", "No unit may use its standard's re-roll in the first two battle rounds."], [2, "Idle Hands", "Your army may not march in its first turn."], [3, "Rust in the Scabbards", "-1 to hit in the first round of combat, army-wide."], [4, "Boredom and Drink", "-1 Leadership on your first break test, and your opponent adds +1 to the roll for first turn."], [5, "Horses Gone Soft", "All cavalry are -1 Movement for the battle."], [6, "The Quartermaster Fled", "You begin the first magic phase with one fewer power dice and your baggage is lost."], [7, "Sickness in the Lines", "Choose one Core unit; it fights the battle two models short."], [8, "Rumour Among the Followers", "Your army's first two panic tests are taken at -1 Leadership."], [9, "The Wells Ran Foul", "-1 Leadership army-wide for the first two battle rounds."], [10, "Nothing Left to Burn", "Your opponent chooses your table edge and deploys second."], [11, "Desertion by Night", "Your opponent picks one Core unit; it does not fight this battle."], [12, "The Flux Takes Hold", "One unit of your opponent's choice fights at half strength, rounding down."], [13, "Pay Long Overdue", "No unit may be given a re-roll from any source in the first two battle rounds."], [14, "Beastmen in the Treeline", "Deploy your whole army last, and one unit of your opponent's choice begins disordered."], [15, "Warpstone in the Water", "Your General fights at -1 Leadership and -1 Attack for the battle."], [16, "The Camp Burns", "Your battle standard grants no re-roll this battle, and the army is -1 Leadership throughout."], [17, "Mutiny in the Ranks", "Your General may not use Inspiring Presence this battle, and one Core unit of your opponent's choice will not move in your first turn."], [18, "Plague Pits", "Two Core units each fight the battle two models short."], [19, "The Province Rises", "The region your army sits in throws off your banner. It is lost, and you fight your next battle at -1 Leadership army-wide."], [20, "A Chaos Incursion", "Something came down out of the north while you sat. The region is lost, and your next battle is fought at -1 to hit and -1 Leadership, army-wide."]].map(([n, title, effect]) => ({
+  n,
+  title,
+  effect,
+  revolt: n >= 19
+}));
 const FIXED_GENERALS = [{
   id: "oli",
   name: "Oli",
@@ -2212,7 +2230,68 @@ function OldWorldCampaignMap() {
     });
   };
   const routeBetween = (a, b) => routes.find(r => r.a === a && r.b === b || r.a === b && r.b === a) || null;
+
+  /* ---- supply lines --------------------------------------------------
+     An army draws on the ground behind it: the unbroken run of its own
+     general's regions, reached road by road from where the army stands.
+     A long chain of held land means food, remounts and fresh shafts;
+     an army out on its own has none of that. The chain is what the
+     bonus is counted from, so cutting a region out of the middle of
+     someone's empire hurts every army beyond the break. */
+  const neighboursOf = useMemo(() => {
+    const m = {};
+    for (const t of territories) m[t.id] = [];
+    for (const r of routes) {
+      if (m[r.a]) m[r.a].push(r.b);
+      if (m[r.b]) m[r.b].push(r.a);
+    }
+    return m;
+  }, [territories, routes]);
+  const supplyChain = (regionId, generalId, ownership = campaign.ownership) => {
+    if (!regionId || !generalId || ownership[regionId] !== generalId) return [];
+    const seen = new Set([regionId]);
+    const queue = [regionId];
+    while (queue.length) {
+      const here = queue.shift();
+      for (const n of neighboursOf[here] || []) {
+        if (seen.has(n) || ownership[n] !== generalId) continue;
+        seen.add(n);
+        queue.push(n);
+      }
+    }
+    return [...seen];
+  };
+  const supplyFor = (generalId, ownership = campaign.ownership, at = armies[generalId]) => supplyChain(at, generalId, ownership).length;
   const reachable = armySel && armies[armySel] && canOrderFor(armySel) ? routes.filter(r => r.a === armies[armySel] || r.b === armies[armySel]).map(r => r.a === armies[armySel] ? r.b : r.a) : [];
+
+  /* The trail drawn behind the selected army: every road that joins
+     two regions inside its supply chain. */
+  const supplyTrail = useMemo(() => {
+    /* The army being ordered, or failing that your own — so the line
+       behind you is on the map whenever you are looking at it, not
+       only while the orders panel is covering it. */
+    const gid = armySel || me;
+    const at = gid ? armies[gid] : null;
+    if (!gid || !at) return {
+      nodes: [],
+      edges: [],
+      color: INK.accent
+    };
+    const chain = supplyChain(at, gid);
+    if (chain.length < 1) return {
+      nodes: [],
+      edges: [],
+      color: INK.accent
+    };
+    const inChain = new Set(chain);
+    const edges = routes.filter(r => inChain.has(r.a) && inChain.has(r.b)).map(r => [r.a, r.b]);
+    const g = campaign.generals.find(x => x.id === gid);
+    return {
+      nodes: chain,
+      edges,
+      color: g?.color || INK.accent
+    };
+  }, [armySel, me, armies, campaign.ownership, routes, campaign.generals, neighboursOf]);
 
   /* Which roads are drawn. All of them while someone is editing routes
      or has asked for them; otherwise only the ones leading out of the
@@ -2270,13 +2349,15 @@ function OldWorldCampaignMap() {
   const confirmMarch = () => {
     if (!march) return;
     if (turn.running) return giveOrder(march.generalId, march.to);
-    const mod = ROAD_MODIFIER[march.kind] ?? 0;
+    const supply = supplyFor(march.generalId);
+    const mod = (ROAD_MODIFIER[march.kind] ?? 0) + supplyBonus(supply);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const entry = D100[n - 1];
     const result = {
       raw,
       mod,
+      supply,
       n,
       title: entry.title,
       effect: entry.effect,
@@ -2313,14 +2394,15 @@ function OldWorldCampaignMap() {
   };
 
   /* ---- running the campaign ---- */
-  const rollTravel = (kind, destId) => {
-    const mod = ROAD_MODIFIER[kind] ?? 0;
+  const rollTravel = (kind, destId, supply = 0) => {
+    const mod = (ROAD_MODIFIER[kind] ?? 0) + supplyBonus(supply);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const e = D100[n - 1];
     return {
       raw,
       mod,
+      supply,
       n,
       title: e.title,
       effect: e.effect,
@@ -2425,19 +2507,60 @@ function OldWorldCampaignMap() {
       ...(campaign.effects || {})
     };
     const moves = [];
+
+    /* How many rounds running each army has stood still. The first
+       hold is free; from the second the camp starts to rot. */
+    const prevIdle = campaign.idle || {};
+    const nextIdle = {};
+    const rotted = [];
+    const revolts = [];
     for (const g of campaign.generals) {
       const o = orders[g.id];
       if (!o || !o.to) {
+        const at = armies[g.id] || null;
+        const idle = (prevIdle[g.id] || 0) + 1;
+        nextIdle[g.id] = idle;
+        if (idle >= 2 && at) {
+          /* The longer it sits, the deeper into the table it goes. */
+          const raw = 1 + Math.floor(Math.random() * 20);
+          const n = Math.max(1, Math.min(STAGNATION.length, raw + (idle - 2)));
+          const e = STAGNATION[n - 1];
+          const rot = {
+            raw,
+            n,
+            title: e.title,
+            effect: e.effect,
+            region: at,
+            stagnation: true,
+            idle
+          };
+          nextEffects[g.id] = rot;
+          if (e.revolt && campaign.ownership[at] === g.id) revolts.push({
+            generalId: g.id,
+            region: at
+          });
+          rotted.push({
+            generalId: g.id,
+            region: at,
+            idle,
+            roll: rot
+          });
+        }
         moves.push({
           generalId: g.id,
           held: true,
-          from: armies[g.id] || null
+          from: at,
+          idle,
+          rot: idle >= 2 ? nextEffects[g.id] : null
         });
         continue;
       }
+      nextIdle[g.id] = 0;
       const from = armies[g.id] || null;
       const route = from ? routeBetween(from, o.to) : null;
-      const roll = rollTravel(route?.kind || "land", o.to);
+      /* Supply is counted from where the army set out, before any of
+         this round's ground changes hands. */
+      const roll = rollTravel(route?.kind || "land", o.to, supplyFor(g.id, campaign.ownership, from));
       nextArmies[g.id] = o.to;
       nextEffects[g.id] = roll;
       moves.push({
@@ -2527,30 +2650,38 @@ function OldWorldCampaignMap() {
         from: cl.from || null
       });
     }
+
+    /* A province that rises stops obeying: it goes back to nobody.
+       Applied after the claims, so ground taken this round can still
+       be lost by an army that has been sitting on it too long. */
+    for (const rv of revolts) delete nextOwnership[rv.region];
     const nameOfG = id => campaign.generals.find(g => g.id === id)?.name || "A general";
     commit(c => ({
       ...c,
       armies: nextArmies,
       effects: nextEffects,
       ownership: nextOwnership,
+      idle: nextIdle,
       turn: {
         ...(c.turn || turn),
         index: -1,
         reveal: {
           moves,
           brokenClaims,
-          tookGround
+          tookGround,
+          rotted
         },
         battles: newBattles,
         claims: {}
       }
     }), {
-      text: `Round ${campaign.round} revealed — ${moves.filter(m => !m.held).length} armies on the march, ${newBattles.length} battle${newBattles.length === 1 ? "" : "s"}${tookGround.length ? `; ${tookGround.map(tg => `${nameOfG(tg.generalId)} takes ${territoryName(tg.region)}${tg.from ? ` from ${nameOfG(tg.from)}` : ""}`).join(", ")}` : ""}${brokenClaims.length ? `; ${brokenClaims.map(bc => `${nameOfG(bc.generalId)}'s claim on ${territoryName(bc.region)} is contested by ${bc.by.map(nameOfG).join(" and ")}`).join(", ")}` : ""}`,
+      text: `Round ${campaign.round} revealed — ${moves.filter(m => !m.held).length} armies on the march, ${newBattles.length} battle${newBattles.length === 1 ? "" : "s"}${tookGround.length ? `; ${tookGround.map(tg => `${nameOfG(tg.generalId)} takes ${territoryName(tg.region)}${tg.from ? ` from ${nameOfG(tg.from)}` : ""}`).join(", ")}` : ""}${brokenClaims.length ? `; ${brokenClaims.map(bc => `${nameOfG(bc.generalId)}'s claim on ${territoryName(bc.region)} is contested by ${bc.by.map(nameOfG).join(" and ")}`).join(", ")}` : ""}${rotted.length ? `; ${rotted.map(rt => `${nameOfG(rt.generalId)}'s camp at ${territoryName(rt.region)} — ${rt.roll.title}`).join(", ")}` : ""}${revolts.length ? `; ${revolts.map(rv => `${territoryName(rv.region)} is lost`).join(", ")}` : ""}`,
       revert: {
         kind: "state",
         armies,
         effects: campaign.effects || {},
-        ownership: campaign.ownership
+        ownership: campaign.ownership,
+        idle: prevIdle
       }
     });
   };
@@ -3252,7 +3383,8 @@ function OldWorldCampaignMap() {
         armies: r.armies !== undefined ? r.armies : marked.armies,
         effects: r.effects !== undefined ? r.effects : marked.effects,
         ownership: r.ownership !== undefined ? r.ownership : marked.ownership,
-        stats: r.stats !== undefined ? r.stats : marked.stats
+        stats: r.stats !== undefined ? r.stats : marked.stats,
+        idle: r.idle !== undefined ? r.idle : marked.idle
       };
       if (r.kind === "armies") return {
         ...marked,
@@ -3656,6 +3788,36 @@ function OldWorldCampaignMap() {
                 onFocus: () => setHover(t.id),
                 onBlur: () => setHover(h => h === t.id ? null : h)
               }, t.id);
+            }), supplyTrail.edges.length > 0 && _jsxs("g", {
+              pointerEvents: "none",
+              children: [supplyTrail.edges.map(([a2, b2], i) => {
+                const A = cent[a2];
+                const B = cent[b2];
+                if (!A || !B) return null;
+                return _jsx("line", {
+                  x1: A[0],
+                  y1: A[1],
+                  x2: B[0],
+                  y2: B[1],
+                  stroke: supplyTrail.color,
+                  strokeWidth: u(4),
+                  strokeOpacity: "0.75",
+                  strokeLinecap: "round",
+                  strokeDasharray: `${u(2)} ${u(9)}`
+                }, `sup-${i}`);
+              }), supplyTrail.nodes.map(id => {
+                const C = cent[id];
+                if (!C) return null;
+                return _jsx("circle", {
+                  cx: C[0],
+                  cy: C[1],
+                  r: u(4),
+                  fill: supplyTrail.color,
+                  fillOpacity: "0.85",
+                  stroke: INK.night,
+                  strokeWidth: u(1.2)
+                }, `supn-${id}`);
+              })]
             }), visibleRoutes.map(r => {
               const A = cent[r.a];
               const B = cent[r.b];
@@ -4569,7 +4731,24 @@ function OldWorldCampaignMap() {
                         },
                         children: [" · you are ordering this army for ", g.name]
                       })]
-                    })]
+                    }), at && (() => {
+                      const chain = supplyChain(at, g.id).length;
+                      const sat = (campaign.idle || {})[g.id] || 0;
+                      return _jsxs("div", {
+                        className: "text-xs truncate mt-0.5",
+                        children: [_jsx("span", {
+                          style: {
+                            color: chain ? g.color : INK.muted
+                          },
+                          children: chain ? `Supplied through ${chain} region${chain === 1 ? "" : "s"}${chain > SUPPLY_CAP ? " (the line is as good as it gets)" : ""}` : "Beyond supply — no ground of yours behind it"
+                        }), sat >= 1 && _jsxs("span", {
+                          style: {
+                            color: sat >= 2 ? "#c9683f" : "#d0a04a"
+                          },
+                          children: [" · ", sat === 1 ? "stood still a round — hold again and the camp starts to rot" : `camped ${sat} rounds — the rot is setting in`]
+                        })]
+                      });
+                    })()]
                   }), _jsx("button", {
                     onClick: () => {
                       setArmySel(null);
@@ -4810,6 +4989,7 @@ function OldWorldCampaignMap() {
                   },
                   children: [at && canOrderFor(g.id) && (() => {
                     const cs = claimState(g.id);
+                    const sat = (campaign.idle || {})[g.id] || 0;
                     return _jsx("button", {
                       onClick: () => holdAndClaim(g.id),
                       className: "flex-1 rounded py-2 text-sm",
@@ -4823,7 +5003,7 @@ function OldWorldCampaignMap() {
                         color: INK.paper,
                         borderColor: g.color
                       },
-                      title: cs.contested ? "There is an enemy army here — fight the battle first." : undefined,
+                      title: cs.contested ? "There is an enemy army here — fight the battle first." : sat >= 1 ? "This army has already stood still. Another round and the camp starts to rot." : undefined,
                       children: cs.takeable ? cs.from ? `Take ${territoryName(at)} from ${cs.from.name}${turn.running ? " — at the reveal" : ""}` : `Claim ${territoryName(at)}${turn.running ? " — at the reveal" : ""}` : "Hold position"
                     });
                   })(), at && canOrderFor(g.id) && _jsx("button", {
@@ -5150,6 +5330,47 @@ function OldWorldCampaignMap() {
                         })]
                       }, m.generalId);
                     })]
+                  }), ((turn.reveal || {}).rotted || []).length > 0 && _jsxs("div", {
+                    className: "mb-5",
+                    children: [_jsx("p", {
+                      className: "text-xs uppercase mb-2",
+                      style: {
+                        color: "#c9683f",
+                        letterSpacing: "0.08em"
+                      },
+                      children: "The idle camps"
+                    }), (turn.reveal.rotted || []).map(rt => {
+                      const g = campaign.generals.find(x => x.id === rt.generalId);
+                      return _jsxs("div", {
+                        className: "mb-3",
+                        children: [_jsxs("p", {
+                          className: "text-sm",
+                          style: {
+                            color: INK.paper
+                          },
+                          children: [_jsx("span", {
+                            style: {
+                              color: g?.color
+                            },
+                            children: "■"
+                          }), " ", g?.name, " — still at", " ", territoryName(rt.region), " after ", rt.idle, " rounds"]
+                        }), _jsx("p", {
+                          className: "text-sm mt-1",
+                          style: {
+                            ...serif,
+                            fontSize: "1.1rem",
+                            color: "#c9683f"
+                          },
+                          children: rt.roll.title
+                        }), _jsx("p", {
+                          className: "text-sm leading-snug",
+                          style: {
+                            color: INK.muted
+                          },
+                          children: rt.roll.effect
+                        })]
+                      }, rt.generalId);
+                    })]
                   }), ((turn.reveal || {}).tookGround || []).length > 0 && _jsxs("div", {
                     className: "mb-5",
                     children: [_jsx("p", {
@@ -5199,7 +5420,7 @@ function OldWorldCampaignMap() {
                         }), " ", g?.name, "’s claim on ", territoryName(bc.region), " fails —", " ", bc.by.map(id => campaign.generals.find(x => x.id === id)?.name || "someone").join(" and "), " ", "marched in. The ground stays where it was; the battle decides it."]
                       }, bc.generalId);
                     })]
-                  }), battles.length === 0 && unopposed.length === 0 && ((turn.reveal || {}).tookGround || []).length === 0 && ((turn.reveal || {}).brokenClaims || []).length === 0 && _jsx("p", {
+                  }), battles.length === 0 && unopposed.length === 0 && ((turn.reveal || {}).tookGround || []).length === 0 && ((turn.reveal || {}).rotted || []).length === 0 && ((turn.reveal || {}).brokenClaims || []).length === 0 && _jsx("p", {
                     className: "text-sm",
                     style: {
                       color: INK.muted

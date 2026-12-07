@@ -38,6 +38,31 @@ until that is settled.
 Releasing every province also wipes the stored battle records, so the
 standings start over with the campaign.
 
+### Supply lines
+
+An army draws on the unbroken run of its own general's regions behind it,
+traced road by road from where it stands. Every region in that chain is worth
+a point on the march, capped at ten — a long line can carry an army over a
+mountain pass as though it were open road, while an army standing on ground
+that is not its own has nothing behind it at all.
+
+The chain is drawn on the map as a beaded trail behind your army, so it is
+obvious where the line runs and which single region an enemy would have to
+take to cut it. Losing a region in the middle of an empire weakens every army
+beyond the break, not just the one that lost it.
+
+### The idle camp
+
+The first round an army holds is free — it is how you claim the ground you
+have marched onto. From the second consecutive round the camp begins to rot,
+and the army rolls on a table of its own: short rations, sickness, desertion,
+mutiny. The longer it sits the further down that table it goes, and the last
+two results cost the province outright — it throws off the banner and goes
+back to nobody.
+
+The army card says how long an army has been camped before you order it to
+hold again.
+
 ### Recording a result
 
 Settling a battle happens in two steps: who held the field, then what it cost.
