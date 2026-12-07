@@ -73,6 +73,30 @@ back to nobody.
 The army card says how long an army has been camped before you order it to
 hold again.
 
+### Battlefield terrain
+
+Every region has a biome, and the battle panel says what the table should
+look like before the two players set one up — eight types across thirty
+regions:
+
+| Biome | Regions |
+|---|---|
+| Chaos waste | 5 |
+| Farmland | 5 |
+| Mountain | 4 |
+| Frozen tundra | 4 |
+| Arid hills | 4 |
+| Mountain pass | 3 |
+| Forest | 3 |
+| Marsh | 2 |
+
+Two regions carry a rule of their own: the Plain of Illusion has shifting
+ground, and Athel Loren has shifting trees.
+
+Terrain lives in code rather than on the campaign. It is a property of the
+map, not of a game in progress, so it needs no migrating and cannot be
+edited away by accident.
+
 ### Recording a result
 
 Settling a battle happens in two steps: who held the field, then what it cost.

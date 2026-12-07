@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "8fd8389534";
+const BUILD = "51b4c27b23";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -692,6 +692,85 @@ const STAGNATION = [[1, "Rations Short", "No unit may use its standard's re-roll
   effect,
   revolt: n >= 19
 }));
+
+/* ---- battlefield terrain -------------------------------------------
+   What the table should look like when a battle is fought in a region.
+   Held in code rather than on the campaign: it is a property of the
+   map, not of a game in progress, so it needs no migrating and cannot
+   be edited away by accident. */
+const BIOMES = {
+  "chaos-waste": {
+    name: "Chaos waste",
+    setup: "Warped, trackless ground. Dangerous ground across the table and a few impassable spires; almost nothing that counts as cover."
+  },
+  tundra: {
+    name: "Frozen tundra",
+    setup: "Hard, open and nearly featureless. A hill or two and little else — long fire lanes, nowhere to hide."
+  },
+  mountain: {
+    name: "Mountain",
+    setup: "Steep hills and scree, with impassable peaks at the edges. Rough going throughout; the high ground decides it."
+  },
+  pass: {
+    name: "Mountain pass",
+    setup: "A corridor between impassable flanks. Short frontage, no room to outflank, and whoever holds the narrow part holds the field."
+  },
+  forest: {
+    name: "Forest",
+    setup: "Dense woods and tracks between them. Sight lines short, shooting of limited use, movement slow."
+  },
+  marsh: {
+    name: "Marsh",
+    setup: "Bogs, tarns and sucking ground. Difficult and dangerous terrain over most of the table, with firm ground worth fighting for."
+  },
+  farmland: {
+    name: "Farmland",
+    setup: "Fields, hedges, walls and a building or two. Obstacles around the edges and an open middle — ground that suits a charge."
+  },
+  "arid-hills": {
+    name: "Arid hills",
+    setup: "Rocky scrub, dry gullies and broken rises. Rough going with cover in the folds, and high ground that commands the field."
+  }
+};
+
+/* A few regions are not just their biome. */
+const TERRAIN_NOTES = {
+  "t-the-plain-of-illusion": "Shifting ground: nothing is where it appears. Place terrain hidden, or move a piece between battle rounds.",
+  "t-athel-loren": "Shifting trees: the wood itself takes a hand. Woods may move between battle rounds."
+};
+const BIOME_OF = {
+  "t-the-blasted-wastes": "chaos-waste",
+  "t-the-plains-of-bone": "chaos-waste",
+  "t-the-withered-wastes": "chaos-waste",
+  "t-the-plains-of-ash": "chaos-waste",
+  "t-the-plain-of-illusion": "chaos-waste",
+  "t-the-frozen-shore": "tundra",
+  "t-norsca-north": "tundra",
+  "t-the-norscan-wastes": "tundra",
+  "t-praag": "tundra",
+  "t-the-goromadny": "mountain",
+  "t-world-s-edge-mountains-north": "mountain",
+  "t-crooked-moon-territory": "mountain",
+  "t-dragonback-mountains": "mountain",
+  "t-peak-pass": "pass",
+  "t-black-fire-pass": "pass",
+  "t-mad-dog-pass": "pass",
+  "t-westerland": "forest",
+  "t-middenland-talabecland": "forest",
+  "t-athel-loren": "forest",
+  "t-troll-country": "marsh",
+  "t-miragliano": "marsh",
+  "t-couronne-gisoreux": "farmland",
+  "t-lyonesse": "farmland",
+  "t-averland-stirland": "farmland",
+  "t-bretonnia-south": "farmland",
+  "t-the-border-princes": "farmland",
+  "t-bilbali-novareno": "arid-hills",
+  "t-estalia": "arid-hills",
+  "t-the-badlands": "arid-hills",
+  "t-tilea": "arid-hills"
+};
+const biomeOf = territoryId => BIOMES[BIOME_OF[territoryId]] || null;
 
 /* The rules of the campaign, as a player needs them. Kept in the app
    rather than in a message somewhere, so there is one copy and it is
@@ -5017,6 +5096,12 @@ function OldWorldCampaignMap() {
                         },
                         children: [" · you are ordering this army for ", g.name]
                       })]
+                    }), at && biomeOf(at) && _jsx("div", {
+                      className: "text-xs truncate mt-0.5",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: biomeOf(at).name
                     }), at && (() => {
                       const line = supplyLine(at, g.id);
                       const cap = (campaign.capitals || {})[g.id];
@@ -5243,7 +5328,7 @@ function OldWorldCampaignMap() {
                                 style: {
                                   color: INK.muted
                                 },
-                                children: [st.label, d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"]
+                                children: [st.label, d.holder ? ` · held by ${d.holder.name}` : " · unclaimed", biomeOf(d.id) ? ` · ${biomeOf(d.id).name.toLowerCase()}` : ""]
                               }), d.standing.length > 0 && _jsxs("span", {
                                 className: "block text-xs mt-0.5",
                                 style: {
@@ -5633,15 +5718,25 @@ function OldWorldCampaignMap() {
                     style: {
                       border: `1px solid ${INK.rule}`
                     },
-                    children: [_jsx("p", {
+                    children: [_jsxs("div", {
                       className: "px-4 py-2",
                       style: {
-                        ...serif,
-                        fontSize: "1.45rem",
-                        color: INK.accent,
                         borderBottom: `1px solid ${INK.rule}`
                       },
-                      children: battleLabel(b)
+                      children: [_jsx("p", {
+                        style: {
+                          ...serif,
+                          fontSize: "1.45rem",
+                          color: INK.accent
+                        },
+                        children: battleLabel(b)
+                      }), b.region && biomeOf(b.region) && _jsxs("p", {
+                        className: "text-xs",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: [biomeOf(b.region).name, " — ", biomeOf(b.region).setup]
+                      })]
                     }), _jsx("div", {
                       className: "px-4 py-4 flex flex-wrap items-start",
                       style: {
@@ -6253,6 +6348,33 @@ function OldWorldCampaignMap() {
                         color: INK.muted
                       },
                       children: tallyStep ? "Write down how the game actually went. Slain and lost are needed; the rest if you tracked them." : !b.region ? "They met head-on. Choose who holds the field — the victor finishes the march, the beaten turn back." : "Choose who holds the field. The rest fall back the way they came."
+                    }), !tallyStep && b.region && biomeOf(b.region) && _jsxs("div", {
+                      className: "mt-3 rounded px-3 py-2",
+                      style: {
+                        backgroundColor: INK.panelHi,
+                        border: `1px solid ${INK.rule}`
+                      },
+                      children: [_jsx("div", {
+                        style: {
+                          ...serif,
+                          fontSize: "1.05rem",
+                          color: INK.accent
+                        },
+                        children: biomeOf(b.region).name
+                      }), _jsx("p", {
+                        className: "text-sm leading-snug mt-1",
+                        style: {
+                          color: INK.paper,
+                          opacity: 0.85
+                        },
+                        children: biomeOf(b.region).setup
+                      }), TERRAIN_NOTES[b.region] && _jsx("p", {
+                        className: "text-sm leading-snug mt-1",
+                        style: {
+                          color: "#d0a04a"
+                        },
+                        children: TERRAIN_NOTES[b.region]
+                      })]
                     })]
                   }), _jsx("button", {
                     onClick: close,

@@ -579,6 +579,87 @@ const STAGNATION = [
   [20, "A Chaos Incursion", "Something came down out of the north while you sat. The region is lost, and your next battle is fought at -1 to hit and -1 Leadership, army-wide."],
 ].map(([n, title, effect]) => ({ n, title, effect, revolt: n >= 19 }));
 
+/* ---- battlefield terrain -------------------------------------------
+   What the table should look like when a battle is fought in a region.
+   Held in code rather than on the campaign: it is a property of the
+   map, not of a game in progress, so it needs no migrating and cannot
+   be edited away by accident. */
+const BIOMES = {
+  "chaos-waste": {
+    name: "Chaos waste",
+    setup: "Warped, trackless ground. Dangerous ground across the table and a few impassable spires; almost nothing that counts as cover.",
+  },
+  tundra: {
+    name: "Frozen tundra",
+    setup: "Hard, open and nearly featureless. A hill or two and little else — long fire lanes, nowhere to hide.",
+  },
+  mountain: {
+    name: "Mountain",
+    setup: "Steep hills and scree, with impassable peaks at the edges. Rough going throughout; the high ground decides it.",
+  },
+  pass: {
+    name: "Mountain pass",
+    setup: "A corridor between impassable flanks. Short frontage, no room to outflank, and whoever holds the narrow part holds the field.",
+  },
+  forest: {
+    name: "Forest",
+    setup: "Dense woods and tracks between them. Sight lines short, shooting of limited use, movement slow.",
+  },
+  marsh: {
+    name: "Marsh",
+    setup: "Bogs, tarns and sucking ground. Difficult and dangerous terrain over most of the table, with firm ground worth fighting for.",
+  },
+  farmland: {
+    name: "Farmland",
+    setup: "Fields, hedges, walls and a building or two. Obstacles around the edges and an open middle — ground that suits a charge.",
+  },
+  "arid-hills": {
+    name: "Arid hills",
+    setup: "Rocky scrub, dry gullies and broken rises. Rough going with cover in the folds, and high ground that commands the field.",
+  },
+};
+
+/* A few regions are not just their biome. */
+const TERRAIN_NOTES = {
+  "t-the-plain-of-illusion": "Shifting ground: nothing is where it appears. Place terrain hidden, or move a piece between battle rounds.",
+  "t-athel-loren": "Shifting trees: the wood itself takes a hand. Woods may move between battle rounds.",
+};
+
+const BIOME_OF = {
+  "t-the-blasted-wastes": "chaos-waste",
+  "t-the-plains-of-bone": "chaos-waste",
+  "t-the-withered-wastes": "chaos-waste",
+  "t-the-plains-of-ash": "chaos-waste",
+  "t-the-plain-of-illusion": "chaos-waste",
+  "t-the-frozen-shore": "tundra",
+  "t-norsca-north": "tundra",
+  "t-the-norscan-wastes": "tundra",
+  "t-praag": "tundra",
+  "t-the-goromadny": "mountain",
+  "t-world-s-edge-mountains-north": "mountain",
+  "t-crooked-moon-territory": "mountain",
+  "t-dragonback-mountains": "mountain",
+  "t-peak-pass": "pass",
+  "t-black-fire-pass": "pass",
+  "t-mad-dog-pass": "pass",
+  "t-westerland": "forest",
+  "t-middenland-talabecland": "forest",
+  "t-athel-loren": "forest",
+  "t-troll-country": "marsh",
+  "t-miragliano": "marsh",
+  "t-couronne-gisoreux": "farmland",
+  "t-lyonesse": "farmland",
+  "t-averland-stirland": "farmland",
+  "t-bretonnia-south": "farmland",
+  "t-the-border-princes": "farmland",
+  "t-bilbali-novareno": "arid-hills",
+  "t-estalia": "arid-hills",
+  "t-the-badlands": "arid-hills",
+  "t-tilea": "arid-hills",
+};
+
+const biomeOf = (territoryId) => BIOMES[BIOME_OF[territoryId]] || null;
+
 /* The rules of the campaign, as a player needs them. Kept in the app
    rather than in a message somewhere, so there is one copy and it is
    the one everybody is looking at. */
@@ -3714,6 +3795,11 @@ export default function OldWorldCampaignMap() {
                           <span style={{ color: "#d0a04a" }}> · you are ordering this army for {g.name}</span>
                         )}
                       </div>
+                      {at && biomeOf(at) && (
+                        <div className="text-xs truncate mt-0.5" style={{ color: INK.muted }}>
+                          {biomeOf(at).name}
+                        </div>
+                      )}
                       {/* The ground behind the army, and how long it has
                           been sitting on it. Both decide how the next
                           march goes, so both belong on the card. */}
@@ -3900,6 +3986,7 @@ export default function OldWorldCampaignMap() {
                                   <span className="block text-xs" style={{ color: INK.muted }}>
                                     {st.label}
                                     {d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"}
+                                    {biomeOf(d.id) ? ` · ${biomeOf(d.id).name.toLowerCase()}` : ""}
                                   </span>
                                   {d.standing.length > 0 && (
                                     <span className="block text-xs mt-0.5" style={{ color: "#e08a6a" }}>
@@ -4144,9 +4231,14 @@ export default function OldWorldCampaignMap() {
                     <div className="px-6 py-4 overflow-y-auto" style={{ minHeight: 0 }}>
                       {battles.map((b) => (
                         <div key={battleKey(b)} className="mb-5 rounded" style={{ border: `1px solid ${INK.rule}` }}>
-                          <p className="px-4 py-2" style={{ ...serif, fontSize: "1.45rem", color: INK.accent, borderBottom: `1px solid ${INK.rule}` }}>
-                            {battleLabel(b)}
-                          </p>
+                          <div className="px-4 py-2" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                            <p style={{ ...serif, fontSize: "1.45rem", color: INK.accent }}>{battleLabel(b)}</p>
+                            {b.region && biomeOf(b.region) && (
+                              <p className="text-xs" style={{ color: INK.muted }}>
+                                {biomeOf(b.region).name} — {biomeOf(b.region).setup}
+                              </p>
+                            )}
+                          </div>
                           <div className="px-4 py-4 flex flex-wrap items-start" style={{ gap: 20 }}>
                             {(b.generals || []).map((gid, i) => [
                               i > 0 ? (
@@ -4584,6 +4676,23 @@ export default function OldWorldCampaignMap() {
                               ? "They met head-on. Choose who holds the field — the victor finishes the march, the beaten turn back."
                               : "Choose who holds the field. The rest fall back the way they came."}
                         </div>
+                        {/* What the table should look like, said where
+                            the two players are about to set one up. */}
+                        {!tallyStep && b.region && biomeOf(b.region) && (
+                          <div className="mt-3 rounded px-3 py-2" style={{ backgroundColor: INK.panelHi, border: `1px solid ${INK.rule}` }}>
+                            <div style={{ ...serif, fontSize: "1.05rem", color: INK.accent }}>
+                              {biomeOf(b.region).name}
+                            </div>
+                            <p className="text-sm leading-snug mt-1" style={{ color: INK.paper, opacity: 0.85 }}>
+                              {biomeOf(b.region).setup}
+                            </p>
+                            {TERRAIN_NOTES[b.region] && (
+                              <p className="text-sm leading-snug mt-1" style={{ color: "#d0a04a" }}>
+                                {TERRAIN_NOTES[b.region]}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <button onClick={close} aria-label="Close" className="shrink-0 bg-transparent border-none text-2xl leading-none px-2"
                               style={{ color: INK.muted, cursor: "pointer" }}>
