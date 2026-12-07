@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "642174be19";
+const BUILD = "c1ab3a2a6d";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1536,6 +1536,10 @@ function OldWorldCampaignMap() {
       log,
       updatedAt: Date.now()
     };
+    /* setCampaign only lands on the next render, so a second commit in
+       the same handler would build on the state before the first and
+       quietly undo it. Move the ref forward now. */
+    stateRef.current = next;
     setCampaign(next);
     busy.current = true;
     setStatus("saving");
@@ -1548,6 +1552,7 @@ function OldWorldCampaignMap() {
            on rather than quietly keeping a version nobody else has. */
         try {
           const theirs = JSON.parse(err.current);
+          stateRef.current = theirs;
           setCampaign(theirs);
           setStatus("synced");
         } catch {
@@ -1714,6 +1719,58 @@ function OldWorldCampaignMap() {
       }
     });
   };
+
+  /* Standing on ground nobody holds is a claim waiting to be made, so
+     the hold order doubles as one: the army stays where it is and the
+     region changes hands. Nothing is given away by showing it before
+     the reveal — the army was already standing there in plain sight. */
+  const holdAndClaim = generalId => {
+    const at = armies[generalId];
+    const takeable = !!at && !campaign.ownership[at];
+    const g = campaign.generals.find(x => x.id === generalId);
+    const beforeOwner = at ? campaign.ownership[at] || null : null;
+
+    /* Claiming and holding are one act, so they go in one write —
+       two would race each other to the same record. */
+    const next = {
+      ...orders,
+      [generalId]: {
+        to: null
+      }
+    };
+    const idx = campaign.generals.findIndex(x => !next[x.id]);
+    if (turn.running) {
+      sfx.seal();
+      sfx.primeBattleSound();
+    }
+    commit(c => {
+      const out = {
+        ...c
+      };
+      if (takeable) out.ownership = {
+        ...c.ownership,
+        [at]: generalId
+      };
+      if (turn.running) out.turn = {
+        ...(c.turn || turn),
+        orders: next,
+        index: idx
+      };
+      return out;
+    }, {
+      text: takeable ? `${g?.name || "A general"} claims ${territoryName(at)} and holds it` : `${g?.name || "A general"} holds position${at ? ` in ${territoryName(at)}` : ""}`,
+      revert: takeable ? {
+        kind: "ownership",
+        patch: {
+          [at]: beforeOwner
+        }
+      } : null
+    });
+    setMarch(null);
+    setArmySel(null);
+    setMarchNote("");
+    if (turn.running && !me) setHandoff(true);
+  };
   const changeRound = delta => {
     const before = campaign.round;
     const after = Math.max(1, before + delta);
@@ -1729,21 +1786,28 @@ function OldWorldCampaignMap() {
       }
     });
   };
+
+  /* Clearing the board starts the campaign over, so the battle
+     records go with it — a leaderboard counting games from a
+     campaign that no longer exists is worse than no leaderboard. */
   const clearAll = () => {
     setConfirmClear(false);
     const before = {
       ...campaign.ownership
     };
+    const beforeStats = campaign.stats || [];
     const held = Object.keys(before).length;
-    if (!held) return;
+    if (!held && !beforeStats.length) return;
     commit(c => ({
       ...c,
-      ownership: {}
+      ownership: {},
+      stats: []
     }), {
-      text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released`,
+      text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released${beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""}`,
       revert: {
-        kind: "ownership",
-        patch: Object.fromEntries(territories.map(t => [t.id, before[t.id] || null]))
+        kind: "state",
+        ownership: before,
+        stats: beforeStats
       }
     });
   };
@@ -2502,6 +2566,7 @@ function OldWorldCampaignMap() {
     const beforeOwnership = {
       ...campaign.ownership
     };
+    const beforeStats = [...(campaign.stats || [])];
     const b = battles.find(x => battleKey(x) === key);
     if (!b) return;
     const nextArmies = {
@@ -2633,7 +2698,8 @@ function OldWorldCampaignMap() {
         kind: "state",
         armies: beforeArmies,
         effects: beforeEffects,
-        ownership: beforeOwnership
+        ownership: beforeOwnership,
+        stats: beforeStats
       }
     });
   };
@@ -2901,35 +2967,59 @@ function OldWorldCampaignMap() {
     setWipeAll(false);
     if (!territories.length) return;
     const before = territories;
+    const beforeStats = campaign.stats || [];
     commit(c => ({
       ...c,
       territories: [],
-      ownership: {}
+      ownership: {},
+      stats: []
     }), {
       text: `All ${before.length} provinces removed — starting a fresh trace`,
       revert: {
         kind: "territories",
         before,
-        ownership: campaign.ownership
+        ownership: campaign.ownership,
+        stats: beforeStats
       }
     });
     setSelected(null);
   };
 
   /* --- dragging the map itself ---------------------------------------
-     Only when zoomed in and not editing, so it never steals a click from
-     claiming a region or moving an army. */
+     Zoomed in, a drag pans the view. At full width, where the map is
+     taller than the window and there is nothing to pan, the same drag
+     scrolls the page instead — so grabbing the map and pulling always
+     does what it looks like it should. Never while editing, so it
+     cannot steal a click from claiming a region or moving an army. */
   const onPointerDown = e => {
-    if (zoom === 1 || editing || routing || drawing || splitting || dragIdx !== null || bowDrag) return;
-    panDrag.current = {
-      x: e.clientX,
-      y: e.clientY,
-      pan
-    };
+    if (editing || routing || drawing || splitting || dragIdx !== null || bowDrag) return;
+    if (zoom === 1) {
+      if (!flow) return;
+      panDrag.current = {
+        x: e.clientX,
+        y: e.clientY,
+        scroll: window.scrollY,
+        page: true
+      };
+    } else {
+      panDrag.current = {
+        x: e.clientX,
+        y: e.clientY,
+        pan
+      };
+    }
     movedRef.current = false;
   };
   const onPointerMoveMap = e => {
     if (panDrag.current) {
+      if (panDrag.current.page) {
+        const dy = e.clientY - panDrag.current.y;
+        if (Math.abs(dy) > 2 || Math.abs(e.clientX - panDrag.current.x) > 2) movedRef.current = true;
+        window.scrollTo({
+          top: Math.max(0, panDrag.current.scroll - dy)
+        });
+        return;
+      }
       const r = svgRef.current.getBoundingClientRect();
       const dx = (e.clientX - panDrag.current.x) / r.width * viewW;
       const dy = (e.clientY - panDrag.current.y) / r.height * viewH;
@@ -3067,11 +3157,15 @@ function OldWorldCampaignMap() {
         ...marked,
         round: r.value
       };
+
+      /* A state revert names only the parts it changed; anything it
+         leaves out is left alone. */
       if (r.kind === "state") return {
         ...marked,
-        armies: r.armies,
-        effects: r.effects,
-        ownership: r.ownership
+        armies: r.armies !== undefined ? r.armies : marked.armies,
+        effects: r.effects !== undefined ? r.effects : marked.effects,
+        ownership: r.ownership !== undefined ? r.ownership : marked.ownership,
+        stats: r.stats !== undefined ? r.stats : marked.stats
       };
       if (r.kind === "armies") return {
         ...marked,
@@ -3085,7 +3179,8 @@ function OldWorldCampaignMap() {
       if (r.kind === "territories") return {
         ...marked,
         territories: r.before,
-        ownership: r.ownership || {}
+        ownership: r.ownership || {},
+        stats: r.stats !== undefined ? r.stats : marked.stats
       };
       if (r.kind === "split") {
         const list = (marked.territories || BUILTIN).filter(t => !r.newIds.includes(t.id));
@@ -3366,7 +3461,7 @@ function OldWorldCampaignMap() {
             style: {
               width: "100%",
               height: flow ? "auto" : "100%",
-              cursor: drawing ? "crosshair" : panDrag.current ? "grabbing" : zoom > 1 && !editing && !routing ? "grab" : "default",
+              cursor: drawing ? "crosshair" : panDrag.current ? "grabbing" : (zoom > 1 || flow) && !editing && !routing ? "grab" : "default",
               touchAction: dragIdx !== null || zoom > 1 ? "none" : "auto"
             },
             onClick: onSvgClick,
@@ -4622,18 +4717,35 @@ function OldWorldCampaignMap() {
                     })]
                   })]
                 }), _jsxs("div", {
-                  className: "p-2 flex gap-2",
+                  className: "p-2 flex gap-2 items-center",
                   style: {
                     borderTop: `1px solid ${INK.rule}`
                   },
-                  children: [at && canOrderFor(g.id) && _jsx("button", {
+                  children: [at && canOrderFor(g.id) && (() => {
+                    const free = !campaign.ownership[at];
+                    return _jsx("button", {
+                      onClick: () => holdAndClaim(g.id),
+                      className: "flex-1 rounded py-2 text-sm",
+                      style: free ? {
+                        backgroundColor: g.color,
+                        color: INK.night,
+                        border: "none",
+                        cursor: "pointer"
+                      } : {
+                        ...ghost,
+                        color: INK.paper,
+                        borderColor: g.color
+                      },
+                      children: free ? `Claim ${territoryName(at)}` : "Hold position"
+                    });
+                  })(), at && canOrderFor(g.id) && _jsx("button", {
                     onClick: () => {
                       moveArmy(g.id, null);
                       setArmySel(null);
                     },
-                    className: "flex-1 rounded py-2 text-sm",
+                    className: "rounded py-2 px-4 text-sm",
                     style: ghost,
-                    children: "Withdraw from the map"
+                    children: "Withdraw"
                   }), _jsx("button", {
                     onClick: () => {
                       setArmySel(null);
@@ -5314,12 +5426,7 @@ function OldWorldCampaignMap() {
                   style: {
                     color: INK.muted
                   },
-                  children: myTurn ? "Select your army and march it, or hold. No one sees your order until the reveal." : "The map will not change until every order is in."
-                }), myTurn && currentGeneral && _jsxs("button", {
-                  onClick: () => giveOrder(currentGeneral.id, null),
-                  className: "w-full rounded py-2 text-sm",
-                  style: ghost,
-                  children: [currentGeneral.name, " holds position"]
+                  children: myTurn ? "Select your army to march it, hold, or claim the ground it stands on. No one sees your order until the reveal." : "The map will not change until every order is in."
                 }), _jsx("div", {
                   className: "flex gap-1 flex-wrap",
                   children: campaign.generals.map(g => _jsxs("span", {
@@ -6154,22 +6261,30 @@ function OldWorldCampaignMap() {
               style: ghost,
               children: "Add a general"
             }), confirmClear ? _jsxs("div", {
-              className: "flex gap-2",
-              children: [_jsx("button", {
-                onClick: clearAll,
-                className: "flex-1 rounded py-2 text-sm",
+              children: [_jsxs("p", {
+                className: "text-xs mb-2 leading-snug",
                 style: {
-                  backgroundColor: "#9c2b2f",
-                  color: INK.paper,
-                  border: "none",
-                  cursor: "pointer"
+                  color: "#d0a04a"
                 },
-                children: "Clear the map"
-              }), _jsx("button", {
-                onClick: () => setConfirmClear(false),
-                className: "rounded py-2 px-3 text-sm",
-                style: ghost,
-                children: "Keep"
+                children: ["Every province is released and the ", (campaign.stats || []).length, " recorded battle", (campaign.stats || []).length === 1 ? " goes" : "s go", " with them, so the standings start over."]
+              }), _jsxs("div", {
+                className: "flex gap-2",
+                children: [_jsx("button", {
+                  onClick: clearAll,
+                  className: "flex-1 rounded py-2 text-sm",
+                  style: {
+                    backgroundColor: "#9c2b2f",
+                    color: INK.paper,
+                    border: "none",
+                    cursor: "pointer"
+                  },
+                  children: "Clear it all"
+                }), _jsx("button", {
+                  onClick: () => setConfirmClear(false),
+                  className: "rounded py-2 px-3 text-sm",
+                  style: ghost,
+                  children: "Keep"
+                })]
               })]
             }) : _jsx("button", {
               onClick: () => setConfirmClear(true),

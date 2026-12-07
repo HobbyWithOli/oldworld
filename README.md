@@ -11,13 +11,21 @@ player's screen at the same moment.
 ## How a round goes
 
 1. The host starts the round.
-2. Each general, in turn, picks where their army marches. Orders are hidden —
-   the next player learns nothing from the screen.
+2. Each general, in turn, selects their army and either marches it, holds
+   position, or claims the ground it stands on. Orders are hidden — the next
+   player learns nothing from the screen.
 3. Once everyone has ordered, the host reveals. The armies march, each roll of
    the d100 is read out, and any battles are called.
 4. Fight the battles on the table. Record who won, then write down the result.
    The losers fall back.
 5. The host begins the next round.
+
+Holding on ground nobody owns claims it: the region changes hands straight
+away and the army stays put. Claiming is visible immediately — the army was
+already standing there, so it gives nothing away before the reveal.
+
+Releasing every province also wipes the stored battle records, so the
+standings start over with the campaign.
 
 ### Recording a result
 

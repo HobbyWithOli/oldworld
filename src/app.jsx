@@ -917,6 +917,10 @@ export default function OldWorldCampaignMap() {
       : prev.log;
 
     const next = { ...changed, log, updatedAt: Date.now() };
+    /* setCampaign only lands on the next render, so a second commit in
+       the same handler would build on the state before the first and
+       quietly undo it. Move the ref forward now. */
+    stateRef.current = next;
     setCampaign(next);
     busy.current = true;
     setStatus("saving");
@@ -929,6 +933,7 @@ export default function OldWorldCampaignMap() {
            on rather than quietly keeping a version nobody else has. */
         try {
           const theirs = JSON.parse(err.current);
+          stateRef.current = theirs;
           setCampaign(theirs);
           setStatus("synced");
         } catch {
@@ -1071,6 +1076,43 @@ export default function OldWorldCampaignMap() {
     );
   };
 
+  /* Standing on ground nobody holds is a claim waiting to be made, so
+     the hold order doubles as one: the army stays where it is and the
+     region changes hands. Nothing is given away by showing it before
+     the reveal — the army was already standing there in plain sight. */
+  const holdAndClaim = (generalId) => {
+    const at = armies[generalId];
+    const takeable = !!at && !campaign.ownership[at];
+    const g = campaign.generals.find((x) => x.id === generalId);
+    const beforeOwner = at ? campaign.ownership[at] || null : null;
+
+    /* Claiming and holding are one act, so they go in one write —
+       two would race each other to the same record. */
+    const next = { ...orders, [generalId]: { to: null } };
+    const idx = campaign.generals.findIndex((x) => !next[x.id]);
+    if (turn.running) { sfx.seal(); sfx.primeBattleSound(); }
+
+    commit(
+      (c) => {
+        const out = { ...c };
+        if (takeable) out.ownership = { ...c.ownership, [at]: generalId };
+        if (turn.running) out.turn = { ...(c.turn || turn), orders: next, index: idx };
+        return out;
+      },
+      {
+        text: takeable
+          ? `${g?.name || "A general"} claims ${territoryName(at)} and holds it`
+          : `${g?.name || "A general"} holds position${at ? ` in ${territoryName(at)}` : ""}`,
+        revert: takeable ? { kind: "ownership", patch: { [at]: beforeOwner } } : null,
+      }
+    );
+
+    setMarch(null);
+    setArmySel(null);
+    setMarchNote("");
+    if (turn.running && !me) setHandoff(true);
+  };
+
   const changeRound = (delta) => {
     const before = campaign.round;
     const after = Math.max(1, before + delta);
@@ -1078,14 +1120,24 @@ export default function OldWorldCampaignMap() {
     commit((c) => ({ ...c, round: after }), { text: `Round set to ${after}`, revert: { kind: "round", value: before } });
   };
 
+  /* Clearing the board starts the campaign over, so the battle
+     records go with it — a leaderboard counting games from a
+     campaign that no longer exists is worse than no leaderboard. */
   const clearAll = () => {
     setConfirmClear(false);
     const before = { ...campaign.ownership };
+    const beforeStats = campaign.stats || [];
     const held = Object.keys(before).length;
-    if (!held) return;
-    commit((c) => ({ ...c, ownership: {} }), {
-      text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released`,
-      revert: { kind: "ownership", patch: Object.fromEntries(territories.map((t) => [t.id, before[t.id] || null])) },
+    if (!held && !beforeStats.length) return;
+    commit((c) => ({ ...c, ownership: {}, stats: [] }), {
+      text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released${
+        beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""
+      }`,
+      revert: {
+        kind: "state",
+        ownership: before,
+        stats: beforeStats,
+      },
     });
   };
 
@@ -1696,6 +1748,7 @@ export default function OldWorldCampaignMap() {
     const beforeArmies = { ...armies };
     const beforeEffects = { ...(campaign.effects || {}) };
     const beforeOwnership = { ...campaign.ownership };
+    const beforeStats = [...(campaign.stats || [])];
     const b = battles.find((x) => battleKey(x) === key);
     if (!b) return;
 
@@ -1828,7 +1881,7 @@ export default function OldWorldCampaignMap() {
             }${l.banners ? `, ${l.banners} banner${l.banners === 1 ? "" : "s"} taken` : ""}`;
           })
           .join("; ")}${record.note ? `. ${record.note}` : ""}`,
-        revert: { kind: "state", armies: beforeArmies, effects: beforeEffects, ownership: beforeOwnership },
+        revert: { kind: "state", armies: beforeArmies, effects: beforeEffects, ownership: beforeOwnership, stats: beforeStats },
       }
     );
   };
@@ -2037,24 +2090,39 @@ export default function OldWorldCampaignMap() {
     setWipeAll(false);
     if (!territories.length) return;
     const before = territories;
-    commit((c) => ({ ...c, territories: [], ownership: {} }), {
+    const beforeStats = campaign.stats || [];
+    commit((c) => ({ ...c, territories: [], ownership: {}, stats: [] }), {
       text: `All ${before.length} provinces removed — starting a fresh trace`,
-      revert: { kind: "territories", before, ownership: campaign.ownership },
+      revert: { kind: "territories", before, ownership: campaign.ownership, stats: beforeStats },
     });
     setSelected(null);
   };
 
   /* --- dragging the map itself ---------------------------------------
-     Only when zoomed in and not editing, so it never steals a click from
-     claiming a region or moving an army. */
+     Zoomed in, a drag pans the view. At full width, where the map is
+     taller than the window and there is nothing to pan, the same drag
+     scrolls the page instead — so grabbing the map and pulling always
+     does what it looks like it should. Never while editing, so it
+     cannot steal a click from claiming a region or moving an army. */
   const onPointerDown = (e) => {
-    if (zoom === 1 || editing || routing || drawing || splitting || dragIdx !== null || bowDrag) return;
-    panDrag.current = { x: e.clientX, y: e.clientY, pan };
+    if (editing || routing || drawing || splitting || dragIdx !== null || bowDrag) return;
+    if (zoom === 1) {
+      if (!flow) return;
+      panDrag.current = { x: e.clientX, y: e.clientY, scroll: window.scrollY, page: true };
+    } else {
+      panDrag.current = { x: e.clientX, y: e.clientY, pan };
+    }
     movedRef.current = false;
   };
 
   const onPointerMoveMap = (e) => {
     if (panDrag.current) {
+      if (panDrag.current.page) {
+        const dy = e.clientY - panDrag.current.y;
+        if (Math.abs(dy) > 2 || Math.abs(e.clientX - panDrag.current.x) > 2) movedRef.current = true;
+        window.scrollTo({ top: Math.max(0, panDrag.current.scroll - dy) });
+        return;
+      }
       const r = svgRef.current.getBoundingClientRect();
       const dx = (e.clientX - panDrag.current.x) / r.width * viewW;
       const dy = (e.clientY - panDrag.current.y) / r.height * viewH;
@@ -2176,14 +2244,22 @@ export default function OldWorldCampaignMap() {
 
         if (r.kind === "round") return { ...marked, round: r.value };
 
+        /* A state revert names only the parts it changed; anything it
+           leaves out is left alone. */
         if (r.kind === "state")
-          return { ...marked, armies: r.armies, effects: r.effects, ownership: r.ownership };
+          return {
+            ...marked,
+            armies: r.armies !== undefined ? r.armies : marked.armies,
+            effects: r.effects !== undefined ? r.effects : marked.effects,
+            ownership: r.ownership !== undefined ? r.ownership : marked.ownership,
+            stats: r.stats !== undefined ? r.stats : marked.stats,
+          };
 
         if (r.kind === "armies") return { ...marked, armies: r.before, effects: r.beforeEffects || {} };
 
         if (r.kind === "routes") return { ...marked, routes: r.before };
 
-        if (r.kind === "territories") return { ...marked, territories: r.before, ownership: r.ownership || {} };
+        if (r.kind === "territories") return { ...marked, territories: r.before, ownership: r.ownership || {}, stats: r.stats !== undefined ? r.stats : marked.stats };
 
         if (r.kind === "split") {
           const list = (marked.territories || BUILTIN).filter((t) => !r.newIds.includes(t.id));
@@ -2488,7 +2564,7 @@ export default function OldWorldCampaignMap() {
               style={{
                 width: "100%",
                 height: flow ? "auto" : "100%",
-                cursor: drawing ? "crosshair" : panDrag.current ? "grabbing" : zoom > 1 && !editing && !routing ? "grab" : "default",
+                cursor: drawing ? "crosshair" : panDrag.current ? "grabbing" : (zoom > 1 || flow) && !editing && !routing ? "grab" : "default",
                 touchAction: dragIdx !== null || zoom > 1 ? "none" : "auto",
               }}
               onClick={onSvgClick}
@@ -3348,12 +3424,28 @@ export default function OldWorldCampaignMap() {
 
                   </div>
 
-                  <div className="p-2 flex gap-2" style={{ borderTop: `1px solid ${INK.rule}` }}>
-                    {/* Taking an army off the map is a move like any
-                        other, so it needs the same permission. */}
+                  <div className="p-2 flex gap-2 items-center" style={{ borderTop: `1px solid ${INK.rule}` }}>
+                    {/* Holding is an order like marching, so it belongs
+                        here beside the roads out rather than off in the
+                        round card. On ground nobody holds it claims as
+                        well — staying put is how you take a region. */}
+                    {at && canOrderFor(g.id) && (() => {
+                      const free = !campaign.ownership[at];
+                      return (
+                        <button
+                          onClick={() => holdAndClaim(g.id)}
+                          className="flex-1 rounded py-2 text-sm"
+                          style={free
+                            ? { backgroundColor: g.color, color: INK.night, border: "none", cursor: "pointer" }
+                            : { ...ghost, color: INK.paper, borderColor: g.color }}
+                        >
+                          {free ? `Claim ${territoryName(at)}` : "Hold position"}
+                        </button>
+                      );
+                    })()}
                     {at && canOrderFor(g.id) && (
-                      <button onClick={() => { moveArmy(g.id, null); setArmySel(null); }} className="flex-1 rounded py-2 text-sm" style={ghost}>
-                        Withdraw from the map
+                      <button onClick={() => { moveArmy(g.id, null); setArmySel(null); }} className="rounded py-2 px-4 text-sm" style={ghost}>
+                        Withdraw
                       </button>
                     )}
                     <button onClick={() => { setArmySel(null); setMarchNote(""); }} className="rounded py-2 px-4 text-sm" style={ghost}>
@@ -3786,14 +3878,9 @@ export default function OldWorldCampaignMap() {
                         </p>
                         <p className="text-xs leading-snug" style={{ color: INK.muted }}>
                           {myTurn
-                            ? "Select your army and march it, or hold. No one sees your order until the reveal."
+                            ? "Select your army to march it, hold, or claim the ground it stands on. No one sees your order until the reveal."
                             : "The map will not change until every order is in."}
                         </p>
-                        {myTurn && currentGeneral && (
-                          <button onClick={() => giveOrder(currentGeneral.id, null)} className="w-full rounded py-2 text-sm" style={ghost}>
-                            {currentGeneral.name} holds position
-                          </button>
-                        )}
                         <div className="flex gap-1 flex-wrap">
                           {campaign.generals.map((g) => (
                             <span key={g.id} className="text-xs rounded px-2 py-1"
@@ -4277,9 +4364,15 @@ export default function OldWorldCampaignMap() {
             <div className="mt-4 pt-3 flex flex-col gap-2" style={{ borderTop: `1px solid ${INK.rule}` }}>
               <button onClick={addGeneral} className="w-full rounded py-2 text-sm" style={ghost}>Add a general</button>
               {confirmClear ? (
-                <div className="flex gap-2">
-                  <button onClick={clearAll} className="flex-1 rounded py-2 text-sm" style={{ backgroundColor: "#9c2b2f", color: INK.paper, border: "none", cursor: "pointer" }}>Clear the map</button>
-                  <button onClick={() => setConfirmClear(false)} className="rounded py-2 px-3 text-sm" style={ghost}>Keep</button>
+                <div>
+                  <p className="text-xs mb-2 leading-snug" style={{ color: "#d0a04a" }}>
+                    Every province is released and the {(campaign.stats || []).length} recorded
+                    battle{(campaign.stats || []).length === 1 ? " goes" : "s go"} with them, so the standings start over.
+                  </p>
+                  <div className="flex gap-2">
+                    <button onClick={clearAll} className="flex-1 rounded py-2 text-sm" style={{ backgroundColor: "#9c2b2f", color: INK.paper, border: "none", cursor: "pointer" }}>Clear it all</button>
+                    <button onClick={() => setConfirmClear(false)} className="rounded py-2 px-3 text-sm" style={ghost}>Keep</button>
+                  </div>
                 </div>
               ) : (
                 <button onClick={() => setConfirmClear(true)} className="w-full rounded py-2 text-sm" style={ghost}>Release every province</button>
