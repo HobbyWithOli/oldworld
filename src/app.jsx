@@ -1114,7 +1114,16 @@ export default function OldWorldCampaignMap() {
       (c) => {
         const out = { ...c };
         if (takeable) out.ownership = { ...c.ownership, [at]: generalId };
-        if (turn.running) out.turn = { ...(c.turn || turn), orders: next, index: idx };
+        if (turn.running) {
+          const t = c.turn || turn;
+          /* While the round is unrevealed the claim is provisional:
+             the colour changes now, but an enemy marching in before the
+             reveal undoes it. Remember who held it so it can go back. */
+          const claims = { ...(t.claims || {}) };
+          if (takeable) claims[generalId] = { region: at, from: beforeOwner };
+          else delete claims[generalId];
+          out.turn = { ...t, orders: next, index: idx, claims };
+        }
         return out;
       },
       {
@@ -1570,14 +1579,14 @@ export default function OldWorldCampaignMap() {
 
   const startCampaign = () => {
     sfx.horn();
-    commit((c) => ({ ...c, turn: { running: true, index: 0, orders: {}, reveal: null, battles: [] } }), {
+    commit((c) => ({ ...c, turn: { running: true, index: 0, orders: {}, reveal: null, battles: [], claims: {} } }), {
       text: `Round ${campaign.round} begins — orders are being given`,
       revert: null,
     });
   };
 
   const stopCampaign = () =>
-    commit((c) => ({ ...c, turn: { running: false, index: 0, orders: {}, reveal: null, battles: [] } }), {
+    commit((c) => ({ ...c, turn: { running: false, index: 0, orders: {}, reveal: null, battles: [], claims: {} } }), {
       text: "Turn order set aside — the map is free to edit again",
       revert: null,
     });
@@ -1677,15 +1686,42 @@ export default function OldWorldCampaignMap() {
         .map(([region, gids]) => ({ region, generals: gids })),
     ];
 
+    /* A claim made during the round was provisional. If anyone has
+       marched into that region, the claim fails and the ground goes
+       back to whoever held it — the battle decides it instead. */
+    const nextOwnership = { ...campaign.ownership };
+    const brokenClaims = [];
+    for (const [gid, cl] of Object.entries((campaign.turn || {}).claims || {})) {
+      if (!cl || !cl.region) continue;
+      const here = (byRegion[cl.region] || []).filter((x) => !intercepted.has(x));
+      if (here.length < 2) continue; // nobody arrived to dispute it
+      if (cl.from) nextOwnership[cl.region] = cl.from;
+      else delete nextOwnership[cl.region];
+      brokenClaims.push({
+        generalId: gid,
+        region: cl.region,
+        by: here.filter((x) => x !== gid),
+      });
+    }
+
+    const nameOfG = (id) => campaign.generals.find((g) => g.id === id)?.name || "A general";
+
     commit(
       (c) => ({
         ...c,
         armies: nextArmies,
         effects: nextEffects,
-        turn: { ...(c.turn || turn), index: -1, reveal: { moves }, battles: newBattles },
+        ownership: nextOwnership,
+        turn: { ...(c.turn || turn), index: -1, reveal: { moves, brokenClaims }, battles: newBattles, claims: {} },
       }),
       {
-        text: `Round ${campaign.round} revealed — ${moves.filter((m) => !m.held).length} armies on the march, ${newBattles.length} battle${newBattles.length === 1 ? "" : "s"}`,
+        text: `Round ${campaign.round} revealed — ${moves.filter((m) => !m.held).length} armies on the march, ${newBattles.length} battle${newBattles.length === 1 ? "" : "s"}${
+          brokenClaims.length
+            ? `; ${brokenClaims
+                .map((bc) => `${nameOfG(bc.generalId)}'s claim on ${territoryName(bc.region)} is contested by ${bc.by.map(nameOfG).join(" and ")}`)
+                .join(", ")}`
+            : ""
+        }`,
         revert: { kind: "state", armies, effects: campaign.effects || {}, ownership: campaign.ownership },
       }
     );
@@ -1911,7 +1947,7 @@ export default function OldWorldCampaignMap() {
       (c) => ({
         ...c,
         round: c.round + 1,
-        turn: { running: true, index: 0, orders: {}, reveal: null, battles: [] },
+        turn: { running: true, index: 0, orders: {}, reveal: null, battles: [], claims: {} },
       }),
       { text: `Round ${campaign.round + 1} begins`, revert: null }
     );
@@ -3638,6 +3674,27 @@ export default function OldWorldCampaignMap() {
                                 {r && (
                                   <span style={{ color: BAND_COLOR[bandOf(r.n)] }}>· {r.title}</span>
                                 )}
+                              </p>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* A claim that an enemy march has undone. The
+                          colour went back on the reveal; this says why. */}
+                      {((turn.reveal || {}).brokenClaims || []).length > 0 && (
+                        <div className="mb-5">
+                          <p className="text-xs uppercase mb-2" style={{ color: INK.muted, letterSpacing: "0.08em" }}>
+                            Claims contested
+                          </p>
+                          {(turn.reveal.brokenClaims || []).map((bc) => {
+                            const g = campaign.generals.find((x) => x.id === bc.generalId);
+                            return (
+                              <p key={bc.generalId} className="text-sm leading-snug mb-1" style={{ color: INK.paper }}>
+                                <span style={{ color: g?.color }}>■</span>{" "}
+                                {g?.name}&rsquo;s claim on {territoryName(bc.region)} fails —{" "}
+                                {bc.by.map((id) => campaign.generals.find((x) => x.id === id)?.name || "someone").join(" and ")}{" "}
+                                marched in. The battle decides who holds it.
                               </p>
                             );
                           })}
