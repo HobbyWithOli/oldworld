@@ -1129,12 +1129,69 @@ export default function OldWorldCampaignMap() {
   const allOrdered = turn.running && campaign.generals.every((g) => orders[g.id]);
   // On one shared screen anyone may act. Once a device claims a general,
   // only that general may give orders from it.
-  const myTurn = !turn.running || !currentGeneral || !me || me === currentGeneral.id;
-  // Viewing is open to everyone. Moving needs it to be your army, and your turn.
-  const canOrderFor = (gid) =>
-    turn.running ? !!currentGeneral && currentGeneral.id === gid && myTurn : !me || me === gid;
   const hostId = hostOf(campaign);
   const isHost = !me || me === hostId;
+
+  /* The host runs the campaign and can order for whoever's turn it is —
+     for the player who stepped out for a cup of tea, or who is at the
+     table but not on a screen. It is never hidden: the panel says whose
+     army is being moved and that the host is moving it. */
+  const myTurn = !turn.running || !currentGeneral || !me || me === currentGeneral.id || isHost;
+  // Viewing is open to everyone. Moving needs it to be your turn — or to be the host.
+  const canOrderFor = (gid) =>
+    turn.running
+      ? !!currentGeneral && currentGeneral.id === gid && (me === gid || isHost || !me)
+      : !me || me === gid || isHost;
+  /* True when the host is acting for somebody else, so the interface
+     can say so rather than quietly pretending it is their own army. */
+  const actingForOther = (gid) => isHost && !!me && me !== gid && canOrderFor(gid);
+
+  /* --- being told it is your turn ---------------------------------
+     The order passes on another player's screen, so without this the
+     only way to know is to keep watching. The announcement is shown
+     over the map, the horn sounds, and if the tab is not in front the
+     browser is asked to say so too. */
+  const [myTurnCall, setMyTurnCall] = useState(null);
+  const turnSeen = useRef(null);
+  const notifyAsked = useRef(false);
+
+  useEffect(() => {
+    const whose = turn.running && currentGeneral ? currentGeneral.id : null;
+    const key = whose ? `${campaign.round}:${whose}` : null;
+    if (!key || turnSeen.current === key) { if (!key) turnSeen.current = null; return; }
+    const first = turnSeen.current === null;
+    turnSeen.current = key;
+    /* Don't announce the turn that was already in progress when this
+       screen opened — only a turn that arrives while watching. */
+    if (first) return;
+    if (!me || me !== whose) return;
+
+    setMyTurnCall({ at: Date.now() });
+    sfx.horn();
+    if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification("Your turn", {
+          body: `Round ${campaign.round} — give your orders.`,
+          tag: "oldworld-turn",
+        });
+      } catch {
+        // some browsers refuse this outside a service worker; the
+        // in-app announcement still stands
+      }
+    }
+  }, [turn.running, currentGeneral, campaign.round, me]);
+
+  /* Ask once, after the player has chosen who they are — never on load,
+     which is the moment a permission prompt is least welcome. */
+  useEffect(() => {
+    if (!me || notifyAsked.current) return;
+    if (!("Notification" in window) || Notification.permission !== "default") return;
+    notifyAsked.current = true;
+    const ask = () => { try { Notification.requestPermission(); } catch {} };
+    const t = setTimeout(ask, 1500);
+    return () => clearTimeout(t);
+  }, [me]);
+
   const hostName = campaign.generals.find((g) => g.id === hostId)?.name || "the host";
 
   const moveArmy = (generalId, territoryId, via = null) => {
@@ -1533,6 +1590,20 @@ export default function OldWorldCampaignMap() {
     if (editing) return setSelected(id);
     if (routing) return pickForRoute(id);
     if (armySel) return attemptMarch(armySel, id);
+
+    /* A region with an army in it opens that army. Tapping the small
+       shield was the only way before, which is a poor target and not
+       the thing the eye goes to. Whoever's turn it is comes first, so
+       picking a contested region picks the army that can act. */
+    const here = Object.entries(armies).filter(([, tid]) => tid === id).map(([gid]) => gid);
+    if (here.length) {
+      const pick = here.find((gid) => canOrderFor(gid)) || here[0];
+      setClaiming(null);
+      setSelectedRoute(null);
+      setMarchNote("");
+      return setArmySel(pick);
+    }
+
     setClaiming(id);
   };
 
@@ -2589,36 +2660,46 @@ export default function OldWorldCampaignMap() {
               if (!g) return null;
               const fx = (campaign.effects || {})[armySel];
               const at = armies[armySel];
+              /* Full screen: giving orders is the thing you are doing,
+                 not something to squint at in a corner of the map. */
               return (
                 <div
-                  className={narrow ? "rounded" : "absolute rounded flex flex-col"}
+                  className="fixed inset-0 flex items-center justify-center px-4 py-5"
+                  style={{ zIndex: 55, backgroundColor: "rgba(6,10,13,0.9)" }}
+                  onClick={(e) => { if (e.target === e.currentTarget) { setArmySel(null); setMarchNote(""); } }}
+                >
+                <div
+                  className="rounded w-full flex flex-col"
                   style={{
-                    ...sheet(
-                      {
-                        position: "absolute", zIndex: 7, right: 14, bottom: 14,
-                        width: 330, maxWidth: "calc(100% - 28px)",
-                        /* Anchored to the bottom so it grows upward,
-                           under the round panel rather than across it. */
-                        maxHeight: "60%",
-                      },
-                      7
-                    ),
                     backgroundColor: INK.panel,
                     border: `1px solid ${g.color}`,
                     boxShadow: "0 12px 34px rgba(0,0,0,0.55)",
+                    maxWidth: 880,
+                    maxHeight: "94vh",
                   }}
                 >
-                  <div className="flex items-center gap-3 px-3 pt-3 pb-2" style={{ borderBottom: `1px solid ${INK.rule}` }}>
-                    <svg width="30" height="37" viewBox="0 0 46 56" className="shrink-0">
+                  <div className="flex items-center gap-3 px-4 pt-3 pb-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                    <svg width="38" height="47" viewBox="0 0 46 56" className="shrink-0">
                       <Shield uid={`card-${g.id}`} x={23} y={28} w={44} color={g.color}
                               heraldry={heraldry[g.id]} initial={g.name.trim().charAt(0).toUpperCase()} />
                     </svg>
-                    <div className="min-w-0">
-                      <div className="truncate" style={{ ...serif, fontSize: "1.05rem", color: INK.paper }}>{g.name}</div>
-                      <div className="text-xs truncate" style={{ color: INK.muted }}>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate" style={{ ...serif, fontSize: "1.5rem", color: INK.paper }}>{g.name}</div>
+                      <div className="text-sm truncate" style={{ color: INK.muted }}>
                         {at ? territoryName(at) : "Not deployed"}
+                        {actingForOther(g.id) && (
+                          <span style={{ color: "#d0a04a" }}> · you are ordering this army for {g.name}</span>
+                        )}
                       </div>
                     </div>
+                    <button
+                      onClick={() => { setArmySel(null); setMarchNote(""); }}
+                      aria-label="Close"
+                      className="shrink-0 bg-transparent border-none text-2xl leading-none px-2"
+                      style={{ color: INK.muted, cursor: "pointer" }}
+                    >
+                      ×
+                    </button>
                   </div>
 
                   {/* --- the roads out, close up ---
@@ -2639,7 +2720,7 @@ export default function OldWorldCampaignMap() {
                     const k = Math.max(w, h) / 320;
                     return (
                       <div style={{ borderBottom: `1px solid ${INK.rule}` }}>
-                        <svg viewBox={`${x0} ${y0} ${w} ${h}`} style={{ width: "100%", display: "block", maxHeight: 158 }}>
+                        <svg viewBox={`${x0} ${y0} ${w} ${h}`} style={{ width: "100%", display: "block", maxHeight: "38vh" }}>
                           <rect x={x0} y={y0} width={w} height={h} fill={INK.night} />
                           {backdrop && (
                             <image href={backdrop.src} x={backdrop.x} y={backdrop.y}
@@ -2765,18 +2846,47 @@ export default function OldWorldCampaignMap() {
                   </div>
 
                   <div className="p-2 flex gap-2" style={{ borderTop: `1px solid ${INK.rule}` }}>
-                    {at && (
-                      <button onClick={() => { moveArmy(g.id, null); setArmySel(null); }} className="flex-1 rounded py-2 text-xs" style={ghost}>
-                        Withdraw
+                    {/* Taking an army off the map is a move like any
+                        other, so it needs the same permission. */}
+                    {at && canOrderFor(g.id) && (
+                      <button onClick={() => { moveArmy(g.id, null); setArmySel(null); }} className="flex-1 rounded py-2 text-sm" style={ghost}>
+                        Withdraw from the map
                       </button>
                     )}
-                    <button onClick={() => { setArmySel(null); setMarchNote(""); }} className="rounded py-2 px-3 text-xs" style={ghost}>
+                    <button onClick={() => { setArmySel(null); setMarchNote(""); }} className="rounded py-2 px-4 text-sm" style={ghost}>
                       Close
                     </button>
                   </div>
                 </div>
+                </div>
               );
             })()}
+
+            {/* --- your turn --- */}
+            {myTurnCall && !cine && (
+              <div
+                className="fixed inset-0 flex items-center justify-center px-4"
+                style={{ zIndex: 70, backgroundColor: "rgba(6,10,13,0.9)" }}
+                onClick={() => setMyTurnCall(null)}
+              >
+                <div className="text-center" style={{ maxWidth: 560 }}>
+                  <p style={{ ...serif, fontSize: "3.2rem", lineHeight: 1.1, color: INK.paper }}>
+                    Your turn
+                  </p>
+                  <p className="mt-3 text-lg" style={{ color: INK.muted }}>
+                    Round {campaign.round}. Select your army and march it, or hold.
+                    No one sees your order until the reveal.
+                  </p>
+                  <button
+                    onClick={() => setMyTurnCall(null)}
+                    className="mt-6 rounded px-7 py-3"
+                    style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer", fontSize: "1.05rem" }}
+                  >
+                    Give my orders
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* --- THE MATCHUPS ---
                  Who fights whom, and what each army dragged in off the
