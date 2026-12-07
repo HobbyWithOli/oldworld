@@ -407,7 +407,6 @@ const D100 = [
 const bandOf = (n) => (n <= 40 ? "ill" : n <= 60 ? "even" : "fair");
 const BAND_COLOR = { ill: "#c9683f", even: "#9aa7ad", fair: "#6f9f6a" };
 
-const ROAD_MODIFIER_LABEL = { land: "", mountain: "-10 for the pass", sea: "-5 for the crossing" };
 
 /* Flavour shown when an army sets out. A region can carry its own list
    (set in the border editor); otherwise these stand in by route type. */
@@ -896,7 +895,7 @@ export default function OldWorldCampaignMap() {
   /* --- running the reveal ---------------------------------------------
      The armies ride their roads, the battles are called, and then the
      matchups stay on screen until someone closes them. What each army
-     rolled on the road is in that window, read at leisure, rather than
+     met on the road is in that window, read at leisure, rather than
      flashing past one at a time.
 
      Slow on purpose: this is read across a room, not by whoever happens
@@ -1315,7 +1314,7 @@ export default function OldWorldCampaignMap() {
         effects: { ...(c.effects || {}), [march.generalId]: result },
       }),
       {
-        text: `${g?.name || "A general"}'s army marches to ${territoryName(march.to)}${from ? ` from ${territoryName(from)}` : ""} by ${ROUTE_STYLES[march.kind]?.label.toLowerCase()} — rolled ${n}, ${entry.title}`,
+        text: `${g?.name || "A general"}'s army marches to ${territoryName(march.to)}${from ? ` from ${territoryName(from)}` : ""} by ${ROUTE_STYLES[march.kind]?.label.toLowerCase()} — ${entry.title}`,
         revert: { kind: "armies", before: beforeArmies, beforeEffects },
       }
     );
@@ -1518,8 +1517,8 @@ export default function OldWorldCampaignMap() {
             ? `; ${retreated
                 .map((r) => {
                   const nm = campaign.generals.find((g) => g.id === r.gid)?.name;
-                  if (r.tier === "stand") return `${nm} is pinned in ${territoryName(region)} (${r.roll.n} ${r.roll.title})`;
-                  return `${nm} falls back to ${territoryName(r.to)}${r.roll ? ` through hostile country (${r.roll.n} ${r.roll.title})` : ""}`;
+                  if (r.tier === "stand") return `${nm} is pinned in ${territoryName(region)} (${r.roll.title})`;
+                  return `${nm} falls back to ${territoryName(r.to)}${r.roll ? ` through hostile country (${r.roll.title})` : ""}`;
                 })
                 .join(", ")}`
             : ""
@@ -2609,17 +2608,10 @@ export default function OldWorldCampaignMap() {
 
                     {march.result ? (
                       <>
-                        <div className="px-4 pb-2 flex items-baseline gap-3">
-                          <span style={{ ...serif, fontSize: "2.4rem", lineHeight: 1, color: BAND_COLOR[bandOf(march.result.n)] }}>
-                            {march.result.n}
-                          </span>
-                          <span className="text-xs" style={{ color: INK.muted }}>
-                            rolled {march.result.raw}
-                            {march.result.mod ? `, ${ROAD_MODIFIER_LABEL[march.result.kind]}` : ""}
-                          </span>
-                        </div>
-                        <div className="px-4 pb-4">
-                          <div style={{ ...serif, fontSize: "1.1rem", color: INK.paper, marginBottom: 6 }}>{march.result.title}</div>
+                        <div className="px-4 pb-4 pt-1">
+                          <div style={{ ...serif, fontSize: "1.35rem", color: BAND_COLOR[bandOf(march.result.n)], marginBottom: 6 }}>
+                            {march.result.title}
+                          </div>
                           <p className="text-sm leading-relaxed" style={{ color: INK.paper, opacity: 0.85 }}>{march.result.effect}</p>
                           <p className="text-xs mt-3" style={{ color: INK.muted }}>
                             Applies to any battle fought in {territoryName(march.result.region)}, until this army marches again.
@@ -2702,6 +2694,13 @@ export default function OldWorldCampaignMap() {
                     </button>
                   </div>
 
+                  {/* Close-up beside the choices on a wide screen, so
+                      neither has to be squeezed into a strip. */}
+                  <div
+                    className="flex min-h-0"
+                    style={{ flexDirection: narrow ? "column" : "row", flex: "1 1 auto" }}
+                  >
+
                   {/* --- the roads out, close up ---
                        The main map is too big to judge a short march on,
                        so this crops to just this region and its
@@ -2719,8 +2718,16 @@ export default function OldWorldCampaignMap() {
                        as the crop tightens or they swamp the picture. */
                     const k = Math.max(w, h) / 320;
                     return (
-                      <div style={{ borderBottom: `1px solid ${INK.rule}` }}>
-                        <svg viewBox={`${x0} ${y0} ${w} ${h}`} style={{ width: "100%", display: "block", maxHeight: "38vh" }}>
+                      <div
+                        className="flex items-center justify-center shrink-0"
+                        style={
+                          narrow
+                            ? { borderBottom: `1px solid ${INK.rule}` }
+                            : { borderRight: `1px solid ${INK.rule}`, width: "44%", padding: 8 }
+                        }
+                      >
+                        <svg viewBox={`${x0} ${y0} ${w} ${h}`}
+                             style={{ width: "100%", display: "block", maxHeight: narrow ? "28vh" : "68vh" }}>
                           <rect x={x0} y={y0} width={w} height={h} fill={INK.night} />
                           {backdrop && (
                             <image href={backdrop.src} x={backdrop.x} y={backdrop.y}
@@ -2731,11 +2738,16 @@ export default function OldWorldCampaignMap() {
                             const t = territories.find((x) => x.id === id);
                             if (!t) return null;
                             const here = id === at;
+                            /* Hovering a choice in the list lights the
+                               region here, which is what tells you which
+                               of the crowded names is which. */
+                            const lit = destinations.some((d) => d.id === id && d.route.id === hoverRoute);
                             return (
                               <path key={id} d={`M${t.points.map((p) => p.join(",")).join("L")}Z`}
-                                    fill={here ? `${g.color}44` : "rgba(12,20,25,0.42)"}
-                                    stroke={here ? g.color : INK.paper} strokeOpacity={here ? 1 : 0.55}
-                                    strokeWidth={(here ? 3.5 : 2) * k} />
+                                    fill={here ? `${g.color}44` : lit ? "rgba(214,187,120,0.3)" : "rgba(12,20,25,0.42)"}
+                                    stroke={here ? g.color : lit ? "#e8d9a8" : INK.paper}
+                                    strokeOpacity={here || lit ? 1 : 0.5}
+                                    strokeWidth={(here || lit ? 3.5 : 2) * k} />
                             );
                           })}
                           {destinations.map((d) => {
@@ -2769,14 +2781,11 @@ export default function OldWorldCampaignMap() {
                     );
                   })()}
 
-                  <div className="px-3 py-3 overflow-y-auto" style={{ minHeight: 0 }}>
+                  <div className="px-4 py-3 overflow-y-auto flex-1" style={{ minHeight: 0 }}>
                     {fx ? (
                       <>
                         <div className="flex items-baseline gap-2 mb-1">
-                          <span className="tabular-nums" style={{ ...serif, fontSize: "1.4rem", color: BAND_COLOR[bandOf(fx.n)], lineHeight: 1 }}>
-                            {fx.n}
-                          </span>
-                          <span style={{ ...serif, fontSize: "0.95rem", color: INK.paper }}>{fx.title}</span>
+                          <span style={{ ...serif, fontSize: "1.15rem", color: BAND_COLOR[bandOf(fx.n)] }}>{fx.title}</span>
                         </div>
                         <p className="text-sm leading-snug" style={{ color: INK.paper, opacity: 0.85 }}>{fx.effect}</p>
                         <p className="text-xs mt-2" style={{ color: INK.muted }}>
@@ -2796,40 +2805,51 @@ export default function OldWorldCampaignMap() {
                         <p className="text-xs uppercase mb-2" style={{ color: INK.muted, letterSpacing: "0.08em" }}>
                           {canOrderFor(g.id) ? "March to" : "Roads out"}
                         </p>
-                        {destinations.map((d) => {
-                          const st = ROUTE_STYLES[d.route.kind] || ROUTE_STYLES.land;
-                          const mine = canOrderFor(g.id);
-                          return (
-                            <button
-                              key={d.id}
-                              disabled={!mine}
-                              onClick={() => mine && attemptMarch(armySel, d.id)}
-                              onMouseEnter={() => setHoverRoute(d.route.id)}
-                              onMouseLeave={() => setHoverRoute((h) => (h === d.route.id ? null : h))}
-                              className="w-full rounded px-2 py-2 mb-1 text-left flex items-start gap-2"
-                              style={{
-                                backgroundColor: hoverRoute === d.route.id ? "rgba(255,255,255,0.07)" : "transparent",
-                                border: `1px solid ${INK.rule}`,
-                                cursor: mine ? "pointer" : "default",
-                              }}
-                            >
-                              <span className="shrink-0 rounded-sm mt-1" style={{ width: 10, height: 10, backgroundColor: st.stroke }} />
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate" style={{ color: INK.paper, fontSize: "0.92rem" }}>{d.name}</span>
-                                <span className="block text-xs" style={{ color: INK.muted }}>
-                                  {st.label}
-                                  {d.route.kind === "mountain" ? " · −10" : d.route.kind === "sea" ? " · −5" : ""}
-                                  {d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"}
-                                </span>
-                                {d.standing.length > 0 && (
-                                  <span className="block text-xs mt-0.5" style={{ color: "#e08a6a" }}>
-                                    {d.standing.map((s) => s.name).join(", ")} standing here
+                        {/* Two across, so every road out is on screen at
+                            once. Seven is the most any region has, and
+                            a choice you have to scroll through is not a
+                            choice you can weigh. */}
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: narrow || destinations.length < 5 ? "1fr" : "1fr 1fr",
+                            gap: 8,
+                          }}
+                        >
+                          {destinations.map((d) => {
+                            const st = ROUTE_STYLES[d.route.kind] || ROUTE_STYLES.land;
+                            const mine = canOrderFor(g.id);
+                            return (
+                              <button
+                                key={d.id}
+                                disabled={!mine}
+                                onClick={() => mine && attemptMarch(armySel, d.id)}
+                                onMouseEnter={() => setHoverRoute(d.route.id)}
+                                onMouseLeave={() => setHoverRoute((h) => (h === d.route.id ? null : h))}
+                                className="w-full rounded px-3 py-2 text-left flex items-start gap-2"
+                                style={{
+                                  backgroundColor: hoverRoute === d.route.id ? "rgba(255,255,255,0.07)" : "transparent",
+                                  border: `1px solid ${hoverRoute === d.route.id ? st.stroke : INK.rule}`,
+                                  cursor: mine ? "pointer" : "default",
+                                }}
+                              >
+                                <span className="shrink-0 rounded-sm mt-1.5" style={{ width: 10, height: 10, backgroundColor: st.stroke }} />
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate" style={{ color: INK.paper, fontSize: "1rem" }}>{d.name}</span>
+                                  <span className="block text-xs" style={{ color: INK.muted }}>
+                                    {st.label}
+                                    {d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"}
                                   </span>
-                                )}
-                              </span>
-                            </button>
-                          );
-                        })}
+                                  {d.standing.length > 0 && (
+                                    <span className="block text-xs mt-0.5" style={{ color: "#e08a6a" }}>
+                                      {d.standing.map((s) => s.name).join(", ")} standing here
+                                    </span>
+                                  )}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
 
@@ -2843,6 +2863,8 @@ export default function OldWorldCampaignMap() {
                           : "Not your army — you can look, but not move it."}
                       </p>
                     )}
+                  </div>
+
                   </div>
 
                   <div className="p-2 flex gap-2" style={{ borderTop: `1px solid ${INK.rule}` }}>
@@ -2913,15 +2935,8 @@ export default function OldWorldCampaignMap() {
                     <p className="text-xs mb-2" style={{ color: INK.muted }}>{g?.faction}</p>
                     {r ? (
                       <div className="rounded px-3 py-2" style={{ backgroundColor: "rgba(255,255,255,0.03)", borderLeft: `3px solid ${band}` }}>
-                        <p style={{ ...serif, color: band, fontSize: "1.05rem" }}>
-                          <span style={{ fontSize: "1.5rem" }}>{r.n}</span> &nbsp;{r.title}
-                        </p>
+                        <p style={{ ...serif, color: band, fontSize: "1.25rem" }}>{r.title}</p>
                         <p className="text-xs mt-1" style={{ color: INK.muted }}>{r.effect}</p>
-                        {r.mod ? (
-                          <p className="text-xs mt-1" style={{ color: INK.rule }}>
-                            rolled {r.raw}, {r.mod} for the {ROUTE_STYLES[r.kind]?.label.toLowerCase()}
-                          </p>
-                        ) : null}
                       </div>
                     ) : (
                       <p className="text-xs" style={{ color: INK.muted }}>Held its ground — no roll.</p>
@@ -2980,7 +2995,7 @@ export default function OldWorldCampaignMap() {
                                 <span style={{ color: INK.paper }}>{g?.name}</span>
                                 <span style={{ color: INK.muted }}>took {territoryName(m.to)}</span>
                                 {r && (
-                                  <span style={{ color: BAND_COLOR[bandOf(r.n)] }}>· {r.n} {r.title}</span>
+                                  <span style={{ color: BAND_COLOR[bandOf(r.n)] }}>· {r.title}</span>
                                 )}
                               </p>
                             );
@@ -3164,7 +3179,7 @@ export default function OldWorldCampaignMap() {
                                     to {territoryName(m.to)}
                                     {m.kind ? ` by ${ROUTE_STYLES[m.kind].label.toLowerCase()}` : ""}.
                                   </span>{" "}
-                                  <span style={{ color: BAND_COLOR[bandOf(m.roll.n)] }}>{m.roll.n} {m.roll.title}</span>
+                                  <span style={{ color: BAND_COLOR[bandOf(m.roll.n)] }}>{m.roll.title}</span>
                                 </>
                               )}
                             </div>
@@ -3312,7 +3327,7 @@ export default function OldWorldCampaignMap() {
                               </span>
                               {fx ? (
                                 <span className="block text-xs leading-snug" style={{ color: INK.muted }}>
-                                  <span style={{ color: BAND_COLOR[bandOf(fx.n)] }}>{fx.n}</span> {fx.title} — {fx.effect}
+                                  <span style={{ color: BAND_COLOR[bandOf(fx.n)] }}>{fx.title}</span> — {fx.effect}
                                 </span>
                               ) : (
                                 <span className="block text-xs" style={{ color: INK.muted }}>No effect from the road.</span>
@@ -3597,10 +3612,9 @@ export default function OldWorldCampaignMap() {
                     {(campaign.effects || {})[g.id] && (
                       <div className="rounded px-3 py-2 -mt-1" style={{ backgroundColor: INK.panelHi }}>
                         <div className="flex items-baseline gap-2">
-                          <span className="text-sm tabular-nums" style={{ color: BAND_COLOR[bandOf(campaign.effects[g.id].n)] }}>
-                            {campaign.effects[g.id].n}
+                          <span className="text-sm" style={{ ...serif, color: BAND_COLOR[bandOf(campaign.effects[g.id].n)] }}>
+                            {campaign.effects[g.id].title}
                           </span>
-                          <span className="text-sm" style={{ ...serif, color: INK.paper }}>{campaign.effects[g.id].title}</span>
                         </div>
                         <p className="text-xs leading-snug mt-1" style={{ color: INK.muted }}>{campaign.effects[g.id].effect}</p>
                       </div>
