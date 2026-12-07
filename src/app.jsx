@@ -2188,6 +2188,24 @@ export default function OldWorldCampaignMap() {
                 </>
               )}
 
+              {/* A pale casing under every border. The artwork runs from
+                  bleached desert to near-black waste, and a single dark
+                  line is invisible over half of it; the light edge under
+                  the dark one reads against both. */}
+              {backdrop &&
+                territories.map((t) => (
+                  <path
+                    key={`edge-${t.id}`}
+                    d={toPath(dragPts && selected === t.id ? dragPts : t.points)}
+                    fill="none"
+                    stroke="#f2ead6"
+                    strokeOpacity="0.38"
+                    strokeWidth="5"
+                    strokeLinejoin="round"
+                    pointerEvents="none"
+                  />
+                ))}
+
               {territories.map((t) => {
                 const pts = dragPts && selected === t.id ? dragPts : t.points;
                 const isHover = hover === t.id;
@@ -2203,9 +2221,9 @@ export default function OldWorldCampaignMap() {
                     fillOpacity={fillOpacity}
                     pointerEvents={drawing || splitting ? "none" : "all"}
                     stroke={isSel ? INK.accent : isReach ? "#8fd18a" : isHover ? INK.paper : INK.stroke}
-                    strokeWidth={isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.2}
+                    strokeWidth={isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.6}
                     strokeDasharray={isReach ? "20 12" : undefined}
-                    strokeOpacity={backdrop && !isHover && !isSel && !isReach ? 0.45 : 1}
+                    strokeOpacity={backdrop && !isHover && !isSel && !isReach ? 0.7 : 1}
                     strokeLinejoin="round"
                     tabIndex={0}
                     role="button"

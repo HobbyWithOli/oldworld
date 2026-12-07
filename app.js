@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "77ef58e32a";
+const BUILD = "f443f313a0";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -3121,7 +3121,15 @@ function OldWorldCampaignMap() {
                 },
                 children: "The Black Gulf"
               })]
-            }), territories.map(t => {
+            }), backdrop && territories.map(t => _jsx("path", {
+              d: toPath(dragPts && selected === t.id ? dragPts : t.points),
+              fill: "none",
+              stroke: "#f2ead6",
+              strokeOpacity: "0.38",
+              strokeWidth: "5",
+              strokeLinejoin: "round",
+              pointerEvents: "none"
+            }, `edge-${t.id}`)), territories.map(t => {
               const pts = dragPts && selected === t.id ? dragPts : t.points;
               const isHover = hover === t.id;
               const isSel = editing && selected === t.id;
@@ -3134,9 +3142,9 @@ function OldWorldCampaignMap() {
                 fillOpacity: fillOpacity,
                 pointerEvents: drawing || splitting ? "none" : "all",
                 stroke: isSel ? INK.accent : isReach ? "#8fd18a" : isHover ? INK.paper : INK.stroke,
-                strokeWidth: isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.2,
+                strokeWidth: isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.6,
                 strokeDasharray: isReach ? "20 12" : undefined,
-                strokeOpacity: backdrop && !isHover && !isSel && !isReach ? 0.45 : 1,
+                strokeOpacity: backdrop && !isHover && !isSel && !isReach ? 0.7 : 1,
                 strokeLinejoin: "round",
                 tabIndex: 0,
                 role: "button",
