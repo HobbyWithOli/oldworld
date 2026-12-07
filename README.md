@@ -21,16 +21,19 @@ player's screen at the same moment.
 5. The host begins the next round.
 
 Holding on ground the army does not already own claims it — empty or
-somebody else's. The region changes hands straight away and the army stays
-put. Claiming is visible immediately: the army was already standing there,
-so it gives nothing away before the reveal. The one case that waits is an
-enemy army still standing in the region, which is a battle rather than a
-claim; the button falls back to plain Hold until that is settled.
+somebody else's. Mid-round a claim is an order like any other: it is
+recorded, not carried out, and the map does not change colour until the
+reveal. Outside a round there is no reveal to wait for, so it takes effect
+at once.
 
-A claim made during a round is provisional until the reveal. If anyone has
-marched into that region, the claim fails, the ground goes back to whoever
-held it, and the battle decides who ends up with it. The matchups window
-names any claim contested this way.
+If anyone has marched into that region by the reveal, the claim fails: the
+ground stays with whoever held it and the battle decides who ends up with
+it. The matchups window names both the ground that changed hands and any
+claim contested this way.
+
+An enemy army already standing in the region when you open the orders panel
+is a battle rather than a claim, so the button falls back to plain Hold
+until that is settled.
 
 Releasing every province also wipes the stored battle records, so the
 standings start over with the campaign.
