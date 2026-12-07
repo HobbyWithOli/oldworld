@@ -27,6 +27,11 @@ so it gives nothing away before the reveal. The one case that waits is an
 enemy army still standing in the region, which is a battle rather than a
 claim; the button falls back to plain Hold until that is settled.
 
+A claim made during a round is provisional until the reveal. If anyone has
+marched into that region, the claim fails, the ground goes back to whoever
+held it, and the battle decides who ends up with it. The matchups window
+names any claim contested this way.
+
 Releasing every province also wipes the stored battle records, so the
 standings start over with the campaign.
 
