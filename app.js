@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "a2ac2aa897";
+const BUILD = "fe7758e15d";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -3331,15 +3331,20 @@ function OldWorldCampaignMap() {
               const [cx, cy] = centroid(pts);
               const owner = campaign.ownership[activeT.id];
               const holder = owner ? nameOf(owner) : "Unclaimed";
-              const FS = 36;
-              const SUB = 22;
+
+              /* Small enough to name the region without covering it.
+                 These are map units: the plaque scales with the map,
+                 so a number that looks modest here is what it stays
+                 at any zoom. */
+              const FS = 21;
+              const SUB = 13;
               const nameW = activeT.name.length * FS * 0.52;
-              const holderW = holder.length * SUB * 0.55 + 26; // swatch + gap
-              const w = Math.max(nameW, holderW) + 48;
-              const h = 96;
+              const holderW = holder.length * SUB * 0.55 + 16; // swatch + gap
+              const w = Math.max(nameW, holderW) + 26;
+              const h = 56;
               // Armies sit at the centre too, so lift the plaque clear of them.
               const armiesHere = Object.values(armies).filter(tid => tid === activeT.id).length;
-              const lift = armiesHere ? 82 : 0;
+              const lift = armiesHere ? 56 : 0;
               const x = Math.min(Math.max(cx - w / 2, 10), VB_W - w - 10);
               const y = Math.min(Math.max(cy - h / 2 - lift, 10), VB_H - h - 10);
               const midX = x + w / 2;
@@ -3351,15 +3356,15 @@ function OldWorldCampaignMap() {
                   y: y,
                   width: w,
                   height: h,
-                  rx: "12",
+                  rx: "7",
                   fill: INK.night,
-                  fillOpacity: "0.9",
+                  fillOpacity: "0.88",
                   stroke: INK.paper,
-                  strokeOpacity: "0.35",
-                  strokeWidth: "2"
+                  strokeOpacity: "0.3",
+                  strokeWidth: "1.5"
                 }), _jsx("text", {
                   x: midX,
-                  y: y + 44,
+                  y: y + 25,
                   textAnchor: "middle",
                   fill: INK.paper,
                   style: {
@@ -3369,13 +3374,13 @@ function OldWorldCampaignMap() {
                   },
                   children: activeT.name
                 }), _jsx("circle", {
-                  cx: holderStart + 8,
-                  cy: y + 70,
-                  r: "8",
+                  cx: holderStart + 5,
+                  cy: y + 41,
+                  r: "5",
                   fill: owner ? colorOf(activeT.id) : INK.muted
                 }), _jsx("text", {
-                  x: holderStart + 26,
-                  y: y + 78,
+                  x: holderStart + 16,
+                  y: y + 45,
                   fill: INK.paper,
                   fillOpacity: owner ? 0.9 : 0.55,
                   style: {

@@ -2343,15 +2343,19 @@ export default function OldWorldCampaignMap() {
                 const owner = campaign.ownership[activeT.id];
                 const holder = owner ? nameOf(owner) : "Unclaimed";
 
-                const FS = 36;
-                const SUB = 22;
+                /* Small enough to name the region without covering it.
+                   These are map units: the plaque scales with the map,
+                   so a number that looks modest here is what it stays
+                   at any zoom. */
+                const FS = 21;
+                const SUB = 13;
                 const nameW = activeT.name.length * FS * 0.52;
-                const holderW = holder.length * SUB * 0.55 + 26; // swatch + gap
-                const w = Math.max(nameW, holderW) + 48;
-                const h = 96;
+                const holderW = holder.length * SUB * 0.55 + 16; // swatch + gap
+                const w = Math.max(nameW, holderW) + 26;
+                const h = 56;
                 // Armies sit at the centre too, so lift the plaque clear of them.
                 const armiesHere = Object.values(armies).filter((tid) => tid === activeT.id).length;
-                const lift = armiesHere ? 82 : 0;
+                const lift = armiesHere ? 56 : 0;
                 const x = Math.min(Math.max(cx - w / 2, 10), VB_W - w - 10);
                 const y = Math.min(Math.max(cy - h / 2 - lift, 10), VB_H - h - 10);
                 const midX = x + w / 2;
@@ -2359,12 +2363,12 @@ export default function OldWorldCampaignMap() {
 
                 return (
                   <g pointerEvents="none">
-                    <rect x={x} y={y} width={w} height={h} rx="12" fill={INK.night} fillOpacity="0.9" stroke={INK.paper} strokeOpacity="0.35" strokeWidth="2" />
-                    <text x={midX} y={y + 44} textAnchor="middle" fill={INK.paper} style={{ ...serif, fontSize: FS, letterSpacing: "0.03em" }}>
+                    <rect x={x} y={y} width={w} height={h} rx="7" fill={INK.night} fillOpacity="0.88" stroke={INK.paper} strokeOpacity="0.3" strokeWidth="1.5" />
+                    <text x={midX} y={y + 25} textAnchor="middle" fill={INK.paper} style={{ ...serif, fontSize: FS, letterSpacing: "0.03em" }}>
                       {activeT.name}
                     </text>
-                    <circle cx={holderStart + 8} cy={y + 70} r="8" fill={owner ? colorOf(activeT.id) : INK.muted} />
-                    <text x={holderStart + 26} y={y + 78} fill={INK.paper} fillOpacity={owner ? 0.9 : 0.55} style={{ ...sans, fontSize: SUB }}>
+                    <circle cx={holderStart + 5} cy={y + 41} r="5" fill={owner ? colorOf(activeT.id) : INK.muted} />
+                    <text x={holderStart + 16} y={y + 45} fill={INK.paper} fillOpacity={owner ? 0.9 : 0.55} style={{ ...sans, fontSize: SUB }}>
                       {holder}
                     </text>
                   </g>
