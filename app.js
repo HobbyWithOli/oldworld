@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "e27d226e55";
+const BUILD = "2c8073850e";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2012,6 +2012,21 @@ function OldWorldCampaignMap() {
     return () => clearTimeout(t);
   }, [me]);
   const hostName = campaign.generals.find(g => g.id === hostId)?.name || "the host";
+  const meGeneral = campaign.generals.find(g => g.id === me) || null;
+
+  /* A player cannot change which general they are once they have
+     picked, or they could take someone else's turn simply by choosing
+     their name. A mis-pick is real though, so the host can release a
+     general and let that device choose again. */
+  const released = campaign.released || [];
+  const canPickAgain = isHost || !me || released.includes(me);
+  const release = (gid, on) => commit(c => ({
+    ...c,
+    released: on ? [...(c.released || []).filter(x => x !== gid), gid] : (c.released || []).filter(x => x !== gid)
+  }), {
+    text: null,
+    revert: null
+  });
   const moveArmy = (generalId, territoryId, via = null) => {
     const before = armies;
     const from = armies[generalId] || null;
@@ -4630,12 +4645,30 @@ function OldWorldCampaignMap() {
                   style: {
                     color: INK.muted
                   },
-                  children: me ? "You are playing as — tap to change" : "Who is on this device?"
-                }), _jsx("div", {
+                  children: !me ? "Who is on this device?" : isHost ? "You are playing as — tap to change" : "You are playing as"
+                }), me && !canPickAgain ? _jsxs("div", {
+                  className: "flex items-center gap-2",
+                  children: [_jsx("span", {
+                    className: "rounded px-2 py-1 text-xs",
+                    style: {
+                      backgroundColor: meGeneral?.color || INK.rule,
+                      color: INK.night,
+                      border: `1px solid ${meGeneral?.color || INK.rule}`
+                    },
+                    children: meGeneral?.name || "—"
+                  }), _jsxs("span", {
+                    className: "text-xs",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: ["Wrong one? Ask ", hostName, " to release it."]
+                  })]
+                }) : _jsx("div", {
                   className: "flex gap-1 flex-wrap",
                   children: campaign.generals.map(g => _jsx("button", {
                     onClick: () => {
                       setSkipMe(false);
+                      if (released.includes(me)) release(me, false);
                       chooseMe(me === g.id ? null : g.id);
                     },
                     className: "rounded px-2 py-1 text-xs",
@@ -5381,6 +5414,17 @@ function OldWorldCampaignMap() {
                     width: 16
                   },
                   children: "♔"
+                }), _jsx("button", {
+                  onClick: () => release(g.id, !released.includes(g.id)),
+                  "aria-label": released.includes(g.id) ? `${g.name} can choose again` : `Let ${g.name} choose again`,
+                  title: released.includes(g.id) ? "Waiting for them to choose again" : "Let this player choose a different general",
+                  className: "text-sm bg-transparent border-none p-0 shrink-0 leading-none",
+                  style: {
+                    color: released.includes(g.id) ? INK.accent : INK.rule,
+                    cursor: "pointer",
+                    width: 16
+                  },
+                  children: "↻"
                 }), _jsx("span", {
                   className: "text-sm tabular-nums",
                   style: {

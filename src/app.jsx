@@ -1262,6 +1262,24 @@ export default function OldWorldCampaignMap() {
   }, [me]);
 
   const hostName = campaign.generals.find((g) => g.id === hostId)?.name || "the host";
+  const meGeneral = campaign.generals.find((g) => g.id === me) || null;
+
+  /* A player cannot change which general they are once they have
+     picked, or they could take someone else's turn simply by choosing
+     their name. A mis-pick is real though, so the host can release a
+     general and let that device choose again. */
+  const released = campaign.released || [];
+  const canPickAgain = isHost || !me || released.includes(me);
+  const release = (gid, on) =>
+    commit(
+      (c) => ({
+        ...c,
+        released: on
+          ? [...(c.released || []).filter((x) => x !== gid), gid]
+          : (c.released || []).filter((x) => x !== gid),
+      }),
+      { text: null, revert: null }
+    );
 
   const moveArmy = (generalId, territoryId, via = null) => {
     const before = armies;
@@ -3298,25 +3316,52 @@ export default function OldWorldCampaignMap() {
 
                 {showCampaign && (
                   <div className="px-3 py-3 flex flex-col gap-3">
-                    {/* who this device belongs to */}
+                    {/* Who this device belongs to. Choosing is open to
+                        anyone — it is how a player joins — but changing
+                        it afterwards is not, or a player could take
+                        someone else's turn by picking their name. The
+                        host can still switch, which is how they order
+                        for a general who has stepped away. */}
                     <div>
                       <div className="text-xs mb-1" style={{ color: INK.muted }}>
-                        {me ? "You are playing as — tap to change" : "Who is on this device?"}
+                        {!me
+                          ? "Who is on this device?"
+                          : isHost
+                          ? "You are playing as — tap to change"
+                          : "You are playing as"}
                       </div>
-                      <div className="flex gap-1 flex-wrap">
-                        {campaign.generals.map((g) => (
-                          <button key={g.id} onClick={() => { setSkipMe(false); chooseMe(me === g.id ? null : g.id); }}
-                                  className="rounded px-2 py-1 text-xs"
-                                  style={{
-                                    backgroundColor: me === g.id ? g.color : "transparent",
-                                    color: me === g.id ? INK.night : INK.muted,
-                                    border: `1px solid ${me === g.id ? g.color : INK.rule}`,
-                                    cursor: "pointer",
-                                  }}>
-                            {g.name}
-                          </button>
-                        ))}
-                      </div>
+                      {me && !canPickAgain ? (
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="rounded px-2 py-1 text-xs"
+                            style={{
+                              backgroundColor: meGeneral?.color || INK.rule,
+                              color: INK.night,
+                              border: `1px solid ${meGeneral?.color || INK.rule}`,
+                            }}
+                          >
+                            {meGeneral?.name || "—"}
+                          </span>
+                          <span className="text-xs" style={{ color: INK.muted }}>
+                            Wrong one? Ask {hostName} to release it.
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex gap-1 flex-wrap">
+                          {campaign.generals.map((g) => (
+                            <button key={g.id} onClick={() => { setSkipMe(false); if (released.includes(me)) release(me, false); chooseMe(me === g.id ? null : g.id); }}
+                                    className="rounded px-2 py-1 text-xs"
+                                    style={{
+                                      backgroundColor: me === g.id ? g.color : "transparent",
+                                      color: me === g.id ? INK.night : INK.muted,
+                                      border: `1px solid ${me === g.id ? g.color : INK.rule}`,
+                                      cursor: "pointer",
+                                    }}>
+                              {g.name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {!turn.running ? (
@@ -3770,6 +3815,17 @@ export default function OldWorldCampaignMap() {
                       style={{ color: g.id === hostId ? INK.accent : INK.rule, cursor: "pointer", width: 16 }}
                     >
                       ♔
+                    </button>
+                    {/* Let a player who picked the wrong general choose
+                        again. It locks itself the moment they do. */}
+                    <button
+                      onClick={() => release(g.id, !released.includes(g.id))}
+                      aria-label={released.includes(g.id) ? `${g.name} can choose again` : `Let ${g.name} choose again`}
+                      title={released.includes(g.id) ? "Waiting for them to choose again" : "Let this player choose a different general"}
+                      className="text-sm bg-transparent border-none p-0 shrink-0 leading-none"
+                      style={{ color: released.includes(g.id) ? INK.accent : INK.rule, cursor: "pointer", width: 16 }}
+                    >
+                      ↻
                     </button>
                     <span className="text-sm tabular-nums" style={{ color: INK.paper }}>{held}</span>
                     {campaign.generals.length > 1 && (
