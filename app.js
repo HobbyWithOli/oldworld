@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "1f6e7b1d5c";
+const BUILD = "e27d226e55";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1938,15 +1938,23 @@ function OldWorldCampaignMap() {
   // On one shared screen anyone may act. Once a device claims a general,
   // only that general may give orders from it.
   const hostId = hostOf(campaign);
-  const isHost = !me || me === hostId;
+  /* Running the campaign is the host's job and nobody else's.
+      This used to count a device that had not picked a general as host,
+     so that a fresh screen could set things up. That is a hole: "Not
+     playing — just looking" was a route to every host control on the
+     map. Pick your general first; the host's own screen then has them. */
+  const isHost = me === hostId;
 
   /* The host runs the campaign and can order for whoever's turn it is —
      for the player who stepped out for a cup of tea, or who is at the
      table but not on a screen. It is never hidden: the panel says whose
      army is being moved and that the host is moving it. */
-  const myTurn = !turn.running || !currentGeneral || !me || me === currentGeneral.id || isHost;
-  // Viewing is open to everyone. Moving needs it to be your turn — or to be the host.
-  const canOrderFor = gid => turn.running ? !!currentGeneral && currentGeneral.id === gid && (me === gid || isHost || !me) : !me || me === gid || isHost;
+  const myTurn = !turn.running || !currentGeneral || me === currentGeneral.id || isHost;
+  /* Viewing is open to everyone. Moving an army in a running round needs
+     it to be your turn, or to be the host acting for whoever's turn it
+     is. Outside a round there are no turns: armies are being placed on
+     the board, and that is the host's to do. */
+  const canOrderFor = gid => turn.running ? !!currentGeneral && currentGeneral.id === gid && (me === gid || isHost) : isHost;
   /* True when the host is acting for somebody else, so the interface
      can say so rather than quietly pretending it is their own army. */
   const actingForOther = gid => isHost && !!me && me !== gid && canOrderFor(gid);
@@ -2612,6 +2620,11 @@ function OldWorldCampaignMap() {
       setMarchNote("");
       return setArmySel(pick);
     }
+
+    /* Handing a region to a general is a correction to the board, not
+       a move in the game — the host's to make. Everyone else gets the
+       name and holder from the plaque already. */
+    if (!isHost) return;
     setClaiming(id);
   };
 
@@ -3051,7 +3064,7 @@ function OldWorldCampaignMap() {
   const sheet = desktop => desktop;
   const overlayBusy = !!(armySel || claiming || march || battleAt);
   const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "Not syncing. Changes stay on this device only." : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "Shared with everyone who has this map open";
-  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or hold.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected. Pick where to march from the list, or tap a dashed region. Escape to cancel.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Tap any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the region it connects to.` : "Tap two regions to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the province." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the province a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a province to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : "Tap a province, then choose who holds it.";
+  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or hold.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected. Pick where to march from the list, or tap a dashed region. Escape to cancel.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Tap any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the region it connects to.` : "Tap two regions to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the province." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the province a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a province to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a province, then choose who holds it." : !me ? "Pick which general you are to take part — tap a name in the Round panel." : turn.running ? "Tap an army to see where it could march. Yours moves on your turn." : `Waiting for ${hostName} to set the board and start the round.`;
   return _jsx("div", {
     className: "w-full p-2 md:p-3",
     style: {
@@ -3133,7 +3146,7 @@ function OldWorldCampaignMap() {
             className: "text-xs rounded px-2 py-1 shrink-0",
             style: ghost,
             children: muted ? "♪ off" : "♪ on"
-          }), _jsx("button", {
+          }), isHost && _jsx("button", {
             onClick: () => setPanelOpen(v => !v),
             "aria-label": "Generals and armies",
             title: "Generals, armies and admin",
@@ -5220,7 +5233,7 @@ function OldWorldCampaignMap() {
           },
           children: footHint
         })]
-      }), panelOpen && _jsx("div", {
+      }), panelOpen && isHost && _jsx("div", {
         className: "fixed inset-0",
         style: {
           zIndex: 44,
@@ -5228,7 +5241,7 @@ function OldWorldCampaignMap() {
         },
         onClick: () => setPanelOpen(false)
       }), _jsxs("div", {
-        className: panelOpen ? "fixed" : "hidden",
+        className: panelOpen && isHost ? "fixed" : "hidden",
         style: {
           zIndex: 45,
           top: 0,

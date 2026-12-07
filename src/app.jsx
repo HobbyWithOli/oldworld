@@ -1190,18 +1190,27 @@ export default function OldWorldCampaignMap() {
   // On one shared screen anyone may act. Once a device claims a general,
   // only that general may give orders from it.
   const hostId = hostOf(campaign);
-  const isHost = !me || me === hostId;
+  /* Running the campaign is the host's job and nobody else's.
+
+     This used to count a device that had not picked a general as host,
+     so that a fresh screen could set things up. That is a hole: "Not
+     playing — just looking" was a route to every host control on the
+     map. Pick your general first; the host's own screen then has them. */
+  const isHost = me === hostId;
 
   /* The host runs the campaign and can order for whoever's turn it is —
      for the player who stepped out for a cup of tea, or who is at the
      table but not on a screen. It is never hidden: the panel says whose
      army is being moved and that the host is moving it. */
-  const myTurn = !turn.running || !currentGeneral || !me || me === currentGeneral.id || isHost;
-  // Viewing is open to everyone. Moving needs it to be your turn — or to be the host.
+  const myTurn = !turn.running || !currentGeneral || me === currentGeneral.id || isHost;
+  /* Viewing is open to everyone. Moving an army in a running round needs
+     it to be your turn, or to be the host acting for whoever's turn it
+     is. Outside a round there are no turns: armies are being placed on
+     the board, and that is the host's to do. */
   const canOrderFor = (gid) =>
     turn.running
-      ? !!currentGeneral && currentGeneral.id === gid && (me === gid || isHost || !me)
-      : !me || me === gid || isHost;
+      ? !!currentGeneral && currentGeneral.id === gid && (me === gid || isHost)
+      : isHost;
   /* True when the host is acting for somebody else, so the interface
      can say so rather than quietly pretending it is their own army. */
   const actingForOther = (gid) => isHost && !!me && me !== gid && canOrderFor(gid);
@@ -1775,6 +1784,10 @@ export default function OldWorldCampaignMap() {
       return setArmySel(pick);
     }
 
+    /* Handing a region to a general is a correction to the board, not
+       a move in the game — the host's to make. Everyone else gets the
+       name and holder from the plaque already. */
+    if (!isHost) return;
     setClaiming(id);
   };
 
@@ -2159,7 +2172,13 @@ export default function OldWorldCampaignMap() {
       : "Tap a province to reshape or rename it, or start a new one."
     : hover
     ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}`
-    : "Tap a province, then choose who holds it.";
+    : isHost
+    ? "Tap a province, then choose who holds it."
+    : !me
+    ? "Pick which general you are to take part — tap a name in the Round panel."
+    : turn.running
+    ? "Tap an army to see where it could march. Yours moves on your turn."
+    : `Waiting for ${hostName} to set the board and start the round.`;
 
   return (
     <div
@@ -2229,15 +2248,18 @@ export default function OldWorldCampaignMap() {
               {muted ? "♪ off" : "♪ on"}
             </button>
 
-            <button
-              onClick={() => setPanelOpen((v) => !v)}
-              aria-label="Generals and armies"
-              title="Generals, armies and admin"
-              className="text-xs rounded px-2 py-1 shrink-0"
-              style={{ ...ghost, color: panelOpen ? INK.accent : INK.muted }}
-            >
-              ☰ generals
-            </button>
+            {/* Generals, armies and admin are the host's controls. */}
+            {isHost && (
+              <button
+                onClick={() => setPanelOpen((v) => !v)}
+                aria-label="Generals and armies"
+                title="Generals, armies and admin"
+                className="text-xs rounded px-2 py-1 shrink-0"
+                style={{ ...ghost, color: panelOpen ? INK.accent : INK.muted }}
+              >
+                ☰ generals
+              </button>
+            )}
 
             <button
               onClick={() => setFitMap((v) => !v)}
@@ -3679,7 +3701,7 @@ export default function OldWorldCampaignMap() {
             A drawer over the map rather than a column beside it, so the
             map gets the whole width. On a phone it stays in the flow
             below the map, where a drawer would only be in the way. */}
-        {panelOpen && (
+        {panelOpen && isHost && (
           <div
             className="fixed inset-0"
             style={{ zIndex: 44, backgroundColor: "rgba(6,10,13,0.45)" }}
@@ -3687,7 +3709,7 @@ export default function OldWorldCampaignMap() {
           />
         )}
         <div
-          className={panelOpen ? "fixed" : "hidden"}
+          className={panelOpen && isHost ? "fixed" : "hidden"}
           style={{
             zIndex: 45, top: 0, right: 0, bottom: 0, width: 380, maxWidth: "92vw",
             overflowY: "auto", overflowX: "hidden",
