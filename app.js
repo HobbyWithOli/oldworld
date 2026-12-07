@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "f443f313a0";
+const BUILD = "960cdc2e9d";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2234,13 +2234,55 @@ function OldWorldCampaignMap() {
       });
     }
 
-    // Anywhere two or more armies now stand is a battle.
+    /* Two armies taking the same road in opposite directions meet in
+       the middle of it. Without this they pass clean through each
+       other and both arrive, which is the one way to cross an enemy
+       army and not have to fight it.
+        They are stopped where they set out and fight on the road. The
+       winner finishes the march afterwards, so neither has staked any
+       ground on it. */
+    const intercepted = new Set();
+    const roadBattles = [];
+    for (let i = 0; i < moves.length; i++) {
+      for (let j = i + 1; j < moves.length; j++) {
+        const a = moves[i],
+          b2 = moves[j];
+        if (a.held || b2.held || !a.from || !b2.from) continue;
+        if (a.from !== b2.to || a.to !== b2.from) continue;
+        if (intercepted.has(a.generalId) || intercepted.has(b2.generalId)) continue;
+        intercepted.add(a.generalId);
+        intercepted.add(b2.generalId);
+        const route = routeBetween(a.from, a.to);
+        roadBattles.push({
+          region: null,
+          road: route?.id || `${a.from}|${a.to}`,
+          between: [a.from, a.to],
+          generals: [a.generalId, b2.generalId],
+          // where each army must go back to if it loses
+          home: {
+            [a.generalId]: a.from,
+            [b2.generalId]: b2.from
+          }
+        });
+      }
+    }
+    for (const m of moves) {
+      if (!intercepted.has(m.generalId)) continue;
+      m.blocked = true; // the march did not happen
+      nextArmies[m.generalId] = m.from;
+    }
+
+    // Anywhere two or more armies now stand is also a battle.
     const byRegion = {};
     for (const [gid, tid] of Object.entries(nextArmies)) (byRegion[tid] = byRegion[tid] || []).push(gid);
-    const newBattles = Object.entries(byRegion).filter(([, gids]) => gids.length > 1).map(([region, gids]) => ({
+    const newBattles = [...roadBattles, ...Object.entries(byRegion)
+    // An army stopped on the road is not settled anywhere yet: where
+    // it ends up depends on that fight. Leave it out, and pick up any
+    // battle it causes once the road is decided.
+    .map(([region, gids]) => [region, gids.filter(g => !intercepted.has(g))]).filter(([, gids]) => gids.length > 1).map(([region, gids]) => ({
       region,
       generals: gids
-    }));
+    }))];
     commit(c => ({
       ...c,
       armies: nextArmies,
@@ -2272,8 +2314,11 @@ function OldWorldCampaignMap() {
        4. nowhere: it stands in the field it
           just lost                          — major penalty
      Within a tier, regions with nobody else standing in them come first. */
-  const retreatOptions = (gid, region, victorIds) => {
-    const adj = routes.filter(r => r.a === region || r.b === region).map(r => r.a === region ? r.b : r.a).filter(id => territories.some(t => t.id === id));
+  const retreatOptions = (gid, region, victorIds, exclude = []) => {
+    const adj = routes.filter(r => r.a === region || r.b === region).map(r => r.a === region ? r.b : r.a).filter(id => territories.some(t => t.id === id))
+    /* A beaten army must not land somewhere it is barred from — above
+       all the place it was marching to when it was stopped. Losing is
+       not a way to arrive. */.filter(id => !exclude.includes(id));
     const own = campaign.ownership;
     const unoccupied = id => !Object.entries(armies).some(([g, t]) => t === id && g !== gid);
     const prefer = list => {
@@ -2328,8 +2373,14 @@ function OldWorldCampaignMap() {
     };
   };
 
+  /* A battle is identified by its region, or by its road when it was
+     fought between two regions rather than in one. */
+  const battleKey = b => b.region || `road:${b.road}`;
+  const battleLabel = b => b.region ? territoryName(b.region) : `the road between ${territoryName(b.between[0])} and ${territoryName(b.between[1])}`;
+
   /* Victors hold the field; the beaten fall back. */
-  const resolveBattle = (region, victorIds, takeRegion) => {
+  const resolveBattle = (key, victorIds, takeRegion) => {
+    const region = key && !String(key).startsWith("road:") ? key : null;
     const beforeArmies = {
       ...armies
     };
@@ -2339,7 +2390,7 @@ function OldWorldCampaignMap() {
     const beforeOwnership = {
       ...campaign.ownership
     };
-    const b = battles.find(x => x.region === region);
+    const b = battles.find(x => battleKey(x) === key);
     if (!b) return;
     const nextArmies = {
       ...armies
@@ -2348,8 +2399,52 @@ function OldWorldCampaignMap() {
       ...(campaign.effects || {})
     };
     const retreated = [];
-    for (const gid of b.generals) {
-      if (victorIds.includes(gid)) continue;
+
+    /* Victors first: a victor finishing an interrupted march decides
+       whether the beaten army still has anywhere to fall back to. */
+    const order = [...b.generals].sort((x, y) => (victorIds.includes(y) ? 1 : 0) - (victorIds.includes(x) ? 1 : 0));
+    for (const gid of order) {
+      if (victorIds.includes(gid)) {
+        /* Won on the road: the march that was interrupted now goes
+           through. Won in a region: already standing in it. */
+        if (!b.region) {
+          const other = b.generals.find(x => x !== gid);
+          nextArmies[gid] = b.home[other]; // the far end — where they were headed
+        }
+        continue;
+      }
+      if (!b.region) {
+        /* Beaten on the road: back the way it came. But the victor is
+           marching into exactly that region — it was their destination —
+           so turning back is only possible when the victor is not
+           taking it. Otherwise the army is pushed past it, and the
+           usual retreat applies from there. */
+        const back = b.home[gid];
+        const occupied = Object.entries(nextArmies).some(([o, tid]) => o !== gid && tid === back);
+        if (!occupied) {
+          nextArmies[gid] = back;
+          delete nextEffects[gid];
+          retreated.push({
+            gid,
+            to: back,
+            tier: "home",
+            roll: null
+          });
+          continue;
+        }
+        /* Its destination is barred: it was beaten on the way there. */
+        const opt = retreatOptions(gid, back, victorIds, [b.home[b.generals.find(x => x !== gid)]]);
+        const chosen = opt.options.includes(retreatPick[gid]) ? retreatPick[gid] : opt.options[Math.floor(Math.random() * opt.options.length)];
+        nextArmies[gid] = chosen;
+        if (opt.penalty) nextEffects[gid] = rollPenalty(opt.penalty, chosen);else delete nextEffects[gid];
+        retreated.push({
+          gid,
+          to: chosen,
+          tier: opt.tier,
+          roll: opt.penalty ? nextEffects[gid] : null
+        });
+        continue;
+      }
       const opt = retreatOptions(gid, region, victorIds);
       const chosen = opt.options.includes(retreatPick[gid]) ? retreatPick[gid] : opt.options[Math.floor(Math.random() * opt.options.length)];
       nextArmies[gid] = chosen;
@@ -2364,7 +2459,20 @@ function OldWorldCampaignMap() {
     const nextOwnership = {
       ...campaign.ownership
     };
-    if (takeRegion && victorIds.length === 1) nextOwnership[region] = victorIds[0];
+    if (takeRegion && victorIds.length === 1 && region) nextOwnership[region] = victorIds[0];
+
+    /* Settling one fight can start another: a victor finishing an
+       interrupted march, or a beaten army falling back onto somebody.
+       Catch any region that now holds two armies and does not already
+       have a battle of its own. */
+    const remaining = (campaign.turn?.battles || []).filter(x => battleKey(x) !== key);
+    const held = new Set(remaining.filter(x => x.region).map(x => x.region));
+    const settled = {};
+    for (const [gid, tid] of Object.entries(nextArmies)) (settled[tid] = settled[tid] || []).push(gid);
+    const spawned = Object.entries(settled).filter(([tid, gids]) => gids.length > 1 && !held.has(tid)).map(([tid, gids]) => ({
+      region: tid,
+      generals: gids
+    }));
     const names = ids => ids.map(id => campaign.generals.find(g => g.id === id)?.name || "?").join(" and ");
     commit(c => ({
       ...c,
@@ -2373,14 +2481,15 @@ function OldWorldCampaignMap() {
       ownership: nextOwnership,
       turn: {
         ...(c.turn || turn),
-        battles: (c.turn?.battles || []).filter(x => x.region !== region)
+        battles: [...(c.turn?.battles || []).filter(x => battleKey(x) !== key), ...spawned]
       }
     }), {
-      text: `Battle at ${territoryName(region)} — ${names(victorIds) || "no one"} holds the field${retreated.length ? `; ${retreated.map(r => {
+      text: `Battle at ${battleLabel(b)} — ${names(victorIds) || "no one"} holds the field${retreated.length ? `; ${retreated.map(r => {
         const nm = campaign.generals.find(g => g.id === r.gid)?.name;
-        if (r.tier === "stand") return `${nm} is pinned in ${territoryName(region)} (${r.roll.title})`;
+        if (r.tier === "home") return `${nm} turns back to ${territoryName(r.to)}`;
+        if (r.tier === "stand") return `${nm} is pinned in ${battleLabel(b)} (${r.roll.title})`;
         return `${nm} falls back to ${territoryName(r.to)}${r.roll ? ` through hostile country (${r.roll.title})` : ""}`;
-      }).join(", ")}` : ""}${takeRegion && victorIds.length === 1 ? `, and takes the region` : ""}`,
+      }).join(", ")}` : ""}${takeRegion && victorIds.length === 1 && region ? `, and takes the region` : ""}${spawned.length ? `; fighting breaks out in ${spawned.map(x => territoryName(x.region)).join(" and ")}` : ""}`,
       revert: {
         kind: "state",
         armies: beforeArmies,
@@ -2735,12 +2844,12 @@ function OldWorldCampaignMap() {
      window shows the actual destination before you confirm. */
   useEffect(() => {
     if (!battleAt || victors.length === 0) return;
-    const b = battles.find(x => x.region === battleAt);
+    const b = battles.find(x => battleKey(x) === battleAt);
     if (!b) return;
     const picks = {};
     for (const gid of b.generals) {
       if (victors.includes(gid)) continue;
-      const opt = retreatOptions(gid, battleAt, victors);
+      const opt = b.region ? retreatOptions(gid, b.region, victors) : retreatOptions(gid, b.home[gid], victors, [b.home[b.generals.find(x => x !== gid)]]);
       picks[gid] = opt.options[Math.floor(Math.random() * opt.options.length)];
     }
     setRetreatPick(picks);
@@ -2751,14 +2860,14 @@ function OldWorldCampaignMap() {
   useEffect(() => {
     const onKey = e => {
       if (e.key !== "Escape") return;
-      if (march) setMarch(null);else if (panelOpen) setPanelOpen(false);else if (armySel) {
+      if (march) setMarch(null);else if (matchups) setMatchups(null);else if (panelOpen) setPanelOpen(false);else if (armySel) {
         setArmySel(null);
         setMarchNote("");
       } else if (claiming) setClaiming(null);else if (selectedRoute) setSelectedRoute(null);else if (routePick) setRoutePick(null);else if (splitting) setSplitting(null);else if (drawing) setDrawing(null);else if (pending) setPending(null);else setSelected(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [drawing, pending, splitting, claiming, routePick, selectedRoute, armySel, march, panelOpen]);
+  }, [drawing, pending, splitting, claiming, routePick, selectedRoute, armySel, march, panelOpen, matchups]);
 
   /* ---- backdrop ---- */
   const saveBackdrop = async next => {
@@ -4270,7 +4379,7 @@ function OldWorldCampaignMap() {
                         color: INK.accent,
                         borderBottom: `1px solid ${INK.rule}`
                       },
-                      children: territoryName(b.region)
+                      children: battleLabel(b)
                     }), _jsx("div", {
                       className: "px-4 py-4 flex flex-wrap items-start",
                       style: {
@@ -4288,7 +4397,7 @@ function OldWorldCampaignMap() {
                         gid: gid
                       }, gid)])
                     })]
-                  }, b.region)), unopposed.length > 0 && _jsxs("div", {
+                  }, battleKey(b))), unopposed.length > 0 && _jsxs("div", {
                     className: "mt-1",
                     children: [_jsx("p", {
                       className: "text-xs uppercase mb-2",
@@ -4559,7 +4668,7 @@ function OldWorldCampaignMap() {
                   })]
                 }), battles.map(b => _jsxs("button", {
                   onClick: () => {
-                    setBattleAt(b.region);
+                    setBattleAt(battleKey(b));
                     setVictors([]);
                     setRetreatPick({});
                     setTakeRegion(true);
@@ -4571,8 +4680,8 @@ function OldWorldCampaignMap() {
                     border: "none",
                     cursor: "pointer"
                   },
-                  children: [territoryName(b.region), " — ", b.generals.length, " armies"]
-                }, b.region))]
+                  children: [battleLabel(b), " — ", b.generals.length, " armies"]
+                }, battleKey(b)))]
               }) : turn.reveal ? _jsxs(_Fragment, {
                 children: [turn.reveal.moves.map(m => {
                   const g = campaign.generals.find(x => x.id === m.generalId);
@@ -4727,7 +4836,7 @@ function OldWorldCampaignMap() {
               })]
             })
           }), battleAt && (() => {
-            const b = battles.find(x => x.region === battleAt);
+            const b = battles.find(x => battleKey(x) === battleAt);
             if (!b) return null;
             return _jsxs(_Fragment, {
               children: [_jsx("div", {
@@ -4763,7 +4872,14 @@ function OldWorldCampaignMap() {
                       fontSize: "1.25rem",
                       color: INK.paper
                     },
-                    children: ["Battle at ", territoryName(b.region)]
+                    children: ["Battle at ", battleLabel(b), !b.region && _jsx("span", {
+                      className: "block text-xs mt-1",
+                      style: {
+                        ...sans,
+                        color: INK.muted
+                      },
+                      children: "They met head-on. The victor finishes the march; the beaten turn back."
+                    })]
                   }), _jsx("div", {
                     className: "text-xs",
                     style: {
@@ -4848,7 +4964,7 @@ function OldWorldCampaignMap() {
                   }), b.generals.filter(gid => !victors.includes(gid)).map(gid => {
                     const g = campaign.generals.find(x => x.id === gid);
                     if (!g) return null;
-                    const opt = retreatOptions(gid, b.region, victors);
+                    const opt = b.region ? retreatOptions(gid, b.region, victors) : retreatOptions(gid, b.home[gid], victors, [b.home[b.generals.find(x => x !== gid)]]);
                     const chosen = opt.options.includes(retreatPick[gid]) ? retreatPick[gid] : opt.options[0];
                     return _jsxs("div", {
                       className: "mb-2",
@@ -4878,7 +4994,7 @@ function OldWorldCampaignMap() {
                       })]
                     }, gid);
                   })]
-                }), victors.length === 1 && _jsxs("button", {
+                }), victors.length === 1 && b.region && _jsxs("button", {
                   onClick: () => setTakeRegion(t => !t),
                   className: "w-full text-left px-4 py-2 text-xs bg-transparent border-none",
                   style: {
@@ -4893,7 +5009,7 @@ function OldWorldCampaignMap() {
                   },
                   children: [_jsx("button", {
                     onClick: () => {
-                      resolveBattle(b.region, victors, takeRegion);
+                      resolveBattle(battleKey(b), victors, takeRegion);
                       setBattleAt(null);
                       setVictors([]);
                       setRetreatPick({});
