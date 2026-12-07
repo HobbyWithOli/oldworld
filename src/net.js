@@ -158,6 +158,8 @@ export const writeHostKey = (v) => {
    old build for a while without knowing. In a shared campaign that
    means one person quietly out of step. version.json is tiny and
    fetched past the cache, so the app can notice and say so. */
+const TRIED = "oldworld-reloaded-for";
+
 export function watchForNewBuild(current, onStale) {
   if (!current) return () => {};
   let stopped = false;
@@ -167,7 +169,15 @@ export function watchForNewBuild(current, onStale) {
       const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
       if (!r.ok) return;
       const { build } = await r.json();
-      if (build && build !== current) { onStale(build); stopped = true; }
+      if (!build || build === current) return;
+      /* Only ask once per build. index.html is cached for ten minutes,
+         so a reload can land on the same old app.js — and without this
+         the banner comes straight back and the page reloads forever. */
+      let tried = null;
+      try { tried = sessionStorage.getItem(TRIED); } catch {}
+      if (tried === build) { stopped = true; return; }
+      onStale(build);
+      stopped = true;
     } catch {
       // offline, or the file isn't deployed — nothing worth saying
     }
@@ -175,6 +185,23 @@ export function watchForNewBuild(current, onStale) {
   const t = setInterval(check, 120000);
   setTimeout(check, 4000);
   return () => { stopped = true; clearInterval(t); };
+}
+
+/* Reloading normally re-reads index.html from cache, which still points
+   at the build we are trying to leave. A one-off query defeats that,
+   and is tidied out of the address bar once the new page is up. */
+export function reloadForBuild(build) {
+  try { if (build) sessionStorage.setItem(TRIED, build); } catch {}
+  const u = new URL(location.href);
+  u.searchParams.set("b", Date.now().toString(36));
+  location.replace(u.toString());
+}
+
+export function tidyReloadMarker() {
+  const u = new URL(location.href);
+  if (!u.searchParams.has("b")) return;
+  u.searchParams.delete("b");
+  history.replaceState(null, "", u.pathname + (u.search || "") + u.hash);
 }
 
 /* The interface the app already expects. */

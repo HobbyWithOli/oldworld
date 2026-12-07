@@ -3,6 +3,7 @@ import sfx from "./sound.js";
 import {
   campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild,
   hashPassphrase, newSalt, readHostKey, writeHostKey,
+  reloadForBuild, tidyReloadMarker,
 } from "./net.js";
 
 /* Replaced by build.mjs with a hash of the built file. Kept here rather
@@ -707,8 +708,11 @@ export default function OldWorldCampaignMap() {
   const cineRaf = useRef(null);
   const cineSeen = useRef(null);
   const [matchups, setMatchups] = useState(null); // the window left standing after the reveal
-  const [stale, setStale] = useState(false);      // a newer build is out there
-  useEffect(() => watchForNewBuild(BUILD, () => setStale(true)), []);
+  const [stale, setStale] = useState(null);       // the newer build, if there is one
+  useEffect(() => {
+    tidyReloadMarker();
+    return watchForNewBuild(BUILD, (build) => setStale(build));
+  }, []);
 
   /* Fetch the detailed artwork behind the small one and swap it in once
      it has decoded, so nothing ever shows a half-drawn map. Left alone
@@ -2265,7 +2269,7 @@ export default function OldWorldCampaignMap() {
         <div className="flex-1 min-w-0 flex flex-col" style={{ minHeight: 0 }}>
           {stale && (
             <button
-              onClick={() => location.reload()}
+              onClick={() => reloadForBuild(stale)}
               className="w-full rounded px-3 py-2 mb-2 text-sm text-left"
               style={{ backgroundColor: "#8a5a1c", color: "#fdf6e8", border: "none", cursor: "pointer" }}
             >

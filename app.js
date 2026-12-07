@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "https://esm.sh/react@18.3.1";
 import sfx from "./src/sound.js";
-import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild, hashPassphrase, newSalt, readHostKey, writeHostKey } from "./src/net.js";
+import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild, hashPassphrase, newSalt, readHostKey, writeHostKey, reloadForBuild, tidyReloadMarker } from "./src/net.js";
 
 /* Replaced by build.mjs with a hash of the built file. Kept here rather
    than in a file of its own, because a separate file has its own cache
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "1202c3ea4c";
+const BUILD = "4543effd1f";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1362,8 +1362,11 @@ function OldWorldCampaignMap() {
   const cineRaf = useRef(null);
   const cineSeen = useRef(null);
   const [matchups, setMatchups] = useState(null); // the window left standing after the reveal
-  const [stale, setStale] = useState(false); // a newer build is out there
-  useEffect(() => watchForNewBuild(BUILD, () => setStale(true)), []);
+  const [stale, setStale] = useState(null); // the newer build, if there is one
+  useEffect(() => {
+    tidyReloadMarker();
+    return watchForNewBuild(BUILD, build => setStale(build));
+  }, []);
 
   /* Fetch the detailed artwork behind the small one and swap it in once
      it has decoded, so nothing ever shows a half-drawn map. Left alone
@@ -3166,7 +3169,7 @@ function OldWorldCampaignMap() {
           minHeight: 0
         },
         children: [stale && _jsx("button", {
-          onClick: () => location.reload(),
+          onClick: () => reloadForBuild(stale),
           className: "w-full rounded px-3 py-2 mb-2 text-sm text-left",
           style: {
             backgroundColor: "#8a5a1c",
