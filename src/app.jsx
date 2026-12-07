@@ -586,57 +586,57 @@ const RULES = [
   {
     h: "Signing in",
     p: [
-      "Open the link and choose your general. That choice sticks to your device — you will not be asked again, and nobody else can pick you once you have. If you choose wrongly, Oli can release you.",
-      "Oli runs the campaign: starting and ending rounds, placing armies, and settling anything that needs a hand. He can also give orders on anyone's behalf if someone cannot get to a screen.",
+      "Open the link and select your name. If you choose incorrectly, message the Grand Duke, who can release you.",
+      "The Grand Duke runs the campaign: starting and ending rounds, placing armies, and settling anything that needs a hand. He can also give orders on anyone's behalf if someone cannot get to a screen.",
     ],
   },
   {
     h: "A round",
     p: [
-      "Generals are called in turn. When it is your turn you will be told, and you give one order for your one army.",
+      "Generals are called in turn. When it is your turn you give one order for your one army.",
       "Nothing you do is visible to anyone else until the round is revealed. Orders are sealed, so the next player learns nothing from the screen.",
-      "When everyone has ordered, Oli reveals the round. Armies march, ground changes hands, and any battles are laid out for everyone to see.",
+      "When everyone has ordered, the Grand Duke reveals the round. Armies march, ground changes hands, and any battles are laid out for everyone to see.",
     ],
   },
   {
     h: "Your order",
     p: [
-      "Click the region your army is standing in. The panel shows every road out of it, where each one leads and who holds it.",
-      "March: pick a destination and give the order. You cross by road, mountain pass or sea, and the crossing matters.",
-      "Hold: stay where you are.",
-      "Claim: if you are standing on ground that is not already yours, holding takes it. It is an order like any other, so the map does not change colour until the reveal — and if an enemy marches into that region in the same round, the claim fails and the battle decides it instead.",
+      "Click the region your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:",
+      "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is -5 and a mountain pass -10 for the dangers of those routes.",
+      "Hold: stay where you are. This may seem appealing, but beware, the rot will soon set in if you remain still for too long.",
+      "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that region in the same round, the claim fails and a battle decides the owner of that territory.",
     ],
   },
   {
     h: "Capitals and supply",
     p: [
-      "Every general has a capital — the region you started on, marked by a keep flying your colours. It does not move.",
-      "An army is fed down a line of your own regions running back to that keep. The longer the line, the better your march goes: every region in it counts, up to ten. A good line will carry an army over a mountain pass as though it were open road.",
-      "Cut the line and the army is stranded. A stranded army marches badly — enough to start your next battle at a real disadvantage. You are stranded if you are standing on ground that is not yours, if no unbroken run of your regions reaches home, or if your capital has fallen. Losing your capital strands every army you have.",
-      "This cuts both ways. Taking one region out of the middle of someone's territory severs everything beyond it, and taking a capital is worth far more than taking a border province.",
+      "Every general has a capital — the region you started in, marked by a keep flying your colours. This cannot be moved by any means.",
+      "An army is fed down a supply line of your own regions running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.",
+      "If a supply line is cut, an army will be Stranded. A Stranded army marches badly — enough to start your next battle at a real disadvantage. You are stranded if you are standing on ground that is not yours, if no unbroken run of your regions reaches home, or if your capital has fallen. Losing your capital strands every army you have.",
+      "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one region out of the middle of someone's territory severs everything beyond it, and leaving your capital undefended can have serious consequences.",
     ],
   },
   {
-    h: "Sitting still",
+    h: "The Rot Sets In",
     p: [
       "The first round an army holds is free — you need it to claim ground you have just marched onto.",
-      "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets, and the worst results cost you the province outright — it throws off your banner and goes back to nobody.",
+      "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the province outright as it throws off your banner and devolves into anarchy.",
       "The army card tells you how long you have been camped before you order another hold.",
     ],
   },
   {
     h: "Battles",
     p: [
-      "Two armies in the same region fight. So do two armies taking the same road in opposite directions — they meet in the middle and fight on the road, and neither region changes hands.",
-      "When the round is revealed, everyone sees the matchups: who is fighting whom, and what each army is carrying into it.",
-      "Fight the game on the table. Then come back and record it.",
+      "When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.",
+      "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.",
+      "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
     ],
   },
   {
     h: "After the game",
     p: [
-      "Say who held the field. The beaten fall back the way they came.",
-      "Then write down what it cost. Units slain and units lost are needed for every army. Victory points, banners taken and whether a general was felled are there if you tracked them — and there is a line for anything worth remembering.",
+      "Say who emerged victorious, and who must slink away in shame. When defeated, your army falls back the way they came. If they cannot (for example due to a rear offensive from another army) then dire consequences may follow for your next battle.",
+      "Units slain and units lost are needed for every army. Victory points, banners taken and whether a general was felled are there if you tracked them, and there is a line for any heroic deeds worthy of tapestries or tales.",
       "With two armies on the table, slain and lost mirror each other, so you type one side and the other fills itself in.",
     ],
   },
@@ -644,7 +644,6 @@ const RULES = [
     h: "Standings",
     p: [
       "The button by the round card opens the table: regions held, battles won, units slain, kill ratio, victory points and enemy generals felled. The leader in each column is picked out in gold.",
-      "It is recounted from the recorded battles every time it is drawn, so a mistyped result can be corrected and the table corrects with it.",
     ],
   },
   {
