@@ -982,20 +982,48 @@ export default function OldWorldCampaignMap() {
     return () => { if (cineRaf.current) cancelAnimationFrame(cineRaf.current); cineRaf.current = null; };
   }, [campaign.turn]);
 
+  /* Two armies stopped on the same road stand nose to nose in the
+     middle of it, and stay there until the fight is settled. Where they
+     are is the clearest statement of what happened: neither is in a
+     region, both are stuck on the road. */
+  const roadClash = (gid) => {
+    const b = (turn.battles || []).find((x) => !x.region && (x.generals || []).includes(gid));
+    if (!b || !b.between) return null;
+    const A = cent[b.between[0]], B = cent[b.between[1]];
+    if (!A || !B) return null;
+    const mid = routeGeom[b.road]?.apex || [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    const dx = B[0] - A[0], dy = B[1] - A[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const GAP = 29; // half a shield apart, so they touch rather than overlap
+    const side = b.home?.[gid] === b.between[0] ? -1 : 1;
+    return [mid[0] + (dx / len) * GAP * side, mid[1] + (dy / len) * GAP * side];
+  };
+
   /* Where an army is right now: part-way along its road while marching,
-     otherwise wherever it stands. */
+     locked in the middle of one if it was stopped there, otherwise
+     wherever it stands. */
   const armyAt = (gid) => {
+    const clash = roadClash(gid);
     if (cine && cine.phase === "march") {
       const m = (cine.moved || []).find((x) => x.generalId === gid);
-      if (m && cent[m.from] && cent[m.to]) {
+      const A = m && cent[m.from];
+      const target = clash || (m && cent[m.to]);
+      if (A && target) {
         const e = cine.t < 0.5 ? 2 * cine.t * cine.t : 1 - Math.pow(-2 * cine.t + 2, 2) / 2; // ease
-        const A = cent[m.from], B = cent[m.to];
+        const dx = target[0] - A[0], dy = target[1] - A[1];
+        const len = Math.hypot(dx, dy) || 1;
         /* A shallow arc, so the march reads as travel rather than a slide. */
-        const lift = -Math.sin(e * Math.PI) * Math.min(60, Math.hypot(B[0] - A[0], B[1] - A[1]) * 0.12);
-        return [A[0] + (B[0] - A[0]) * e, A[1] + (B[1] - A[1]) * e + lift];
+        const lift = -Math.sin(e * Math.PI) * Math.min(60, len * 0.12);
+        /* They meet head-on, so the last of the run is a collision:
+           drive in, then rock back off each other and settle. */
+        const bash = clash && e > 0.78 ? Math.sin(((e - 0.78) / 0.22) * Math.PI) * 13 : 0;
+        return [
+          A[0] + dx * e - (dx / len) * bash,
+          A[1] + dy * e - (dy / len) * bash + lift,
+        ];
       }
     }
-    return cent[armies[gid]] || null;
+    return clash || cent[armies[gid]] || null;
   };
 
   /* ---- campaign actions ---- */
@@ -2543,12 +2571,14 @@ export default function OldWorldCampaignMap() {
                     const g = campaign.generals.find((x) => x.id === gid);
                     if (!g) return null;
                     /* While the reveal plays, an army rides along its road
-                       instead of standing in the region it has reached. */
+                       instead of standing in the region it has reached —
+                       and one stopped on a road stays out there. */
                     const live = armyAt(gid);
-                    const marching = cine && cine.phase === "march" && live &&
+                    const marching = cine && cine.phase === "march" &&
                       (cine.moved || []).some((m) => m.generalId === gid);
-                    const sx = marching ? live[0] : cx + (i - (gids.length - 1) / 2) * (W + 10);
-                    const cyy = marching ? live[1] : cy;
+                    const offMap = !!live && (marching || !!roadClash(gid));
+                    const sx = offMap ? live[0] : cx + (i - (gids.length - 1) / 2) * (W + 10);
+                    const cyy = offMap ? live[1] : cy;
                     const picked = armySel === gid;
                     return (
                       <g key={`army-${gid}`}>
