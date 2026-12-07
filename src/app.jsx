@@ -971,6 +971,286 @@ const favourLean = (ownership, gid) => {
   return n === 0 ? 0 : n > 0 ? 1 : -1;
 };
 
+/* ---- Full Tilt ------------------------------------------------------
+   The Bretonnian track. When there are no wars to keep them occupied,
+   the knights of Bretonnia hold tourneys, so an army standing still in
+   its own country holds one instead of letting the camp rot — and the
+   favours its knights win at the tilt are carried into the next battle.
+
+   The jousting rules are Games Workshop's Full Tilt, a free download.
+   What is here is the machinery to play it: the wording of the virtues
+   and ploys is ours, and the numbers are theirs. */
+const isBretonnian = (g) => !!g && /bretonn/i.test(g.faction || "");
+
+/* Dealt one per knight from a deck of eight, in secret. */
+const VIRTUES = [
+  { n: 1, name: "Devotion", note: "Begins with three of the Lady's favours rather than rolling for them." },
+  { n: 2, name: "Discipline", note: "Hours in the tiltyard: never has to test to stay in the saddle." },
+  { n: 3, name: "Impetuous Knight", note: "Spurs on regardless of the ploy, and always strikes first." },
+  { n: 4, name: "Knightly Ardour", note: "Enters the lists with such vigour that the first pass wounds on a 3+." },
+  { n: 5, name: "Noble Disdain", note: "Shrugs off the first wound entirely, with a great show of indifference." },
+  { n: 6, name: "Purity", note: "May never swipe or dodge, but such faith re-rolls a failed save." },
+  { n: 7, name: "Valour", note: "A favourite of the crowd, and begins with D3+1 of the Lady's favours." },
+  { n: 8, name: "Jousting Virtue", note: "The lance never misses. Only one knight in a team may carry it." },
+];
+
+/* Chosen in secret each pass and revealed together. The number is also
+   the order of striking: lower goes first. */
+const PLOYS = [
+  { n: 1, name: "Aim for Shield", act: "aims for the shield", note: "Everything behind the strike. Hits on 4+, wounds on 4+." },
+  { n: 2, name: "Aim for Helm", act: "aims for the helm", note: "Hard to find, but it tells. Hits on 4+, wounds on 3+." },
+  { n: 3, name: "Aim for Crest", act: "levels at the crest", note: "Dishonour them. Hits on 5+, and a 4+ takes the crest off for two lances. Once a joust." },
+  { n: 4, name: "Swipe", act: "winds up a swipe", note: "Not considered honourable. Hits on 3+, but slow with it." },
+  { n: 5, name: "Dodge", act: "sits back to dodge", note: "No honour at all. You do not strike, and they hit you only on a 6+." },
+];
+
+const d6 = () => 1 + Math.floor(Math.random() * 6);
+const d3 = () => 1 + Math.floor(Math.random() * 3);
+
+/* Shuffle a deck of eight and deal three, so no team carries the same
+   virtue twice and only one knight can hold the Jousting Virtue. */
+const dealVirtues = () => {
+  const deck = [1, 2, 3, 4, 5, 6, 7, 8];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck.slice(0, 3);
+};
+
+const makeKnight = (name, virtue) => ({
+  name,
+  virtue,
+  favours: virtue === 1 ? 3 : virtue === 7 ? d3() + 1 : d3(),
+  wounds: 0,
+  out: false,
+});
+
+/* One knight's strike in a pass. Returns what happened and what it
+   cost, so the tilt yard can narrate it rather than just score it.
+
+   Favours are the Lady's, and spent greedily: a failed roll that still
+   matters is re-rolled while any remain, taking the second result
+   whatever it is, as the rules require. The knight's own choice in all
+   this is the ploy; the favours look after themselves. */
+const strike = (me, them, ploy, firstPass, spend) => {
+  const out = { lances: 0, wound: false, unhorsed: false, log: [] };
+  if (ploy === 5) { out.log.push(`${me.name} dodges, and does not strike.`); return out; }
+
+  const theirDodge = them.ploy === 5;
+  const auto = me.virtue === 8;
+  /* A knight entitled to an automatic hit must still find a dodging
+     opponent, and that is the one thing the lance cannot be sure of. */
+  const need = theirDodge ? (auto ? 3 : 6) : ploy === 3 ? 5 : ploy === 4 ? 3 : 4;
+
+  let hit = auto && !theirDodge;
+  if (!hit) {
+    let r = d6();
+    if (r < need && spend(me)) { out.log.push(`${me.name} calls upon the Lady.`); r = d6(); }
+    hit = r >= need;
+    out.log.push(`${me.name} ${hit ? "finds the mark" : "misses"} (${r}, needing ${need}+).`);
+  } else {
+    out.log.push(`${me.name}'s lance cannot miss.`);
+  }
+  if (!hit) return out;
+
+  /* Striking the crest is its own thing: no wound, but two lances. */
+  if (ploy === 3) {
+    let r = d6();
+    if (r < 4 && spend(me)) { out.log.push(`${me.name} calls upon the Lady.`); r = d6(); }
+    if (r >= 4) {
+      out.crest = true;
+      out.lances = 2;
+      out.log.push(`${me.name} takes the crest clean off — worth two lances.`);
+    } else {
+      out.log.push(`The crest holds (${r}, needing 4+).`);
+    }
+    return out;
+  }
+
+  const woundOn = ploy === 2 ? 3 : firstPass && me.virtue === 4 ? 3 : 4;
+  let w = d6();
+  if (w < woundOn && spend(me)) { out.log.push(`${me.name} calls upon the Lady.`); w = d6(); }
+  if (w < woundOn) {
+    out.log.push(`The lance glances away (${w}, needing ${woundOn}+).`);
+    return out;
+  }
+
+  /* A lance counts as broken on a hit that would wound, saved or not. */
+  out.lances = 1;
+  out.log.push(`A lance shatters on ${them.name} (${w}, needing ${woundOn}+).`);
+
+  let s = d6();
+  if (s < 4 && them.virtue === 6) { out.log.push(`${them.name}'s faith turns the point aside.`); s = d6(); }
+  if (s < 4 && spend(them)) { out.log.push(`${them.name} calls upon the Lady.`); s = d6(); }
+  if (s >= 4) { out.log.push(`${them.name} turns it aside (${s}).`); return out; }
+
+  if (them.virtue === 5 && them.wounds === 0 && !them.disdained) {
+    them.disdained = true;
+    out.log.push(`${them.name} shrugs the blow off as though it were nothing.`);
+    return out;
+  }
+
+  out.wound = true;
+  out.log.push(`${them.name} is wounded.`);
+
+  /* The first wound puts a knight in danger of the ground, and the
+     ground at a gallop is worse than the lance. */
+  if (them.wounds === 0) {
+    if (them.virtue === 2) {
+      out.log.push(`${them.name} keeps the saddle without needing to try.`);
+    } else {
+      let u = d6();
+      if (u < 4 && spend(them)) { out.log.push(`${them.name} calls upon the Lady.`); u = d6(); }
+      if (u < 4) {
+        out.unhorsed = true;
+        out.log.push(`${them.name} goes down at full gallop and is carried from the field.`);
+      } else {
+        out.log.push(`${them.name} reels but holds on (${u}).`);
+      }
+    }
+  }
+  return out;
+};
+
+/* Which ploys a knight may choose. Purity forbids the two dishonest
+   ones, and the crest can only be struck off once in a joust. */
+const ploysFor = (k, crestGone) =>
+  PLOYS.filter((p) => !(k.virtue === 6 && (p.n === 4 || p.n === 5)) && !(p.n === 3 && crestGone));
+
+/* The rival dukedom picks honourably and without much cunning: mostly
+   the shield and the helm, the crest when the chance is there, and
+   rarely anything it would be ashamed of. */
+const rivalPloy = (k, crestGone) => {
+  const open = ploysFor(k, crestGone);
+  const weight = (n) => (n === 1 ? 4 : n === 2 ? 4 : n === 3 ? 3 : n === 4 ? 2 : 1);
+  const total = open.reduce((s, p) => s + weight(p.n), 0);
+  let r = Math.random() * total;
+  for (const p of open) { r -= weight(p.n); if (r <= 0) return p.n; }
+  return open[0].n;
+};
+
+/* One pass of a joust: both lances are levelled, the ploys are turned
+   over, and whoever the ploys say goes first goes first. */
+const resolvePass = (t, myPloy) => {
+  const j = t.jousts[t.j];
+  const me = { ...t.mine[t.j] };
+  const them = { ...t.theirs[t.j] };
+  const theirPloy = rivalPloy(them, j.crestGone.theirs);
+  me.ploy = myPloy;
+  them.ploy = theirPloy;
+
+  const spend = (k) => (k.favours > 0 ? (k.favours--, true) : false);
+  const log = [
+    `Pass ${t.pass + 1}. ${me.name} ${PLOYS[myPloy - 1].act}; ${them.name} ${PLOYS[theirPloy - 1].act}.`,
+  ];
+
+  /* Impetuous spurs on whatever the ploys say. If both are impetuous,
+     or both chose alike, it comes down to a roll as it would. */
+  const imp = (k) => k.virtue === 3;
+  let mineFirst;
+  if (imp(me) !== imp(them)) mineFirst = imp(me);
+  else if (myPloy !== theirPloy) mineFirst = myPloy < theirPloy;
+  else mineFirst = d6() >= 4;
+
+  const order = mineFirst ? [[me, them, true], [them, me, false]] : [[them, me, false], [me, them, true]];
+  const lances = { ...j.lances };
+
+  for (const [a, b, isMine] of order) {
+    if (a.out || b.out) continue;
+    const r = strike(a, b, a.ploy, t.pass === 0, spend);
+    log.push(...r.log);
+    if (r.crest) (isMine ? (j.crestGone.mine = true) : (j.crestGone.theirs = true));
+    if (r.lances) lances[isMine ? "mine" : "theirs"] += r.lances;
+    if (r.wound) b.wounds += 1;
+    if (r.unhorsed) { b.wounds = 2; b.out = true; }
+    if (b.wounds >= 2) b.out = true;
+  }
+
+  const mine = [...t.mine]; mine[t.j] = me;
+  const theirs = [...t.theirs]; theirs[t.j] = them;
+  const jousts = [...t.jousts];
+
+  /* An unhorsing takes the joust outright; otherwise three passes and
+     the broken lances decide it. */
+  let winner = null, done = false;
+  if (me.out && them.out) { winner = "draw"; done = true; }
+  else if (them.out) { winner = "mine"; done = true; }
+  else if (me.out) { winner = "theirs"; done = true; }
+  else if (t.pass >= 2) {
+    done = true;
+    winner = lances.mine > lances.theirs ? "mine" : lances.theirs > lances.mine ? "theirs" : "draw";
+  }
+  if (done) {
+    const hi = Math.max(lances.mine, lances.theirs), lo = Math.min(lances.mine, lances.theirs);
+    const score = (a, b) => `${a} lance${a === 1 ? "" : "s"} to ${b}`;
+    log.push(
+      winner === "draw"
+        ? `The joust is drawn, ${score(lances.mine, lances.theirs)}.`
+        : `${winner === "mine" ? me.name : them.name} takes the joust, ${score(hi, lo)}.`
+    );
+  }
+  jousts[t.j] = { ...j, lances, winner, done };
+
+  const lastJoust = t.j >= 2;
+  const next = {
+    ...t, mine, theirs, jousts,
+    j: done && !lastJoust ? t.j + 1 : t.j,
+    pass: done ? 0 : t.pass + 1,
+    log: [...t.log, ...log],
+    done: done && lastJoust,
+  };
+  if (next.done) {
+    const won = jousts.filter((x) => x.winner === "mine").length;
+    const lost = jousts.filter((x) => x.winner === "theirs").length;
+    next.result = won > lost ? "win" : lost > won ? "loss" : "draw";
+    next.favours = next.result === "win" ? 3 : next.result === "draw" ? 2 : 1;
+  }
+  return next;
+};
+
+const RIVAL_HOUSES = [
+  "Montfort", "Quenelles", "Bastonne", "Lyonesse", "Couronne", "Parravon",
+  "Bordeleaux", "Artois", "Carcassonne", "Aquitaine", "Gisoreux", "Brionne",
+];
+const KNIGHT_FIRST = [
+  "Agravain", "Bohemond", "Calard", "Денис", "Edouard", "Foucaud", "Gaubert",
+  "Huebald", "Jourdain", "Lambert", "Maldred", "Odo", "Perrin", "Raimond",
+  "Sauvage", "Tancred", "Valmir", "Yvain", "Armand", "Girard", "Thierry", "Reynard",
+].filter((n) => /^[A-Za-z]/.test(n));
+const KNIGHT_OF = [
+  "the Blue Vale", "Ash Ford", "Thornmere", "the Grey Marches", "Rosaile",
+  "Beauclair", "the Silver Lake", "Hartwood", "Vellaine", "the Long Weir",
+  "Sablemont", "the Nine Oaks", "Castelmaine", "the Fallow Reach",
+];
+const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
+const knightName = (used) => {
+  for (let i = 0; i < 40; i++) {
+    const n = `${pick(KNIGHT_FIRST)} of ${pick(KNIGHT_OF)}`;
+    if (!used.has(n)) { used.add(n); return n; }
+  }
+  return `${pick(KNIGHT_FIRST)} the Younger`;
+};
+
+const newTourney = (generalId, region) => {
+  const used = new Set();
+  const team = () => dealVirtues().map((v) => makeKnight(knightName(used), v));
+  return {
+    generalId,
+    region,
+    house: pick(RIVAL_HOUSES),
+    mine: team(),
+    theirs: team(),
+    jousts: [0, 1, 2].map(() => ({ lances: { mine: 0, theirs: 0 }, crestGone: { mine: false, theirs: false }, winner: null, done: false })),
+    j: 0,
+    pass: 0,
+    log: [],
+    done: false,
+    result: null,
+    favours: 0,
+  };
+};
+
 /* The rules of the campaign, as a player needs them. Kept in the app
    rather than in a message somewhere, so there is one copy and it is
    the one everybody is looking at. */
@@ -1024,6 +1304,7 @@ const RULES = [
       "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.",
       "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.",
       "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive.",
+      "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against the knights of a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. Win the day and your army rides on with three of the Lady's favours, two for honours even, one if the visitors take it. A favour is a re-roll of a single dice in your next battle, used once, and the second result stands. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.",
       "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.",
       "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
     ],
@@ -1359,6 +1640,7 @@ export default function OldWorldCampaignMap() {
   const backupRef = useRef(null);
   const [showCampaign, setShowCampaign] = useState(true);
   const [battleAt, setBattleAt] = useState(null); // region id being resolved
+  const [tilt, setTilt] = useState(null); // the tourney being ridden, if any
   const [victors, setVictors] = useState([]);
   const [retreatPick, setRetreatPick] = useState({}); // generalId -> chosen region
   const [takeRegion, setTakeRegion] = useState(true);
@@ -1660,7 +1942,31 @@ export default function OldWorldCampaignMap() {
     };
   };
 
-  const holdAndClaim = (generalId) => {
+  /* A tourney is held in your own country, while the army stands
+     still, and never two rounds running — the dukedoms hold them
+     several times a year, not every week, and a general who could
+     tourney every round would never have to fear the Rot at all. */
+  const tourneyState = (generalId) => {
+    const g = campaign.generals.find((x) => x.id === generalId);
+    const at = armies[generalId];
+    if (!isBretonnian(g) || !at) return { can: false };
+    const mine = campaign.ownership[at] === generalId;
+    const last = (campaign.lastTourney || {})[generalId];
+    const backToBack = last === campaign.round - 1;
+    const enemy = Object.entries(armies).some(([o, tid]) => o !== generalId && tid === at);
+    return {
+      can: mine && !backToBack && !enemy,
+      why: !mine
+        ? "A tourney is held in your own country."
+        : enemy
+          ? "There is an enemy army here. See them off first."
+          : backToBack
+            ? "You held one last round. The knights will ride again, but not yet."
+            : null,
+    };
+  };
+
+  const holdAndClaim = (generalId, tourney = false) => {
     const { at, takeable, from } = claimState(generalId);
     const g = campaign.generals.find((x) => x.id === generalId);
     const beforeOwner = at ? campaign.ownership[at] || null : null;
@@ -1670,7 +1976,7 @@ export default function OldWorldCampaignMap() {
        reveal. A colour changing the moment someone pressed a button
        would announce a move nobody else has made yet. Outside a round
        there is no reveal to wait for, so it takes effect at once. */
-    const next = { ...orders, [generalId]: { to: null } };
+    const next = { ...orders, [generalId]: { to: null, tourney: tourney || undefined } };
     const idx = campaign.generals.findIndex((x) => !next[x.id]);
     if (turn.running) { sfx.seal(); sfx.primeBattleSound(); }
 
@@ -1691,7 +1997,9 @@ export default function OldWorldCampaignMap() {
       {
         text: turn.running
           ? `${g?.name || "A general"} has given their orders`
-          : takeable
+          : tourney
+            ? `${g?.name || "A general"} calls a tourney at ${territoryName(at)}`
+            : takeable
             ? from
               ? `${g?.name || "A general"} takes ${territoryName(at)} from ${from.name}`
               : `${g?.name || "A general"} claims ${territoryName(at)}`
@@ -2349,6 +2657,8 @@ export default function OldWorldCampaignMap() {
     const nextIdle = {};
     const rotted = [];
     const revolts = [];
+    const calledTourneys = [];
+    const nextLastTourney = { ...(campaign.lastTourney || {}) };
 
     for (const g of campaign.generals) {
       const o = orders[g.id];
@@ -2356,6 +2666,17 @@ export default function OldWorldCampaignMap() {
         const at = armies[g.id] || null;
         const idle = (prevIdle[g.id] || 0) + 1;
         nextIdle[g.id] = idle;
+        /* A camp holding a tourney does not rot: there is too much
+           going on in it. The idle count still climbs, and a tourney
+           cannot be called two rounds running, so standing still is
+           half as costly for Bretonnia rather than free. */
+        if (o && o.tourney && at && isBretonnian(g) && campaign.ownership[at] === g.id
+            && (campaign.lastTourney || {})[g.id] !== campaign.round - 1) {
+          calledTourneys.push({ generalId: g.id, region: at });
+          nextLastTourney[g.id] = campaign.round;
+          moves.push({ generalId: g.id, held: true, from: at, idle, rot: null, tourney: true });
+          continue;
+        }
         if (idle >= 2 && at) {
           /* The longer it sits, the deeper into the table it goes. */
           const raw = 1 + Math.floor(Math.random() * 20);
@@ -2522,7 +2843,8 @@ export default function OldWorldCampaignMap() {
         idle: nextIdle,
         capitals: foundedCaps,
         favour: nextFavour,
-        turn: { ...(c.turn || turn), index: -1, reveal: { moves, brokenClaims, tookGround, rotted, favourMoves }, battles: newBattles, claims: {} },
+        lastTourney: nextLastTourney,
+        turn: { ...(c.turn || turn), index: -1, reveal: { moves, brokenClaims, tookGround, rotted, favourMoves, calledTourneys }, battles: newBattles, claims: {}, tourneys: calledTourneys },
       }),
       {
         text: `Round ${campaign.round} revealed — ${moves.filter((m) => !m.held).length} armies on the march, ${newBattles.length} battle${newBattles.length === 1 ? "" : "s"}${
@@ -2615,6 +2937,25 @@ export default function OldWorldCampaignMap() {
   const tallyDone = (b) => !!b && b.generals.every((gid) => lineDone(tally[gid]));
 
   const battleKey = (b) => b.region || `road:${b.road}`;
+  /* The tourney is done when the last joust is ridden; the favours its
+     knights won ride with the army into its next battle. */
+  const endTourney = (t) => {
+    const g = campaign.generals.find((x) => x.id === t.generalId);
+    commit(
+      (c) => ({
+        ...c,
+        favours: { ...(c.favours || {}), [t.generalId]: t.favours },
+        turn: { ...(c.turn || turn), tourneys: ((c.turn || {}).tourneys || []).filter((x) => x.generalId !== t.generalId) },
+      }),
+      {
+        text: `${g?.name || "A general"}'s tourney at ${territoryName(t.region)} — ${
+          t.result === "win" ? "the day is theirs" : t.result === "draw" ? "honours even" : "the visitors take the day"
+        }, and ${t.favours} of the Lady's favour${t.favours === 1 ? "" : "s"} ride on`,
+      }
+    );
+    setTilt(null);
+  };
+
   const battleLabel = (b) =>
     b.region
       ? territoryName(b.region)
@@ -2741,6 +3082,9 @@ export default function OldWorldCampaignMap() {
         effects: nextEffects,
         ownership: nextOwnership,
         stats: [...(c.stats || []), record],
+        /* Favours won at the tilt are spent in one battle and are
+           gone whether or not anyone remembered to use them. */
+        favours: Object.fromEntries(Object.entries(c.favours || {}).filter(([gid]) => !b.generals.includes(gid))),
         turn: { ...(c.turn || turn), battles: [...(c.turn?.battles || []).filter((x) => battleKey(x) !== key), ...spawned] },
       }),
       {
@@ -3129,6 +3473,8 @@ export default function OldWorldCampaignMap() {
 
         if (r.kind === "round") return { ...marked, round: r.value };
         if (r.kind === "muster") return { ...marked, muster: r.value };
+        if (r.kind === "favours")
+          return { ...marked, favours: { ...(marked.favours || {}), [r.generalId]: r.before } };
 
         /* A state revert names only the parts it changed; anything it
            leaves out is left alone. */
@@ -4201,6 +4547,13 @@ export default function OldWorldCampaignMap() {
                           {biomeOf(at).name}
                         </div>
                       )}
+                      {((campaign.favours || {})[g.id] || 0) > 0 && (
+                        <div className="text-xs mt-0.5" style={{ color: "#d0a04a" }}>
+                          {(campaign.favours || {})[g.id]} of the Lady&rsquo;s favour
+                          {(campaign.favours || {})[g.id] === 1 ? "" : "s"}
+                          <span style={{ color: INK.muted }}> · re-rolls, spent in the next battle</span>
+                        </div>
+                      )}
                       {/* The forest's standing opinion, and which way
                           the ground you hold is pushing it. */}
                       {isWoodElf(g) && (() => {
@@ -4463,6 +4816,21 @@ export default function OldWorldCampaignMap() {
                               ? `Take ${territoryName(at)} from ${cs.from.name}${turn.running ? " — at the reveal" : ""}`
                               : `Claim ${territoryName(at)}${turn.running ? " — at the reveal" : ""}`
                             : "Hold position"}
+                        </button>
+                      );
+                    })()}
+                    {/* Bretonnia's answer to a quiet season. */}
+                    {at && canOrderFor(g.id) && isBretonnian(g) && (() => {
+                      const ts = tourneyState(g.id);
+                      return (
+                        <button
+                          onClick={() => ts.can && holdAndClaim(g.id, true)}
+                          disabled={!ts.can}
+                          className="rounded py-2 px-4 text-sm"
+                          style={{ ...ghost, color: ts.can ? "#d0a04a" : INK.muted, borderColor: ts.can ? "#d0a04a" : INK.rule, cursor: ts.can ? "pointer" : "default" }}
+                          title={ts.why || "Hold the ground and call a tourney. The camp will not rot this round."}
+                        >
+                          Call a tourney
                         </button>
                       );
                     })()}
@@ -4987,8 +5355,9 @@ export default function OldWorldCampaignMap() {
                           </p>
                         )}
                       </>
-                    ) : battles.length > 0 ? (
+                    ) : battles.length > 0 || (turn.tourneys || []).length > 0 ? (
                       <>
+                        {battles.length > 0 && (
                         <div className="flex items-baseline gap-2 flex-wrap">
                           <p className="text-sm flex-1" style={{ color: "#e08a6a" }}>
                             {battles.length} battle{battles.length === 1 ? "" : "s"} to settle.
@@ -5002,6 +5371,19 @@ export default function OldWorldCampaignMap() {
                             Show the matchups
                           </button>
                         </div>
+                        )}
+                        {((turn.tourneys) || []).map((tn) => {
+                          const g = campaign.generals.find((x) => x.id === tn.generalId);
+                          if (!g) return null;
+                          return (
+                            <button key={`t-${tn.generalId}`}
+                                    onClick={() => setTilt(newTourney(tn.generalId, tn.region))}
+                                    className="w-full rounded py-2 text-sm"
+                                    style={{ backgroundColor: "transparent", color: "#d0a04a", border: "1px solid #d0a04a", cursor: "pointer" }}>
+                              Ride the tourney at {territoryName(tn.region)}
+                            </button>
+                          );
+                        })}
                         {battles.map((b) => (
                           <button key={battleKey(b)} onClick={() => { setBattleAt(battleKey(b)); setVictors([]); setRetreatPick({}); setTakeRegion(true);
                                             setTallyStep(false); setBattleNote("");
@@ -5094,6 +5476,117 @@ export default function OldWorldCampaignMap() {
                 )}
               </div>
             )}
+
+            {/* --- the tilt yard ---
+                Three knights a side, three jousts, three passes each.
+                Both sides choose a ploy in secret and turn them over
+                together; the lower number strikes first. The only
+                decision that is really yours is the ploy, so that is
+                what the panel puts in front of you — the Lady's
+                favours spend themselves, on the first roll that fails
+                and still matters. */}
+            {tilt && (() => {
+              const t = tilt;
+              const g = campaign.generals.find((x) => x.id === t.generalId);
+              const me = t.mine[t.j], them = t.theirs[t.j];
+              const j = t.jousts[t.j];
+              const open = ploysFor(me, j.crestGone.mine);
+              const tail = t.log.slice(-9);
+              const Knight = ({ k, mineSide }) => (
+                <div className="flex-1 min-w-0" style={{ minWidth: 190 }}>
+                  <div className="truncate" style={{ ...serif, fontSize: "1.2rem", color: mineSide ? (g?.color || INK.paper) : INK.paper }}>
+                    {k.name}
+                  </div>
+                  <div className="text-xs" style={{ color: "#d0a04a" }}>
+                    {VIRTUES[k.virtue - 1].name}
+                    <span style={{ color: INK.muted }}> · {k.favours} favour{k.favours === 1 ? "" : "s"} left</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: INK.muted }}>{VIRTUES[k.virtue - 1].note}</div>
+                  <div className="text-xs mt-1" style={{ color: k.out ? "#c9683f" : INK.muted }}>
+                    {k.out ? "Carried from the field" : k.wounds ? "Wounded, and still in the saddle" : "Unhurt"}
+                    {" · "}{j.lances[mineSide ? "mine" : "theirs"]} lance{j.lances[mineSide ? "mine" : "theirs"] === 1 ? "" : "s"} broken
+                  </div>
+                </div>
+              );
+              return (
+                <div className="fixed inset-0 flex items-center justify-center px-4 py-5"
+                     style={{ zIndex: 60, backgroundColor: "rgba(6,10,13,0.93)" }}
+                     onClick={(e) => { if (e.target === e.currentTarget && t.done) endTourney(t); }}>
+                  <div className="rounded w-full flex flex-col"
+                       style={{ backgroundColor: INK.panel, border: "1px solid #d0a04a", boxShadow: "0 16px 44px rgba(0,0,0,0.65)", maxWidth: 940, maxHeight: "94vh" }}>
+                    <div className="px-5 pt-4 pb-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                      <div style={{ ...serif, fontSize: "1.6rem", color: INK.paper }}>
+                        The tourney at {territoryName(t.region)}
+                      </div>
+                      <div className="text-sm mt-1" style={{ color: INK.muted }}>
+                        {g?.name} against the knights of {t.house} · joust {Math.min(t.j + 1, 3)} of 3
+                        {!t.done && ` · pass ${t.pass + 1} of 3`}
+                        {" · "}
+                        {t.jousts.filter((x) => x.winner === "mine").length}–
+                        {t.jousts.filter((x) => x.winner === "theirs").length}
+                      </div>
+                    </div>
+
+                    <div className="px-5 py-4 overflow-y-auto" style={{ flex: "1 1 auto", minHeight: 0 }}>
+                      <div className="flex flex-wrap items-start mb-4" style={{ gap: 20 }}>
+                        <Knight k={me} mineSide />
+                        <span className="self-center shrink-0" style={{ ...serif, color: INK.muted, fontSize: "1.2rem" }}>v</span>
+                        <Knight k={them} />
+                      </div>
+
+                      {tail.length > 0 && (
+                        <div className="rounded px-3 py-2 mb-3" style={{ backgroundColor: INK.panelHi, border: `1px solid ${INK.rule}` }}>
+                          {tail.map((line, i) => (
+                            <p key={i} className="text-sm leading-snug"
+                               style={{ color: i === tail.length - 1 ? INK.paper : INK.muted }}>
+                              {line}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+
+                      {!t.done && (
+                        <>
+                          <p className="text-xs uppercase mb-2" style={{ letterSpacing: "0.08em", color: INK.muted }}>
+                            Level your lance
+                          </p>
+                          {open.map((p) => (
+                            <button key={p.n}
+                                    onClick={() => setTilt(resolvePass(t, p.n))}
+                                    className="w-full text-left rounded px-3 py-2 mb-1 bg-transparent"
+                                    style={{ border: `1px solid ${INK.rule}`, cursor: "pointer" }}>
+                              <span className="block" style={{ ...serif, fontSize: "1.1rem", color: INK.paper }}>{p.name}</span>
+                              <span className="block text-sm" style={{ color: INK.muted }}>{p.note}</span>
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </div>
+
+                    <div className="px-5 py-3 flex items-center gap-3 flex-wrap" style={{ borderTop: `1px solid ${INK.rule}` }}>
+                      {t.done ? (
+                        <>
+                          <span className="flex-1 min-w-0 text-sm" style={{ color: INK.paper }}>
+                            <span style={{ ...serif, fontSize: "1.2rem", color: "#d0a04a" }}>
+                              {t.result === "win" ? "The day is yours." : t.result === "draw" ? "Honours even." : "The visitors take the day."}
+                            </span>{" "}
+                            Your army rides on with {t.favours} of the Lady&rsquo;s favour{t.favours === 1 ? "" : "s"} — {t.favours === 1 ? "one re-roll" : `${t.favours} re-rolls`} to spend in its next battle.
+                          </span>
+                          <button onClick={() => endTourney(t)} className="rounded py-2 px-4 text-sm"
+                                  style={{ backgroundColor: "#d0a04a", color: INK.night, border: "none", cursor: "pointer" }}>
+                            Take the favours
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-xs" style={{ color: INK.muted }}>
+                          Both lances are levelled at once — choose, and the knights of {t.house} choose with you.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {battleAt && (() => {
               const b = battles.find((x) => battleKey(x) === battleAt);
@@ -5213,6 +5706,21 @@ export default function OldWorldCampaignMap() {
                               {/* Whatever Athel Loren has made of its
                                   elves lately, said where both players
                                   can see it before they muster. */}
+                              {/* Favours won at the tilt, spent here. */}
+                              {b.generals
+                                .map((gid) => campaign.generals.find((g) => g.id === gid))
+                                .filter((g) => g && ((campaign.favours || {})[g.id] || 0) > 0)
+                                .map((g) => {
+                                  const n = (campaign.favours || {})[g.id] || 0;
+                                  return (
+                                    <Row key={`fav-${g.id}`} label={`${g.name} · the Lady's favour`}>
+                                      <span style={{ color: "#d0a04a" }}>
+                                        Won at the tourney: {n} re-roll{n === 1 ? "" : "s"}, each of a single dice, each used once. The second result stands.
+                                      </span>
+                                    </Row>
+                                  );
+                                })}
+
                               {b.generals
                                 .map((gid) => campaign.generals.find((g) => g.id === gid))
                                 .filter(isWoodElf)

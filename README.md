@@ -181,6 +181,38 @@ Disruptive Weather on tundra, waste and arid hills, the Chaos of War on
 farmland and roads. The app names the table and the page; nothing of ours
 is added to it.
 
+### The tourney
+
+Bretonnia's track, and the other half of the answer to standing still.
+An army holding position in a region it owns may **call a tourney**
+instead of letting the camp rot. The idle count still climbs and a
+tourney cannot be called two rounds running, so sitting about is half as
+costly for Bretonnia rather than free.
+
+The joust is Games Workshop's Full Tilt, a free download, played in the
+app against a rival dukedom. Three knights a side, each dealt one of the
+eight Knightly Virtues from a shuffled deck so no team holds the same
+virtue twice; three jousts, three passes each. Both sides pick one of
+five ploys in secret and they are turned over together — the lower
+number strikes first, unless a knight is Impetuous. A hit that would
+wound breaks a lance whether or not it is saved; an unhorsing takes the
+joust outright; otherwise it goes on lances broken.
+
+The only real decision is the ploy, so that is all the panel asks for.
+The Lady's favours spend themselves, greedily, on the first roll that
+fails and still matters — hit, then wound, then save, then the saddle —
+and the readout says when one goes.
+
+| Result | Carried into the next battle |
+|---|---|
+| The day is yours | 3 of the Lady's favours |
+| Honours even | 2 |
+| The visitors take it | 1 |
+
+A favour is a re-roll of a single dice, used once, second result stands.
+They sit on the army card until that army fights, and they are gone when
+the battle is recorded whether or not anyone remembered them.
+
 ### The favour of Athel Loren
 
 The Wood Elves' own track, and the first of the faction mechanics. Athel
