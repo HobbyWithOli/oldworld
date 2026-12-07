@@ -38,18 +38,28 @@ until that is settled.
 Releasing every province also wipes the stored battle records, so the
 standings start over with the campaign.
 
-### Supply lines
+### Capitals and supply lines
 
-An army draws on the unbroken run of its own general's regions behind it,
-traced road by road from where it stands. Every region in that chain is worth
-a point on the march, capped at ten — a long line can carry an army over a
-mountain pass as though it were open road, while an army standing on ground
-that is not its own has nothing behind it at all.
+Every general has a capital: the region their army stood on when the campaign
+first moved. It is marked on the map by a keep flying their colours, and it
+never moves afterwards — the host can reassign it from the generals panel if
+a campaign needs resetting.
 
-The chain is drawn on the map as a beaded trail behind your army, so it is
-obvious where the line runs and which single region an enemy would have to
-take to cut it. Losing a region in the middle of an empire weakens every army
-beyond the break, not just the one that lost it.
+An army is fed down a line of its own general's regions running back to that
+capital. The line is the longest unbroken run of held ground between the army
+and home, and every region in it is worth a point on the march, capped at ten.
+A long line can carry an army over a mountain pass as though it were open
+road.
+
+Cut the line and the army is stranded: no bonus at all and **-10** on top, so
+a stranded army crossing a mountain marches at -20 and will almost certainly
+start its next battle at a disadvantage. An army is stranded when the ground
+it stands on is not its own, when no unbroken run of its own regions reaches
+home, or when the capital itself has fallen — losing your capital strands
+every army you have at once.
+
+The line is drawn on the map as a beaded trail from the army back to the keep,
+so it is obvious which single region an enemy would have to take to sever it.
 
 ### The idle camp
 

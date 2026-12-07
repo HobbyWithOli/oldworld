@@ -313,11 +313,15 @@ const polyDist = (A, B) => {
 
 const ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
 
-/* An army draws on the unbroken run of its own general's regions behind
-   it, one point a region. Capped, so a large empire still has to fight
-   its battles rather than win them on the road. */
+/* An army is fed down a line of its own general's regions running back
+   to the capital. The longer that line, the better the march goes —
+   capped, so a large empire still has to fight its battles rather than
+   win them on the road. Cut the line and the army is stranded: no
+   bonus at all, and a heavy penalty for setting out without one. */
 const SUPPLY_CAP = 10;
-const supplyBonus = (chainLength) => Math.min(SUPPLY_CAP, chainLength);
+const STRANDED_PENALTY = -10;
+const supplyBonus = (line) =>
+  line && line.connected ? Math.min(SUPPLY_CAP, line.length) : STRANDED_PENALTY;
 
 const D100 = [
   [1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit may use its standard's re-roll in the first battle round."],
@@ -466,6 +470,51 @@ const PERILS = {
    heraldry it fills the shield, clipped to its outline. */
 const shieldPath = (w, h) =>
   `M 0 0 L ${w} 0 L ${w} ${h * 0.54} C ${w} ${h * 0.84} ${w * 0.72} ${h * 0.96} ${w / 2} ${h} C ${w * 0.28} ${h * 0.96} 0 ${h * 0.84} 0 ${h * 0.54} Z`;
+
+/* A general's seat: a small keep with their colours on the banner.
+   Drawn at the capital so the road home is never in doubt. */
+function Keep({ x, y, w = 26, color, heraldry, initial, uid }) {
+  const t = w / 26; // the shapes below are drawn at w = 26
+  const bodyW = 16 * t, bodyH = 13 * t;
+  const bx = -bodyW / 2, by = -bodyH / 2 + 2 * t;
+  const merlon = 3 * t;
+  const flagW = 13 * t, flagH = 9 * t;
+  const poleY = by - 17 * t;
+  return (
+    <g transform={`translate(${x} ${y})`} pointerEvents="none">
+      <defs>
+        <clipPath id={`keep-${uid}`}>
+          <rect x={0} y={0} width={flagW} height={flagH} />
+        </clipPath>
+      </defs>
+      {/* keep */}
+      <g stroke={INK.night} strokeWidth={1.1 * t} strokeLinejoin="round">
+        <rect x={bx} y={by} width={bodyW} height={bodyH} fill="#cfc4ad" />
+        {[0, 1, 2, 3].map((i) => (
+          <rect key={i} x={bx + i * (merlon + 1.3 * t)} y={by - merlon} width={merlon} height={merlon} fill="#cfc4ad" />
+        ))}
+        <rect x={-2.2 * t} y={by + bodyH - 6 * t} width={4.4 * t} height={6 * t} fill={INK.night} fillOpacity="0.65" stroke="none" />
+      </g>
+      {/* staff and banner */}
+      <line x1={bx + 1.5 * t} y1={by - merlon} x2={bx + 1.5 * t} y2={poleY} stroke={INK.night} strokeWidth={1.4 * t} strokeLinecap="round" />
+      <g transform={`translate(${bx + 1.5 * t} ${poleY})`}>
+        <rect x={0} y={0} width={flagW} height={flagH} fill={color} stroke={INK.night} strokeWidth={1.1 * t} />
+        {heraldry ? (
+          <image href={heraldry} x={0} y={0} width={flagW} height={flagH}
+                 preserveAspectRatio="xMidYMid slice" clipPath={`url(#keep-${uid})`} />
+        ) : (
+          initial && (
+            <text x={flagW / 2} y={flagH * 0.78} textAnchor="middle" fill={INK.paper}
+                  style={{ ...serif, fontSize: flagH * 0.86 }}>
+              {initial}
+            </text>
+          )
+        )}
+        <rect x={0} y={0} width={flagW} height={flagH} fill="none" stroke={INK.night} strokeWidth={1.1 * t} />
+      </g>
+    </g>
+  );
+}
 
 function Shield({ x, y, w = 46, color, heraldry, initial, uid, dim = false }) {
   const h = w * 1.22;
@@ -1196,7 +1245,9 @@ export default function OldWorldCampaignMap() {
     const beforeStats = campaign.stats || [];
     const held = Object.keys(before).length;
     if (!held && !beforeStats.length) return;
-    commit((c) => ({ ...c, ownership: {}, stats: [] }), {
+    /* Capitals go too: they are the ground a general started on, and
+       a cleared board has no such ground until the next round begins. */
+    commit((c) => ({ ...c, ownership: {}, stats: [], capitals: {} }), {
       text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released${
         beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""
       }`,
@@ -1204,6 +1255,7 @@ export default function OldWorldCampaignMap() {
         kind: "state",
         ownership: before,
         stats: beforeStats,
+        capitals: campaign.capitals || {},
       },
     });
   };
@@ -1509,23 +1561,54 @@ export default function OldWorldCampaignMap() {
     return m;
   }, [territories, routes]);
 
-  const supplyChain = (regionId, generalId, ownership = campaign.ownership) => {
-    if (!regionId || !generalId || ownership[regionId] !== generalId) return [];
-    const seen = new Set([regionId]);
-    const queue = [regionId];
-    while (queue.length) {
-      const here = queue.shift();
+  /* The longest unbroken run of the general's own regions from where
+     the army stands back to its capital. Longest rather than shortest:
+     the number is meant to say how much country lies behind the army,
+     not how short a ride it is to the palace.
+
+     Longest-path is expensive in general, so the search stops as soon
+     as it finds a line at the cap — past ten it makes no difference to
+     the march, and no campaign-sized map takes long to get there. */
+  const supplyLine = (regionId, generalId, ownership = campaign.ownership, capitals = campaign.capitals || {}) => {
+    const capital = capitals[generalId];
+    const miss = { connected: false, length: 0, path: [], capital: capital || null };
+    if (!regionId || !generalId || !capital) return miss;
+    if (ownership[regionId] !== generalId) return miss;
+    if (ownership[capital] !== generalId) return miss; // the capital has fallen
+    if (regionId === capital) return { connected: true, length: 1, path: [capital], capital };
+
+    let best = null;
+    let budget = 60000;
+    const path = [regionId];
+    const onPath = new Set(path);
+
+    const walk = (here) => {
+      if (budget-- <= 0) return true; // out of time; keep the best found
       for (const n of neighboursOf[here] || []) {
-        if (seen.has(n) || ownership[n] !== generalId) continue;
-        seen.add(n);
-        queue.push(n);
+        if (onPath.has(n) || ownership[n] !== generalId) continue;
+        path.push(n);
+        onPath.add(n);
+        if (n === capital) {
+          if (!best || path.length > best.length) best = [...path];
+          if (best.length >= SUPPLY_CAP) { path.pop(); onPath.delete(n); return true; }
+        } else if (walk(n)) {
+          path.pop(); onPath.delete(n);
+          return true;
+        }
+        path.pop();
+        onPath.delete(n);
       }
-    }
-    return [...seen];
+      return false;
+    };
+    walk(regionId);
+
+    return best
+      ? { connected: true, length: best.length, path: best, capital }
+      : { ...miss, capital };
   };
 
-  const supplyFor = (generalId, ownership = campaign.ownership, at = armies[generalId]) =>
-    supplyChain(at, generalId, ownership).length;
+  const supplyFor = (generalId, ownership = campaign.ownership, at = armies[generalId], capitals = campaign.capitals || {}) =>
+    supplyLine(at, generalId, ownership, capitals);
 
   const reachable =
     armySel && armies[armySel] && canOrderFor(armySel)
@@ -1536,22 +1619,21 @@ export default function OldWorldCampaignMap() {
 
   /* The trail drawn behind the selected army: every road that joins
      two regions inside its supply chain. */
+  /* The road home, drawn region by region: the army being ordered, or
+     failing that your own, so the line is on the map whenever you are
+     looking at it and not only while the panel covers it. */
   const supplyTrail = useMemo(() => {
-    /* The army being ordered, or failing that your own — so the line
-       behind you is on the map whenever you are looking at it, not
-       only while the orders panel is covering it. */
     const gid = armySel || me;
     const at = gid ? armies[gid] : null;
-    if (!gid || !at) return { nodes: [], edges: [], color: INK.accent };
-    const chain = supplyChain(at, gid);
-    if (chain.length < 1) return { nodes: [], edges: [], color: INK.accent };
-    const inChain = new Set(chain);
-    const edges = routes
-      .filter((r) => inChain.has(r.a) && inChain.has(r.b))
-      .map((r) => [r.a, r.b]);
     const g = campaign.generals.find((x) => x.id === gid);
-    return { nodes: chain, edges, color: g?.color || INK.accent };
-  }, [armySel, me, armies, campaign.ownership, routes, campaign.generals, neighboursOf]);
+    const blank = { nodes: [], edges: [], color: g?.color || INK.accent };
+    if (!gid || !at) return blank;
+    const line = supplyLine(at, gid);
+    if (!line.connected || line.path.length < 2) return blank;
+    const edges = [];
+    for (let i = 0; i < line.path.length - 1; i++) edges.push([line.path[i], line.path[i + 1]]);
+    return { nodes: line.path, edges, color: g?.color || INK.accent };
+  }, [armySel, me, armies, campaign.ownership, campaign.capitals, routes, campaign.generals, neighboursOf]);
 
   /* Which roads are drawn. All of them while someone is editing routes
      or has asked for them; otherwise only the ones leading out of the
@@ -1624,8 +1706,9 @@ export default function OldWorldCampaignMap() {
   const confirmMarch = () => {
     if (!march) return;
     if (turn.running) return giveOrder(march.generalId, march.to);
-    const supply = supplyFor(march.generalId);
-    const mod = (ROAD_MODIFIER[march.kind] ?? 0) + supplyBonus(supply);
+    const line = supplyFor(march.generalId);
+    const supply = { connected: line.connected, length: line.length };
+    const mod = (ROAD_MODIFIER[march.kind] ?? 0) + supplyBonus(line);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const entry = D100[n - 1];
@@ -1653,12 +1736,15 @@ export default function OldWorldCampaignMap() {
   };
 
   /* ---- running the campaign ---- */
-  const rollTravel = (kind, destId, supply = 0) => {
-    const mod = (ROAD_MODIFIER[kind] ?? 0) + supplyBonus(supply);
+  const rollTravel = (kind, destId, line = null) => {
+    const mod = (ROAD_MODIFIER[kind] ?? 0) + supplyBonus(line);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const e = D100[n - 1];
-    return { raw, mod, supply, n, title: e.title, effect: e.effect, region: destId, kind };
+    return {
+      raw, mod, n, title: e.title, effect: e.effect, region: destId, kind,
+      supply: { connected: !!(line && line.connected), length: line ? line.length : 0 },
+    };
   };
 
   const chooseMe = async (gid) => {
@@ -1672,9 +1758,40 @@ export default function OldWorldCampaignMap() {
 
   const startCampaign = () => {
     sfx.horn();
-    commit((c) => ({ ...c, turn: { running: true, index: 0, orders: {}, reveal: null, battles: [], claims: {} } }), {
-      text: `Round ${campaign.round} begins — orders are being given`,
-      revert: null,
+    /* A general's capital is the ground they stood on when the
+       campaign first moved. Everything they hold afterwards is fed
+       from it, so it is fixed once and not reassigned by later
+       conquests — an army that loses the road home is stranded. */
+    const founded = [];
+    commit(
+      (c) => {
+        const caps = { ...(c.capitals || {}) };
+        for (const g of c.generals) {
+          if (caps[g.id]) continue;
+          const at = (c.armies || {})[g.id];
+          if (!at) continue;
+          caps[g.id] = at;
+          founded.push({ id: g.id, name: g.name, at });
+        }
+        return { ...c, capitals: caps, turn: { running: true, index: 0, orders: {}, reveal: null, battles: [], claims: {} } };
+      },
+      {
+        text: `Round ${campaign.round} begins — orders are being given${
+          founded.length ? `; ${founded.map((f) => `${f.name} raises their standard over ${territoryName(f.at)}`).join(", ")}` : ""
+        }`,
+        revert: null,
+      }
+    );
+  };
+
+  const setCapital = (generalId, regionId) => {
+    const g = campaign.generals.find((x) => x.id === generalId);
+    const before = (campaign.capitals || {})[generalId] || null;
+    commit((c) => ({ ...c, capitals: { ...(c.capitals || {}), [generalId]: regionId } }), {
+      text: regionId
+        ? `${g?.name || "A general"}'s capital is now ${territoryName(regionId)}`
+        : `${g?.name || "A general"} has no capital`,
+      revert: { kind: "capital", generalId, before },
     });
   };
 
@@ -2451,12 +2568,15 @@ export default function OldWorldCampaignMap() {
             ownership: r.ownership !== undefined ? r.ownership : marked.ownership,
             stats: r.stats !== undefined ? r.stats : marked.stats,
             idle: r.idle !== undefined ? r.idle : marked.idle,
+            capitals: r.capitals !== undefined ? r.capitals : marked.capitals,
           };
 
         if (r.kind === "armies") return { ...marked, armies: r.before, effects: r.beforeEffects || {} };
 
         if (r.kind === "routes") return { ...marked, routes: r.before };
 
+        if (r.kind === "capital")
+          return { ...marked, capitals: { ...(marked.capitals || {}), [r.generalId]: r.before } };
         if (r.kind === "territories") return { ...marked, territories: r.before, ownership: r.ownership || {}, stats: r.stats !== undefined ? r.stats : marked.stats };
 
         if (r.kind === "split") {
@@ -2849,6 +2969,28 @@ export default function OldWorldCampaignMap() {
                     onMouseLeave={() => setHover((h) => (h === t.id ? null : h))}
                     onFocus={() => setHover(t.id)}
                     onBlur={() => setHover((h) => (h === t.id ? null : h))}
+                  />
+                );
+              })}
+
+              {/* --- capitals ---
+                   Every general's seat, so the road home is legible
+                   from the map without opening anything. */}
+              {Object.entries(campaign.capitals || {}).map(([gid, tid]) => {
+                const g = campaign.generals.find((x) => x.id === gid);
+                const c = cent[tid];
+                if (!g || !c) return null;
+                /* Lifted clear of the region label and any shields. */
+                return (
+                  <Keep
+                    key={`cap-${gid}`}
+                    uid={`cap-${gid}`}
+                    x={c[0] + u(26)}
+                    y={c[1] - u(20)}
+                    w={u(26)}
+                    color={g.color}
+                    heraldry={heraldry[gid]}
+                    initial={g.name.trim().charAt(0).toUpperCase()}
                   />
                 );
               })}
@@ -3481,14 +3623,21 @@ export default function OldWorldCampaignMap() {
                           been sitting on it. Both decide how the next
                           march goes, so both belong on the card. */}
                       {at && (() => {
-                        const chain = supplyChain(at, g.id).length;
+                        const line = supplyLine(at, g.id);
+                        const cap = (campaign.capitals || {})[g.id];
                         const sat = (campaign.idle || {})[g.id] || 0;
                         return (
                           <div className="text-xs truncate mt-0.5">
-                            <span style={{ color: chain ? g.color : INK.muted }}>
-                              {chain
-                                ? `Supplied through ${chain} region${chain === 1 ? "" : "s"}${chain > SUPPLY_CAP ? " (the line is as good as it gets)" : ""}`
-                                : "Beyond supply — no ground of yours behind it"}
+                            <span style={{ color: line.connected ? g.color : "#c9683f" }}>
+                              {line.connected
+                                ? `Supplied from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${
+                                    line.length >= SUPPLY_CAP ? " — as good a line as it gets" : ""
+                                  }`
+                                : !cap
+                                  ? "No capital yet — supply begins when the campaign does"
+                                  : campaign.ownership[cap] !== g.id
+                                    ? `Stranded — ${territoryName(cap)} has fallen and the line home with it`
+                                    : "Stranded — no unbroken road home"}
                             </span>
                             {sat >= 1 && (
                               <span style={{ color: sat >= 2 ? "#c9683f" : "#d0a04a" }}>
@@ -4763,6 +4912,23 @@ export default function OldWorldCampaignMap() {
                       <span className="block text-sm truncate" style={{ color: INK.paper }}>{g.name}</span>
                       <span className="block text-xs truncate" style={{ color: at ? INK.paper : INK.muted }}>
                         {at ? territoryName(at) : "Not deployed"}
+                      </span>
+                      {/* The seat everything is supplied from. Fixed when
+                          the campaign first moves, but the host can move
+                          it if a game needs resetting. */}
+                      <span className="block text-xs truncate" style={{ color: INK.muted }}>
+                        {(campaign.capitals || {})[g.id]
+                          ? `capital: ${territoryName((campaign.capitals || {})[g.id])}`
+                          : "no capital yet"}
+                        {at && (campaign.capitals || {})[g.id] !== at && (
+                          <button
+                            onClick={() => setCapital(g.id, at)}
+                            className="ml-2 bg-transparent border-none p-0 text-xs"
+                            style={{ color: INK.accent, cursor: "pointer" }}
+                          >
+                            set here
+                          </button>
+                        )}
                       </span>
                     </div>
                     {!turn.running && (
