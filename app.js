@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "8ec3f11547";
+const BUILD = "8fd8389534";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1500,10 +1500,13 @@ function OldWorldCampaignMap() {
   const cineRaf = useRef(null);
   const cineSeen = useRef(null);
   const [matchups, setMatchups] = useState(null); // the window left standing after the reveal
-  const [stale, setStale] = useState(null); // the newer build, if there is one
+  /* A newer build just reloads the page. Everyone has to be on the
+     same one for a shared map to mean anything, and asking is only
+     asking people to do what the page can do for itself. The guard
+     against reloading in a circle lives in net.js. */
   useEffect(() => {
     tidyReloadMarker();
-    return watchForNewBuild(BUILD, build => setStale(build));
+    return watchForNewBuild(BUILD, build => reloadForBuild(build));
   }, []);
 
   /* Fetch the detailed artwork behind the small one and swap it in once
@@ -2984,10 +2987,10 @@ function OldWorldCampaignMap() {
     };
   };
   const RETREAT_TEXT = {
-    friendly: "friendly ground — no penalty",
-    neutral: "neutral ground — no penalty",
-    enemy: "hostile ground — minor penalty",
-    stand: "nowhere to go — stands in the field, major penalty"
+    friendly: "friendly ground — they regroup unharmed",
+    neutral: "neutral ground — they regroup unharmed",
+    enemy: "hostile ground — the retreat goes badly, and the next battle will show it",
+    stand: "the army is broken in the field, and will pay dearly for it"
   };
 
   /* Penalties reuse the setbacks end of the travel table: a minor one rolls
@@ -3786,8 +3789,8 @@ function OldWorldCampaignMap() {
      phone layout to fall back to. */
   const sheet = desktop => desktop;
   const overlayBusy = !!(armySel || claiming || march || battleAt);
-  const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "Not syncing. Changes stay on this device only." : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "Shared with everyone who has this map open";
-  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or hold.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected. Pick where to march from the list, or tap a dashed region. Escape to cancel.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Tap any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the region it connects to.` : "Tap two regions to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the province." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the province a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a province to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a province, then choose who holds it." : !me ? "Pick which general you are to take part — tap a name in the Round panel." : turn.running ? "Tap an army to see where it could march. Yours moves on your turn." : `Waiting for ${hostName} to set the board and start the round.`;
+  const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "" : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "";
+  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the region it connects to.` : "Tap two regions to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the province." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the province a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a province to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a province, then choose who holds it." : turn.running ? "Click an army to see where it could march. Yours moves on your turn." : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
   return _jsx("div", {
     className: "w-full p-2 md:p-3",
     style: {
@@ -3812,17 +3815,7 @@ function OldWorldCampaignMap() {
         style: {
           minHeight: 0
         },
-        children: [stale && _jsx("button", {
-          onClick: () => reloadForBuild(stale),
-          className: "w-full rounded px-3 py-2 mb-2 text-sm text-left",
-          style: {
-            backgroundColor: "#8a5a1c",
-            color: "#fdf6e8",
-            border: "none",
-            cursor: "pointer"
-          },
-          children: "There's a newer version of the map — tap to reload, so you're on the same one as everyone else."
-        }), _jsxs("div", {
+        children: [_jsxs("div", {
           className: "flex items-center gap-3 mb-1.5",
           children: [_jsx("input", {
             value: campaign.title,
@@ -4950,7 +4943,7 @@ function OldWorldCampaignMap() {
                       onClick: () => setMarch(null),
                       className: "rounded py-2 px-4 text-sm",
                       style: ghost,
-                      children: "Hold"
+                      children: "Cancel"
                     })]
                   })]
                 })]
@@ -5034,7 +5027,7 @@ function OldWorldCampaignMap() {
                           style: {
                             color: line.connected ? g.color : "#c9683f"
                           },
-                          children: line.connected ? `Supplied from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${line.length >= SUPPLY_CAP ? " — as good a line as it gets" : ""}` : !cap ? "No capital yet — supply begins when the campaign does" : campaign.ownership[cap] !== g.id ? `Stranded — ${territoryName(cap)} has fallen and the line home with it` : "Stranded — no unbroken road home"
+                          children: line.connected ? `Supplied from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${line.length >= SUPPLY_CAP ? " — maximum bonus achieved" : ""}` : !cap ? "No capital yet — supply begins when the campaign does" : campaign.ownership[cap] !== g.id ? `Stranded — ${territoryName(cap)} has fallen and the line home with it` : "Stranded — no unbroken road home"
                         }), sat >= 1 && _jsxs("span", {
                           style: {
                             color: sat >= 2 ? "#c9683f" : "#d0a04a"
@@ -5187,12 +5180,12 @@ function OldWorldCampaignMap() {
                           opacity: 0.85
                         },
                         children: fx.effect
-                      }), _jsxs("p", {
+                      }), _jsx("p", {
                         className: "text-xs mt-2",
                         style: {
                           color: INK.muted
                         },
-                        children: ["In force for battles in ", territoryName(fx.region), fx.kind ? `, after the ${ROUTE_STYLES[fx.kind]?.label.toLowerCase()}` : "", "."]
+                        children: fx.stagnation ? `The camp at ${territoryName(fx.region)} has rotted — ${fx.idle} rounds in the same place. In force for the next battle.` : `In force for battles in ${territoryName(fx.region)}${fx.kind ? `, after the ${ROUTE_STYLES[fx.kind]?.label.toLowerCase()}` : ""}.`
                       })]
                     }) : _jsx("p", {
                       className: "text-sm leading-snug",
@@ -5273,7 +5266,7 @@ function OldWorldCampaignMap() {
                       style: {
                         color: INK.muted
                       },
-                      children: turn.running && currentGeneral && currentGeneral.id !== g.id ? `Viewing only — it is ${currentGeneral.name}'s turn.` : "Not your army — you can look, but not move it."
+                      children: turn.running && currentGeneral && currentGeneral.id !== g.id ? `Viewing only, it is ${currentGeneral.name}'s turn` : "Not your army — you can look, but not move it."
                     })]
                   })]
                 }), _jsxs("div", {
@@ -5504,7 +5497,7 @@ function OldWorldCampaignMap() {
                 style: {
                   color: INK.muted
                 },
-                children: ["Round ", campaign.round, ". Select your army and march it, or hold. No one sees your order until the reveal."]
+                children: ["Round ", campaign.round, ". Select your army to march it, hold, or claim the ground it stands on. No one sees your order until the reveal."]
               }), _jsx("button", {
                 onClick: () => setMyTurnCall(null),
                 className: "mt-6 rounded px-7 py-3",
@@ -5728,7 +5721,7 @@ function OldWorldCampaignMap() {
                               color: g?.color
                             },
                             children: "■"
-                          }), " ", g?.name, " — still at", " ", territoryName(rt.region), " after ", rt.idle, " rounds"]
+                          }), " ", g?.name, "’s camp at", " ", territoryName(rt.region), " — ", rt.idle, " rounds in the same place"]
                         }), _jsx("p", {
                           className: "text-sm mt-1",
                           style: {
@@ -5960,7 +5953,7 @@ function OldWorldCampaignMap() {
                     children: meGeneral?.name || "—"
                   }), _jsx("button", {
                     onClick: () => {
-                      const ok = window.confirm(`This device is playing as ${meGeneral?.name}.\n\n` + `Change it only if that is wrong — picking someone else's general lets you give their orders.`);
+                      const ok = window.confirm(`You are signed in as ${meGeneral?.name}.`);
                       if (ok) {
                         setSkipMe(false);
                         chooseMe(null);
@@ -6159,7 +6152,7 @@ function OldWorldCampaignMap() {
                   style: {
                     color: INK.muted
                   },
-                  children: myTurn ? "Select your army to march it, hold, or claim the ground it stands on. No one sees your order until the reveal." : "The map will not change until every order is in."
+                  children: myTurn ? "Select your army to march it, hold, or claim the ground it stands on. No one sees your order until the reveal." : "The map will update once all orders are in."
                 }), _jsx("div", {
                   className: "flex gap-1 flex-wrap",
                   children: campaign.generals.map(g => _jsxs("span", {
@@ -6179,46 +6172,6 @@ function OldWorldCampaignMap() {
                 children: "Stop the round"
               })]
             })]
-          }), handoff && turn.running && _jsx("div", {
-            className: "absolute inset-0 flex items-center justify-center",
-            style: {
-              zIndex: 20,
-              backgroundColor: "rgba(8,12,15,0.94)"
-            },
-            children: _jsxs("div", {
-              className: "text-center px-6",
-              children: [_jsx("p", {
-                className: "text-sm mb-2",
-                style: {
-                  color: INK.muted
-                },
-                children: "Orders given."
-              }), _jsx("p", {
-                style: {
-                  ...serif,
-                  fontSize: "1.6rem",
-                  color: INK.paper,
-                  marginBottom: 6
-                },
-                children: currentGeneral ? `Pass to ${currentGeneral.name}` : "All orders are in"
-              }), _jsx("p", {
-                className: "text-sm mb-5",
-                style: {
-                  color: INK.muted
-                },
-                children: currentGeneral ? "No one can see what was ordered until the round is revealed." : "Reveal the round when everyone is ready."
-              }), _jsx("button", {
-                onClick: () => setHandoff(false),
-                className: "rounded py-2 px-6 text-sm",
-                style: {
-                  backgroundColor: INK.accent,
-                  color: INK.night,
-                  border: "none",
-                  cursor: "pointer"
-                },
-                children: "Ready"
-              })]
-            })
           }), battleAt && (() => {
             const b = battles.find(x => battleKey(x) === battleAt);
             if (!b) return null;
@@ -6364,6 +6317,13 @@ function OldWorldCampaignMap() {
                             color: INK.muted
                           },
                           children: [_jsx("span", {
+                            className: "text-xs uppercase mr-1",
+                            style: {
+                              letterSpacing: "0.08em",
+                              color: INK.muted
+                            },
+                            children: fx.stagnation ? "the rot ·" : "the road ·"
+                          }), _jsx("span", {
                             style: {
                               color: BAND_COLOR[bandOf(fx.n)]
                             },
@@ -6374,7 +6334,7 @@ function OldWorldCampaignMap() {
                           style: {
                             color: INK.muted
                           },
-                          children: "No effect from the road."
+                          children: "Nothing from the road or the camp — this army fights as it stands."
                         })]
                       })]
                     }, gid);
@@ -6406,7 +6366,7 @@ function OldWorldCampaignMap() {
                               color: g.color
                             },
                             children: "■"
-                          }), " ", g.name, " →", " ", opt.tier === "stand" ? "holds the field" : territoryName(chosen)]
+                          }), " ", g.name, " →", " ", opt.tier === "stand" ? "nowhere to go" : territoryName(chosen)]
                         }), _jsx("div", {
                           className: "text-xs",
                           style: {
@@ -6576,6 +6536,12 @@ function OldWorldCampaignMap() {
                       }
                     })]
                   })]
+                }), tallyStep && !tallyDone(b) && _jsx("p", {
+                  className: "px-4 pb-1 text-xs",
+                  style: {
+                    color: "#d0a04a"
+                  },
+                  children: "Units slain and units lost are needed for every army before this can be settled."
                 }), _jsxs("div", {
                   className: "p-3 flex gap-2",
                   style: {
@@ -6613,7 +6579,7 @@ function OldWorldCampaignMap() {
                       border: "none",
                       cursor: "pointer"
                     },
-                    children: tallyDone(b) ? "Settle it" : "Slain and lost are needed for every army"
+                    children: "Settle it"
                   }), tallyStep && _jsx("button", {
                     onClick: () => setTallyStep(false),
                     className: "rounded py-2 px-4 text-sm",

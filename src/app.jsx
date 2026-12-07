@@ -878,10 +878,13 @@ export default function OldWorldCampaignMap() {
   const cineRaf = useRef(null);
   const cineSeen = useRef(null);
   const [matchups, setMatchups] = useState(null); // the window left standing after the reveal
-  const [stale, setStale] = useState(null);       // the newer build, if there is one
+  /* A newer build just reloads the page. Everyone has to be on the
+     same one for a shared map to mean anything, and asking is only
+     asking people to do what the page can do for itself. The guard
+     against reloading in a circle lives in net.js. */
   useEffect(() => {
     tidyReloadMarker();
-    return watchForNewBuild(BUILD, (build) => setStale(build));
+    return watchForNewBuild(BUILD, (build) => reloadForBuild(build));
   }, []);
 
   /* Fetch the detailed artwork behind the small one and swap it in once
@@ -2113,10 +2116,10 @@ export default function OldWorldCampaignMap() {
   };
 
   const RETREAT_TEXT = {
-    friendly: "friendly ground — no penalty",
-    neutral: "neutral ground — no penalty",
-    enemy: "hostile ground — minor penalty",
-    stand: "nowhere to go — stands in the field, major penalty",
+    friendly: "friendly ground — they regroup unharmed",
+    neutral: "neutral ground — they regroup unharmed",
+    enemy: "hostile ground — the retreat goes badly, and the next battle will show it",
+    stand: "the army is broken in the field, and will pay dearly for it",
   };
 
   /* Penalties reuse the setbacks end of the travel table: a minor one rolls
@@ -2780,18 +2783,18 @@ export default function OldWorldCampaignMap() {
       : status === "saving"
       ? "Saving…"
       : status === "offline"
-      ? "Not syncing. Changes stay on this device only."
+      ? ""
       : loadedSaved === false
       ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in."
-      : "Shared with everyone who has this map open";
+      : "";
 
   const footHint = march
-    ? `Confirm the march to ${territoryName(march.to)}, or hold.`
+    ? `Confirm the march to ${territoryName(march.to)}, or cancel to choose again.`
     : armySel
     ? marchNote ||
       (armies[armySel]
-        ? `${campaign.generals.find((g) => g.id === armySel)?.name}'s army selected. Pick where to march from the list, or tap a dashed region. Escape to cancel.`
-        : `${campaign.generals.find((g) => g.id === armySel)?.name}'s army isn't on the map. Tap any region to place it.`)
+        ? `${campaign.generals.find((g) => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.`
+        : `${campaign.generals.find((g) => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`)
     : routing
     ? routePick
       ? `${territoryName(routePick)} picked — tap the region it connects to.`
@@ -2814,11 +2817,9 @@ export default function OldWorldCampaignMap() {
     ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}`
     : isHost
     ? "Tap a province, then choose who holds it."
-    : !me
-    ? "Pick which general you are to take part — tap a name in the Round panel."
     : turn.running
-    ? "Tap an army to see where it could march. Yours moves on your turn."
-    : `Waiting for ${hostName} to set the board and start the round.`;
+    ? "Click an army to see where it could march. Yours moves on your turn."
+    : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
 
   return (
     <div
@@ -2839,16 +2840,6 @@ export default function OldWorldCampaignMap() {
       >
         {/* ============ MAP ============ */}
         <div className="flex-1 min-w-0 flex flex-col" style={{ minHeight: 0 }}>
-          {stale && (
-            <button
-              onClick={() => reloadForBuild(stale)}
-              className="w-full rounded px-3 py-2 mb-2 text-sm text-left"
-              style={{ backgroundColor: "#8a5a1c", color: "#fdf6e8", border: "none", cursor: "pointer" }}
-            >
-              There's a newer version of the map — tap to reload, so you're on the same one as everyone else.
-            </button>
-          )}
-
           {/* Title, status and controls on one line. The map is nearly
               square, so on a wide screen its size is decided entirely by
               the height left over — every row above it costs map. */}
@@ -3677,7 +3668,7 @@ export default function OldWorldCampaignMap() {
                             {turn.running ? "Give the order" : "March"}
                           </button>
                           <button onClick={() => setMarch(null)} className="rounded py-2 px-4 text-sm" style={ghost}>
-                            Hold
+                            Cancel
                           </button>
                         </div>
                       </>
@@ -3735,7 +3726,7 @@ export default function OldWorldCampaignMap() {
                             <span style={{ color: line.connected ? g.color : "#c9683f" }}>
                               {line.connected
                                 ? `Supplied from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${
-                                    line.length >= SUPPLY_CAP ? " — as good a line as it gets" : ""
+                                    line.length >= SUPPLY_CAP ? " — maximum bonus achieved" : ""
                                   }`
                                 : !cap
                                   ? "No capital yet — supply begins when the campaign does"
@@ -3856,8 +3847,11 @@ export default function OldWorldCampaignMap() {
                         </div>
                         <p className="text-sm leading-snug" style={{ color: INK.paper, opacity: 0.85 }}>{fx.effect}</p>
                         <p className="text-xs mt-2" style={{ color: INK.muted }}>
-                          In force for battles in {territoryName(fx.region)}
-                          {fx.kind ? `, after the ${ROUTE_STYLES[fx.kind]?.label.toLowerCase()}` : ""}.
+                          {fx.stagnation
+                            ? `The camp at ${territoryName(fx.region)} has rotted — ${fx.idle} rounds in the same place. In force for the next battle.`
+                            : `In force for battles in ${territoryName(fx.region)}${
+                                fx.kind ? `, after the ${ROUTE_STYLES[fx.kind]?.label.toLowerCase()}` : ""
+                              }.`}
                         </p>
                       </>
                     ) : (
@@ -3926,7 +3920,7 @@ export default function OldWorldCampaignMap() {
                     {!marchNote && !canOrderFor(g.id) && (
                       <p className="text-xs mt-2 leading-snug" style={{ color: INK.muted }}>
                         {turn.running && currentGeneral && currentGeneral.id !== g.id
-                          ? `Viewing only — it is ${currentGeneral.name}'s turn.`
+                          ? `Viewing only, it is ${currentGeneral.name}'s turn`
                           : "Not your army — you can look, but not move it."}
                       </p>
                     )}
@@ -4079,8 +4073,8 @@ export default function OldWorldCampaignMap() {
                     Your turn
                   </p>
                   <p className="mt-3 text-lg" style={{ color: INK.muted }}>
-                    Round {campaign.round}. Select your army and march it, or hold.
-                    No one sees your order until the reveal.
+                    Round {campaign.round}. Select your army to march it, hold, or claim
+                    the ground it stands on. No one sees your order until the reveal.
                   </p>
                   <button
                     onClick={() => setMyTurnCall(null)}
@@ -4197,8 +4191,8 @@ export default function OldWorldCampaignMap() {
                             return (
                               <div key={rt.generalId} className="mb-3">
                                 <p className="text-sm" style={{ color: INK.paper }}>
-                                  <span style={{ color: g?.color }}>■</span> {g?.name} — still at{" "}
-                                  {territoryName(rt.region)} after {rt.idle} rounds
+                                  <span style={{ color: g?.color }}>■</span> {g?.name}&rsquo;s camp at{" "}
+                                  {territoryName(rt.region)} — {rt.idle} rounds in the same place
                                 </p>
                                 <p className="text-sm mt-1" style={{ ...serif, fontSize: "1.1rem", color: "#c9683f" }}>
                                   {rt.roll.title}
@@ -4379,8 +4373,7 @@ export default function OldWorldCampaignMap() {
                           <button
                             onClick={() => {
                               const ok = window.confirm(
-                                `This device is playing as ${meGeneral?.name}.\n\n` +
-                                  `Change it only if that is wrong — picking someone else's general lets you give their orders.`
+                                `You are signed in as ${meGeneral?.name}.`
                               );
                               if (ok) { setSkipMe(false); chooseMe(null); }
                             }}
@@ -4513,7 +4506,7 @@ export default function OldWorldCampaignMap() {
                         <p className="text-xs leading-snug" style={{ color: INK.muted }}>
                           {myTurn
                             ? "Select your army to march it, hold, or claim the ground it stands on. No one sees your order until the reveal."
-                            : "The map will not change until every order is in."}
+                            : "The map will update once all orders are in."}
                         </p>
                         <div className="flex gap-1 flex-wrap">
                           {campaign.generals.map((g) => (
@@ -4537,26 +4530,6 @@ export default function OldWorldCampaignMap() {
                     )}
                   </div>
                 )}
-              </div>
-            )}
-
-            {handoff && turn.running && (
-              <div className="absolute inset-0 flex items-center justify-center" style={{ zIndex: 20, backgroundColor: "rgba(8,12,15,0.94)" }}>
-                <div className="text-center px-6">
-                  <p className="text-sm mb-2" style={{ color: INK.muted }}>Orders given.</p>
-                  <p style={{ ...serif, fontSize: "1.6rem", color: INK.paper, marginBottom: 6 }}>
-                    {currentGeneral ? `Pass to ${currentGeneral.name}` : "All orders are in"}
-                  </p>
-                  <p className="text-sm mb-5" style={{ color: INK.muted }}>
-                    {currentGeneral
-                      ? "No one can see what was ordered until the round is revealed."
-                      : "Reveal the round when everyone is ready."}
-                  </p>
-                  <button onClick={() => setHandoff(false)} className="rounded py-2 px-6 text-sm"
-                          style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer" }}>
-                    Ready
-                  </button>
-                </div>
               </div>
             )}
 
@@ -4642,10 +4615,15 @@ export default function OldWorldCampaignMap() {
                                 </span>
                                 {fx ? (
                                   <span className="block text-sm leading-snug" style={{ color: INK.muted }}>
+                                    <span className="text-xs uppercase mr-1" style={{ letterSpacing: "0.08em", color: INK.muted }}>
+                                      {fx.stagnation ? "the rot ·" : "the road ·"}
+                                    </span>
                                     <span style={{ color: BAND_COLOR[bandOf(fx.n)] }}>{fx.title}</span> — {fx.effect}
                                   </span>
                                 ) : (
-                                  <span className="block text-sm" style={{ color: INK.muted }}>No effect from the road.</span>
+                                  <span className="block text-sm" style={{ color: INK.muted }}>
+                                    Nothing from the road or the camp — this army fights as it stands.
+                                  </span>
                                 )}
                               </span>
                             </button>
@@ -4668,7 +4646,7 @@ export default function OldWorldCampaignMap() {
                                   <div key={gid} className="mb-2">
                                     <div className="text-sm" style={{ color: INK.paper }}>
                                       <span style={{ color: g.color }}>■</span> {g.name} →{" "}
-                                      {opt.tier === "stand" ? "holds the field" : territoryName(chosen)}
+                                      {opt.tier === "stand" ? "nowhere to go" : territoryName(chosen)}
                                     </div>
                                     <div className="text-xs" style={{ color: opt.penalty ? "#d0a04a" : INK.muted }}>
                                       {RETREAT_TEXT[opt.tier]}
@@ -4767,6 +4745,11 @@ export default function OldWorldCampaignMap() {
                       </div>
                     )}
 
+                    {tallyStep && !tallyDone(b) && (
+                      <p className="px-4 pb-1 text-xs" style={{ color: "#d0a04a" }}>
+                        Units slain and units lost are needed for every army before this can be settled.
+                      </p>
+                    )}
                     <div className="p-3 flex gap-2" style={{ borderTop: `1px solid ${INK.rule}` }}>
                       {!tallyStep ? (
                         <button
@@ -4791,7 +4774,7 @@ export default function OldWorldCampaignMap() {
                             ? { ...ghost, opacity: 0.5, cursor: "default" }
                             : { backgroundColor: "#9c2b2f", color: INK.paper, border: "none", cursor: "pointer" }}
                         >
-                          {tallyDone(b) ? "Settle it" : "Slain and lost are needed for every army"}
+                          Settle it
                         </button>
                       )}
                       {tallyStep && (
