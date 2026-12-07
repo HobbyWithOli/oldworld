@@ -685,6 +685,7 @@ export default function OldWorldCampaignMap() {
   const [cine, setCine] = useState(null); // { phase, t, moves, battles }
   const cineRaf = useRef(null);
   const cineSeen = useRef(null);
+  const [matchups, setMatchups] = useState(null); // the window left standing after the reveal
   const [muted, setMuted] = useState(sfx.isMuted());
   const shared = isShared();
   const [me, setMe] = useState(null); // this device's general
@@ -859,14 +860,18 @@ export default function OldWorldCampaignMap() {
   const territoryName = (id) => territories.find((t) => t.id === id)?.name || id;
 
   /* --- running the reveal ---------------------------------------------
-     Three movements: the armies march, then each roll of the dice is
-     read out, then the battles join. Driven by one animation frame loop
-     so the map stays smooth. */
-  const CINE = { march: 1700, roll: 620, battle: 1500 };
+     The armies ride their roads, the battles are called, and then the
+     matchups stay on screen until someone closes them. What each army
+     rolled on the road is in that window, read at leisure, rather than
+     flashing past one at a time.
+
+     Slow on purpose: this is read across a room, not by whoever happens
+     to be holding the mouse. */
+  const CINE = { march: 3200, battle: 2200 };
 
   useEffect(() => {
     const reveal = (campaign.turn || {}).reveal;
-    if (!reveal) { cineSeen.current = null; setCine(null); return; }
+    if (!reveal) { cineSeen.current = null; setCine(null); setMatchups(null); return; }
 
     /* Each reveal plays once per screen, however often state arrives. */
     const key = JSON.stringify(reveal.moves?.map((m) => [m.generalId, m.to, m.roll?.n]) || []);
@@ -875,17 +880,16 @@ export default function OldWorldCampaignMap() {
 
     const moved = (reveal.moves || []).filter((m) => !m.held && m.from && m.to);
     const battles = (campaign.turn || {}).battles || [];
-    const rolls = (reveal.moves || []).filter((m) => m.roll);
 
     const marchMs = moved.length ? CINE.march : 0;
-    const rollMs = rolls.length * CINE.roll;
     const battleMs = battles.length ? CINE.battle : 0;
-    const total = marchMs + rollMs + battleMs;
-    if (!total) return;
+    const total = marchMs + battleMs;
+
+    /* Nothing to watch — go straight to the window. */
+    if (!total) { setMatchups({ battles, moves: reveal.moves || [] }); return; }
 
     if (moved.length) sfx.march();
     const t0 = performance.now();
-    let lastRoll = -1;
     let clashed = false;
 
     const step = (now) => {
@@ -893,32 +897,19 @@ export default function OldWorldCampaignMap() {
       if (ms >= total) {
         setCine(null);
         cineRaf.current = null;
+        setMatchups({ battles, moves: reveal.moves || [] });
         return;
       }
       let phase, t;
       if (ms < marchMs) {
         phase = "march";
-        t = marchMs ? ms / marchMs : 1;
-      } else if (ms < marchMs + rollMs) {
-        phase = "roll";
-        const into = ms - marchMs;
-        const idx = Math.min(rolls.length - 1, Math.floor(into / CINE.roll));
-        t = (into % CINE.roll) / CINE.roll;
-        if (idx !== lastRoll) {
-          lastRoll = idx;
-          sfx.diceRoll(CINE.roll / 1600);
-          const r = rolls[idx].roll;
-          setTimeout(() => sfx.rollResult((r?.n || 50) > 60), CINE.roll * 0.62);
-        }
-        setCine({ phase, t, rollIdx: idx, rolls, moved, battles });
-        cineRaf.current = requestAnimationFrame(step);
-        return;
+        t = ms / marchMs;
       } else {
         phase = "battle";
-        t = battleMs ? (ms - marchMs - rollMs) / battleMs : 1;
-        if (!clashed) { clashed = true; sfx.clash(); sfx.warDrums(4); }
+        t = battleMs ? (ms - marchMs) / battleMs : 1;
+        if (!clashed) { clashed = true; sfx.clash(); sfx.warDrums(6); }
       }
-      setCine({ phase, t, moved, battles, rolls });
+      setCine({ phase, t, moved, battles });
       cineRaf.current = requestAnimationFrame(step);
     };
     cineRaf.current = requestAnimationFrame(step);
@@ -2352,69 +2343,26 @@ export default function OldWorldCampaignMap() {
                 ))}
             </svg>
 
-            {/* --- the reveal playing out --- */}
-            {cine && cine.phase === "roll" && (() => {
-              const m = cine.rolls[cine.rollIdx];
-              const g = campaign.generals.find((x) => x.id === m.generalId);
-              const r = m.roll || {};
-              const settled = cine.t > 0.62;
-              /* The number tumbles, then lands on what was actually rolled. */
-              const shown = settled ? r.n : 1 + Math.floor(Math.random() * 100);
-              const band = BAND_COLOR[bandOf(r.n)] || INK.paper;
-              return (
-                <div className="absolute inset-0 flex items-center justify-center" style={{ zIndex: 20, pointerEvents: "none" }}>
-                  <div
-                    className="rounded px-7 py-5 text-center"
-                    style={{
-                      backgroundColor: "rgba(10,16,20,0.93)",
-                      border: `2px solid ${settled ? band : INK.rule}`,
-                      minWidth: 280,
-                      transform: `scale(${settled ? 1 : 0.94 + cine.t * 0.1})`,
-                      transition: "border-color 140ms linear",
-                    }}
-                  >
-                    <p className="text-xs mb-1" style={{ color: INK.muted }}>
-                      {g?.name || "A general"} marches on {territoryName(m.to)}
-                    </p>
-                    <p style={{ ...serif, fontSize: "3.4rem", lineHeight: 1, color: settled ? band : INK.paper }}>
-                      {shown}
-                    </p>
-                    {settled && (
-                      <>
-                        <p className="text-sm mt-1" style={{ ...serif, color: INK.paper }}>{r.title}</p>
-                        <p className="text-xs mt-1 mx-auto" style={{ color: INK.muted, maxWidth: 340 }}>{r.effect}</p>
-                        {r.mod ? (
-                          <p className="text-xs mt-2" style={{ color: INK.muted }}>
-                            rolled {r.raw}, {r.mod} for the {ROUTE_STYLES[r.kind]?.label.toLowerCase()}
-                          </p>
-                        ) : null}
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
-
+            {/* --- the reveal playing out ---
+                 The march, then the battle cry. The detail waits for the
+                 window below, which stays put. */}
             {cine && cine.phase === "battle" && (
               <div
                 className="absolute inset-0 flex items-center justify-center"
                 style={{
                   zIndex: 20, pointerEvents: "none",
-                  backgroundColor: `rgba(120,20,20,${0.34 * Math.max(0, 1 - cine.t * 1.5)})`,
+                  backgroundColor: `rgba(120,20,20,${0.4 * Math.max(0, 1 - cine.t * 1.3)})`,
                 }}
               >
                 <p
                   style={{
                     ...serif, color: "#f2e4d0", textAlign: "center",
-                    fontSize: `${2.6 + cine.t * 1.1}rem`,
-                    opacity: Math.max(0, 1 - Math.pow(cine.t, 2.2)),
-                    textShadow: "0 2px 18px rgba(0,0,0,0.9)",
+                    fontSize: `${3 + cine.t * 0.8}rem`,
+                    opacity: Math.min(1, cine.t * 5) * Math.max(0, 1 - Math.pow(cine.t, 3)),
+                    textShadow: "0 2px 22px rgba(0,0,0,0.95)",
                   }}
                 >
                   {cine.battles.length === 1 ? "Battle is joined" : `${cine.battles.length} battles are joined`}
-                  <span className="block text-base mt-2" style={{ ...sans, color: "#d8c9a3" }}>
-                    {cine.battles.map((b) => territoryName(b.region)).join(" · ")}
-                  </span>
                 </p>
               </div>
             )}
@@ -2648,6 +2596,121 @@ export default function OldWorldCampaignMap() {
               );
             })()}
 
+            {/* --- THE MATCHUPS ---
+                 Who fights whom, and what each army dragged in off the
+                 road with it. Stays up until someone closes it, so the
+                 table can read it without anyone driving. */}
+            {matchups && !cine && (() => {
+              const { battles, moves } = matchups;
+              const byId = (id) => campaign.generals.find((g) => g.id === id);
+              const rollOf = (gid) => (moves.find((m) => m.generalId === gid) || {}).roll;
+              const fighting = new Set(battles.flatMap((b) => b.generals || []));
+              const unopposed = moves.filter((m) => !m.held && m.to && !fighting.has(m.generalId));
+
+              /* One army in a column: shield, name, and the road it had. */
+              const Side = ({ gid }) => {
+                const g = byId(gid);
+                const r = rollOf(gid);
+                const band = r ? BAND_COLOR[bandOf(r.n)] : INK.muted;
+                return (
+                  <div className="flex-1 min-w-0" style={{ minWidth: 190 }}>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="rounded-sm shrink-0" style={{ width: 16, height: 20, backgroundColor: g?.color || INK.rule, border: `1px solid ${INK.rule}` }} />
+                      <span className="truncate" style={{ ...serif, fontSize: "1.3rem", color: INK.paper }}>{g?.name || "?"}</span>
+                    </div>
+                    <p className="text-xs mb-2" style={{ color: INK.muted }}>{g?.faction}</p>
+                    {r ? (
+                      <div className="rounded px-3 py-2" style={{ backgroundColor: "rgba(255,255,255,0.03)", borderLeft: `3px solid ${band}` }}>
+                        <p style={{ ...serif, color: band, fontSize: "1.05rem" }}>
+                          <span style={{ fontSize: "1.5rem" }}>{r.n}</span> &nbsp;{r.title}
+                        </p>
+                        <p className="text-xs mt-1" style={{ color: INK.muted }}>{r.effect}</p>
+                        {r.mod ? (
+                          <p className="text-xs mt-1" style={{ color: INK.rule }}>
+                            rolled {r.raw}, {r.mod} for the {ROUTE_STYLES[r.kind]?.label.toLowerCase()}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <p className="text-xs" style={{ color: INK.muted }}>Held its ground — no roll.</p>
+                    )}
+                  </div>
+                );
+              };
+
+              return (
+                <div
+                  className="fixed inset-0 flex items-center justify-center px-4 py-6"
+                  style={{ zIndex: 60, backgroundColor: "rgba(6,10,13,0.92)" }}
+                  onClick={(e) => { if (e.target === e.currentTarget) setMatchups(null); }}
+                >
+                  <div
+                    className="rounded w-full flex flex-col"
+                    style={{ backgroundColor: INK.night, border: `1px solid ${INK.rule}`, maxWidth: 940, maxHeight: "92vh" }}
+                  >
+                    <div className="px-6 py-4 flex items-baseline gap-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                      <h2 style={{ ...serif, fontSize: "1.7rem", color: INK.paper }}>
+                        {battles.length === 0
+                          ? "No battles this round"
+                          : battles.length === 1 ? "One battle to fight" : `${battles.length} battles to fight`}
+                      </h2>
+                      <span className="text-sm" style={{ color: INK.muted }}>Round {campaign.round}</span>
+                    </div>
+
+                    <div className="px-6 py-4 overflow-y-auto" style={{ minHeight: 0 }}>
+                      {battles.map((b) => (
+                        <div key={b.region} className="mb-5 rounded" style={{ border: `1px solid ${INK.rule}` }}>
+                          <p className="px-4 py-2" style={{ ...serif, fontSize: "1.45rem", color: INK.accent, borderBottom: `1px solid ${INK.rule}` }}>
+                            {territoryName(b.region)}
+                          </p>
+                          <div className="px-4 py-4 flex flex-wrap items-start" style={{ gap: 20 }}>
+                            {(b.generals || []).map((gid, i) => [
+                              i > 0 ? (
+                                <span key={`v-${gid}`} className="self-center shrink-0" style={{ ...serif, color: INK.muted, fontSize: "1.2rem" }}>v</span>
+                              ) : null,
+                              <Side key={gid} gid={gid} />,
+                            ])}
+                          </div>
+                        </div>
+                      ))}
+
+                      {unopposed.length > 0 && (
+                        <div className="mt-1">
+                          <p className="text-xs uppercase mb-2" style={{ color: INK.muted, letterSpacing: "0.08em" }}>
+                            Marched unopposed
+                          </p>
+                          {unopposed.map((m) => {
+                            const g = byId(m.generalId);
+                            const r = m.roll;
+                            return (
+                              <p key={m.generalId} className="text-sm mb-1 flex items-center gap-2 flex-wrap">
+                                <span className="rounded-sm shrink-0" style={{ width: 11, height: 14, backgroundColor: g?.color || INK.rule }} />
+                                <span style={{ color: INK.paper }}>{g?.name}</span>
+                                <span style={{ color: INK.muted }}>took {territoryName(m.to)}</span>
+                                {r && (
+                                  <span style={{ color: BAND_COLOR[bandOf(r.n)] }}>· {r.n} {r.title}</span>
+                                )}
+                              </p>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {battles.length === 0 && unopposed.length === 0 && (
+                        <p className="text-sm" style={{ color: INK.muted }}>Every general held their ground.</p>
+                      )}
+                    </div>
+
+                    <div className="px-6 py-3 flex justify-end" style={{ borderTop: `1px solid ${INK.rule}` }}>
+                      <button onClick={() => setMatchups(null)} className="rounded px-5 py-2 text-sm" style={ghost}>
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {meLoaded && !me && !skipMe && !editing && !routing && (
               <div className="absolute inset-0 flex items-center justify-center px-4"
                    style={{ zIndex: 30, backgroundColor: "rgba(8,12,15,0.93)" }}>
@@ -2768,9 +2831,19 @@ export default function OldWorldCampaignMap() {
                       </>
                     ) : battles.length > 0 ? (
                       <>
-                        <p className="text-sm" style={{ color: "#e08a6a" }}>
-                          {battles.length} battle{battles.length === 1 ? "" : "s"} to settle.
-                        </p>
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <p className="text-sm flex-1" style={{ color: "#e08a6a" }}>
+                            {battles.length} battle{battles.length === 1 ? "" : "s"} to settle.
+                          </p>
+                          {/* Closed too soon, or joined late? Put it back up. */}
+                          <button
+                            onClick={() => setMatchups({ battles, moves: (turn.reveal || {}).moves || [] })}
+                            className="text-xs rounded px-2 py-1"
+                            style={ghost}
+                          >
+                            Show the matchups
+                          </button>
+                        </div>
                         {battles.map((b) => (
                           <button key={b.region} onClick={() => { setBattleAt(b.region); setVictors([]); setRetreatPick({}); setTakeRegion(true); }}
                                   className="w-full rounded py-2 text-sm"

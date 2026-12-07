@@ -1346,6 +1346,7 @@ function OldWorldCampaignMap() {
   const [cine, setCine] = useState(null); // { phase, t, moves, battles }
   const cineRaf = useRef(null);
   const cineSeen = useRef(null);
+  const [matchups, setMatchups] = useState(null); // the window left standing after the reveal
   const [muted, setMuted] = useState(sfx.isMuted());
   const shared = isShared();
   const [me, setMe] = useState(null); // this device's general
@@ -1511,19 +1512,22 @@ function OldWorldCampaignMap() {
   const territoryName = id => territories.find(t => t.id === id)?.name || id;
 
   /* --- running the reveal ---------------------------------------------
-     Three movements: the armies march, then each roll of the dice is
-     read out, then the battles join. Driven by one animation frame loop
-     so the map stays smooth. */
+     The armies ride their roads, the battles are called, and then the
+     matchups stay on screen until someone closes them. What each army
+     rolled on the road is in that window, read at leisure, rather than
+     flashing past one at a time.
+      Slow on purpose: this is read across a room, not by whoever happens
+     to be holding the mouse. */
   const CINE = {
-    march: 1700,
-    roll: 620,
-    battle: 1500
+    march: 3200,
+    battle: 2200
   };
   useEffect(() => {
     const reveal = (campaign.turn || {}).reveal;
     if (!reveal) {
       cineSeen.current = null;
       setCine(null);
+      setMatchups(null);
       return;
     }
 
@@ -1533,63 +1537,50 @@ function OldWorldCampaignMap() {
     cineSeen.current = key;
     const moved = (reveal.moves || []).filter(m => !m.held && m.from && m.to);
     const battles = (campaign.turn || {}).battles || [];
-    const rolls = (reveal.moves || []).filter(m => m.roll);
     const marchMs = moved.length ? CINE.march : 0;
-    const rollMs = rolls.length * CINE.roll;
     const battleMs = battles.length ? CINE.battle : 0;
-    const total = marchMs + rollMs + battleMs;
-    if (!total) return;
+    const total = marchMs + battleMs;
+
+    /* Nothing to watch — go straight to the window. */
+    if (!total) {
+      setMatchups({
+        battles,
+        moves: reveal.moves || []
+      });
+      return;
+    }
     if (moved.length) sfx.march();
     const t0 = performance.now();
-    let lastRoll = -1;
     let clashed = false;
     const step = now => {
       const ms = now - t0;
       if (ms >= total) {
         setCine(null);
         cineRaf.current = null;
+        setMatchups({
+          battles,
+          moves: reveal.moves || []
+        });
         return;
       }
       let phase, t;
       if (ms < marchMs) {
         phase = "march";
-        t = marchMs ? ms / marchMs : 1;
-      } else if (ms < marchMs + rollMs) {
-        phase = "roll";
-        const into = ms - marchMs;
-        const idx = Math.min(rolls.length - 1, Math.floor(into / CINE.roll));
-        t = into % CINE.roll / CINE.roll;
-        if (idx !== lastRoll) {
-          lastRoll = idx;
-          sfx.diceRoll(CINE.roll / 1600);
-          const r = rolls[idx].roll;
-          setTimeout(() => sfx.rollResult((r?.n || 50) > 60), CINE.roll * 0.62);
-        }
-        setCine({
-          phase,
-          t,
-          rollIdx: idx,
-          rolls,
-          moved,
-          battles
-        });
-        cineRaf.current = requestAnimationFrame(step);
-        return;
+        t = ms / marchMs;
       } else {
         phase = "battle";
-        t = battleMs ? (ms - marchMs - rollMs) / battleMs : 1;
+        t = battleMs ? (ms - marchMs) / battleMs : 1;
         if (!clashed) {
           clashed = true;
           sfx.clash();
-          sfx.warDrums(4);
+          sfx.warDrums(6);
         }
       }
       setCine({
         phase,
         t,
         moved,
-        battles,
-        rolls
+        battles
       });
       cineRaf.current = requestAnimationFrame(step);
     };
@@ -3388,92 +3379,23 @@ function OldWorldCampaignMap() {
                 dropPoint(i);
               }
             }, i))]
-          }), cine && cine.phase === "roll" && (() => {
-            const m = cine.rolls[cine.rollIdx];
-            const g = campaign.generals.find(x => x.id === m.generalId);
-            const r = m.roll || {};
-            const settled = cine.t > 0.62;
-            /* The number tumbles, then lands on what was actually rolled. */
-            const shown = settled ? r.n : 1 + Math.floor(Math.random() * 100);
-            const band = BAND_COLOR[bandOf(r.n)] || INK.paper;
-            return _jsx("div", {
-              className: "absolute inset-0 flex items-center justify-center",
-              style: {
-                zIndex: 20,
-                pointerEvents: "none"
-              },
-              children: _jsxs("div", {
-                className: "rounded px-7 py-5 text-center",
-                style: {
-                  backgroundColor: "rgba(10,16,20,0.93)",
-                  border: `2px solid ${settled ? band : INK.rule}`,
-                  minWidth: 280,
-                  transform: `scale(${settled ? 1 : 0.94 + cine.t * 0.1})`,
-                  transition: "border-color 140ms linear"
-                },
-                children: [_jsxs("p", {
-                  className: "text-xs mb-1",
-                  style: {
-                    color: INK.muted
-                  },
-                  children: [g?.name || "A general", " marches on ", territoryName(m.to)]
-                }), _jsx("p", {
-                  style: {
-                    ...serif,
-                    fontSize: "3.4rem",
-                    lineHeight: 1,
-                    color: settled ? band : INK.paper
-                  },
-                  children: shown
-                }), settled && _jsxs(_Fragment, {
-                  children: [_jsx("p", {
-                    className: "text-sm mt-1",
-                    style: {
-                      ...serif,
-                      color: INK.paper
-                    },
-                    children: r.title
-                  }), _jsx("p", {
-                    className: "text-xs mt-1 mx-auto",
-                    style: {
-                      color: INK.muted,
-                      maxWidth: 340
-                    },
-                    children: r.effect
-                  }), r.mod ? _jsxs("p", {
-                    className: "text-xs mt-2",
-                    style: {
-                      color: INK.muted
-                    },
-                    children: ["rolled ", r.raw, ", ", r.mod, " for the ", ROUTE_STYLES[r.kind]?.label.toLowerCase()]
-                  }) : null]
-                })]
-              })
-            });
-          })(), cine && cine.phase === "battle" && _jsx("div", {
+          }), cine && cine.phase === "battle" && _jsx("div", {
             className: "absolute inset-0 flex items-center justify-center",
             style: {
               zIndex: 20,
               pointerEvents: "none",
-              backgroundColor: `rgba(120,20,20,${0.34 * Math.max(0, 1 - cine.t * 1.5)})`
+              backgroundColor: `rgba(120,20,20,${0.4 * Math.max(0, 1 - cine.t * 1.3)})`
             },
-            children: _jsxs("p", {
+            children: _jsx("p", {
               style: {
                 ...serif,
                 color: "#f2e4d0",
                 textAlign: "center",
-                fontSize: `${2.6 + cine.t * 1.1}rem`,
-                opacity: Math.max(0, 1 - Math.pow(cine.t, 2.2)),
-                textShadow: "0 2px 18px rgba(0,0,0,0.9)"
+                fontSize: `${3 + cine.t * 0.8}rem`,
+                opacity: Math.min(1, cine.t * 5) * Math.max(0, 1 - Math.pow(cine.t, 3)),
+                textShadow: "0 2px 22px rgba(0,0,0,0.95)"
               },
-              children: [cine.battles.length === 1 ? "Battle is joined" : `${cine.battles.length} battles are joined`, _jsx("span", {
-                className: "block text-base mt-2",
-                style: {
-                  ...sans,
-                  color: "#d8c9a3"
-                },
-                children: cine.battles.map(b => territoryName(b.region)).join(" · ")
-              })]
+              children: cine.battles.length === 1 ? "Battle is joined" : `${cine.battles.length} battles are joined`
             })
           }), _jsxs("div", {
             className: "absolute flex flex-col rounded overflow-hidden",
@@ -3846,6 +3768,225 @@ function OldWorldCampaignMap() {
                 })]
               })]
             });
+          })(), matchups && !cine && (() => {
+            const {
+              battles,
+              moves
+            } = matchups;
+            const byId = id => campaign.generals.find(g => g.id === id);
+            const rollOf = gid => (moves.find(m => m.generalId === gid) || {}).roll;
+            const fighting = new Set(battles.flatMap(b => b.generals || []));
+            const unopposed = moves.filter(m => !m.held && m.to && !fighting.has(m.generalId));
+
+            /* One army in a column: shield, name, and the road it had. */
+            const Side = ({
+              gid
+            }) => {
+              const g = byId(gid);
+              const r = rollOf(gid);
+              const band = r ? BAND_COLOR[bandOf(r.n)] : INK.muted;
+              return _jsxs("div", {
+                className: "flex-1 min-w-0",
+                style: {
+                  minWidth: 190
+                },
+                children: [_jsxs("div", {
+                  className: "flex items-center gap-2 mb-1",
+                  children: [_jsx("span", {
+                    className: "rounded-sm shrink-0",
+                    style: {
+                      width: 16,
+                      height: 20,
+                      backgroundColor: g?.color || INK.rule,
+                      border: `1px solid ${INK.rule}`
+                    }
+                  }), _jsx("span", {
+                    className: "truncate",
+                    style: {
+                      ...serif,
+                      fontSize: "1.3rem",
+                      color: INK.paper
+                    },
+                    children: g?.name || "?"
+                  })]
+                }), _jsx("p", {
+                  className: "text-xs mb-2",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: g?.faction
+                }), r ? _jsxs("div", {
+                  className: "rounded px-3 py-2",
+                  style: {
+                    backgroundColor: "rgba(255,255,255,0.03)",
+                    borderLeft: `3px solid ${band}`
+                  },
+                  children: [_jsxs("p", {
+                    style: {
+                      ...serif,
+                      color: band,
+                      fontSize: "1.05rem"
+                    },
+                    children: [_jsx("span", {
+                      style: {
+                        fontSize: "1.5rem"
+                      },
+                      children: r.n
+                    }), " \xA0", r.title]
+                  }), _jsx("p", {
+                    className: "text-xs mt-1",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: r.effect
+                  }), r.mod ? _jsxs("p", {
+                    className: "text-xs mt-1",
+                    style: {
+                      color: INK.rule
+                    },
+                    children: ["rolled ", r.raw, ", ", r.mod, " for the ", ROUTE_STYLES[r.kind]?.label.toLowerCase()]
+                  }) : null]
+                }) : _jsx("p", {
+                  className: "text-xs",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: "Held its ground — no roll."
+                })]
+              });
+            };
+            return _jsx("div", {
+              className: "fixed inset-0 flex items-center justify-center px-4 py-6",
+              style: {
+                zIndex: 60,
+                backgroundColor: "rgba(6,10,13,0.92)"
+              },
+              onClick: e => {
+                if (e.target === e.currentTarget) setMatchups(null);
+              },
+              children: _jsxs("div", {
+                className: "rounded w-full flex flex-col",
+                style: {
+                  backgroundColor: INK.night,
+                  border: `1px solid ${INK.rule}`,
+                  maxWidth: 940,
+                  maxHeight: "92vh"
+                },
+                children: [_jsxs("div", {
+                  className: "px-6 py-4 flex items-baseline gap-3",
+                  style: {
+                    borderBottom: `1px solid ${INK.rule}`
+                  },
+                  children: [_jsx("h2", {
+                    style: {
+                      ...serif,
+                      fontSize: "1.7rem",
+                      color: INK.paper
+                    },
+                    children: battles.length === 0 ? "No battles this round" : battles.length === 1 ? "One battle to fight" : `${battles.length} battles to fight`
+                  }), _jsxs("span", {
+                    className: "text-sm",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: ["Round ", campaign.round]
+                  })]
+                }), _jsxs("div", {
+                  className: "px-6 py-4 overflow-y-auto",
+                  style: {
+                    minHeight: 0
+                  },
+                  children: [battles.map(b => _jsxs("div", {
+                    className: "mb-5 rounded",
+                    style: {
+                      border: `1px solid ${INK.rule}`
+                    },
+                    children: [_jsx("p", {
+                      className: "px-4 py-2",
+                      style: {
+                        ...serif,
+                        fontSize: "1.45rem",
+                        color: INK.accent,
+                        borderBottom: `1px solid ${INK.rule}`
+                      },
+                      children: territoryName(b.region)
+                    }), _jsx("div", {
+                      className: "px-4 py-4 flex flex-wrap items-start",
+                      style: {
+                        gap: 20
+                      },
+                      children: (b.generals || []).map((gid, i) => [i > 0 ? _jsx("span", {
+                        className: "self-center shrink-0",
+                        style: {
+                          ...serif,
+                          color: INK.muted,
+                          fontSize: "1.2rem"
+                        },
+                        children: "v"
+                      }, `v-${gid}`) : null, _jsx(Side, {
+                        gid: gid
+                      }, gid)])
+                    })]
+                  }, b.region)), unopposed.length > 0 && _jsxs("div", {
+                    className: "mt-1",
+                    children: [_jsx("p", {
+                      className: "text-xs uppercase mb-2",
+                      style: {
+                        color: INK.muted,
+                        letterSpacing: "0.08em"
+                      },
+                      children: "Marched unopposed"
+                    }), unopposed.map(m => {
+                      const g = byId(m.generalId);
+                      const r = m.roll;
+                      return _jsxs("p", {
+                        className: "text-sm mb-1 flex items-center gap-2 flex-wrap",
+                        children: [_jsx("span", {
+                          className: "rounded-sm shrink-0",
+                          style: {
+                            width: 11,
+                            height: 14,
+                            backgroundColor: g?.color || INK.rule
+                          }
+                        }), _jsx("span", {
+                          style: {
+                            color: INK.paper
+                          },
+                          children: g?.name
+                        }), _jsxs("span", {
+                          style: {
+                            color: INK.muted
+                          },
+                          children: ["took ", territoryName(m.to)]
+                        }), r && _jsxs("span", {
+                          style: {
+                            color: BAND_COLOR[bandOf(r.n)]
+                          },
+                          children: ["· ", r.n, " ", r.title]
+                        })]
+                      }, m.generalId);
+                    })]
+                  }), battles.length === 0 && unopposed.length === 0 && _jsx("p", {
+                    className: "text-sm",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: "Every general held their ground."
+                  })]
+                }), _jsx("div", {
+                  className: "px-6 py-3 flex justify-end",
+                  style: {
+                    borderTop: `1px solid ${INK.rule}`
+                  },
+                  children: _jsx("button", {
+                    onClick: () => setMatchups(null),
+                    className: "rounded px-5 py-2 text-sm",
+                    style: ghost,
+                    children: "Close"
+                  })
+                })]
+              })
+            });
           })(), meLoaded && !me && !skipMe && !editing && !routing && _jsx("div", {
             className: "absolute inset-0 flex items-center justify-center px-4",
             style: {
@@ -4035,12 +4176,23 @@ function OldWorldCampaignMap() {
                   children: ["Waiting for ", hostName, " to start round ", campaign.round, "."]
                 })]
               }) : battles.length > 0 ? _jsxs(_Fragment, {
-                children: [_jsxs("p", {
-                  className: "text-sm",
-                  style: {
-                    color: "#e08a6a"
-                  },
-                  children: [battles.length, " battle", battles.length === 1 ? "" : "s", " to settle."]
+                children: [_jsxs("div", {
+                  className: "flex items-baseline gap-2 flex-wrap",
+                  children: [_jsxs("p", {
+                    className: "text-sm flex-1",
+                    style: {
+                      color: "#e08a6a"
+                    },
+                    children: [battles.length, " battle", battles.length === 1 ? "" : "s", " to settle."]
+                  }), _jsx("button", {
+                    onClick: () => setMatchups({
+                      battles,
+                      moves: (turn.reveal || {}).moves || []
+                    }),
+                    className: "text-xs rounded px-2 py-1",
+                    style: ghost,
+                    children: "Show the matchups"
+                  })]
                 }), battles.map(b => _jsxs("button", {
                   onClick: () => {
                     setBattleAt(b.region);
