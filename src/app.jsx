@@ -762,6 +762,160 @@ const motiveWhy = (m, nameOf, placeOf) => {
   }
 };
 
+/* ---- the scenario ---------------------------------------------------
+   Motive and terrain say how a battle is won and what the table looks
+   like. A scenario is the rest of what two people need before they can
+   play: how big the armies are, how they deploy, who goes first, how
+   long it runs, and what else is loose on the field.
+
+   Nothing here is stored. Every part of it falls out of the motive and
+   the region, both of which are already settled, so the scenario is
+   worked out fresh each time it is looked at and there is nothing to
+   migrate or to go stale. */
+
+/* What everyone musters to. It climbs as the campaign does: the early
+   rounds are Battle March skirmishes between vanguards, and the late
+   ones are the armies behind them arriving. The Grand Duke decides
+   when the war escalates. */
+const MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
+const DEFAULT_MUSTER = 500;
+const musterOf = (c) =>
+  MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT_MUSTER;
+
+/* Battle March is written for 400-750 points on a small table. Past
+   that it is simply a game of Warhammer, so say so rather than
+   pretending a 2,000 point battle fits on 30 by 44 inches. */
+const tableFor = (pts) =>
+  pts <= 600 ? '30" × 44"' : pts <= 750 ? '36" × 48"' : "a full table";
+const formatFor = (pts) => (pts <= 750 ? "Battle March" : "a standard game");
+
+/* The six deployment maps. The book rolls a D6 for these; we let the
+   ground choose, so a region keeps its character every time it is
+   fought over. The notes are ours — the maps themselves are drawn in
+   the Generals Companion, and the page is there to be looked up. */
+const DEPLOYMENTS = {
+  "pitched-battle": {
+    name: "Pitched Battle",
+    note: "A zone along each long edge, 7.5 inches in. Nothing clever: a straight fight across open ground.",
+    page: 26,
+  },
+  "close-encounter": {
+    name: "Close Encounter",
+    note: "Opposed quarters with a 15 inch circle of open ground at the centre. You begin almost on top of one another.",
+    page: 26,
+  },
+  "opposed-flanks": {
+    name: "Opposed Flanks",
+    note: "Two long diagonal wedges, 18 inches at the deep end. One of your flanks starts in the enemy's lap and the other a long way from the fighting.",
+    page: 26,
+  },
+  "meeting-engagement": {
+    name: "Meeting Engagement",
+    note: "Two offset blocks, each 11 inches in from one end and 7.5 inches off the centre line. Two columns running into each other at an angle.",
+    page: 27,
+  },
+  "mountain-pass": {
+    name: "Mountain Pass",
+    note: "Upright zones 11 inches either side of the centre. A short frontage and no way round.",
+    page: 27,
+  },
+  outflank: {
+    name: "Outflank",
+    note: "A 22 inch diagonal band across the table. Everything arrives at a slant and the corners decide it.",
+    page: 27,
+  },
+};
+
+const DEPLOYMENT_OF_BIOME = {
+  pass: "mountain-pass",
+  forest: "close-encounter",
+  marsh: "close-encounter",
+  mountain: "opposed-flanks",
+  "arid-hills": "opposed-flanks",
+  "chaos-waste": "outflank",
+  tundra: "outflank",
+  farmland: "pitched-battle",
+};
+
+/* One of the Companion's three Random Happenings tables, chosen by the
+   country rather than rolled. Nothing of ours is added: the app names
+   the table, the players roll it at the table. */
+const HAPPENINGS = {
+  wilderness: {
+    name: "Wilderness Terrain",
+    note: "The ground hides what it holds. Roll when a unit ends its move in woods, rocks or mire.",
+    page: 40,
+  },
+  weather: {
+    name: "Disruptive Weather",
+    note: "The sky takes a hand, and keeps it there for the whole game. Roll once before deployment.",
+    page: 39,
+  },
+  chaos: {
+    name: "The Chaos of War",
+    note: "Supplies go astray, ammunition runs short, and strangers wander onto the field.",
+    page: 41,
+  },
+};
+
+const HAPPENING_OF_BIOME = {
+  forest: "wilderness",
+  marsh: "wilderness",
+  mountain: "wilderness",
+  pass: "wilderness",
+  tundra: "weather",
+  "chaos-waste": "weather",
+  "arid-hills": "weather",
+  farmland: "chaos",
+};
+
+/* Who moves first. The book rolls off for this; the Companion's own
+   scenarios override it whenever the story says who was ready and who
+   was caught, which is what we do here. The motive already knows. */
+const FIRST_TURN = {
+  "property-damage": { who: "attackers", why: "they chose the moment" },
+  "conquer-new-lands": { who: "attackers", why: "the march was theirs to time" },
+  "nowhere-to-run": { who: "cornered", why: "desperate men do not wait" },
+  "border-dispute": { who: "claimant", why: "they were standing on it first" },
+  "access-rights": { who: "roll", why: "neither of you expected the other" },
+  "lost-riches": { who: "roll", why: "neither of you expected the other" },
+};
+
+/* Five rounds is the Battle March standard. Taking a seat of power and
+   then holding it needs one more. */
+const roundsFor = (key) => (key === "property-damage" ? 6 : 5);
+
+const scenarioFor = (b, muster) => {
+  if (!b || !b.motive || !MOTIVES[b.motive.key]) return null;
+  const m = b.motive;
+  const biome = b.region ? BIOME_OF[b.region] : null;
+  const dep = m.road ? "meeting-engagement" : DEPLOYMENT_OF_BIOME[biome] || "pitched-battle";
+  const hap = m.road ? "chaos" : HAPPENING_OF_BIOME[biome] || "chaos";
+  const ft = FIRST_TURN[m.key] || FIRST_TURN["lost-riches"];
+  /* Whoever the motive points at, if they are actually in this fight. */
+  const pick =
+    ft.who === "attackers" ? m.attackers || []
+    : ft.who === "cornered" ? m.cornered || []
+    : ft.who === "claimant" ? [m.claimant].filter(Boolean)
+    : [];
+  /* Only a distinction if it picks out some and not all of them: two
+     armies that both marched in have no claim on the first turn over
+     each other, so that falls back to a roll like any other surprise. */
+  const first = pick.filter((id) => (m.generals || []).includes(id));
+  const decisive = first.length > 0 && first.length < (m.generals || []).length;
+  return {
+    motive: MOTIVES[m.key],
+    deployment: DEPLOYMENTS[dep],
+    happening: HAPPENINGS[hap],
+    rounds: roundsFor(m.key),
+    points: muster,
+    table: tableFor(muster),
+    format: formatFor(muster),
+    first: decisive ? first : null,  // null means roll for it
+    firstWhy: decisive ? ft.why : ft.who === "roll" ? ft.why : "neither of you came on the other unawares",
+  };
+};
+
 /* The rules of the campaign, as a player needs them. Kept in the app
    rather than in a message somewhere, so there is one copy and it is
    the one everybody is looking at. */
@@ -812,7 +966,9 @@ const RULES = [
     p: [
       "When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.",
       "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.",
-      "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won, and the battle panel spells out what to do with the table.",
+      "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.",
+      "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.",
+      "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive.",
       "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
     ],
   },
@@ -956,6 +1112,7 @@ const emptyCampaign = () =>
     : {
         title: "The Old World Campaign",
         round: 1,
+        muster: DEFAULT_MUSTER,
         generals: FIXED_GENERALS,
         territories: BUILTIN,
         routes: [],
@@ -1491,6 +1648,23 @@ export default function OldWorldCampaignMap() {
     setArmySel(null);
     setMarchNote("");
     if (turn.running && !me) setHandoff(true);
+  };
+
+  /* The war escalates when the Grand Duke says it does. One step of
+     the ladder at a time, and logged, because every army on the map
+     has to be built to it. */
+  const changeMuster = (delta) => {
+    const before = musterOf(campaign);
+    const i = MUSTER_LADDER.indexOf(before);
+    const after = MUSTER_LADDER[Math.max(0, Math.min(MUSTER_LADDER.length - 1, i + delta))];
+    if (after === before) return;
+    commit((c) => ({ ...c, muster: after }), {
+      text:
+        after > before
+          ? `The muster rises to ${after} points`
+          : `The muster falls back to ${after} points`,
+      revert: { kind: "muster", value: before },
+    });
   };
 
   const changeRound = (delta) => {
@@ -2378,6 +2552,7 @@ export default function OldWorldCampaignMap() {
   /* Battles fought before motives existed have none, and there is no
      honest way to work one out after the fact — the position is gone. */
   const motiveOf = (b) => (b && b.motive && MOTIVES[b.motive.key] ? MOTIVES[b.motive.key] : null);
+  const scenarioOf = (b) => scenarioFor(b, musterOf(campaign));
   const whyOf = (b) =>
     motiveWhy(b && b.motive, (id) => campaign.generals.find((g) => g.id === id)?.name || null, territoryName);
 
@@ -2882,6 +3057,7 @@ export default function OldWorldCampaignMap() {
         const r = entry.revert;
 
         if (r.kind === "round") return { ...marked, round: r.value };
+        if (r.kind === "muster") return { ...marked, muster: r.value };
 
         /* A state revert names only the parts it changed; anything it
            leaves out is left alone. */
@@ -4394,11 +4570,25 @@ export default function OldWorldCampaignMap() {
                                 )}
                               </p>
                             )}
-                            {b.region && biomeOf(b.region) && (
-                              <p className="text-xs mt-1" style={{ color: INK.muted }}>
-                                {biomeOf(b.region).name} — {biomeOf(b.region).setup}
-                              </p>
-                            )}
+                            {scenarioOf(b) && (() => {
+                              const sc = scenarioOf(b);
+                              const bio = b.region ? biomeOf(b.region) : null;
+                              /* In a pass the ground and the deployment
+                                 share a name; saying it twice in one
+                                 line reads like a mistake. */
+                              const same = bio && bio.name.toLowerCase() === sc.deployment.name.toLowerCase();
+                              return (
+                                <p className="text-xs mt-1" style={{ color: INK.muted }}>
+                                  {[
+                                    `${sc.points} pts`,
+                                    `${sc.rounds} rounds`,
+                                    bio ? bio.name : null,
+                                    same ? null : sc.deployment.name,
+                                    sc.happening.name,
+                                  ].filter(Boolean).join(" · ")}
+                                </p>
+                              );
+                            })()}
                           </div>
                           <div className="px-4 py-4 flex flex-wrap items-start" style={{ gap: 20 }}>
                             {(b.generals || []).map((gid, i) => [
@@ -4837,57 +5027,72 @@ export default function OldWorldCampaignMap() {
                               ? "They met head-on. Choose who holds the field — the victor finishes the march, the beaten turn back."
                               : "Choose who holds the field. The rest fall back the way they came."}
                         </div>
-                        {/* Why they are fighting, above what the ground
-                            looks like: the motive decides how the game
-                            is won, and the terrain only how it is set. */}
-                        {!tallyStep && motiveOf(b) && (
-                          <div className="mt-3 rounded px-3 py-2" style={{ backgroundColor: INK.panelHi, border: `1px solid #9c2b2f` }}>
-                            <div className="flex items-baseline gap-2 flex-wrap">
-                              <span style={{ ...serif, fontSize: "1.05rem", color: "#d0a04a" }}>{motiveOf(b).name}</span>
+                        {/* The whole scenario in one block, so nobody
+                            has to look anything up before they start:
+                            why it is being fought, what the table looks
+                            like, how the armies go down, who moves
+                            first, and what else is loose on the field. */}
+                        {!tallyStep && scenarioOf(b) && (() => {
+                          const sc = scenarioOf(b);
+                          const names = (ids) =>
+                            (ids || []).map((id) => campaign.generals.find((g) => g.id === id)?.name).filter(Boolean).join(" and ");
+                          const Row = ({ label, children }) => (
+                            <div className="mt-2">
+                              <div className="text-xs uppercase" style={{ letterSpacing: "0.08em", color: INK.muted }}>{label}</div>
+                              <p className="text-sm leading-snug" style={{ color: INK.paper, opacity: 0.88 }}>{children}</p>
+                            </div>
+                          );
+                          return (
+                            <div className="mt-3 rounded px-3 py-2" style={{ backgroundColor: INK.panelHi, border: `1px solid #9c2b2f` }}>
+                              <div className="flex items-baseline gap-2 flex-wrap">
+                                <span style={{ ...serif, fontSize: "1.15rem", color: "#d0a04a" }}>{sc.motive.name}</span>
+                                <span className="text-sm" style={{ color: INK.muted }}>
+                                  {sc.points} pts · {sc.rounds} rounds · {sc.table}
+                                </span>
+                              </div>
                               {whyOf(b) && (
-                                <span className="text-sm" style={{ color: INK.paper, opacity: 0.8 }}>{whyOf(b)}</span>
+                                <p className="text-sm leading-snug mt-1" style={{ color: INK.paper, opacity: 0.8 }}>{whyOf(b)}</p>
                               )}
+
+                              <Row label="Victory">{sc.motive.table}</Row>
+
+                              {b.region && biomeOf(b.region) && (
+                                <Row label={`Set-up · ${biomeOf(b.region).name}`}>
+                                  {biomeOf(b.region).setup}
+                                  {TERRAIN_NOTES[b.region] && (
+                                    <span style={{ color: "#d0a04a" }}> {TERRAIN_NOTES[b.region]}</span>
+                                  )}
+                                </Row>
+                              )}
+
+                              <Row label={`Deployment · ${sc.deployment.name}`}>
+                                {sc.deployment.note}
+                                <span style={{ color: INK.muted }}> Generals Companion p{sc.deployment.page}.</span>
+                              </Row>
+
+                              <Row label="First turn">
+                                {sc.first
+                                  ? `${names(sc.first)} — ${sc.firstWhy}.`
+                                  : `Roll off for it — ${sc.firstWhy}.`}
+                                {b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && (
+                                  <span style={{ color: INK.muted }}>
+                                    {" "}{names(b.motive.defenders)} defends.
+                                  </span>
+                                )}
+                                {b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && (
+                                  <span style={{ color: "#c9683f" }}>
+                                    {" "}{names(b.motive.cornered)} is the one with nowhere to go.
+                                  </span>
+                                )}
+                              </Row>
+
+                              <Row label={`In play · ${sc.happening.name}`}>
+                                {sc.happening.note}
+                                <span style={{ color: INK.muted }}> Generals Companion p{sc.happening.page}.</span>
+                              </Row>
                             </div>
-                            <p className="text-sm leading-snug mt-1" style={{ color: INK.paper, opacity: 0.85 }}>
-                              {motiveOf(b).table}
-                            </p>
-                            {b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && (
-                              <p className="text-sm leading-snug mt-1" style={{ color: "#c9683f" }}>
-                                {campaign.generals.find((g) => g.id === b.motive.cornered[0])?.name} is the one with nowhere to go.
-                              </p>
-                            )}
-                            {b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && (
-                              <p className="text-sm leading-snug mt-1" style={{ color: INK.muted }}>
-                                {b.motive.defenders
-                                  .map((id) => campaign.generals.find((g) => g.id === id)?.name)
-                                  .filter(Boolean)
-                                  .join(" and ")}{" "}
-                                defends; {b.motive.attackers
-                                  .map((id) => campaign.generals.find((g) => g.id === id)?.name)
-                                  .filter(Boolean)
-                                  .join(" and ")}{" "}
-                                attacks.
-                              </p>
-                            )}
-                          </div>
-                        )}
-                        {/* What the table should look like, said where
-                            the two players are about to set one up. */}
-                        {!tallyStep && b.region && biomeOf(b.region) && (
-                          <div className="mt-3 rounded px-3 py-2" style={{ backgroundColor: INK.panelHi, border: `1px solid ${INK.rule}` }}>
-                            <div style={{ ...serif, fontSize: "1.05rem", color: INK.accent }}>
-                              {biomeOf(b.region).name}
-                            </div>
-                            <p className="text-sm leading-snug mt-1" style={{ color: INK.paper, opacity: 0.85 }}>
-                              {biomeOf(b.region).setup}
-                            </p>
-                            {TERRAIN_NOTES[b.region] && (
-                              <p className="text-sm leading-snug mt-1" style={{ color: "#d0a04a" }}>
-                                {TERRAIN_NOTES[b.region]}
-                              </p>
-                            )}
-                          </div>
-                        )}
+                          );
+                        })()}
                       </div>
                       <button onClick={close} aria-label="Close" className="shrink-0 bg-transparent border-none text-2xl leading-none px-2"
                               style={{ color: INK.muted, cursor: "pointer" }}>
@@ -5221,6 +5426,22 @@ export default function OldWorldCampaignMap() {
               <div className="flex gap-1">
                 <SmallBtn onClick={() => changeRound(-1)} label="Previous round">–</SmallBtn>
                 <SmallBtn onClick={() => changeRound(1)} label="Next round">+</SmallBtn>
+              </div>
+            </div>
+
+            {/* What everyone builds to. Raising it is how the war
+                escalates, so it sits beside the round rather than
+                buried in a settings list. */}
+            <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+              <span className="min-w-0">
+                <span style={{ ...serif, fontSize: "1.05rem" }}>{musterOf(campaign)} points</span>
+                <span className="block text-xs" style={{ color: INK.muted }}>
+                  The muster every army is built to · {formatFor(musterOf(campaign))} on {tableFor(musterOf(campaign))}
+                </span>
+              </span>
+              <div className="flex gap-1 shrink-0">
+                <SmallBtn onClick={() => changeMuster(-1)} label="Smaller muster">–</SmallBtn>
+                <SmallBtn onClick={() => changeMuster(1)} label="Bigger muster">+</SmallBtn>
               </div>
             </div>
 

@@ -137,6 +137,50 @@ Supply is read the same way the march reads it — from where the army set
 out, before any of the round's ground moved — so the army the table calls
 cut off is the same one that took the −10.
 
+### The scenario
+
+Motive and terrain say how a battle is won and what the table looks like.
+The rest of what two people need before they can play is worked out
+alongside them, and the battle panel hands over the lot in one block:
+points, rounds, table size, victory, set-up, deployment, first turn, and
+which Random Happenings table is in play.
+
+None of it is stored. Every part falls out of the motive and the region,
+both already settled, so the scenario is derived fresh whenever it is
+looked at.
+
+**The muster** is campaign-wide and climbs as the war does — 500, 750,
+1000, 1250, 1500, 1750, 2000 — with the Grand Duke stepping it up from the
+generals panel. At 500–750 these are Battle March games on 30×44 or 36×48;
+above 750 it is simply Warhammer on a full table, and the panel says so.
+
+**The deployment map** comes from the ground rather than a D6, so a region
+keeps its character every time it is fought over:
+
+| Ground | Map |
+|---|---|
+| Pass | Mountain Pass |
+| Road clash | Meeting Engagement |
+| Forest, marsh | Close Encounter |
+| Mountain, arid hills | Opposed Flanks |
+| Chaos waste, tundra | Outflank |
+| Farmland | Pitched Battle |
+
+**First turn** follows the motive, the way the Companion's own scenarios
+override the roll-off: the attacker on Property Damage and Conquer New
+Lands, the claimant on a Border Dispute, the cornered army on Nowhere to
+Run, a roll-off otherwise. If the motive would name everyone in the fight
+it names no one, and it goes back to a roll.
+
+**Length** is five rounds, six for Property Damage, which needs the extra
+one to take a thing and then hold it.
+
+**Random Happenings** are the Companion's tables, picked by country rather
+than rolled — Wilderness Terrain in woods, marsh, mountain and pass,
+Disruptive Weather on tundra, waste and arid hills, the Chaos of War on
+farmland and roads. The app names the table and the page; nothing of ours
+is added to it.
+
 ### Recording a result
 
 Settling a battle happens in two steps: who held the field, then what it cost.
