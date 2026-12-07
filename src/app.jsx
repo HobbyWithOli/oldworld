@@ -5202,6 +5202,25 @@ export default function OldWorldCampaignMap() {
                         </div>
                       )}
 
+                      {/* Who spent the round in the tiltyard rather
+                          than letting the camp go sour. */}
+                      {((turn.reveal || {}).calledTourneys || []).length > 0 && (
+                        <div className="mb-5">
+                          <p className="text-xs uppercase mb-2" style={{ color: "#d0a04a", letterSpacing: "0.08em" }}>
+                            The tiltyards
+                          </p>
+                          {(turn.reveal.calledTourneys || []).map((tn) => {
+                            const g = campaign.generals.find((x) => x.id === tn.generalId);
+                            return (
+                              <p key={tn.generalId} className="text-sm mb-1" style={{ color: INK.paper }}>
+                                <span style={{ color: g?.color }}>■</span> {g?.name} calls a tourney at{" "}
+                                {territoryName(tn.region)} — the camp does not rot, and three knights ride.
+                              </p>
+                            );
+                          })}
+                        </div>
+                      )}
+
                       {/* Which way the forest has turned. */}
                       {((turn.reveal || {}).favourMoves || []).length > 0 && (
                         <div className="mb-5">
@@ -5297,6 +5316,8 @@ export default function OldWorldCampaignMap() {
                       {battles.length === 0 && unopposed.length === 0 &&
                         ((turn.reveal || {}).tookGround || []).length === 0 &&
                         ((turn.reveal || {}).rotted || []).length === 0 &&
+                        ((turn.reveal || {}).calledTourneys || []).length === 0 &&
+                        ((turn.reveal || {}).favourMoves || []).length === 0 &&
                         ((turn.reveal || {}).brokenClaims || []).length === 0 && (
                         <p className="text-sm" style={{ color: INK.muted }}>Every general held their ground.</p>
                       )}
@@ -5492,16 +5513,27 @@ export default function OldWorldCampaignMap() {
                           </button>
                         </div>
                         )}
+                        {/* A tourney is one general's own affair: it is
+                            ridden by their knights and the marks land
+                            on their characters, so nobody else gets to
+                            pick the ploys. The host can ride it for
+                            them, as with every other order. */}
                         {((turn.tourneys) || []).map((tn) => {
                           const g = campaign.generals.find((x) => x.id === tn.generalId);
                           if (!g) return null;
-                          return (
+                          const mine = me === tn.generalId || isHost;
+                          return mine ? (
                             <button key={`t-${tn.generalId}`}
                                     onClick={() => setTilt(newTourney(tn.generalId, tn.region, (campaign.retinue || {})[tn.generalId]))}
                                     className="w-full rounded py-2 text-sm"
                                     style={{ backgroundColor: "transparent", color: "#d0a04a", border: "1px solid #d0a04a", cursor: "pointer" }}>
                               Ride the tourney at {territoryName(tn.region)}
+                              {me !== tn.generalId ? ` — for ${g.name}` : ""}
                             </button>
+                          ) : (
+                            <p key={`t-${tn.generalId}`} className="text-xs leading-snug" style={{ color: "#d0a04a" }}>
+                              {g.name} has called a tourney at {territoryName(tn.region)}.
+                            </p>
                           );
                         })}
                         {battles.map((b) => (

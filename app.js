@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "a974b5c2fc";
+const BUILD = "edc47b6007";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -6926,6 +6926,30 @@ function OldWorldCampaignMap() {
                         })]
                       }, m.generalId);
                     })]
+                  }), ((turn.reveal || {}).calledTourneys || []).length > 0 && _jsxs("div", {
+                    className: "mb-5",
+                    children: [_jsx("p", {
+                      className: "text-xs uppercase mb-2",
+                      style: {
+                        color: "#d0a04a",
+                        letterSpacing: "0.08em"
+                      },
+                      children: "The tiltyards"
+                    }), (turn.reveal.calledTourneys || []).map(tn => {
+                      const g = campaign.generals.find(x => x.id === tn.generalId);
+                      return _jsxs("p", {
+                        className: "text-sm mb-1",
+                        style: {
+                          color: INK.paper
+                        },
+                        children: [_jsx("span", {
+                          style: {
+                            color: g?.color
+                          },
+                          children: "■"
+                        }), " ", g?.name, " calls a tourney at", " ", territoryName(tn.region), " — the camp does not rot, and three knights ride."]
+                      }, tn.generalId);
+                    })]
                   }), ((turn.reveal || {}).favourMoves || []).length > 0 && _jsxs("div", {
                     className: "mb-5",
                     children: [_jsx("p", {
@@ -7059,7 +7083,7 @@ function OldWorldCampaignMap() {
                         }), " ", g?.name, "’s claim on ", territoryName(bc.region), " fails —", " ", bc.by.map(id => campaign.generals.find(x => x.id === id)?.name || "someone").join(" and "), " ", "marched in. The ground stays where it was; the battle decides it."]
                       }, bc.generalId);
                     })]
-                  }), battles.length === 0 && unopposed.length === 0 && ((turn.reveal || {}).tookGround || []).length === 0 && ((turn.reveal || {}).rotted || []).length === 0 && ((turn.reveal || {}).brokenClaims || []).length === 0 && _jsx("p", {
+                  }), battles.length === 0 && unopposed.length === 0 && ((turn.reveal || {}).tookGround || []).length === 0 && ((turn.reveal || {}).rotted || []).length === 0 && ((turn.reveal || {}).calledTourneys || []).length === 0 && ((turn.reveal || {}).favourMoves || []).length === 0 && ((turn.reveal || {}).brokenClaims || []).length === 0 && _jsx("p", {
                     className: "text-sm",
                     style: {
                       color: INK.muted
@@ -7319,7 +7343,8 @@ function OldWorldCampaignMap() {
                 }), (turn.tourneys || []).map(tn => {
                   const g = campaign.generals.find(x => x.id === tn.generalId);
                   if (!g) return null;
-                  return _jsxs("button", {
+                  const mine = me === tn.generalId || isHost;
+                  return mine ? _jsxs("button", {
                     onClick: () => setTilt(newTourney(tn.generalId, tn.region, (campaign.retinue || {})[tn.generalId])),
                     className: "w-full rounded py-2 text-sm",
                     style: {
@@ -7328,7 +7353,13 @@ function OldWorldCampaignMap() {
                       border: "1px solid #d0a04a",
                       cursor: "pointer"
                     },
-                    children: ["Ride the tourney at ", territoryName(tn.region)]
+                    children: ["Ride the tourney at ", territoryName(tn.region), me !== tn.generalId ? ` — for ${g.name}` : ""]
+                  }, `t-${tn.generalId}`) : _jsxs("p", {
+                    className: "text-xs leading-snug",
+                    style: {
+                      color: "#d0a04a"
+                    },
+                    children: [g.name, " has called a tourney at ", territoryName(tn.region), "."]
                   }, `t-${tn.generalId}`);
                 }), battles.map(b => _jsxs("button", {
                   onClick: () => {
