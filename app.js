@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "fe7758e15d";
+const BUILD = "917b07fbb1";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2940,7 +2940,7 @@ function OldWorldCampaignMap() {
   const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "Not syncing. Changes stay on this device only." : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "Shared with everyone who has this map open";
   const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or hold.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected. Pick where to march from the list, or tap a dashed region. Escape to cancel.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Tap any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the region it connects to.` : "Tap two regions to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the province." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the province a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a province to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : "Tap a province, then choose who holds it.";
   return _jsx("div", {
-    className: "w-full p-3 md:p-4",
+    className: "w-full p-2 md:p-3",
     style: {
       backgroundColor: INK.night,
       color: INK.paper,
@@ -2964,20 +2964,7 @@ function OldWorldCampaignMap() {
         style: {
           minHeight: 0
         },
-        children: [_jsx("input", {
-          value: campaign.title,
-          onChange: e => commit(c => ({
-            ...c,
-            title: e.target.value
-          })),
-          className: "w-full bg-transparent border-none outline-none mb-1",
-          style: {
-            ...serif,
-            fontSize: "1.55rem",
-            color: INK.paper
-          },
-          "aria-label": "Campaign name"
-        }), stale && _jsx("button", {
+        children: [stale && _jsx("button", {
           onClick: () => location.reload(),
           className: "w-full rounded px-3 py-2 mb-2 text-sm text-left",
           style: {
@@ -2988,9 +2975,24 @@ function OldWorldCampaignMap() {
           },
           children: "There's a newer version of the map — tap to reload, so you're on the same one as everyone else."
         }), _jsxs("div", {
-          className: "flex items-center gap-3 mb-2 flex-wrap",
-          children: [_jsx("p", {
-            className: "text-xs flex-1 min-w-0",
+          className: "flex items-center gap-3 mb-1.5",
+          children: [_jsx("input", {
+            value: campaign.title,
+            onChange: e => commit(c => ({
+              ...c,
+              title: e.target.value
+            })),
+            className: "bg-transparent border-none outline-none shrink-0",
+            style: {
+              ...serif,
+              fontSize: "1.15rem",
+              color: INK.paper,
+              width: "23ch",
+              maxWidth: "38%"
+            },
+            "aria-label": "Campaign name"
+          }), _jsx("p", {
+            className: "text-xs flex-1 min-w-0 truncate",
             style: {
               color: INK.muted
             },
@@ -5050,14 +5052,14 @@ function OldWorldCampaignMap() {
             })]
           })]
         }), _jsx("p", {
-          className: "mt-2 text-sm",
+          className: "mt-1 text-xs truncate",
           style: {
             color: editing || hover ? INK.paper : INK.muted
           },
           children: footHint
         })]
       }), _jsxs("div", {
-        className: "w-full lg:w-80 shrink-0",
+        className: "w-full lg:w-80 xl:w-96 2xl:w-[28rem] shrink-0",
         style: narrow ? undefined : {
           height: "100%",
           overflowY: "auto",

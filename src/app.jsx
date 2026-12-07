@@ -2042,7 +2042,7 @@ export default function OldWorldCampaignMap() {
 
   return (
     <div
-      className="w-full p-3 md:p-4"
+      className="w-full p-2 md:p-3"
       style={{
         backgroundColor: INK.night, color: INK.paper, ...sans,
         /* Fills the window on a desktop and never scrolls the page:
@@ -2059,13 +2059,6 @@ export default function OldWorldCampaignMap() {
       >
         {/* ============ MAP ============ */}
         <div className="flex-1 min-w-0 flex flex-col" style={{ minHeight: 0 }}>
-          <input
-            value={campaign.title}
-            onChange={(e) => commit((c) => ({ ...c, title: e.target.value }))}
-            className="w-full bg-transparent border-none outline-none mb-1"
-            style={{ ...serif, fontSize: "1.55rem", color: INK.paper }}
-            aria-label="Campaign name"
-          />
           {stale && (
             <button
               onClick={() => location.reload()}
@@ -2076,8 +2069,18 @@ export default function OldWorldCampaignMap() {
             </button>
           )}
 
-          <div className="flex items-center gap-3 mb-2 flex-wrap">
-            <p className="text-xs flex-1 min-w-0" style={{ color: INK.muted }}>{statusLine}</p>
+          {/* Title, status and controls on one line. The map is nearly
+              square, so on a wide screen its size is decided entirely by
+              the height left over — every row above it costs map. */}
+          <div className="flex items-center gap-3 mb-1.5">
+            <input
+              value={campaign.title}
+              onChange={(e) => commit((c) => ({ ...c, title: e.target.value }))}
+              className="bg-transparent border-none outline-none shrink-0"
+              style={{ ...serif, fontSize: "1.15rem", color: INK.paper, width: "23ch", maxWidth: "38%" }}
+              aria-label="Campaign name"
+            />
+            <p className="text-xs flex-1 min-w-0 truncate" style={{ color: INK.muted }}>{statusLine}</p>
 
             {/* Which campaign this screen is in, and whether it is shared. */}
             <button
@@ -3487,13 +3490,13 @@ export default function OldWorldCampaignMap() {
             )}
           </div>
 
-          <p className="mt-2 text-sm" style={{ color: editing || hover ? INK.paper : INK.muted }}>{footHint}</p>
+          <p className="mt-1 text-xs truncate" style={{ color: editing || hover ? INK.paper : INK.muted }}>{footHint}</p>
         </div>
 
         {/* ============ SIDE PANELS ============ */}
         {/* The sidebar scrolls on its own so the page never does. */}
         <div
-          className="w-full lg:w-80 shrink-0"
+          className="w-full lg:w-80 xl:w-96 2xl:w-[28rem] shrink-0"
           style={narrow ? undefined : { height: "100%", overflowY: "auto", overflowX: "hidden", paddingRight: 4 }}
         >
           {/* --- generals --- */}
