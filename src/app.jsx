@@ -660,6 +660,99 @@ const BIOME_OF = {
 
 const biomeOf = (territoryId) => BIOMES[BIOME_OF[territoryId]] || null;
 
+/* ---- why the battle is being fought ---------------------------------
+   The rulebook has you roll a D6 for this. We don't have to: a battle
+   here is the end of somebody's orders on a map, so the reason for it
+   is a fact about the position rather than a draw. The campaign knows
+   whose ground it is, who marched in, whose seat of power is at stake
+   and whose line home has been cut, and that is the whole of the story.
+
+   The wording below is ours; the idea of giving a battle a motive, and
+   the six motives, are the rulebook's. */
+const MOTIVES = {
+  "property-damage": {
+    name: "Property Damage",
+    table:
+      "Put the seat of power at the middle of the table — keep, shrine, gatehouse, whatever you have — in ground the holder can defend. Taking it is the only thing that counts.",
+  },
+  "nowhere-to-run": {
+    name: "Nowhere to Run",
+    table:
+      "The cut-off army sets up with an impassable edge at its back: a cliff, a flooded river, a ravine. It may not leave the table, and it does not get to fall back. It fights where it stands.",
+  },
+  "access-rights": {
+    name: "Access Rights",
+    table:
+      "The way through is the prize. Deploy one army in a column along it and the other to either side; whoever holds the length of it at the end holds the passage.",
+  },
+  "conquer-new-lands": {
+    name: "Conquer New Lands",
+    table:
+      "Quarter the table. A quarter goes to whoever has the most units wholly inside it at the end, and the most quarters takes the ground.",
+  },
+  "border-dispute": {
+    name: "Border Dispute",
+    table:
+      "No prize but the field. Drive the other army off it, or stand on more of it than they do when the dust settles.",
+  },
+  "lost-riches": {
+    name: "Lost Riches",
+    table:
+      "Scatter four caches across the middle of the table, none of them in a deployment zone. Hold the most of them at the end.",
+  },
+};
+
+/* The order is the point. More than one of these is usually true at
+   once, and the most specific reading of the position wins: an army
+   cut off from home while defending its own capital is defending its
+   capital, because the keep on the table is the more urgent fact than
+   the broken line behind it. */
+const motiveKeyFor = (f) => {
+  if (f.capitalOf) return "property-damage";
+  if (f.cornered.length) return "nowhere-to-run";
+  if (f.road || f.pass) return "access-rights";
+  if (f.owner) return "conquer-new-lands";
+  if (f.disputed) return "border-dispute";
+  return "lost-riches";
+};
+
+/* The one line of why, written from the facts rather than stored as a
+   sentence, so it still reads correctly if a general is renamed. */
+const motiveWhy = (m, nameOf, placeOf) => {
+  if (!m) return null;
+  const list = (ids) => ids.map(nameOf).filter(Boolean).join(" and ");
+  const them = list(m.attackers && m.attackers.length ? m.attackers : m.generals || []);
+  switch (m.key) {
+    case "property-damage": {
+      const seat = nameOf(m.capitalOf);
+      return (m.generals || []).includes(m.capitalOf)
+        ? `${seat}’s seat of power, and ${seat} is here to hold it.`
+        : `${seat}’s seat of power — and ${seat} is not here to hold it.`;
+    }
+    case "nowhere-to-run": {
+      if (m.cornered.length > 1)
+        return m.cornered.length === (m.generals || []).length
+          ? "Not one of these armies has a line home. They all fight with their backs to the wall."
+          : `${list(m.cornered)} are both cut off from home, and both fight with their backs to the wall.`;
+      return `${list(m.cornered)} set out with no line home. There is no supply, and no road out of this one.`;
+    }
+    case "access-rights":
+      return m.road
+        ? "Two columns met head-on, and neither can go on until the other is driven off."
+        : "The pass is the only way through, and whoever holds it closes it.";
+    case "conquer-new-lands": {
+      const held = nameOf(m.owner);
+      return (m.generals || []).includes(m.owner)
+        ? `${held} holds this ground. ${them} came to take it.`
+        : `This is ${held}’s ground, and ${held} is not here to defend it.`;
+    }
+    case "border-dispute":
+      return `${nameOf(m.claimant)} laid claim to ${placeOf(m.region)} this round. The claim did not go unchallenged.`;
+    default:
+      return "Nobody’s ground, and two armies have found each other on it.";
+  }
+};
+
 /* The rules of the campaign, as a player needs them. Kept in the app
    rather than in a message somewhere, so there is one copy and it is
    the one everybody is looking at. */
@@ -710,6 +803,7 @@ const RULES = [
     p: [
       "When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.",
       "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.",
+      "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won, and the battle panel spells out what to do with the table.",
       "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
     ],
   },
@@ -2115,6 +2209,50 @@ export default function OldWorldCampaignMap() {
       tookGround.push({ generalId: gid, region: cl.region, from: cl.from || null });
     }
 
+    /* Why each of these battles is being fought. Settled here and
+       written onto the battle, because the position that produced it
+       does not survive the round: ground changes hands, beaten armies
+       fall back, and the supply lines are redrawn behind them. By the
+       time two people sit down to play the game, the only record of
+       what it was about is the one we keep now.
+
+       Supply is read the same way the march reads it — from where the
+       army set out, before any of this round's ground moved — so the
+       army the table calls cut off is the one that took the -10. */
+    const supplyAt = {};
+    for (const g of campaign.generals) {
+      const m = moves.find((x) => x.generalId === g.id);
+      if (m && m.roll && m.roll.supply) { supplyAt[g.id] = m.roll.supply; continue; }
+      const at = armies[g.id] || null;
+      const line = at ? supplyFor(g.id, campaign.ownership, at, foundedCaps) : null;
+      supplyAt[g.id] = { connected: !!(line && line.connected), length: line ? line.length : 0 };
+    }
+    const seatOf = {};
+    for (const [gid, tid] of Object.entries(foundedCaps)) seatOf[tid] = gid;
+
+    for (const b of newBattles) {
+      /* On a road both armies are marching; in a region the ones that
+         were already standing there are the defenders. */
+      const marched = b.region
+        ? b.generals.filter((gid) => !(moves.find((x) => x.generalId === gid) || {}).held)
+        : b.generals;
+      const broke = b.region ? brokenClaims.find((bc) => bc.region === b.region) : null;
+      const facts = {
+        region: b.region || null,
+        generals: b.generals,
+        road: !b.region,
+        pass: b.region ? BIOME_OF[b.region] === "pass" : false,
+        owner: b.region ? campaign.ownership[b.region] || null : null,
+        capitalOf: b.region ? seatOf[b.region] || null : null,
+        cornered: b.generals.filter((gid) => !(supplyAt[gid] || {}).connected),
+        disputed: !!broke,
+        claimant: broke ? broke.generalId : null,
+        attackers: marched,
+        defenders: b.generals.filter((gid) => !marched.includes(gid)),
+      };
+      b.motive = { ...facts, key: motiveKeyFor(facts) };
+    }
+
     /* A province that rises stops obeying: it goes back to nobody.
        Applied after the claims, so ground taken this round can still
        be lost by an army that has been sitting on it too long. */
@@ -2227,6 +2365,12 @@ export default function OldWorldCampaignMap() {
     b.region
       ? territoryName(b.region)
       : `the road between ${territoryName(b.between[0])} and ${territoryName(b.between[1])}`;
+
+  /* Battles fought before motives existed have none, and there is no
+     honest way to work one out after the fact — the position is gone. */
+  const motiveOf = (b) => (b && b.motive && MOTIVES[b.motive.key] ? MOTIVES[b.motive.key] : null);
+  const whyOf = (b) =>
+    motiveWhy(b && b.motive, (id) => campaign.generals.find((g) => g.id === id)?.name || null, territoryName);
 
   /* Victors hold the field; the beaten fall back. */
   const resolveBattle = (key, victorIds, takeRegion, sheet) => {
@@ -4233,8 +4377,16 @@ export default function OldWorldCampaignMap() {
                         <div key={battleKey(b)} className="mb-5 rounded" style={{ border: `1px solid ${INK.rule}` }}>
                           <div className="px-4 py-2" style={{ borderBottom: `1px solid ${INK.rule}` }}>
                             <p style={{ ...serif, fontSize: "1.45rem", color: INK.accent }}>{battleLabel(b)}</p>
+                            {motiveOf(b) && (
+                              <p className="text-sm" style={{ color: "#d0a04a" }}>
+                                {motiveOf(b).name}
+                                {whyOf(b) && (
+                                  <span style={{ color: INK.paper, opacity: 0.75 }}> — {whyOf(b)}</span>
+                                )}
+                              </p>
+                            )}
                             {b.region && biomeOf(b.region) && (
-                              <p className="text-xs" style={{ color: INK.muted }}>
+                              <p className="text-xs mt-1" style={{ color: INK.muted }}>
                                 {biomeOf(b.region).name} — {biomeOf(b.region).setup}
                               </p>
                             )}
@@ -4676,6 +4828,40 @@ export default function OldWorldCampaignMap() {
                               ? "They met head-on. Choose who holds the field — the victor finishes the march, the beaten turn back."
                               : "Choose who holds the field. The rest fall back the way they came."}
                         </div>
+                        {/* Why they are fighting, above what the ground
+                            looks like: the motive decides how the game
+                            is won, and the terrain only how it is set. */}
+                        {!tallyStep && motiveOf(b) && (
+                          <div className="mt-3 rounded px-3 py-2" style={{ backgroundColor: INK.panelHi, border: `1px solid #9c2b2f` }}>
+                            <div className="flex items-baseline gap-2 flex-wrap">
+                              <span style={{ ...serif, fontSize: "1.05rem", color: "#d0a04a" }}>{motiveOf(b).name}</span>
+                              {whyOf(b) && (
+                                <span className="text-sm" style={{ color: INK.paper, opacity: 0.8 }}>{whyOf(b)}</span>
+                              )}
+                            </div>
+                            <p className="text-sm leading-snug mt-1" style={{ color: INK.paper, opacity: 0.85 }}>
+                              {motiveOf(b).table}
+                            </p>
+                            {b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && (
+                              <p className="text-sm leading-snug mt-1" style={{ color: "#c9683f" }}>
+                                {campaign.generals.find((g) => g.id === b.motive.cornered[0])?.name} is the one with nowhere to go.
+                              </p>
+                            )}
+                            {b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && (
+                              <p className="text-sm leading-snug mt-1" style={{ color: INK.muted }}>
+                                {b.motive.defenders
+                                  .map((id) => campaign.generals.find((g) => g.id === id)?.name)
+                                  .filter(Boolean)
+                                  .join(" and ")}{" "}
+                                defends; {b.motive.attackers
+                                  .map((id) => campaign.generals.find((g) => g.id === id)?.name)
+                                  .filter(Boolean)
+                                  .join(" and ")}{" "}
+                                attacks.
+                              </p>
+                            )}
+                          </div>
+                        )}
                         {/* What the table should look like, said where
                             the two players are about to set one up. */}
                         {!tallyStep && b.region && biomeOf(b.region) && (

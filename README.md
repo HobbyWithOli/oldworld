@@ -97,6 +97,38 @@ Terrain lives in code rather than on the campaign. It is a property of the
 map, not of a game in progress, so it needs no migrating and cannot be
 edited away by accident.
 
+### Why the battle is being fought
+
+The rulebook has you roll a D6 for a battle's motive. The campaign does not
+need to: a battle here is the end of somebody's orders, so the reason for it
+is a fact about the position. Each battle is given one of six, and the first
+that applies wins — the most specific reading of the position is the one
+that gets played:
+
+| | Motive | When |
+|---|---|---|
+| 1 | Property Damage | The region is somebody's capital |
+| 2 | Nowhere to Run | An army set out with no line home |
+| 3 | Access Rights | A road clash, or a fight in a pass |
+| 4 | Conquer New Lands | The ground already belongs to someone |
+| 5 | Border Dispute | A claim was staked this round and challenged |
+| 6 | Lost Riches | Nobody's ground, and no claim on it |
+
+The motive decides how the game is won; the biome only decides how the table
+is laid out. Both appear in the matchups at the reveal and again in the
+battle panel, along with a line of why, written from the position itself.
+
+Unlike terrain, a motive is settled at the reveal and written onto the
+battle. It has to be: the position that produced it does not survive the
+round. Ground changes hands, beaten armies fall back, and supply lines are
+redrawn behind them, so by the time two people sit down to play there is no
+honest way to work out what the fight was about. Battles created before
+motives existed carry none, and the panel simply leaves the block out.
+
+Supply is read the same way the march reads it — from where the army set
+out, before any of the round's ground moved — so the army the table calls
+cut off is the same one that took the −10.
+
 ### Recording a result
 
 Settling a battle happens in two steps: who held the field, then what it cost.
