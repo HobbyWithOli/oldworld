@@ -1,6 +1,13 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "https://esm.sh/react@18.3.1";
 import sfx from "./src/sound.js";
-import { campaignCode, setCampaignCode, isShared, isConfigured } from "./src/net.js";
+import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild } from "./src/net.js";
+
+/* Replaced by build.mjs with a hash of the built file. Kept here rather
+   than in a file of its own, because a separate file has its own cache
+   lifetime: a stale copy of it beside a fresh app.js would report a new
+   version that is already running. */
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
+const BUILD = "52c8aed022";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -8,7 +15,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured } from "./src/net
    Coordinates match the proportions of the official Old World map
    (1500 x 1440).
 ------------------------------------------------------------------ */
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
+
 const SEED = [
 // --- The North ---
 {
@@ -1347,6 +1354,8 @@ function OldWorldCampaignMap() {
   const cineRaf = useRef(null);
   const cineSeen = useRef(null);
   const [matchups, setMatchups] = useState(null); // the window left standing after the reveal
+  const [stale, setStale] = useState(false); // a newer build is out there
+  useEffect(() => watchForNewBuild(BUILD, () => setStale(true)), []);
   const [muted, setMuted] = useState(sfx.isMuted());
   const shared = isShared();
   const [me, setMe] = useState(null); // this device's general
@@ -2848,6 +2857,16 @@ function OldWorldCampaignMap() {
             color: INK.paper
           },
           "aria-label": "Campaign name"
+        }), stale && _jsx("button", {
+          onClick: () => location.reload(),
+          className: "w-full rounded px-3 py-2 mb-2 text-sm text-left",
+          style: {
+            backgroundColor: "#8a5a1c",
+            color: "#fdf6e8",
+            border: "none",
+            cursor: "pointer"
+          },
+          children: "There's a newer version of the map — tap to reload, so you're on the same one as everyone else."
         }), _jsxs("div", {
           className: "flex items-center gap-3 mb-2 flex-wrap",
           children: [_jsx("p", {

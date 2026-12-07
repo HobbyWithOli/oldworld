@@ -119,6 +119,30 @@ async function sharedGet(key) {
   return v === null || v === undefined ? null : { value: v };
 }
 
+/* --- is this screen running the current build? ----------------------
+   Pages caches index.html as well as app.js, so a player can sit on an
+   old build for a while without knowing. In a shared campaign that
+   means one person quietly out of step. version.json is tiny and
+   fetched past the cache, so the app can notice and say so. */
+export function watchForNewBuild(current, onStale) {
+  if (!current) return () => {};
+  let stopped = false;
+  const check = async () => {
+    if (stopped || document.hidden) return;
+    try {
+      const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!r.ok) return;
+      const { build } = await r.json();
+      if (build && build !== current) { onStale(build); stopped = true; }
+    } catch {
+      // offline, or the file isn't deployed — nothing worth saying
+    }
+  };
+  const t = setInterval(check, 120000);
+  setTimeout(check, 4000);
+  return () => { stopped = true; clearInterval(t); };
+}
+
 /* The interface the app already expects. */
 export function install() {
   window.storage = {

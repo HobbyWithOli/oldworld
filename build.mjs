@@ -14,6 +14,7 @@
 --------------------------------------------------------------------- */
 
 import { readFileSync, writeFileSync } from "fs";
+import { createHash } from "crypto";
 import { transformAsync } from "@babel/core";
 
 const REACT = "https://esm.sh/react@18.3.1";
@@ -71,5 +72,31 @@ createRoot(document.getElementById("root")).render(createElement(OldWorldCampaig
    simply in scope for the entry below it. */
 const body = code.replace(/export\s+default\s+function/, "function");
 
-writeFileSync(new URL("./app.js", import.meta.url), body + entry);
-console.log(`built app.js — ${(body.length / 1024).toFixed(0)} KB`);
+const out = body + entry;
+
+/* --- make sure players actually get this build ---------------------
+   GitHub Pages serves app.js with max-age=600, so for ten minutes a
+   browser keeps using the copy it already has. Players then sit on an
+   old build without knowing, which in a shared campaign means one
+   person quietly out of step with everyone else.
+
+   Stamping the script tag with a hash of the contents gives each build
+   its own URL, so a changed build is always fetched and an unchanged
+   one still comes from cache. index.html itself is small and revalidates
+   quickly, so it picks up the new stamp. */
+/* Hashed with the placeholder still in it, so the same source always
+   gives the same stamp. */
+const stamp = createHash("sha256").update(out).digest("hex").slice(0, 10);
+writeFileSync(new URL("./app.js", import.meta.url), out.replace("__BUILD__", stamp));
+
+const htmlPath = new URL("./index.html", import.meta.url);
+const html = readFileSync(htmlPath, "utf8");
+const stamped = html.replace(/src="app\.js(?:\?v=[a-f0-9]+)?"/, `src="app.js?v=${stamp}"`);
+if (stamped !== html) writeFileSync(htmlPath, stamped);
+
+/* index.html is cached for ten minutes too, so the stamp alone can take
+   that long to reach anyone. The running app therefore checks this file
+   — fetched past the cache — and says so when it is behind. */
+writeFileSync(new URL("./version.json", import.meta.url), JSON.stringify({ build: stamp }) + "\n");
+
+console.log(`built app.js — ${(out.length / 1024).toFixed(0)} KB, stamped ${stamp}`);

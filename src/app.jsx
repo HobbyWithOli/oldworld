@@ -1,6 +1,12 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import sfx from "./sound.js";
-import { campaignCode, setCampaignCode, isShared, isConfigured } from "./net.js";
+import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild } from "./net.js";
+
+/* Replaced by build.mjs with a hash of the built file. Kept here rather
+   than in a file of its own, because a separate file has its own cache
+   lifetime: a stale copy of it beside a fresh app.js would report a new
+   version that is already running. */
+const BUILD = "__BUILD__";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -686,6 +692,8 @@ export default function OldWorldCampaignMap() {
   const cineRaf = useRef(null);
   const cineSeen = useRef(null);
   const [matchups, setMatchups] = useState(null); // the window left standing after the reveal
+  const [stale, setStale] = useState(false);      // a newer build is out there
+  useEffect(() => watchForNewBuild(BUILD, () => setStale(true)), []);
   const [muted, setMuted] = useState(sfx.isMuted());
   const shared = isShared();
   const [me, setMe] = useState(null); // this device's general
@@ -1934,6 +1942,16 @@ export default function OldWorldCampaignMap() {
             style={{ ...serif, fontSize: "1.55rem", color: INK.paper }}
             aria-label="Campaign name"
           />
+          {stale && (
+            <button
+              onClick={() => location.reload()}
+              className="w-full rounded px-3 py-2 mb-2 text-sm text-left"
+              style={{ backgroundColor: "#8a5a1c", color: "#fdf6e8", border: "none", cursor: "pointer" }}
+            >
+              There's a newer version of the map — tap to reload, so you're on the same one as everyone else.
+            </button>
+          )}
+
           <div className="flex items-center gap-3 mb-2 flex-wrap">
             <p className="text-xs flex-1 min-w-0" style={{ color: INK.muted }}>{statusLine}</p>
 
