@@ -181,6 +181,39 @@ Disruptive Weather on tundra, waste and arid hills, the Chaos of War on
 farmland and roads. The app names the table and the page; nothing of ours
 is added to it.
 
+### The favour of Athel Loren
+
+The Wood Elves' own track, and the first of the faction mechanics. Athel
+Loren tolerates its elves rather than belongs to them, and what it watches
+is not whether they win but what kind of country they are taking.
+
+At each reveal the ground a Wood Elf holds is scored — woods and mire
+count for it, tilled fields and blighted waste against it, and rock, ice
+and the passes not at all. Only the sign matters: more wild than tilled
+and the favour rises one step, more tilled than wild and it falls one.
+Acreage is irrelevant, so a small holding of the right ground is as good
+as a large one, and the mood moves slowly enough to feel it turning and
+answer it.
+
+| | Mood | On the table |
+|---|---|---|
+| +3 | The Hunt Rides | Tree spirits up to a tenth of the muster, free |
+| +2 | The Groves Stir | Tree spirits up to a twentieth of the muster, free |
+| +1 | Watched Kindly | Place one extra wood after terrain is set |
+| 0 | The Forest Is Silent | Nothing |
+| −1 | Branches Turn | You place no woods at all |
+| −2 | The Wood Withdraws | No tree spirits may be mustered |
+| −3 | Forsaken | No tree spirits, and woods are dangerous terrain to you too |
+
+It is stored rather than derived, because it is path-dependent: the mood
+is where a season of choices has left it, not a sum of the current map.
+It shows on the army card with which way the ground is pushing it, in the
+reveal when it moves, and in the scenario block of any battle a Wood Elf
+is fighting, where the opponent sees it too.
+
+The faction is matched on the general's faction name, not on a person, so
+it follows whoever plays Wood Elves.
+
 ### Recording a result
 
 Settling a battle happens in two steps: who held the field, then what it cost.

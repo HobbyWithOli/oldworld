@@ -916,6 +916,61 @@ const scenarioFor = (b, muster) => {
   };
 };
 
+/* ---- the favour of Athel Loren --------------------------------------
+   The Wood Elves' own track. Athel Loren tolerates its elves rather
+   than belongs to them, and what it watches is not whether they win
+   but what kind of country they are taking. Hold the wild places and
+   the forest stirs and sends its own to fight beside you; go
+   conquering across tilled fields and it withdraws, until there is
+   nothing in your army but elves.
+
+   Every other faction's track will reward a thing a player does in a
+   battle. This one rewards where they choose to stand, which makes a
+   Wood Elf the only general on the board with a wrong kind of ground. */
+const isWoodElf = (g) => !!g && /wood\s*el[fv]/i.test(g.faction || "");
+
+/* What the forest makes of a province. It loves the wild places, has
+   no use for tilled fields or blighted ones, and no opinion at all
+   about rock and ice. */
+const FAVOUR_GROUND = {
+  forest: 1,
+  marsh: 1,
+  farmland: -1,
+  "chaos-waste": -1,
+};
+
+/* Seven moods, and the forest changes its mind by one step a round, so
+   a Wood Elf can feel it turning and has time to answer. */
+const FAVOUR_STEPS = [
+  { n: 3, name: "The Hunt Rides", table: "The forest sends its own. Field tree spirits up to a tenth of the muster, free and over and above your points." },
+  { n: 2, name: "The Groves Stir", table: "Field tree spirits up to a twentieth of the muster, free and over and above your points." },
+  { n: 1, name: "Watched Kindly", table: "Once terrain is placed, add one more wood anywhere outside a deployment zone." },
+  { n: 0, name: "The Forest Is Silent", table: "Athel Loren is neither with you nor against you. Nothing changes." },
+  { n: -1, name: "Branches Turn", table: "You place no woods when terrain is set. What grows here does not grow for you." },
+  { n: -2, name: "The Wood Withdraws", table: "No tree spirits may be mustered. You fight with elves alone." },
+  { n: -3, name: "Forsaken", table: "No tree spirits, and every wood on the table is dangerous terrain to your units as well as to theirs." },
+];
+const FAVOUR_MIN = -3;
+const FAVOUR_MAX = 3;
+const favourStep = (n) => FAVOUR_STEPS.find((s) => s.n === n) || FAVOUR_STEPS[3];
+const favourOf = (c, gid) => {
+  const v = ((c && c.favour) || {})[gid];
+  return Number.isFinite(v) ? Math.max(FAVOUR_MIN, Math.min(FAVOUR_MAX, v)) : 0;
+};
+
+/* Which way the forest leans this round, from the ground held. The
+   sign is all that matters: the mood moves a step, not a number, so a
+   sprawling empire of fields is no worse than a small one — it is the
+   kind of ground that counts, not the acreage. */
+const favourLean = (ownership, gid) => {
+  let n = 0;
+  for (const [tid, owner] of Object.entries(ownership || {})) {
+    if (owner !== gid) continue;
+    n += FAVOUR_GROUND[BIOME_OF[tid]] || 0;
+  }
+  return n === 0 ? 0 : n > 0 ? 1 : -1;
+};
+
 /* The rules of the campaign, as a player needs them. Kept in the app
    rather than in a message somewhere, so there is one copy and it is
    the one everybody is looking at. */
@@ -969,6 +1024,7 @@ const RULES = [
       "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.",
       "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.",
       "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive.",
+      "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.",
       "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
     ],
   },
@@ -1685,7 +1741,7 @@ export default function OldWorldCampaignMap() {
     if (!held && !beforeStats.length) return;
     /* Capitals go too: they are the ground a general started on, and
        a cleared board has no such ground until the next round begins. */
-    commit((c) => ({ ...c, ownership: {}, stats: [], capitals: {} }), {
+    commit((c) => ({ ...c, ownership: {}, stats: [], capitals: {}, favour: {} }), {
       text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released${
         beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""
       }`,
@@ -2441,6 +2497,20 @@ export default function OldWorldCampaignMap() {
        be lost by an army that has been sitting on it too long. */
     for (const rv of revolts) delete nextOwnership[rv.region];
 
+    /* What Athel Loren makes of the round, read off the ground its
+       elves ended it holding — so a province taken this round counts
+       at once, and one that has just revolted no longer does. */
+    const nextFavour = { ...(campaign.favour || {}) };
+    const favourMoves = [];
+    for (const g of campaign.generals) {
+      if (!isWoodElf(g)) continue;
+      const from = favourOf(campaign, g.id);
+      const lean = favourLean(nextOwnership, g.id);
+      const to = Math.max(FAVOUR_MIN, Math.min(FAVOUR_MAX, from + lean));
+      nextFavour[g.id] = to;
+      if (to !== from) favourMoves.push({ generalId: g.id, from, to, lean });
+    }
+
     const nameOfG = (id) => campaign.generals.find((g) => g.id === id)?.name || "A general";
 
     commit(
@@ -2451,7 +2521,8 @@ export default function OldWorldCampaignMap() {
         ownership: nextOwnership,
         idle: nextIdle,
         capitals: foundedCaps,
-        turn: { ...(c.turn || turn), index: -1, reveal: { moves, brokenClaims, tookGround, rotted }, battles: newBattles, claims: {} },
+        favour: nextFavour,
+        turn: { ...(c.turn || turn), index: -1, reveal: { moves, brokenClaims, tookGround, rotted, favourMoves }, battles: newBattles, claims: {} },
       }),
       {
         text: `Round ${campaign.round} revealed — ${moves.filter((m) => !m.held).length} armies on the march, ${newBattles.length} battle${newBattles.length === 1 ? "" : "s"}${
@@ -2473,7 +2544,7 @@ export default function OldWorldCampaignMap() {
                 .join(", ")}`
             : ""
         }${revolts.length ? `; ${revolts.map((rv) => `${territoryName(rv.region)} is lost`).join(", ")}` : ""}`,
-        revert: { kind: "state", armies, effects: campaign.effects || {}, ownership: campaign.ownership, idle: prevIdle, capitals: campaign.capitals || {} },
+        revert: { kind: "state", armies, effects: campaign.effects || {}, ownership: campaign.ownership, idle: prevIdle, capitals: campaign.capitals || {}, favour: campaign.favour || {} },
       }
     );
   };
@@ -3070,6 +3141,7 @@ export default function OldWorldCampaignMap() {
             stats: r.stats !== undefined ? r.stats : marked.stats,
             idle: r.idle !== undefined ? r.idle : marked.idle,
             capitals: r.capitals !== undefined ? r.capitals : marked.capitals,
+            favour: r.favour !== undefined ? r.favour : marked.favour,
           };
 
         if (r.kind === "armies") return { ...marked, armies: r.before, effects: r.beforeEffects || {} };
@@ -4129,6 +4201,25 @@ export default function OldWorldCampaignMap() {
                           {biomeOf(at).name}
                         </div>
                       )}
+                      {/* The forest's standing opinion, and which way
+                          the ground you hold is pushing it. */}
+                      {isWoodElf(g) && (() => {
+                        const st = favourStep(favourOf(campaign, g.id));
+                        const lean = favourLean(campaign.ownership, g.id);
+                        return (
+                          <div className="text-xs mt-0.5" style={{ color: st.n > 0 ? "#6f9c57" : st.n < 0 ? "#c9683f" : INK.muted }}>
+                            {st.name}
+                            <span style={{ color: INK.muted }}>
+                              {" · "}
+                              {lean > 0
+                                ? st.n >= FAVOUR_MAX ? "the wilds are yours, and it can go no further" : "the wilds are yours; it rises at the reveal"
+                                : lean < 0
+                                  ? st.n <= FAVOUR_MIN ? "field and blight, and it can fall no further" : "field and blight; it falls at the reveal"
+                                  : "nothing you hold moves it either way"}
+                            </span>
+                          </div>
+                        );
+                      })()}
                       {/* The ground behind the army, and how long it has
                           been sitting on it. Both decide how the next
                           march goes, so both belong on the card. */}
@@ -4623,6 +4714,34 @@ export default function OldWorldCampaignMap() {
                         </div>
                       )}
 
+                      {/* Which way the forest has turned. */}
+                      {((turn.reveal || {}).favourMoves || []).length > 0 && (
+                        <div className="mb-5">
+                          <p className="text-xs uppercase mb-2" style={{ color: "#6f9c57", letterSpacing: "0.08em" }}>
+                            The favour of Athel Loren
+                          </p>
+                          {(turn.reveal.favourMoves || []).map((fm) => {
+                            const g = campaign.generals.find((x) => x.id === fm.generalId);
+                            const st = favourStep(fm.to);
+                            const up = fm.to > fm.from;
+                            return (
+                              <div key={fm.generalId} className="mb-2">
+                                <p className="text-sm" style={{ color: INK.paper }}>
+                                  <span style={{ color: g?.color }}>■</span> {g?.name} —{" "}
+                                  {up
+                                    ? "the wild places answer, and the forest leans closer"
+                                    : "tilled and blighted ground, and the forest draws back"}
+                                </p>
+                                <p className="text-sm mt-1" style={{ ...serif, fontSize: "1.1rem", color: up ? "#6f9c57" : "#c9683f" }}>
+                                  {st.name}
+                                </p>
+                                <p className="text-sm leading-snug" style={{ color: INK.muted }}>{st.table}</p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
                       {/* Camps that have sat too long. */}
                       {((turn.reveal || {}).rotted || []).length > 0 && (
                         <div className="mb-5">
@@ -5090,6 +5209,23 @@ export default function OldWorldCampaignMap() {
                                 {sc.happening.note}
                                 <span style={{ color: INK.muted }}> Generals Companion p{sc.happening.page}.</span>
                               </Row>
+
+                              {/* Whatever Athel Loren has made of its
+                                  elves lately, said where both players
+                                  can see it before they muster. */}
+                              {b.generals
+                                .map((gid) => campaign.generals.find((g) => g.id === gid))
+                                .filter(isWoodElf)
+                                .map((g) => {
+                                  const st = favourStep(favourOf(campaign, g.id));
+                                  return (
+                                    <Row key={g.id} label={`${g.name} · ${st.name}`}>
+                                      <span style={{ color: st.n > 0 ? "#6f9c57" : st.n < 0 ? "#c9683f" : INK.paper }}>
+                                        {st.table}
+                                      </span>
+                                    </Row>
+                                  );
+                                })}
                             </div>
                           );
                         })()}
