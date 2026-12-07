@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "7fdc470f8e";
+const BUILD = "1f6e7b1d5c";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1641,7 +1641,6 @@ function OldWorldCampaignMap() {
         if (!clashed) {
           clashed = true;
           sfx.clash();
-          sfx.warDrums(6);
         }
       }
       setCine({
@@ -2214,6 +2213,7 @@ function OldWorldCampaignMap() {
     const idx = campaign.generals.findIndex(g => !next[g.id]);
     const g = campaign.generals.find(x => x.id === generalId);
     sfx.seal();
+    sfx.primeBattleSound(); // a reveal may be seconds away
     commit(c => ({
       ...c,
       turn: {

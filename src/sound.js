@@ -113,8 +113,81 @@ export function rollResult(good) {
   }
 }
 
-/* Steel on steel. A battle begins. */
-export function clash() {
+/* --- recorded battle sound -------------------------------------------
+   Real crowd and weapon recordings for the one moment that earns them.
+   They are fetched the first time a battle is joined rather than on
+   load, so a quiet round costs nothing. If anything fails to load the
+   synthesised clash below still plays, and the campaign is none the
+   wiser. */
+const SFX = {
+  cry: "assets/sfx/battle-cry.mp3",
+  impacts: [1, 2, 3, 4, 5].map((n) => `assets/sfx/impact-${n}.mp3`),
+};
+const buffers = new Map();
+let loading = null;
+
+async function loadBattleSound() {
+  const c = wake();
+  if (!c) return false;
+  if (loading) return loading;
+  loading = (async () => {
+    const want = [SFX.cry, ...SFX.impacts];
+    await Promise.all(
+      want.map(async (url) => {
+        if (buffers.has(url)) return;
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(res.status);
+          buffers.set(url, await c.decodeAudioData(await res.arrayBuffer()));
+        } catch {
+          // left out of the map; play() below simply skips it
+        }
+      })
+    );
+    return buffers.size > 0;
+  })();
+  return loading;
+}
+
+function play(url, { gain = 1, at = 0 } = {}) {
+  const c = wake();
+  const buf = c && buffers.get(url);
+  if (!buf) return false;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const g = c.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(master);
+  src.start(c.currentTime + at);
+  return true;
+}
+
+/* Fetch it quietly ahead of the moment it is wanted. */
+export function primeBattleSound() {
+  if (!muted) loadBattleSound();
+}
+
+/* Steel on steel, over the roar of two armies meeting. */
+export async function clash() {
+  const ready = await loadBattleSound();
+  const bed = ready && play(SFX.cry, { gain: 0.85 });
+
+  /* A handful of weapon impacts scattered over the first couple of
+     seconds, each one picked at random and never the same twice, so a
+     round of several battles does not sound like a loop. */
+  const pool = SFX.impacts.filter((u) => buffers.has(u));
+  if (pool.length) {
+    const order = [...pool].sort(() => Math.random() - 0.5);
+    const n = Math.min(order.length, 4);
+    for (let i = 0; i < n; i++) {
+      play(order[i], { gain: 0.5 + Math.random() * 0.3, at: 0.05 + i * (0.28 + Math.random() * 0.3) });
+    }
+  }
+
+  if (bed || pool.length) return;
+
+  // Nothing loaded — the built-in clash and drums stand in.
+  warDrums(6);
   for (let i = 0; i < 7; i++) {
     const at = i * 0.055 + Math.random() * 0.02;
     noise(0.14, { type: "bandpass", freq: 2600 + Math.random() * 2600, q: 5, gain: 0.3, at });
@@ -160,5 +233,5 @@ export function seal() {
 
 export default {
   horn, march, diceRoll, rollResult, clash, warDrums, victory, retreat, claim, seal,
-  isMuted, setMuted, toggleMute,
+  primeBattleSound, isMuted, setMuted, toggleMute,
 };

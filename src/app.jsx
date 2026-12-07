@@ -973,7 +973,7 @@ export default function OldWorldCampaignMap() {
       } else {
         phase = "battle";
         t = battleMs ? (ms - marchMs) / battleMs : 1;
-        if (!clashed) { clashed = true; sfx.clash(); sfx.warDrums(6); }
+        if (!clashed) { clashed = true; sfx.clash(); }
       }
       setCine({ phase, t, moved, battles });
       cineRaf.current = requestAnimationFrame(step);
@@ -1433,6 +1433,7 @@ export default function OldWorldCampaignMap() {
     const idx = campaign.generals.findIndex((g) => !next[g.id]);
     const g = campaign.generals.find((x) => x.id === generalId);
     sfx.seal();
+    sfx.primeBattleSound(); // a reveal may be seconds away
     commit((c) => ({ ...c, turn: { ...(c.turn || turn), orders: next, index: idx } }), {
       text: `${g?.name || "A general"} has given their orders`,
       revert: null,
