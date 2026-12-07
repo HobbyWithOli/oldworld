@@ -2266,6 +2266,19 @@ export default function OldWorldCampaignMap() {
               {muted ? "♪ off" : "♪ on"}
             </button>
 
+            {/* A device with no general has nothing it can do, and the
+                way back in was a row inside a panel that can be
+                collapsed. Keep it out here where it cannot be lost. */}
+            {meLoaded && !me && (
+              <button
+                onClick={() => { setSkipMe(false); setShowCampaign(true); }}
+                className="text-xs rounded px-2 py-1 shrink-0"
+                style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer" }}
+              >
+                Pick your general
+              </button>
+            )}
+
             {/* Generals, armies and admin are the host's controls. */}
             {isHost && (
               <button
