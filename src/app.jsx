@@ -671,7 +671,11 @@ export default function OldWorldCampaignMap() {
   const [routeKind, setRouteKind] = useState("land");
   const [routePick, setRoutePick] = useState(null);
   const [selectedRoute, setSelectedRoute] = useState(null);
-  const [showRoutes, setShowRoutes] = useState(true);
+  /* Every route drawn at once turns the map into a cat's cradle. They
+     are hidden until an army is picked up, and then only that army's
+     roads are drawn. The admin toggle still forces them all on, which
+     is what you want while editing them. */
+  const [showRoutes, setShowRoutes] = useState(false);
   const [hoverRoute, setHoverRoute] = useState(null);
   const [endStyle, setEndStyle] = useState("border"); // "border" | "centre"
   const [bowDrag, setBowDrag] = useState(null); // { id, offset }
@@ -1142,6 +1146,34 @@ export default function OldWorldCampaignMap() {
           .filter((r) => r.a === armies[armySel] || r.b === armies[armySel])
           .map((r) => (r.a === armies[armySel] ? r.b : r.a))
       : [];
+
+  /* Which roads are drawn. All of them while someone is editing routes
+     or has asked for them; otherwise only the ones leading out of the
+     region the selected army stands in — and nothing at all when no
+     army is picked up, which is most of the time. */
+  const armyRegion = armySel ? armies[armySel] : null;
+  const visibleRoutes =
+    routing || showRoutes
+      ? routes
+      : armyRegion
+        ? routes.filter((r) => r.a === armyRegion || r.b === armyRegion)
+        : [];
+
+  /* Where this army could march, with what it would meet there. */
+  const destinations = !armyRegion
+    ? []
+    : routes
+        .filter((r) => r.a === armyRegion || r.b === armyRegion)
+        .map((r) => {
+          const id = r.a === armyRegion ? r.b : r.a;
+          const holder = campaign.generals.find((g) => g.id === (campaign.ownership || {})[id]);
+          const standing = Object.entries(armies)
+            .filter(([gid, tid]) => tid === id && gid !== armySel)
+            .map(([gid]) => campaign.generals.find((g) => g.id === gid))
+            .filter(Boolean);
+          return { id, route: r, name: territoryName(id), holder, standing };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
 
   const perilFor = (destId, kind) => {
     const t = territories.find((x) => x.id === destId);
@@ -1892,7 +1924,7 @@ export default function OldWorldCampaignMap() {
     : armySel
     ? marchNote ||
       (armies[armySel]
-        ? `${campaign.generals.find((g) => g.id === armySel)?.name}'s army selected. Tap a dashed region or its route to march. Escape to cancel.`
+        ? `${campaign.generals.find((g) => g.id === armySel)?.name}'s army selected. Pick where to march from the list, or tap a dashed region. Escape to cancel.`
         : `${campaign.generals.find((g) => g.id === armySel)?.name}'s army isn't on the map. Tap any region to place it.`)
     : routing
     ? routePick
@@ -2080,8 +2112,7 @@ export default function OldWorldCampaignMap() {
                 );
               })}
 
-              {showRoutes &&
-                routes.map((r) => {
+              {visibleRoutes.map((r) => {
                   const A = cent[r.a];
                   const B = cent[r.b];
                   if (!A || !B) return null;
@@ -2538,10 +2569,16 @@ export default function OldWorldCampaignMap() {
               const at = armies[armySel];
               return (
                 <div
-                  className={narrow ? "rounded" : "absolute rounded"}
+                  className={narrow ? "rounded" : "absolute rounded flex flex-col"}
                   style={{
                     ...sheet(
-                      { position: "absolute", zIndex: 6, left: 14, top: 14, width: 272, maxWidth: "calc(100% - 28px)" },
+                      {
+                        position: "absolute", zIndex: 7, right: 14, bottom: 14,
+                        width: 330, maxWidth: "calc(100% - 28px)",
+                        /* Anchored to the bottom so it grows upward,
+                           under the round panel rather than across it. */
+                        maxHeight: "60%",
+                      },
                       7
                     ),
                     backgroundColor: INK.panel,
@@ -2562,7 +2599,74 @@ export default function OldWorldCampaignMap() {
                     </div>
                   </div>
 
-                  <div className="px-3 py-3">
+                  {/* --- the roads out, close up ---
+                       The main map is too big to judge a short march on,
+                       so this crops to just this region and its
+                       neighbours, with the roads between them. */}
+                  {at && destinations.length > 0 && (() => {
+                    const ids = [at, ...destinations.map((d) => d.id)];
+                    const pts = ids.flatMap((id) => territories.find((t) => t.id === id)?.points || []);
+                    if (!pts.length) return null;
+                    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+                    const pad = 26;
+                    const x0 = Math.max(0, Math.min(...xs) - pad), y0 = Math.max(0, Math.min(...ys) - pad);
+                    const x1 = Math.min(VB_W, Math.max(...xs) + pad), y1 = Math.min(VB_H, Math.max(...ys) + pad);
+                    const w = x1 - x0, h = y1 - y0;
+                    /* Line weights are in map units, so they must shrink
+                       as the crop tightens or they swamp the picture. */
+                    const k = Math.max(w, h) / 320;
+                    return (
+                      <div style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                        <svg viewBox={`${x0} ${y0} ${w} ${h}`} style={{ width: "100%", display: "block", maxHeight: 158 }}>
+                          <rect x={x0} y={y0} width={w} height={h} fill={INK.night} />
+                          {backdrop && (
+                            <image href={backdrop.src} x={backdrop.x} y={backdrop.y}
+                                   width={VB_W * backdrop.scale} height={VB_H * backdrop.scale}
+                                   opacity={0.85} preserveAspectRatio="xMidYMid meet" />
+                          )}
+                          {ids.map((id) => {
+                            const t = territories.find((x) => x.id === id);
+                            if (!t) return null;
+                            const here = id === at;
+                            return (
+                              <path key={id} d={`M${t.points.map((p) => p.join(",")).join("L")}Z`}
+                                    fill={here ? `${g.color}44` : "rgba(12,20,25,0.42)"}
+                                    stroke={here ? g.color : INK.paper} strokeOpacity={here ? 1 : 0.55}
+                                    strokeWidth={(here ? 3.5 : 2) * k} />
+                            );
+                          })}
+                          {destinations.map((d) => {
+                            const geom = routeGeom[d.route.id];
+                            const st = ROUTE_STYLES[d.route.kind] || ROUTE_STYLES.land;
+                            if (!geom) return null;
+                            return [
+                              /* A dark casing first, or a pale road
+                                 vanishes into pale parchment. */
+                              <path key={`c-${d.route.id}`} d={geom.d} fill="none" stroke={INK.night}
+                                    strokeOpacity="0.5" strokeWidth={9 * k} strokeLinecap="round" />,
+                              <path key={d.route.id} d={geom.d} fill="none" stroke={st.stroke}
+                                    strokeWidth={5.5 * k} strokeLinecap="round"
+                                    strokeDasharray={st.dash ? st.dash.split(" ").map((n) => +n * k).join(" ") : undefined} />,
+                            ];
+                          })}
+                          {ids.map((id) => {
+                            const c = cent[id];
+                            if (!c) return null;
+                            return (
+                              <text key={`n-${id}`} x={c[0]} y={c[1]} textAnchor="middle"
+                                    style={{ ...serif, fontSize: 15 * k }}
+                                    fill={INK.paper} stroke={INK.night} strokeWidth={4 * k}
+                                    paintOrder="stroke" pointerEvents="none">
+                                {territoryName(id)}
+                              </text>
+                            );
+                          })}
+                        </svg>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="px-3 py-3 overflow-y-auto" style={{ minHeight: 0 }}>
                     {fx ? (
                       <>
                         <div className="flex items-baseline gap-2 mb-1">
@@ -2583,13 +2687,51 @@ export default function OldWorldCampaignMap() {
                       </p>
                     )}
 
+                    {/* --- where it can go --- */}
+                    {at && destinations.length > 0 && (
+                      <div className="mt-3">
+                        <p className="text-xs uppercase mb-2" style={{ color: INK.muted, letterSpacing: "0.08em" }}>
+                          {canOrderFor(g.id) ? "March to" : "Roads out"}
+                        </p>
+                        {destinations.map((d) => {
+                          const st = ROUTE_STYLES[d.route.kind] || ROUTE_STYLES.land;
+                          const mine = canOrderFor(g.id);
+                          return (
+                            <button
+                              key={d.id}
+                              disabled={!mine}
+                              onClick={() => mine && attemptMarch(armySel, d.id)}
+                              onMouseEnter={() => setHoverRoute(d.route.id)}
+                              onMouseLeave={() => setHoverRoute((h) => (h === d.route.id ? null : h))}
+                              className="w-full rounded px-2 py-2 mb-1 text-left flex items-start gap-2"
+                              style={{
+                                backgroundColor: hoverRoute === d.route.id ? "rgba(255,255,255,0.07)" : "transparent",
+                                border: `1px solid ${INK.rule}`,
+                                cursor: mine ? "pointer" : "default",
+                              }}
+                            >
+                              <span className="shrink-0 rounded-sm mt-1" style={{ width: 10, height: 10, backgroundColor: st.stroke }} />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate" style={{ color: INK.paper, fontSize: "0.92rem" }}>{d.name}</span>
+                                <span className="block text-xs" style={{ color: INK.muted }}>
+                                  {st.label}
+                                  {d.route.kind === "mountain" ? " · −10" : d.route.kind === "sea" ? " · −5" : ""}
+                                  {d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"}
+                                </span>
+                                {d.standing.length > 0 && (
+                                  <span className="block text-xs mt-0.5" style={{ color: "#e08a6a" }}>
+                                    {d.standing.map((s) => s.name).join(", ")} standing here
+                                  </span>
+                                )}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     {marchNote && (
                       <p className="text-xs mt-2 leading-snug" style={{ color: "#d0a04a" }}>{marchNote}</p>
-                    )}
-                    {!marchNote && at && canOrderFor(g.id) && (
-                      <p className="text-xs mt-2 leading-snug" style={{ color: INK.muted }}>
-                        Tap a dashed region or its route to march.
-                      </p>
                     )}
                     {!marchNote && !canOrderFor(g.id) && (
                       <p className="text-xs mt-2 leading-snug" style={{ color: INK.muted }}>
@@ -2777,9 +2919,12 @@ export default function OldWorldCampaignMap() {
                       zIndex: 6,
                       right: 14,
                       top: 14,
-                      width: 300,
+                      width: 330,
                       maxWidth: "calc(100% - 28px)",
-                      maxHeight: "calc(100% - 28px)",
+                      /* Share the right-hand edge with the army panel
+                         below: this keeps to the top portion so the two
+                         never overlap. */
+                      maxHeight: armySel && !march ? "38%" : "calc(100% - 28px)",
                       overflowY: "auto",
                     },
                     6
@@ -3599,7 +3744,7 @@ export default function OldWorldCampaignMap() {
                     {endStyle === "border" ? "Lines run border to border" : "Lines run centre to centre"}
                   </button>
                   <button onClick={() => setShowRoutes((s) => !s)} className="w-full rounded py-2 text-sm" style={ghost}>
-                    {showRoutes ? "Hide routes on the map" : "Show routes on the map"}
+                    {showRoutes ? "Show routes only for the chosen army" : "Show every route at once"}
                   </button>
                 </div>
               )}

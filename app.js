@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "52c8aed022";
+const BUILD = "a9419b44f1";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1333,7 +1333,11 @@ function OldWorldCampaignMap() {
   const [routeKind, setRouteKind] = useState("land");
   const [routePick, setRoutePick] = useState(null);
   const [selectedRoute, setSelectedRoute] = useState(null);
-  const [showRoutes, setShowRoutes] = useState(true);
+  /* Every route drawn at once turns the map into a cat's cradle. They
+     are hidden until an army is picked up, and then only that army's
+     roads are drawn. The admin toggle still forces them all on, which
+     is what you want while editing them. */
+  const [showRoutes, setShowRoutes] = useState(false);
   const [hoverRoute, setHoverRoute] = useState(null);
   const [endStyle, setEndStyle] = useState("border"); // "border" | "centre"
   const [bowDrag, setBowDrag] = useState(null); // { id, offset }
@@ -1890,6 +1894,27 @@ function OldWorldCampaignMap() {
   };
   const routeBetween = (a, b) => routes.find(r => r.a === a && r.b === b || r.a === b && r.b === a) || null;
   const reachable = armySel && armies[armySel] && canOrderFor(armySel) ? routes.filter(r => r.a === armies[armySel] || r.b === armies[armySel]).map(r => r.a === armies[armySel] ? r.b : r.a) : [];
+
+  /* Which roads are drawn. All of them while someone is editing routes
+     or has asked for them; otherwise only the ones leading out of the
+     region the selected army stands in — and nothing at all when no
+     army is picked up, which is most of the time. */
+  const armyRegion = armySel ? armies[armySel] : null;
+  const visibleRoutes = routing || showRoutes ? routes : armyRegion ? routes.filter(r => r.a === armyRegion || r.b === armyRegion) : [];
+
+  /* Where this army could march, with what it would meet there. */
+  const destinations = !armyRegion ? [] : routes.filter(r => r.a === armyRegion || r.b === armyRegion).map(r => {
+    const id = r.a === armyRegion ? r.b : r.a;
+    const holder = campaign.generals.find(g => g.id === (campaign.ownership || {})[id]);
+    const standing = Object.entries(armies).filter(([gid, tid]) => tid === id && gid !== armySel).map(([gid]) => campaign.generals.find(g => g.id === gid)).filter(Boolean);
+    return {
+      id,
+      route: r,
+      name: territoryName(id),
+      holder,
+      standing
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
   const perilFor = (destId, kind) => {
     const t = territories.find(x => x.id === destId);
     const custom = (t?.perils || []).map(p => p.trim()).filter(Boolean);
@@ -2818,7 +2843,7 @@ function OldWorldCampaignMap() {
   } : desktop;
   const overlayBusy = !!(armySel || claiming || march || battleAt);
   const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "Not syncing. Changes stay on this device only." : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "Shared with everyone who has this map open";
-  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or hold.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected. Tap a dashed region or its route to march. Escape to cancel.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Tap any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the region it connects to.` : "Tap two regions to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the province." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the province a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a province to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : "Tap a province, then choose who holds it.";
+  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or hold.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected. Pick where to march from the list, or tap a dashed region. Escape to cancel.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Tap any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the region it connects to.` : "Tap two regions to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the province." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the province a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a province to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : "Tap a province, then choose who holds it.";
   return _jsx("div", {
     className: "w-full p-3 md:p-4",
     style: {
@@ -3024,7 +3049,7 @@ function OldWorldCampaignMap() {
                 onFocus: () => setHover(t.id),
                 onBlur: () => setHover(h => h === t.id ? null : h)
               }, t.id);
-            }), showRoutes && routes.map(r => {
+            }), visibleRoutes.map(r => {
               const A = cent[r.a];
               const B = cent[r.b];
               if (!A || !B) return null;
@@ -3651,15 +3676,18 @@ function OldWorldCampaignMap() {
             const fx = (campaign.effects || {})[armySel];
             const at = armies[armySel];
             return _jsxs("div", {
-              className: narrow ? "rounded" : "absolute rounded",
+              className: narrow ? "rounded" : "absolute rounded flex flex-col",
               style: {
                 ...sheet({
                   position: "absolute",
-                  zIndex: 6,
-                  left: 14,
-                  top: 14,
-                  width: 272,
-                  maxWidth: "calc(100% - 28px)"
+                  zIndex: 7,
+                  right: 14,
+                  bottom: 14,
+                  width: 330,
+                  maxWidth: "calc(100% - 28px)",
+                  /* Anchored to the bottom so it grows upward,
+                     under the round panel rather than across it. */
+                  maxHeight: "60%"
                 }, 7),
                 backgroundColor: INK.panel,
                 border: `1px solid ${g.color}`,
@@ -3702,8 +3730,106 @@ function OldWorldCampaignMap() {
                     children: at ? territoryName(at) : "Not deployed"
                   })]
                 })]
-              }), _jsxs("div", {
-                className: "px-3 py-3",
+              }), at && destinations.length > 0 && (() => {
+                const ids = [at, ...destinations.map(d => d.id)];
+                const pts = ids.flatMap(id => territories.find(t => t.id === id)?.points || []);
+                if (!pts.length) return null;
+                const xs = pts.map(p => p[0]),
+                  ys = pts.map(p => p[1]);
+                const pad = 26;
+                const x0 = Math.max(0, Math.min(...xs) - pad),
+                  y0 = Math.max(0, Math.min(...ys) - pad);
+                const x1 = Math.min(VB_W, Math.max(...xs) + pad),
+                  y1 = Math.min(VB_H, Math.max(...ys) + pad);
+                const w = x1 - x0,
+                  h = y1 - y0;
+                /* Line weights are in map units, so they must shrink
+                   as the crop tightens or they swamp the picture. */
+                const k = Math.max(w, h) / 320;
+                return _jsx("div", {
+                  style: {
+                    borderBottom: `1px solid ${INK.rule}`
+                  },
+                  children: _jsxs("svg", {
+                    viewBox: `${x0} ${y0} ${w} ${h}`,
+                    style: {
+                      width: "100%",
+                      display: "block",
+                      maxHeight: 158
+                    },
+                    children: [_jsx("rect", {
+                      x: x0,
+                      y: y0,
+                      width: w,
+                      height: h,
+                      fill: INK.night
+                    }), backdrop && _jsx("image", {
+                      href: backdrop.src,
+                      x: backdrop.x,
+                      y: backdrop.y,
+                      width: VB_W * backdrop.scale,
+                      height: VB_H * backdrop.scale,
+                      opacity: 0.85,
+                      preserveAspectRatio: "xMidYMid meet"
+                    }), ids.map(id => {
+                      const t = territories.find(x => x.id === id);
+                      if (!t) return null;
+                      const here = id === at;
+                      return _jsx("path", {
+                        d: `M${t.points.map(p => p.join(",")).join("L")}Z`,
+                        fill: here ? `${g.color}44` : "rgba(12,20,25,0.42)",
+                        stroke: here ? g.color : INK.paper,
+                        strokeOpacity: here ? 1 : 0.55,
+                        strokeWidth: (here ? 3.5 : 2) * k
+                      }, id);
+                    }), destinations.map(d => {
+                      const geom = routeGeom[d.route.id];
+                      const st = ROUTE_STYLES[d.route.kind] || ROUTE_STYLES.land;
+                      if (!geom) return null;
+                      return [
+                      /* A dark casing first, or a pale road
+                         vanishes into pale parchment. */
+                      _jsx("path", {
+                        d: geom.d,
+                        fill: "none",
+                        stroke: INK.night,
+                        strokeOpacity: "0.5",
+                        strokeWidth: 9 * k,
+                        strokeLinecap: "round"
+                      }, `c-${d.route.id}`), _jsx("path", {
+                        d: geom.d,
+                        fill: "none",
+                        stroke: st.stroke,
+                        strokeWidth: 5.5 * k,
+                        strokeLinecap: "round",
+                        strokeDasharray: st.dash ? st.dash.split(" ").map(n => +n * k).join(" ") : undefined
+                      }, d.route.id)];
+                    }), ids.map(id => {
+                      const c = cent[id];
+                      if (!c) return null;
+                      return _jsx("text", {
+                        x: c[0],
+                        y: c[1],
+                        textAnchor: "middle",
+                        style: {
+                          ...serif,
+                          fontSize: 15 * k
+                        },
+                        fill: INK.paper,
+                        stroke: INK.night,
+                        strokeWidth: 4 * k,
+                        paintOrder: "stroke",
+                        pointerEvents: "none",
+                        children: territoryName(id)
+                      }, `n-${id}`);
+                    })]
+                  })
+                });
+              })(), _jsxs("div", {
+                className: "px-3 py-3 overflow-y-auto",
+                style: {
+                  minHeight: 0
+                },
                 children: [fx ? _jsxs(_Fragment, {
                   children: [_jsxs("div", {
                     className: "flex items-baseline gap-2 mb-1",
@@ -3744,18 +3870,67 @@ function OldWorldCampaignMap() {
                     color: INK.muted
                   },
                   children: "No effect in force. This army hasn't taken to the road yet."
+                }), at && destinations.length > 0 && _jsxs("div", {
+                  className: "mt-3",
+                  children: [_jsx("p", {
+                    className: "text-xs uppercase mb-2",
+                    style: {
+                      color: INK.muted,
+                      letterSpacing: "0.08em"
+                    },
+                    children: canOrderFor(g.id) ? "March to" : "Roads out"
+                  }), destinations.map(d => {
+                    const st = ROUTE_STYLES[d.route.kind] || ROUTE_STYLES.land;
+                    const mine = canOrderFor(g.id);
+                    return _jsxs("button", {
+                      disabled: !mine,
+                      onClick: () => mine && attemptMarch(armySel, d.id),
+                      onMouseEnter: () => setHoverRoute(d.route.id),
+                      onMouseLeave: () => setHoverRoute(h => h === d.route.id ? null : h),
+                      className: "w-full rounded px-2 py-2 mb-1 text-left flex items-start gap-2",
+                      style: {
+                        backgroundColor: hoverRoute === d.route.id ? "rgba(255,255,255,0.07)" : "transparent",
+                        border: `1px solid ${INK.rule}`,
+                        cursor: mine ? "pointer" : "default"
+                      },
+                      children: [_jsx("span", {
+                        className: "shrink-0 rounded-sm mt-1",
+                        style: {
+                          width: 10,
+                          height: 10,
+                          backgroundColor: st.stroke
+                        }
+                      }), _jsxs("span", {
+                        className: "min-w-0 flex-1",
+                        children: [_jsx("span", {
+                          className: "block truncate",
+                          style: {
+                            color: INK.paper,
+                            fontSize: "0.92rem"
+                          },
+                          children: d.name
+                        }), _jsxs("span", {
+                          className: "block text-xs",
+                          style: {
+                            color: INK.muted
+                          },
+                          children: [st.label, d.route.kind === "mountain" ? " · −10" : d.route.kind === "sea" ? " · −5" : "", d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"]
+                        }), d.standing.length > 0 && _jsxs("span", {
+                          className: "block text-xs mt-0.5",
+                          style: {
+                            color: "#e08a6a"
+                          },
+                          children: [d.standing.map(s => s.name).join(", "), " standing here"]
+                        })]
+                      })]
+                    }, d.id);
+                  })]
                 }), marchNote && _jsx("p", {
                   className: "text-xs mt-2 leading-snug",
                   style: {
                     color: "#d0a04a"
                   },
                   children: marchNote
-                }), !marchNote && at && canOrderFor(g.id) && _jsx("p", {
-                  className: "text-xs mt-2 leading-snug",
-                  style: {
-                    color: INK.muted
-                  },
-                  children: "Tap a dashed region or its route to march."
                 }), !marchNote && !canOrderFor(g.id) && _jsx("p", {
                   className: "text-xs mt-2 leading-snug",
                   style: {
@@ -4089,9 +4264,12 @@ function OldWorldCampaignMap() {
                 zIndex: 6,
                 right: 14,
                 top: 14,
-                width: 300,
+                width: 330,
                 maxWidth: "calc(100% - 28px)",
-                maxHeight: "calc(100% - 28px)",
+                /* Share the right-hand edge with the army panel
+                   below: this keeps to the top portion so the two
+                   never overlap. */
+                maxHeight: armySel && !march ? "38%" : "calc(100% - 28px)",
                 overflowY: "auto"
               }, 6),
               backgroundColor: INK.panel,
@@ -5538,7 +5716,7 @@ function OldWorldCampaignMap() {
                   onClick: () => setShowRoutes(s => !s),
                   className: "w-full rounded py-2 text-sm",
                   style: ghost,
-                  children: showRoutes ? "Hide routes on the map" : "Show routes on the map"
+                  children: showRoutes ? "Show routes only for the chosen army" : "Show every route at once"
                 })]
               })]
             }), _jsxs("div", {
