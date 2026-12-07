@@ -3355,9 +3355,26 @@ export default function OldWorldCampaignMap() {
                           >
                             {meGeneral?.name || "—"}
                           </span>
-                          <span className="text-xs" style={{ color: INK.muted }}>
-                            Wrong one? Ask {hostName} to release it.
-                          </span>
+                          {/* There has to be a way out that does not
+                              depend on the host, or a host who picked
+                              the wrong name locks everyone out of their
+                              own campaign: no switcher, no panel, and
+                              the release control is the host's too.
+                              Deliberate enough not to happen by
+                              accident, which is all the lock was for. */}
+                          <button
+                            onClick={() => {
+                              const ok = window.confirm(
+                                `This device is playing as ${meGeneral?.name}.\n\n` +
+                                  `Change it only if that is wrong — picking someone else's general lets you give their orders.`
+                              );
+                              if (ok) { setSkipMe(false); chooseMe(null); }
+                            }}
+                            className="text-xs bg-transparent border-none p-0"
+                            style={{ color: INK.muted, cursor: "pointer", textDecoration: "underline" }}
+                          >
+                            not you?
+                          </button>
                         </div>
                       ) : (
                         <div className="flex gap-1 flex-wrap">

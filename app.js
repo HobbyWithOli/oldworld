@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "12f3884a45";
+const BUILD = "fc140f6eff";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4669,12 +4669,21 @@ function OldWorldCampaignMap() {
                       border: `1px solid ${meGeneral?.color || INK.rule}`
                     },
                     children: meGeneral?.name || "—"
-                  }), _jsxs("span", {
-                    className: "text-xs",
-                    style: {
-                      color: INK.muted
+                  }), _jsx("button", {
+                    onClick: () => {
+                      const ok = window.confirm(`This device is playing as ${meGeneral?.name}.\n\n` + `Change it only if that is wrong — picking someone else's general lets you give their orders.`);
+                      if (ok) {
+                        setSkipMe(false);
+                        chooseMe(null);
+                      }
                     },
-                    children: ["Wrong one? Ask ", hostName, " to release it."]
+                    className: "text-xs bg-transparent border-none p-0",
+                    style: {
+                      color: INK.muted,
+                      cursor: "pointer",
+                      textDecoration: "underline"
+                    },
+                    children: "not you?"
                   })]
                 }) : _jsx("div", {
                   className: "flex gap-1 flex-wrap",
