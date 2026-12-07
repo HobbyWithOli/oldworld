@@ -579,6 +579,83 @@ const STAGNATION = [
   [20, "A Chaos Incursion", "Something came down out of the north while you sat. The region is lost, and your next battle is fought at -1 to hit and -1 Leadership, army-wide."],
 ].map(([n, title, effect]) => ({ n, title, effect, revolt: n >= 19 }));
 
+/* The rules of the campaign, as a player needs them. Kept in the app
+   rather than in a message somewhere, so there is one copy and it is
+   the one everybody is looking at. */
+const RULES = [
+  {
+    h: "Signing in",
+    p: [
+      "Open the link and choose your general. That choice sticks to your device — you will not be asked again, and nobody else can pick you once you have. If you choose wrongly, Oli can release you.",
+      "Oli runs the campaign: starting and ending rounds, placing armies, and settling anything that needs a hand. He can also give orders on anyone's behalf if someone cannot get to a screen.",
+    ],
+  },
+  {
+    h: "A round",
+    p: [
+      "Generals are called in turn. When it is your turn you will be told, and you give one order for your one army.",
+      "Nothing you do is visible to anyone else until the round is revealed. Orders are sealed, so the next player learns nothing from the screen.",
+      "When everyone has ordered, Oli reveals the round. Armies march, ground changes hands, and any battles are laid out for everyone to see.",
+    ],
+  },
+  {
+    h: "Your order",
+    p: [
+      "Click the region your army is standing in. The panel shows every road out of it, where each one leads and who holds it.",
+      "March: pick a destination and give the order. You cross by road, mountain pass or sea, and the crossing matters.",
+      "Hold: stay where you are.",
+      "Claim: if you are standing on ground that is not already yours, holding takes it. It is an order like any other, so the map does not change colour until the reveal — and if an enemy marches into that region in the same round, the claim fails and the battle decides it instead.",
+    ],
+  },
+  {
+    h: "Capitals and supply",
+    p: [
+      "Every general has a capital — the region you started on, marked by a keep flying your colours. It does not move.",
+      "An army is fed down a line of your own regions running back to that keep. The longer the line, the better your march goes: every region in it counts, up to ten. A good line will carry an army over a mountain pass as though it were open road.",
+      "Cut the line and the army is stranded. A stranded army marches badly — enough to start your next battle at a real disadvantage. You are stranded if you are standing on ground that is not yours, if no unbroken run of your regions reaches home, or if your capital has fallen. Losing your capital strands every army you have.",
+      "This cuts both ways. Taking one region out of the middle of someone's territory severs everything beyond it, and taking a capital is worth far more than taking a border province.",
+    ],
+  },
+  {
+    h: "Sitting still",
+    p: [
+      "The first round an army holds is free — you need it to claim ground you have just marched onto.",
+      "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets, and the worst results cost you the province outright — it throws off your banner and goes back to nobody.",
+      "The army card tells you how long you have been camped before you order another hold.",
+    ],
+  },
+  {
+    h: "Battles",
+    p: [
+      "Two armies in the same region fight. So do two armies taking the same road in opposite directions — they meet in the middle and fight on the road, and neither region changes hands.",
+      "When the round is revealed, everyone sees the matchups: who is fighting whom, and what each army is carrying into it.",
+      "Fight the game on the table. Then come back and record it.",
+    ],
+  },
+  {
+    h: "After the game",
+    p: [
+      "Say who held the field. The beaten fall back the way they came.",
+      "Then write down what it cost. Units slain and units lost are needed for every army. Victory points, banners taken and whether a general was felled are there if you tracked them — and there is a line for anything worth remembering.",
+      "With two armies on the table, slain and lost mirror each other, so you type one side and the other fills itself in.",
+    ],
+  },
+  {
+    h: "Standings",
+    p: [
+      "The button by the round card opens the table: regions held, battles won, units slain, kill ratio, victory points and enemy generals felled. The leader in each column is picked out in gold.",
+      "It is recounted from the recorded battles every time it is drawn, so a mistyped result can be corrected and the table corrects with it.",
+    ],
+  },
+  {
+    h: "Getting around the map",
+    p: [
+      "Drag the map to move it. Zoom with the control at the top left. The button in the header switches between the full-width map and a view of the whole thing at once.",
+      "Hovering a region names it and says who holds it. Roads stay hidden until you pick up an army, so the map stays legible.",
+    ],
+  },
+];
+
 const FIXED_GENERALS = [
   { id: "oli", name: "Oli", faction: "Bretonnia", color: "#2e5f96" },
   { id: "josh", name: "Josh", faction: "Chaos (Slaanesh)", color: "#b0478f" },
@@ -894,6 +971,7 @@ export default function OldWorldCampaignMap() {
   const [tally, setTally] = useState({});
   const [battleNote, setBattleNote] = useState("");
   const [boardOpen, setBoardOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   const svgRef = useRef(null);
   const stateRef = useRef(campaign);
@@ -2824,6 +2902,22 @@ export default function OldWorldCampaignMap() {
               </button>
             )}
 
+            {/* The rules, for everyone. One copy, and it is the one
+                everybody is looking at. */}
+            <button
+              onClick={() => setRulesOpen(true)}
+              aria-label="How the campaign works"
+              title="How the campaign works"
+              className="text-xs rounded shrink-0"
+              style={{
+                ...ghost, color: INK.accent, width: 24, height: 24,
+                borderRadius: 999, lineHeight: 1, padding: 0,
+                ...serif, fontSize: 14,
+              }}
+            >
+              i
+            </button>
+
             {/* Generals, armies and admin are the host's controls. */}
             {isHost && (
               <button
@@ -3925,6 +4019,51 @@ export default function OldWorldCampaignMap() {
                       </button>
                     </div>
                   </form>
+                </div>
+              </div>
+            )}
+
+            {rulesOpen && (
+              <div
+                className="fixed inset-0 flex items-start justify-center px-4 py-6 overflow-y-auto"
+                style={{ zIndex: 75, backgroundColor: "rgba(6,10,13,0.93)" }}
+                onClick={(e) => { if (e.target === e.currentTarget) setRulesOpen(false); }}
+              >
+                <div
+                  className="rounded w-full"
+                  style={{
+                    backgroundColor: INK.panel, border: `1px solid ${INK.rule}`,
+                    maxWidth: 760, boxShadow: "0 18px 50px rgba(0,0,0,0.6)",
+                  }}
+                >
+                  <div className="flex items-start gap-3 px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                    <div className="flex-1 min-w-0">
+                      <h2 style={{ ...serif, fontSize: "1.8rem", color: INK.paper }}>How the campaign works</h2>
+                      <p className="text-sm mt-1" style={{ color: INK.muted }}>
+                        Everything a general needs. The map is shared — everyone sees the same one, as it stands now.
+                      </p>
+                    </div>
+                    <button onClick={() => setRulesOpen(false)} aria-label="Close"
+                            className="shrink-0 bg-transparent border-none text-2xl leading-none px-2"
+                            style={{ color: INK.muted, cursor: "pointer" }}>
+                      ×
+                    </button>
+                  </div>
+                  <div className="px-6 py-5">
+                    {RULES.map((sec) => (
+                      <section key={sec.h} className="mb-6">
+                        <h3 style={{ ...serif, fontSize: "1.25rem", color: INK.accent, marginBottom: 6 }}>{sec.h}</h3>
+                        {sec.p.map((line, i) => (
+                          <p key={i} className="text-sm leading-relaxed mb-2" style={{ color: INK.paper }}>{line}</p>
+                        ))}
+                      </section>
+                    ))}
+                  </div>
+                  <div className="px-6 py-4 flex justify-end" style={{ borderTop: `1px solid ${INK.rule}` }}>
+                    <button onClick={() => setRulesOpen(false)} className="rounded py-2 px-5 text-sm" style={ghost}>
+                      Close
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
