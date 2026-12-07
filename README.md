@@ -199,19 +199,37 @@ wound breaks a lance whether or not it is saved; an unhorsing takes the
 joust outright; otherwise it goes on lances broken.
 
 The only real decision is the ploy, so that is all the panel asks for.
-The Lady's favours spend themselves, greedily, on the first roll that
-fails and still matters — hit, then wound, then save, then the saddle —
-and the readout says when one goes.
+The Lady's favours — Full Tilt's own re-rolls, spent inside the joust —
+spend themselves, greedily, on the first roll that fails and still
+matters: hit, then wound, then save, then the saddle. The readout says
+when one goes.
 
-| Result | Carried into the next battle |
+**The retinue.** The three who ride are characters in the general's own
+army, named by the player, stored on the campaign and the same three
+every tourney. What they win and lose stays with them.
+
+| Result | What it leaves behind |
 |---|---|
-| The day is yours | 3 of the Lady's favours |
-| Honours even | 2 |
-| The visitors take it | 1 |
+| The day is yours | The knight who rode best is **raised** — a permanent honour |
+| …and he already carries a disgrace | He **rides out from under it** instead; the mark is struck |
+| Honours even | Nothing |
+| The visitors take it | The knight who rode worst is **marked** — a permanent disgrace |
 
-A favour is a re-roll of a single dice, used once, second result stands.
-They sit on the army card until that army fights, and they are gone when
-the battle is recorded whether or not anyone remembered them.
+Honours and disgraces are two sides of one coin: a name and one small
+permanent change to a character — a point of a characteristic, a point
+of armour value, ten points of magic items either way, or being passed
+over for General. Both are rolled rather than chosen, so a tourney is a
+risk taken rather than a shopping trip, and both cap at three per knight.
+
+Redemption is deliberately narrow: only the knight who *earns* the day
+sheds a mark. An earlier version let any marked knight be redeemed by
+any win, and simulating a long campaign showed honours effectively never
+happened — every win went to clearing somebody's disgrace while losses
+piled up without limit. Over a realistic campaign the current rule sits
+near even: after eight tourneys the median net is zero, with the middle
+half of outcomes between two disgraces down and one honour up, and real
+weight in both tails. Playing the ploys well pushes that upward; the
+numbers above come from a model choosing them at random.
 
 ### The favour of Athel Loren
 

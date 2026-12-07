@@ -974,8 +974,8 @@ const favourLean = (ownership, gid) => {
 /* ---- Full Tilt ------------------------------------------------------
    The Bretonnian track. When there are no wars to keep them occupied,
    the knights of Bretonnia hold tourneys, so an army standing still in
-   its own country holds one instead of letting the camp rot — and the
-   favours its knights win at the tilt are carried into the next battle.
+   its own country holds one instead of letting the camp rot — and what
+   its knights win or lose at the tilt stays with them for good.
 
    The jousting rules are Games Workshop's Full Tilt, a free download.
    What is here is the machinery to play it: the wording of the virtues
@@ -1204,10 +1204,36 @@ const resolvePass = (t, myPloy) => {
     const won = jousts.filter((x) => x.winner === "mine").length;
     const lost = jousts.filter((x) => x.winner === "theirs").length;
     next.result = won > lost ? "win" : lost > won ? "loss" : "draw";
-    next.favours = next.result === "win" ? 3 : next.result === "draw" ? 2 : 1;
+    next.outcome = tourneyOutcome(next);
   }
   return next;
 };
+
+/* What a knight carries away from the lists. Honour and disgrace are
+   the same coin: a name, and one small permanent change to a character
+   in the army. Nothing here is a re-roll — a thing you spend once and
+   forget is not a reputation.
+
+   They are rolled rather than chosen, so a tourney is a risk taken and
+   not a shopping trip, and so that the same knight does not end the
+   campaign with the same three honours every time. */
+const HONOURS = [
+  { n: 1, name: "Favoured of the Lady", effect: "+1 Leadership." },
+  { n: 2, name: "Champion of the Lists", effect: "+1 Weapon Skill." },
+  { n: 3, name: "Spurs of the Tourney Ground", effect: "+1 Initiative." },
+  { n: 4, name: "The Gilded Harness", effect: "+1 to armour value. The duke's own armourers saw to it." },
+  { n: 5, name: "Acclaim Across the Dukedoms", effect: "May carry 10 points of magic items beyond what the list allows." },
+  { n: 6, name: "The Unbroken Lance", effect: "+1 Strength on any turn this character charges." },
+];
+const DISGRACES = [
+  { n: 1, name: "Shamed in the Lists", effect: "-1 Leadership." },
+  { n: 2, name: "Unhorsed Before the Court", effect: "-1 Weapon Skill." },
+  { n: 3, name: "An Old Injury", effect: "-1 Initiative." },
+  { n: 4, name: "A Cracked Harness", effect: "-1 to armour value, and no armourer will touch it." },
+  { n: 5, name: "The Duke's Displeasure", effect: "May carry 10 points fewer of magic items than the list allows." },
+  { n: 6, name: "Whispers at Court", effect: "May not be the army's General while any other character could be." },
+];
+const HONOUR_CAP = 3;
 
 const RIVAL_HOUSES = [
   "Montfort", "Quenelles", "Bastonne", "Lyonesse", "Couronne", "Parravon",
@@ -1232,14 +1258,36 @@ const knightName = (used) => {
   return `${pick(KNIGHT_FIRST)} the Younger`;
 };
 
-const newTourney = (generalId, region) => {
+/* Three knights ride for you, and they are the same three every time:
+   characters in your army rather than names drawn out of a hat, so a
+   record follows them from one tourney to the next. Any seats not yet
+   filled are filled with household knights, and every name can be
+   changed to whatever is actually painted on the base. */
+const ensureRetinue = (list) => {
+  const used = new Set((list || []).map((k) => k.name));
+  const out = [...(list || [])].slice(0, 3);
+  while (out.length < 3) {
+    out.push({ id: `k${Date.now().toString(36)}${out.length}${Math.floor(Math.random() * 1e4)}`, name: knightName(used), honours: [], disgraces: [] });
+  }
+  return out;
+};
+
+const newTourney = (generalId, region, retinue) => {
   const used = new Set();
+  const roster = ensureRetinue(retinue);
+  const mine = dealVirtues().map((v, i) => ({
+    ...makeKnight(roster[i].name, v),
+    id: roster[i].id,
+    honours: roster[i].honours || [],
+    disgraces: roster[i].disgraces || [],
+  }));
   const team = () => dealVirtues().map((v) => makeKnight(knightName(used), v));
   return {
     generalId,
     region,
     house: pick(RIVAL_HOUSES),
-    mine: team(),
+    roster,
+    mine,
     theirs: team(),
     jousts: [0, 1, 2].map(() => ({ lances: { mine: 0, theirs: 0 }, crestGone: { mine: false, theirs: false }, winner: null, done: false })),
     j: 0,
@@ -1247,8 +1295,49 @@ const newTourney = (generalId, region) => {
     log: [],
     done: false,
     result: null,
-    favours: 0,
+    outcome: null,
   };
+};
+
+/* How well a knight rode: the joust first, then lances, and a knight
+   carried from the field below one who stayed up. Used only to pick
+   which of the three the honour or the disgrace lands on. */
+const knightScore = (t, i) => {
+  const j = t.jousts[i];
+  const w = j.winner === "mine" ? 2 : j.winner === "draw" ? 1 : 0;
+  return w * 100 + j.lances.mine - (t.mine[i].out ? 10 : 0);
+};
+
+/* What the day comes to. It happens to one knight: the one who rode
+   best on a win, the one who rode worst on a loss. A draw is a draw.
+
+   The best knight sheds a mark if he is carrying one and is raised if
+   he is not, so a disgrace is something you ride back from — but only
+   the knight who earned the day gets the benefit of it, which keeps
+   honours and disgraces in rough balance over a campaign rather than
+   letting one bad knight soak up every win the army manages.
+
+   Both are capped. A knight can only be raised so far, and the court
+   can only think so little of him. */
+const DISGRACE_CAP = 3;
+const tourneyOutcome = (t) => {
+  const order = [0, 1, 2].sort((a, b) => knightScore(t, b) - knightScore(t, a));
+
+  if (t.result === "draw") return { kind: "none" };
+
+  if (t.result === "win") {
+    const best = order[0];
+    const held = t.mine[best].disgraces || [];
+    if (held.length) return { kind: "redeem", knight: best, mark: held[held.length - 1] };
+    if ((t.mine[best].honours || []).length >= HONOUR_CAP) return { kind: "none", full: true };
+    return { kind: "honour", knight: best, mark: 1 + Math.floor(Math.random() * HONOURS.length) };
+  }
+
+  /* The worst of the day wears it, unless the court has already said
+     all it can about him, in which case it falls on the next worst. */
+  const taker = [...order].reverse().find((i) => (t.mine[i].disgraces || []).length < DISGRACE_CAP);
+  if (taker === undefined) return { kind: "none", sunk: true };
+  return { kind: "disgrace", knight: taker, mark: 1 + Math.floor(Math.random() * DISGRACES.length) };
 };
 
 /* The rules of the campaign, as a player needs them. Kept in the app
@@ -1304,7 +1393,8 @@ const RULES = [
       "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.",
       "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.",
       "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive.",
-      "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against the knights of a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. Win the day and your army rides on with three of the Lady's favours, two for honours even, one if the visitors take it. A favour is a re-roll of a single dice in your next battle, used once, and the second result stands. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.",
+      "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.",
+      "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.",
       "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.",
       "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
     ],
@@ -2937,23 +3027,50 @@ export default function OldWorldCampaignMap() {
   const tallyDone = (b) => !!b && b.generals.every((gid) => lineDone(tally[gid]));
 
   const battleKey = (b) => b.region || `road:${b.road}`;
-  /* The tourney is done when the last joust is ridden; the favours its
-     knights won ride with the army into its next battle. */
+  /* The tourney is done when the last joust is ridden. What it leaves
+     behind is written onto the knight it happened to, and stays there
+     for the rest of the campaign. */
   const endTourney = (t) => {
     const g = campaign.generals.find((x) => x.id === t.generalId);
+    const o = t.outcome || { kind: "none" };
+    const roster = t.roster.map((k, i) => {
+      if (o.knight !== i) return k;
+      if (o.kind === "honour") return { ...k, honours: [...(k.honours || []), o.mark] };
+      if (o.kind === "disgrace") return { ...k, disgraces: [...(k.disgraces || []), o.mark] };
+      if (o.kind === "redeem") return { ...k, disgraces: (k.disgraces || []).filter((d, j, a) => j !== a.lastIndexOf(o.mark)) };
+      return k;
+    });
+    const who = o.knight !== undefined ? t.roster[o.knight].name : null;
+    const tail =
+      o.kind === "honour" ? `${who} is raised: ${HONOURS[o.mark - 1].name}`
+      : o.kind === "disgrace" ? `${who} is marked: ${DISGRACES[o.mark - 1].name}`
+      : o.kind === "redeem" ? `${who} rides out from under ${DISGRACES[o.mark - 1].name}`
+      : "and nothing changes hands";
     commit(
       (c) => ({
         ...c,
-        favours: { ...(c.favours || {}), [t.generalId]: t.favours },
+        retinue: { ...(c.retinue || {}), [t.generalId]: roster },
         turn: { ...(c.turn || turn), tourneys: ((c.turn || {}).tourneys || []).filter((x) => x.generalId !== t.generalId) },
       }),
       {
         text: `${g?.name || "A general"}'s tourney at ${territoryName(t.region)} — ${
           t.result === "win" ? "the day is theirs" : t.result === "draw" ? "honours even" : "the visitors take the day"
-        }, and ${t.favours} of the Lady's favour${t.favours === 1 ? "" : "s"} ride on`,
+        }; ${tail}`,
+        revert: { kind: "retinue", generalId: t.generalId, before: (campaign.retinue || {})[t.generalId] },
       }
     );
     setTilt(null);
+  };
+
+  /* Renaming a knight before the lances go down: these are models in
+     somebody's army, and they should carry the names on the bases. */
+  const renameKnight = (gid, idx, name) => {
+    setTilt((t) => {
+      if (!t) return t;
+      const roster = t.roster.map((k, i) => (i === idx ? { ...k, name } : k));
+      const mine = t.mine.map((k, i) => (i === idx ? { ...k, name } : k));
+      return { ...t, roster, mine };
+    });
   };
 
   const battleLabel = (b) =>
@@ -3082,9 +3199,6 @@ export default function OldWorldCampaignMap() {
         effects: nextEffects,
         ownership: nextOwnership,
         stats: [...(c.stats || []), record],
-        /* Favours won at the tilt are spent in one battle and are
-           gone whether or not anyone remembered to use them. */
-        favours: Object.fromEntries(Object.entries(c.favours || {}).filter(([gid]) => !b.generals.includes(gid))),
         turn: { ...(c.turn || turn), battles: [...(c.turn?.battles || []).filter((x) => battleKey(x) !== key), ...spawned] },
       }),
       {
@@ -3473,8 +3587,8 @@ export default function OldWorldCampaignMap() {
 
         if (r.kind === "round") return { ...marked, round: r.value };
         if (r.kind === "muster") return { ...marked, muster: r.value };
-        if (r.kind === "favours")
-          return { ...marked, favours: { ...(marked.favours || {}), [r.generalId]: r.before } };
+        if (r.kind === "retinue")
+          return { ...marked, retinue: { ...(marked.retinue || {}), [r.generalId]: r.before } };
 
         /* A state revert names only the parts it changed; anything it
            leaves out is left alone. */
@@ -4547,11 +4661,17 @@ export default function OldWorldCampaignMap() {
                           {biomeOf(at).name}
                         </div>
                       )}
-                      {((campaign.favours || {})[g.id] || 0) > 0 && (
-                        <div className="text-xs mt-0.5" style={{ color: "#d0a04a" }}>
-                          {(campaign.favours || {})[g.id]} of the Lady&rsquo;s favour
-                          {(campaign.favours || {})[g.id] === 1 ? "" : "s"}
-                          <span style={{ color: INK.muted }}> · re-rolls, spent in the next battle</span>
+                      {((campaign.retinue || {})[g.id] || []).some((k) => (k.honours || []).length || (k.disgraces || []).length) && (
+                        <div className="text-xs mt-0.5" style={{ color: INK.muted }}>
+                          {((campaign.retinue || {})[g.id] || [])
+                            .filter((k) => (k.honours || []).length || (k.disgraces || []).length)
+                            .map((k) => (
+                              <span key={k.id} className="mr-2">
+                                {k.name}
+                                {(k.honours || []).length > 0 && <span style={{ color: "#d0a04a" }}> +{(k.honours || []).length}</span>}
+                                {(k.disgraces || []).length > 0 && <span style={{ color: "#c9683f" }}> &minus;{(k.disgraces || []).length}</span>}
+                              </span>
+                            ))}
                         </div>
                       )}
                       {/* The forest's standing opinion, and which way
@@ -5377,7 +5497,7 @@ export default function OldWorldCampaignMap() {
                           if (!g) return null;
                           return (
                             <button key={`t-${tn.generalId}`}
-                                    onClick={() => setTilt(newTourney(tn.generalId, tn.region))}
+                                    onClick={() => setTilt(newTourney(tn.generalId, tn.region, (campaign.retinue || {})[tn.generalId]))}
                                     className="w-full rounded py-2 text-sm"
                                     style={{ backgroundColor: "transparent", color: "#d0a04a", border: "1px solid #d0a04a", cursor: "pointer" }}>
                               Ride the tourney at {territoryName(tn.region)}
@@ -5494,9 +5614,27 @@ export default function OldWorldCampaignMap() {
               const tail = t.log.slice(-9);
               const Knight = ({ k, mineSide }) => (
                 <div className="flex-1 min-w-0" style={{ minWidth: 190 }}>
-                  <div className="truncate" style={{ ...serif, fontSize: "1.2rem", color: mineSide ? (g?.color || INK.paper) : INK.paper }}>
-                    {k.name}
-                  </div>
+                  {mineSide ? (
+                    <input
+                      value={k.name}
+                      onChange={(e) => renameKnight(t.generalId, t.j, e.target.value)}
+                      aria-label="This knight's name"
+                      className="w-full bg-transparent"
+                      style={{ ...serif, fontSize: "1.2rem", color: g?.color || INK.paper, border: "none", borderBottom: `1px dashed ${INK.rule}`, padding: 0 }}
+                    />
+                  ) : (
+                    <div className="truncate" style={{ ...serif, fontSize: "1.2rem", color: INK.paper }}>{k.name}</div>
+                  )}
+                  {mineSide && ((k.honours || []).length > 0 || (k.disgraces || []).length > 0) && (
+                    <div className="text-xs mt-0.5">
+                      {(k.honours || []).map((h, i) => (
+                        <span key={`h${i}`} style={{ color: "#d0a04a" }} className="mr-2">{HONOURS[h - 1].name}</span>
+                      ))}
+                      {(k.disgraces || []).map((dd, i) => (
+                        <span key={`d${i}`} style={{ color: "#c9683f" }} className="mr-2">{DISGRACES[dd - 1].name}</span>
+                      ))}
+                    </div>
+                  )}
                   <div className="text-xs" style={{ color: "#d0a04a" }}>
                     {VIRTUES[k.virtue - 1].name}
                     <span style={{ color: INK.muted }}> · {k.favours} favour{k.favours === 1 ? "" : "s"} left</span>
@@ -5566,15 +5704,43 @@ export default function OldWorldCampaignMap() {
                     <div className="px-5 py-3 flex items-center gap-3 flex-wrap" style={{ borderTop: `1px solid ${INK.rule}` }}>
                       {t.done ? (
                         <>
-                          <span className="flex-1 min-w-0 text-sm" style={{ color: INK.paper }}>
-                            <span style={{ ...serif, fontSize: "1.2rem", color: "#d0a04a" }}>
-                              {t.result === "win" ? "The day is yours." : t.result === "draw" ? "Honours even." : "The visitors take the day."}
-                            </span>{" "}
-                            Your army rides on with {t.favours} of the Lady&rsquo;s favour{t.favours === 1 ? "" : "s"} — {t.favours === 1 ? "one re-roll" : `${t.favours} re-rolls`} to spend in its next battle.
-                          </span>
+                          {(() => {
+                            const o = t.outcome || { kind: "none" };
+                            const who = o.knight !== undefined ? t.roster[o.knight].name : null;
+                            const mark =
+                              o.kind === "honour" ? HONOURS[o.mark - 1]
+                              : o.kind === "disgrace" || o.kind === "redeem" ? DISGRACES[o.mark - 1]
+                              : null;
+                            const tone = o.kind === "disgrace" ? "#c9683f" : "#d0a04a";
+                            return (
+                              <span className="flex-1 min-w-0 text-sm" style={{ color: INK.paper }}>
+                                <span style={{ ...serif, fontSize: "1.2rem", color: tone }}>
+                                  {t.result === "win" ? "The day is yours." : t.result === "draw" ? "Honours even." : "The visitors take the day."}
+                                </span>{" "}
+                                {o.kind === "honour" && (
+                                  <>
+                                    {who} is raised before the court — <span style={{ color: tone }}>{mark.name}</span>: {mark.effect}
+                                  </>
+                                )}
+                                {o.kind === "redeem" && (
+                                  <>
+                                    {who} rides out from under <span style={{ color: tone }}>{mark.name}</span>. The mark is struck from the rolls.
+                                  </>
+                                )}
+                                {o.kind === "disgrace" && (
+                                  <>
+                                    {who} is marked by it — <span style={{ color: tone }}>{mark.name}</span>: {mark.effect} It stands until won back at another tourney.
+                                  </>
+                                )}
+                                {o.kind === "none" && (o.full
+                                  ? "Your knights are already as honoured as the lists can make them."
+                                  : "Nothing is won and nothing is lost. Everyone rides home as they came.")}
+                              </span>
+                            );
+                          })()}
                           <button onClick={() => endTourney(t)} className="rounded py-2 px-4 text-sm"
                                   style={{ backgroundColor: "#d0a04a", color: INK.night, border: "none", cursor: "pointer" }}>
-                            Take the favours
+                            Leave the field
                           </button>
                         </>
                       ) : (
@@ -5706,20 +5872,29 @@ export default function OldWorldCampaignMap() {
                               {/* Whatever Athel Loren has made of its
                                   elves lately, said where both players
                                   can see it before they muster. */}
-                              {/* Favours won at the tilt, spent here. */}
+                              {/* What the characters won or lost in the
+                                  lists, so nobody writes a list without
+                                  it in front of them. */}
                               {b.generals
                                 .map((gid) => campaign.generals.find((g) => g.id === gid))
-                                .filter((g) => g && ((campaign.favours || {})[g.id] || 0) > 0)
-                                .map((g) => {
-                                  const n = (campaign.favours || {})[g.id] || 0;
-                                  return (
-                                    <Row key={`fav-${g.id}`} label={`${g.name} · the Lady's favour`}>
-                                      <span style={{ color: "#d0a04a" }}>
-                                        Won at the tourney: {n} re-roll{n === 1 ? "" : "s"}, each of a single dice, each used once. The second result stands.
-                                      </span>
-                                    </Row>
-                                  );
-                                })}
+                                .filter((g) => g && ((campaign.retinue || {})[g.id] || []).some((k) => (k.honours || []).length || (k.disgraces || []).length))
+                                .map((g) => (
+                                  <Row key={`ret-${g.id}`} label={`${g.name} · the lists`}>
+                                    {((campaign.retinue || {})[g.id] || [])
+                                      .filter((k) => (k.honours || []).length || (k.disgraces || []).length)
+                                      .map((k) => (
+                                        <span key={k.id} className="block">
+                                          <span style={{ color: INK.paper }}>{k.name}</span>
+                                          {(k.honours || []).map((h, i) => (
+                                            <span key={`h${i}`} style={{ color: "#d0a04a" }}> · {HONOURS[h - 1].name}: {HONOURS[h - 1].effect}</span>
+                                          ))}
+                                          {(k.disgraces || []).map((d, i) => (
+                                            <span key={`d${i}`} style={{ color: "#c9683f" }}> · {DISGRACES[d - 1].name}: {DISGRACES[d - 1].effect}</span>
+                                          ))}
+                                        </span>
+                                      ))}
+                                  </Row>
+                                ))}
 
                               {b.generals
                                 .map((gid) => campaign.generals.find((g) => g.id === gid))
