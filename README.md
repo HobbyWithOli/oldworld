@@ -108,11 +108,19 @@ that gets played:
 | | Motive | When |
 |---|---|---|
 | 1 | Property Damage | The region is somebody's capital |
-| 2 | Nowhere to Run | An army set out with no line home |
-| 3 | Access Rights | A road clash, or a fight in a pass |
-| 4 | Conquer New Lands | The ground already belongs to someone |
+| 2 | Access Rights | A road clash, or a fight in a pass |
+| 3 | Conquer New Lands | The ground already belongs to someone |
+| 4 | Nowhere to Run | An army set out with no line home |
 | 5 | Border Dispute | A claim was staked this round and challenged |
 | 6 | Lost Riches | Nobody's ground, and no claim on it |
+
+Nowhere to Run sits low on purpose. Being cut off is a lasting condition
+rather than one round's event — a general whose capital has fallen is cut
+off in every battle until they take it back — so placed any higher it
+becomes the only motive that general ever plays, and a hard scenario turns
+into a punishment. Below the ground-holding motives it keeps its force: it
+comes up when the fight is out in open country with no line home, which is
+where a last stand belongs.
 
 The motive decides how the game is won; the biome only decides how the table
 is laid out. Both appear in the matchups at the reveal and again in the

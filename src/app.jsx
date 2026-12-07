@@ -706,12 +706,21 @@ const MOTIVES = {
    once, and the most specific reading of the position wins: an army
    cut off from home while defending its own capital is defending its
    capital, because the keep on the table is the more urgent fact than
-   the broken line behind it. */
+   the broken line behind it.
+
+   Nowhere to Run sits low deliberately. Being cut off is a lasting
+   condition rather than a single round's event — a general whose
+   capital has fallen is cut off in every battle until they take it
+   back — so put it above the motives and it becomes the only one
+   that general ever plays, and a hard scenario turns into a
+   punishment. Below the ground-holding motives it keeps its force:
+   it comes up when the fight is out in open country with no line
+   home, which is where a last stand belongs. */
 const motiveKeyFor = (f) => {
   if (f.capitalOf) return "property-damage";
-  if (f.cornered.length) return "nowhere-to-run";
   if (f.road || f.pass) return "access-rights";
   if (f.owner) return "conquer-new-lands";
+  if (f.cornered.length) return "nowhere-to-run";
   if (f.disputed) return "border-dispute";
   return "lost-riches";
 };
