@@ -720,6 +720,12 @@ export default function OldWorldCampaignMap() {
     return () => { live = false; };
   }, []);
   const [muted, setMuted] = useState(sfx.isMuted());
+  /* The generals, armies and admin panels live in a drawer now. They
+     are reference rather than something you act on every turn — whose
+     turn it is and what to do is on the map itself — so the map keeps
+     the full width until they are asked for. */
+  const [panelOpen, setPanelOpen] = useState(false);
+
   const [isFull, setIsFull] = useState(false);
   useEffect(() => {
     const sync = () => setIsFull(!!document.fullscreenElement);
@@ -1903,6 +1909,7 @@ export default function OldWorldCampaignMap() {
     const onKey = (e) => {
       if (e.key !== "Escape") return;
       if (march) setMarch(null);
+      else if (panelOpen) setPanelOpen(false);
       else if (armySel) { setArmySel(null); setMarchNote(""); }
       else if (claiming) setClaiming(null);
       else if (selectedRoute) setSelectedRoute(null);
@@ -1914,7 +1921,7 @@ export default function OldWorldCampaignMap() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [drawing, pending, splitting, claiming, routePick, selectedRoute, armySel, march]);
+  }, [drawing, pending, splitting, claiming, routePick, selectedRoute, armySel, march, panelOpen]);
 
   /* ---- backdrop ---- */
   const saveBackdrop = async (next) => {
@@ -2150,6 +2157,16 @@ export default function OldWorldCampaignMap() {
               style={ghost}
             >
               {muted ? "♪ off" : "♪ on"}
+            </button>
+
+            <button
+              onClick={() => setPanelOpen((v) => !v)}
+              aria-label="Generals and armies"
+              title="Generals, armies and admin"
+              className="text-xs rounded px-2 py-1 shrink-0"
+              style={{ ...ghost, color: panelOpen ? INK.accent : INK.muted }}
+            >
+              ☰ generals
             </button>
 
             <button
@@ -3568,12 +3585,44 @@ export default function OldWorldCampaignMap() {
           <p className="mt-1 text-xs truncate" style={{ color: editing || hover ? INK.paper : INK.muted }}>{footHint}</p>
         </div>
 
-        {/* ============ SIDE PANELS ============ */}
-        {/* The sidebar scrolls on its own so the page never does. */}
+        {/* ============ SIDE PANELS ============
+            A drawer over the map rather than a column beside it, so the
+            map gets the whole width. On a phone it stays in the flow
+            below the map, where a drawer would only be in the way. */}
+        {panelOpen && !narrow && (
+          <div
+            className="fixed inset-0"
+            style={{ zIndex: 44, backgroundColor: "rgba(6,10,13,0.45)" }}
+            onClick={() => setPanelOpen(false)}
+          />
+        )}
         <div
-          className="w-full lg:w-80 xl:w-96 2xl:w-[28rem] shrink-0"
-          style={flow ? undefined : { height: "100%", overflowY: "auto", overflowX: "hidden", paddingRight: 4 }}
+          className={narrow ? "w-full" : panelOpen ? "fixed" : "hidden"}
+          style={
+            narrow
+              ? undefined
+              : {
+                  zIndex: 45, top: 0, right: 0, bottom: 0, width: 380, maxWidth: "92vw",
+                  overflowY: "auto", overflowX: "hidden",
+                  backgroundColor: INK.night,
+                  borderLeft: `1px solid ${INK.rule}`,
+                  boxShadow: "-14px 0 38px rgba(0,0,0,0.5)",
+                  padding: 12,
+                }
+          }
         >
+          {!narrow && (
+            <div className="flex justify-end mb-2">
+              <button
+                onClick={() => setPanelOpen(false)}
+                aria-label="Close the panel"
+                className="bg-transparent border-none text-2xl leading-none px-2"
+                style={{ color: INK.muted, cursor: "pointer" }}
+              >
+                ×
+              </button>
+            </div>
+          )}
           {/* --- generals --- */}
           <div className="rounded p-4" style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}` }}>
             <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>

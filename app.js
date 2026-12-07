@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "4807d9cd8d";
+const BUILD = "b4815d3142";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1382,6 +1382,11 @@ function OldWorldCampaignMap() {
     };
   }, []);
   const [muted, setMuted] = useState(sfx.isMuted());
+  /* The generals, armies and admin panels live in a drawer now. They
+     are reference rather than something you act on every turn — whose
+     turn it is and what to do is on the map itself — so the map keeps
+     the full width until they are asked for. */
+  const [panelOpen, setPanelOpen] = useState(false);
   const [isFull, setIsFull] = useState(false);
   useEffect(() => {
     const sync = () => setIsFull(!!document.fullscreenElement);
@@ -2812,14 +2817,14 @@ function OldWorldCampaignMap() {
   useEffect(() => {
     const onKey = e => {
       if (e.key !== "Escape") return;
-      if (march) setMarch(null);else if (armySel) {
+      if (march) setMarch(null);else if (panelOpen) setPanelOpen(false);else if (armySel) {
         setArmySel(null);
         setMarchNote("");
       } else if (claiming) setClaiming(null);else if (selectedRoute) setSelectedRoute(null);else if (routePick) setRoutePick(null);else if (splitting) setSplitting(null);else if (drawing) setDrawing(null);else if (pending) setPending(null);else setSelected(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [drawing, pending, splitting, claiming, routePick, selectedRoute, armySel, march]);
+  }, [drawing, pending, splitting, claiming, routePick, selectedRoute, armySel, march, panelOpen]);
 
   /* ---- backdrop ---- */
   const saveBackdrop = async next => {
@@ -3067,6 +3072,16 @@ function OldWorldCampaignMap() {
             className: "text-xs rounded px-2 py-1 shrink-0",
             style: ghost,
             children: muted ? "♪ off" : "♪ on"
+          }), _jsx("button", {
+            onClick: () => setPanelOpen(v => !v),
+            "aria-label": "Generals and armies",
+            title: "Generals, armies and admin",
+            className: "text-xs rounded px-2 py-1 shrink-0",
+            style: {
+              ...ghost,
+              color: panelOpen ? INK.accent : INK.muted
+            },
+            children: "☰ generals"
           }), _jsx("button", {
             onClick: () => setFitMap(v => !v),
             "aria-label": fitMap ? "Show the map full width" : "Fit the whole map on screen",
@@ -5130,15 +5145,42 @@ function OldWorldCampaignMap() {
           },
           children: footHint
         })]
+      }), panelOpen && !narrow && _jsx("div", {
+        className: "fixed inset-0",
+        style: {
+          zIndex: 44,
+          backgroundColor: "rgba(6,10,13,0.45)"
+        },
+        onClick: () => setPanelOpen(false)
       }), _jsxs("div", {
-        className: "w-full lg:w-80 xl:w-96 2xl:w-[28rem] shrink-0",
-        style: flow ? undefined : {
-          height: "100%",
+        className: narrow ? "w-full" : panelOpen ? "fixed" : "hidden",
+        style: narrow ? undefined : {
+          zIndex: 45,
+          top: 0,
+          right: 0,
+          bottom: 0,
+          width: 380,
+          maxWidth: "92vw",
           overflowY: "auto",
           overflowX: "hidden",
-          paddingRight: 4
+          backgroundColor: INK.night,
+          borderLeft: `1px solid ${INK.rule}`,
+          boxShadow: "-14px 0 38px rgba(0,0,0,0.5)",
+          padding: 12
         },
-        children: [_jsxs("div", {
+        children: [!narrow && _jsx("div", {
+          className: "flex justify-end mb-2",
+          children: _jsx("button", {
+            onClick: () => setPanelOpen(false),
+            "aria-label": "Close the panel",
+            className: "bg-transparent border-none text-2xl leading-none px-2",
+            style: {
+              color: INK.muted,
+              cursor: "pointer"
+            },
+            children: "×"
+          })
+        }), _jsxs("div", {
           className: "rounded p-4",
           style: {
             backgroundColor: INK.panel,
