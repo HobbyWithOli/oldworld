@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=1280">
 <title>The Old World Campaign</title>
 <meta name="description" content="A campaign map for Warhammer: The Old World.">
 <meta name="theme-color" content="#101a1f">
@@ -10,10 +10,9 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <style>
   html, body { margin: 0; padding: 0; height: 100%; background: #101a1f; }
-  /* The campaign fills the window on a desktop and never scrolls the page;
-     each panel scrolls inside itself instead. A phone falls back to an
-     ordinary tall page, which is what the layout expects below 760px. */
-  @media (min-width: 761px) { html, body { overflow: hidden; } }
+  /* Built for a PC. The app releases this lock when it is showing the
+     map full width, where the page is meant to scroll. */
+  html, body { overflow: hidden; }
   #root { height: 100%; }
   body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -43,7 +42,7 @@
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=b4815d3142"></script>
+  <script type="module" src="app.js?v=77ef58e32a"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>

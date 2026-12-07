@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "b4815d3142";
+const BUILD = "77ef58e32a";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1305,7 +1305,6 @@ function OldWorldCampaignMap() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState([0, 0]);
   const panDrag = useRef(null); // a pan in progress
-  const pinch = useRef(null); // two fingers on a phone
   const movedRef = useRef(false); // a drag must not land as a click
   const viewW = VB_W / zoom;
   const viewH = VB_H / zoom;
@@ -1398,7 +1397,6 @@ function OldWorldCampaignMap() {
   const [me, setMe] = useState(null); // this device's general
   const [meLoaded, setMeLoaded] = useState(false); // has the identity read come back yet
   const [skipMe, setSkipMe] = useState(false); // "just setting up", this session only
-  const [narrow, setNarrow] = useState(false);
 
   /* Two ways to look at the map.
       Full width (the default): the map takes the whole column and the
@@ -1414,7 +1412,7 @@ function OldWorldCampaignMap() {
       return false;
     }
   });
-  const flow = narrow || !fitMap; // laid out in flow, page scrolls
+  const flow = !fitMap; // laid out in flow, page scrolls
   useEffect(() => {
     try {
       localStorage.setItem("oldworld-fitmap", fitMap ? "1" : "0");
@@ -1512,21 +1510,6 @@ function OldWorldCampaignMap() {
       setMeLoaded(true);
     }
   }, []);
-
-  /* Phones can't spare the middle of the map for a floating panel, so
-     everything docks to the bottom of the screen instead. */
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 760px)");
-    const apply = () => setNarrow(mq.matches);
-    apply();
-    mq.addEventListener ? mq.addEventListener("change", apply) : mq.addListener(apply);
-    return () => mq.removeEventListener ? mq.removeEventListener("change", apply) : mq.removeListener(apply);
-  }, []);
-
-  // Start collapsed on a phone so the sheet is a thin bar until it's wanted.
-  useEffect(() => {
-    if (narrow) setShowCampaign(false);
-  }, [narrow]);
   const live = (campaign.turn || {}).running;
   useEffect(() => {
     pull();
@@ -2683,31 +2666,7 @@ function OldWorldCampaignMap() {
   /* --- dragging the map itself ---------------------------------------
      Only when zoomed in and not editing, so it never steals a click from
      claiming a region or moving an army. */
-  const twoFingerGap = () => {
-    const [a, b] = [...pinch.current.points.values()];
-    return Math.hypot(a.x - b.x, a.y - b.y);
-  };
   const onPointerDown = e => {
-    if (pinch.current) {
-      pinch.current.points.set(e.pointerId, {
-        x: e.clientX,
-        y: e.clientY
-      });
-      if (pinch.current.points.size === 2) {
-        pinch.current.gap = twoFingerGap();
-        pinch.current.zoom = zoom;
-        panDrag.current = null;
-      }
-      return;
-    }
-    pinch.current = {
-      points: new Map([[e.pointerId, {
-        x: e.clientX,
-        y: e.clientY
-      }]]),
-      gap: 0,
-      zoom
-    };
     if (zoom === 1 || editing || routing || drawing || splitting || dragIdx !== null || bowDrag) return;
     panDrag.current = {
       x: e.clientX,
@@ -2717,20 +2676,6 @@ function OldWorldCampaignMap() {
     movedRef.current = false;
   };
   const onPointerMoveMap = e => {
-    if (pinch.current?.points.has(e.pointerId)) {
-      pinch.current.points.set(e.pointerId, {
-        x: e.clientX,
-        y: e.clientY
-      });
-    }
-    if (pinch.current && pinch.current.points.size === 2 && pinch.current.gap) {
-      movedRef.current = true;
-      const r = svgRef.current.getBoundingClientRect();
-      const [a, b] = [...pinch.current.points.values()];
-      const mid = [(a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top];
-      zoomAbout(pinch.current.zoom * (twoFingerGap() / pinch.current.gap), [pan[0] + mid[0] / r.width * viewW, pan[1] + mid[1] / r.height * viewH]);
-      return;
-    }
     if (panDrag.current) {
       const r = svgRef.current.getBoundingClientRect();
       const dx = (e.clientX - panDrag.current.x) / r.width * viewW;
@@ -2741,20 +2686,9 @@ function OldWorldCampaignMap() {
     }
     onPointerMove(e);
   };
-  const onPointerUpMap = e => {
-    if (pinch.current) {
-      pinch.current.points.delete(e.pointerId);
-      if (pinch.current.points.size === 0) pinch.current = null;else pinch.current.gap = 0;
-    }
+  const onPointerUpMap = () => {
     panDrag.current = null;
     endDrag();
-  };
-
-  /* The wheel zooms the map rather than scrolling the page past it. */
-  const onWheel = e => {
-    if (e.ctrlKey) return; // leave the browser's own page zoom alone
-    const r = svgRef.current.getBoundingClientRect();
-    zoomAbout(zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18), [pan[0] + (e.clientX - r.left) / r.width * viewW, pan[1] + (e.clientY - r.top) / r.height * viewH]);
   };
 
   /* dragging a vertex */
@@ -2976,17 +2910,9 @@ function OldWorldCampaignMap() {
 
   /* On a phone every panel becomes a sheet pinned to the bottom of the
      viewport; on a larger screen it keeps its place on the map. */
-  const sheet = (desktop, z) => narrow ? {
-    position: "fixed",
-    left: 8,
-    right: 8,
-    bottom: 8,
-    width: "auto",
-    maxWidth: "none",
-    maxHeight: "56vh",
-    overflowY: "auto",
-    zIndex: z
-  } : desktop;
+  /* This map is built for a PC. Overlays float over it; there is no
+     phone layout to fall back to. */
+  const sheet = desktop => desktop;
   const overlayBusy = !!(armySel || claiming || march || battleAt);
   const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "Not syncing. Changes stay on this device only." : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "Shared with everyone who has this map open";
   const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or hold.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected. Pick where to march from the list, or tap a dashed region. Escape to cancel.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Tap any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the region it connects to.` : "Tap two regions to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the province." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the province a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a province to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : "Tap a province, then choose who holds it.";
@@ -3006,7 +2932,6 @@ function OldWorldCampaignMap() {
     children: _jsxs("div", {
       className: "flex flex-col lg:flex-row gap-4 mx-auto",
       style: {
-        paddingBottom: narrow ? 64 : 0,
         height: flow ? "auto" : "100%",
         maxWidth: 1800
       },
@@ -3136,7 +3061,6 @@ function OldWorldCampaignMap() {
               touchAction: dragIdx !== null || zoom > 1 ? "none" : "auto"
             },
             onClick: onSvgClick,
-            onWheel: onWheel,
             onPointerDown: onPointerDown,
             onPointerMove: onPointerMoveMap,
             onPointerUp: onPointerUpMap,
@@ -3715,7 +3639,7 @@ function OldWorldCampaignMap() {
                 },
                 onClick: () => setMarch(null)
               }), _jsxs("div", {
-                className: narrow ? "rounded" : "absolute rounded",
+                className: "absolute rounded",
                 style: {
                   ...sheet({
                     position: "absolute",
@@ -3724,7 +3648,7 @@ function OldWorldCampaignMap() {
                     top: `${top}%`,
                     transform: "translate(-50%, -50%)",
                     width: 320
-                  }, 9),
+                  }),
                   backgroundColor: INK.panel,
                   border: `1px solid ${st.color}`,
                   boxShadow: "0 14px 40px rgba(0,0,0,0.6)"
@@ -3927,7 +3851,7 @@ function OldWorldCampaignMap() {
                 }), _jsxs("div", {
                   className: "flex min-h-0",
                   style: {
-                    flexDirection: narrow ? "column" : "row",
+                    flexDirection: "row",
                     flex: "1 1 auto"
                   },
                   children: [at && destinations.length > 0 && (() => {
@@ -3948,9 +3872,7 @@ function OldWorldCampaignMap() {
                     const k = Math.max(w, h) / 320;
                     return _jsx("div", {
                       className: "flex items-center justify-center shrink-0",
-                      style: narrow ? {
-                        borderBottom: `1px solid ${INK.rule}`
-                      } : {
+                      style: {
                         borderRight: `1px solid ${INK.rule}`,
                         width: "44%",
                         padding: 8
@@ -3960,7 +3882,7 @@ function OldWorldCampaignMap() {
                         style: {
                           width: "100%",
                           display: "block",
-                          maxHeight: narrow ? "28vh" : "68vh"
+                          maxHeight: "68vh"
                         },
                         children: [_jsx("rect", {
                           x: x0,
@@ -4082,7 +4004,7 @@ function OldWorldCampaignMap() {
                       }), _jsx("div", {
                         style: {
                           display: "grid",
-                          gridTemplateColumns: narrow || destinations.length < 5 ? "1fr" : "1fr 1fr",
+                          gridTemplateColumns: destinations.length < 5 ? "1fr" : "1fr 1fr",
                           gap: 8
                         },
                         children: destinations.map(d => {
@@ -4493,8 +4415,8 @@ function OldWorldCampaignMap() {
                 children: "Not playing — just looking"
               })]
             })
-          }), !editing && !routing && !(narrow && overlayBusy) && _jsxs("div", {
-            className: narrow ? "rounded" : "absolute rounded",
+          }), !editing && !routing && _jsxs("div", {
+            className: "absolute rounded",
             style: {
               ...sheet({
                 position: "absolute",
@@ -4508,7 +4430,7 @@ function OldWorldCampaignMap() {
                    never overlap. */
                 maxHeight: armySel && !march ? "38%" : "calc(100% - 28px)",
                 overflowY: "auto"
-              }, 6),
+              }),
               backgroundColor: INK.panel,
               border: `1px solid ${turn.running ? INK.accent : INK.rule}`,
               boxShadow: "0 12px 34px rgba(0,0,0,0.5)"
@@ -4807,7 +4729,7 @@ function OldWorldCampaignMap() {
                   backgroundColor: "rgba(8,12,15,0.6)"
                 }
               }), _jsxs("div", {
-                className: narrow ? "rounded" : "absolute rounded",
+                className: "absolute rounded",
                 style: {
                   ...sheet({
                     position: "absolute",
@@ -4817,7 +4739,7 @@ function OldWorldCampaignMap() {
                     transform: "translate(-50%, -50%)",
                     width: 360,
                     maxWidth: "calc(100% - 28px)"
-                  }, 11),
+                  }),
                   backgroundColor: INK.panel,
                   border: `1px solid #9c2b2f`,
                   boxShadow: "0 16px 44px rgba(0,0,0,0.65)"
@@ -5002,7 +4924,7 @@ function OldWorldCampaignMap() {
               },
               onClick: () => setClaiming(null)
             }), _jsxs("div", {
-              className: narrow ? "rounded" : "absolute rounded",
+              className: "absolute rounded",
               style: {
                 ...sheet({
                   position: "absolute",
@@ -5011,7 +4933,7 @@ function OldWorldCampaignMap() {
                   top: `${claimPos[1]}%`,
                   transform: "translate(-50%, -50%)",
                   width: 230
-                }, 7),
+                }),
                 backgroundColor: INK.panel,
                 border: `1px solid ${INK.accent}`,
                 boxShadow: "0 10px 30px rgba(0,0,0,0.55)"
@@ -5145,7 +5067,7 @@ function OldWorldCampaignMap() {
           },
           children: footHint
         })]
-      }), panelOpen && !narrow && _jsx("div", {
+      }), panelOpen && _jsx("div", {
         className: "fixed inset-0",
         style: {
           zIndex: 44,
@@ -5153,8 +5075,8 @@ function OldWorldCampaignMap() {
         },
         onClick: () => setPanelOpen(false)
       }), _jsxs("div", {
-        className: narrow ? "w-full" : panelOpen ? "fixed" : "hidden",
-        style: narrow ? undefined : {
+        className: panelOpen ? "fixed" : "hidden",
+        style: {
           zIndex: 45,
           top: 0,
           right: 0,
@@ -5168,7 +5090,7 @@ function OldWorldCampaignMap() {
           boxShadow: "-14px 0 38px rgba(0,0,0,0.5)",
           padding: 12
         },
-        children: [!narrow && _jsx("div", {
+        children: [_jsx("div", {
           className: "flex justify-end mb-2",
           children: _jsx("button", {
             onClick: () => setPanelOpen(false),

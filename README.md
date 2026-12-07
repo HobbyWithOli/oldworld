@@ -1,7 +1,8 @@
 # The Old World Campaign
 
 A shared campaign map for Warhammer: The Old World. Everyone opens the same
-link, picks their general, and gives orders in turn. When the last order is
+link, picks their general, and gives orders in turn. Built for a PC — there
+is no phone layout. When the last order is
 in, the armies march, the dice fall and the battles are fought — on every
 player's screen at the same moment.
 
@@ -118,8 +119,11 @@ SDK is loaded only if a database is configured.
   game between friends, not a secure system.
 - Region names appear on hover. Admin → *Show every name at once* pins them
   all on, which is usually what you want on a large screen.
-- The map zooms with the widget in its top-left corner, the mouse wheel, or
-  two fingers. Drag to pan once zoomed in.
+- The map zooms with the widget in its top-left corner, and pans by dragging
+  once zoomed in. The wheel scrolls the page, as it should.
+- Two views: **full width**, where the map takes the whole window and the page
+  scrolls, and **whole map**, which fits the campaign on one screen. The
+  generals, armies and admin panels live in a drawer behind **☰ generals**.
 - Sound is synthesised in the browser, so there are no audio files. The
   toggle by the title mutes it, and the choice is remembered.
 - Take a backup from Admin → Backup after a session worth keeping.
