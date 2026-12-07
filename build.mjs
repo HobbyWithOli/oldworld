@@ -86,16 +86,19 @@ const out = body + entry;
    quickly, so it picks up the new stamp. */
 /* The artwork gets a stamp of its own, so replacing the map is not
    defeated by the ten-minute cache either. */
-const mapv = createHash("sha256")
-  .update(readFileSync(new URL("./assets/map.webp", import.meta.url)))
-  .digest("hex").slice(0, 8);
+const assetHash = (name) =>
+  createHash("sha256")
+    .update(readFileSync(new URL(`./assets/${name}`, import.meta.url)))
+    .digest("hex").slice(0, 8);
+const mapv = assetHash("map.webp");
+const maphiv = assetHash("map-hi.webp");
 
 /* Hashed with the placeholders still in it, so the same source always
    gives the same stamp. */
 const stamp = createHash("sha256").update(out).digest("hex").slice(0, 10);
 writeFileSync(
   new URL("./app.js", import.meta.url),
-  out.replace("__BUILD__", stamp).replace("__MAPV__", mapv)
+  out.replace("__BUILD__", stamp).replace("__MAPV__", mapv).replace("__MAPHIV__", maphiv)
 );
 
 const htmlPath = new URL("./index.html", import.meta.url);

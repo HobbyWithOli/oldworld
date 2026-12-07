@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "588673e8e7";
+const BUILD = "e2956f09a3";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -655,17 +655,23 @@ const LOG_CAP = 100;
 --------------------------------------------------------------------- */
 /* The campaign map artwork, built in so it needs no upload.
    Warhammer Community's Old World map, re-encoded for size. */
-/* ?v= is replaced by build.mjs with a hash of the artwork. Pages caches
-   the image for ten minutes like everything else, so without this a
-   redrawn map would keep showing the old one. The path itself stays put,
-   so a campaign that saved a pointer to it still resolves. */
+/* The artwork comes in two sizes. The small one paints at once; the
+   detailed one is 3200px and nearly ten times the weight, so it loads
+   behind it and is swapped in when it is ready. Zoomed in, that is the
+   difference between reading "Fort Straghov" and guessing at it.
+
+   ?v= is replaced by build.mjs with a hash of each file. Pages caches
+   images for ten minutes like everything else, so without it a redrawn
+   map would keep showing the old one. The paths stay put, so a campaign
+   that saved a pointer to one still resolves. */
 const DEFAULT_BACKDROP = {
-  src: "assets/map.webp?v=0626548c",
+  src: "assets/map.webp?v=b8dc5cb4",
   x: 0,
   y: 0,
   scale: 1,
   opacity: 1
 };
+const BACKDROP_HI = "assets/map-hi.webp?v=c308fd71";
 const SAVED_CAMPAIGN = {
   title: "The Old World Campaign",
   round: 1,
@@ -1364,6 +1370,22 @@ function OldWorldCampaignMap() {
   const [matchups, setMatchups] = useState(null); // the window left standing after the reveal
   const [stale, setStale] = useState(false); // a newer build is out there
   useEffect(() => watchForNewBuild(BUILD, () => setStale(true)), []);
+
+  /* Fetch the detailed artwork behind the small one and swap it in once
+     it has decoded, so nothing ever shows a half-drawn map. Left alone
+     if this campaign uses artwork of its own. */
+  useEffect(() => {
+    let live = true;
+    const img = new Image();
+    img.onload = () => live && setBackdrop(b => b && b.src === DEFAULT_BACKDROP.src ? {
+      ...b,
+      src: BACKDROP_HI
+    } : b);
+    img.src = BACKDROP_HI;
+    return () => {
+      live = false;
+    };
+  }, []);
   const [muted, setMuted] = useState(sfx.isMuted());
   const shared = isShared();
   const [me, setMe] = useState(null); // this device's general

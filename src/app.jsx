@@ -566,11 +566,17 @@ const LOG_CAP = 100;
 --------------------------------------------------------------------- */
 /* The campaign map artwork, built in so it needs no upload.
    Warhammer Community's Old World map, re-encoded for size. */
-/* ?v= is replaced by build.mjs with a hash of the artwork. Pages caches
-   the image for ten minutes like everything else, so without this a
-   redrawn map would keep showing the old one. The path itself stays put,
-   so a campaign that saved a pointer to it still resolves. */
+/* The artwork comes in two sizes. The small one paints at once; the
+   detailed one is 3200px and nearly ten times the weight, so it loads
+   behind it and is swapped in when it is ready. Zoomed in, that is the
+   difference between reading "Fort Straghov" and guessing at it.
+
+   ?v= is replaced by build.mjs with a hash of each file. Pages caches
+   images for ten minutes like everything else, so without it a redrawn
+   map would keep showing the old one. The paths stay put, so a campaign
+   that saved a pointer to one still resolves. */
 const DEFAULT_BACKDROP = { src: "assets/map.webp?v=__MAPV__", x: 0, y: 0, scale: 1, opacity: 1 };
+const BACKDROP_HI = "assets/map-hi.webp?v=__MAPHIV__";
 
 const SAVED_CAMPAIGN = {
   title: "The Old World Campaign",
@@ -702,6 +708,18 @@ export default function OldWorldCampaignMap() {
   const [matchups, setMatchups] = useState(null); // the window left standing after the reveal
   const [stale, setStale] = useState(false);      // a newer build is out there
   useEffect(() => watchForNewBuild(BUILD, () => setStale(true)), []);
+
+  /* Fetch the detailed artwork behind the small one and swap it in once
+     it has decoded, so nothing ever shows a half-drawn map. Left alone
+     if this campaign uses artwork of its own. */
+  useEffect(() => {
+    let live = true;
+    const img = new Image();
+    img.onload = () =>
+      live && setBackdrop((b) => (b && b.src === DEFAULT_BACKDROP.src ? { ...b, src: BACKDROP_HI } : b));
+    img.src = BACKDROP_HI;
+    return () => { live = false; };
+  }, []);
   const [muted, setMuted] = useState(sfx.isMuted());
   const shared = isShared();
   const [me, setMe] = useState(null); // this device's general
