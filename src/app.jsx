@@ -1839,6 +1839,16 @@ export default function OldWorldCampaignMap() {
     const nextEffects = { ...(campaign.effects || {}) };
     const moves = [];
 
+    /* A campaign that was already running when capitals arrived has
+       none, and nothing to show on the map. Found any that are missing
+       from where the armies stand before this round's marches — the
+       closest thing to the ground they started on. */
+    const foundedCaps = { ...(campaign.capitals || {}) };
+    for (const g of campaign.generals) {
+      if (foundedCaps[g.id] || !armies[g.id]) continue;
+      foundedCaps[g.id] = armies[g.id];
+    }
+
     /* How many rounds running each army has stood still. The first
        hold is free; from the second the camp starts to rot. */
     const prevIdle = campaign.idle || {};
@@ -1870,7 +1880,7 @@ export default function OldWorldCampaignMap() {
       const route = from ? routeBetween(from, o.to) : null;
       /* Supply is counted from where the army set out, before any of
          this round's ground changes hands. */
-      const roll = rollTravel(route?.kind || "land", o.to, supplyFor(g.id, campaign.ownership, from));
+      const roll = rollTravel(route?.kind || "land", o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps));
       nextArmies[g.id] = o.to;
       nextEffects[g.id] = roll;
       moves.push({ generalId: g.id, from, to: o.to, kind: route?.kind || null, roll });
@@ -1958,6 +1968,7 @@ export default function OldWorldCampaignMap() {
         effects: nextEffects,
         ownership: nextOwnership,
         idle: nextIdle,
+        capitals: foundedCaps,
         turn: { ...(c.turn || turn), index: -1, reveal: { moves, brokenClaims, tookGround, rotted }, battles: newBattles, claims: {} },
       }),
       {
@@ -1980,7 +1991,7 @@ export default function OldWorldCampaignMap() {
                 .join(", ")}`
             : ""
         }${revolts.length ? `; ${revolts.map((rv) => `${territoryName(rv.region)} is lost`).join(", ")}` : ""}`,
-        revert: { kind: "state", armies, effects: campaign.effects || {}, ownership: campaign.ownership, idle: prevIdle },
+        revert: { kind: "state", armies, effects: campaign.effects || {}, ownership: campaign.ownership, idle: prevIdle, capitals: campaign.capitals || {} },
       }
     );
   };
