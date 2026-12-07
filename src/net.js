@@ -119,6 +119,40 @@ async function sharedGet(key) {
   return v === null || v === undefined ? null : { value: v };
 }
 
+/* --- the host's passphrase ------------------------------------------
+   What is stored in the campaign is a salted SHA-256 of the
+   passphrase, never the passphrase itself, so reading the database or
+   the page source does not hand it over. Each device keeps only the
+   same digest, so it is not sitting in local storage in the clear
+   either.
+
+   Be clear about the limit: checking happens in the browser, and the
+   database is open to anyone holding the campaign code. Someone
+   willing to edit JavaScript can still get past it. It stops a player
+   picking Oli's name and running the campaign, which is what it is
+   for; it is not a vault. A real barrier needs sign-in on a server.
+--------------------------------------------------------------------- */
+
+export async function hashPassphrase(salt, phrase) {
+  const data = new TextEncoder().encode(`${salt}:${String(phrase)}`);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function newSalt() {
+  const a = new Uint8Array(16);
+  crypto.getRandomValues(a);
+  return [...a].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const HOSTKEY = "oldworld-hostkey";
+export const readHostKey = () => {
+  try { return localStorage.getItem(HOSTKEY) || null; } catch { return null; }
+};
+export const writeHostKey = (v) => {
+  try { v ? localStorage.setItem(HOSTKEY, v) : localStorage.removeItem(HOSTKEY); } catch {}
+};
+
 /* --- is this screen running the current build? ----------------------
    Pages caches index.html as well as app.js, so a player can sit on an
    old build for a while without knowing. In a shared campaign that

@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import sfx from "./sound.js";
-import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild } from "./net.js";
+import {
+  campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild,
+  hashPassphrase, newSalt, readHostKey, writeHostKey,
+} from "./net.js";
 
 /* Replaced by build.mjs with a hash of the built file. Kept here rather
    than in a file of its own, because a separate file has its own cache
@@ -1190,13 +1193,23 @@ export default function OldWorldCampaignMap() {
   // On one shared screen anyone may act. Once a device claims a general,
   // only that general may give orders from it.
   const hostId = hostOf(campaign);
+  /* The host's passphrase, if the campaign has one. Holding the right
+     one is what makes a device the host — picking the name is not
+     enough, or anyone could simply choose Oli. */
+  const hostAuth = campaign.hostAuth || null;
+  const [hostKey, setHostKey] = useState(readHostKey);
+  const hostProven = !hostAuth || hostKey === hostAuth.hash;
+  const [askPass, setAskPass] = useState(false);
+  const [passInput, setPassInput] = useState("");
+  const [passErr, setPassErr] = useState("");
+
   /* Running the campaign is the host's job and nobody else's.
 
      This used to count a device that had not picked a general as host,
      so that a fresh screen could set things up. That is a hole: "Not
      playing — just looking" was a route to every host control on the
      map. Pick your general first; the host's own screen then has them. */
-  const isHost = me === hostId;
+  const isHost = me === hostId && hostProven;
 
   /* The host runs the campaign and can order for whoever's turn it is —
      for the player who stepped out for a cup of tea, or who is at the
@@ -1270,6 +1283,39 @@ export default function OldWorldCampaignMap() {
      general and let that device choose again. */
   const released = campaign.released || [];
   const canPickAgain = isHost || !me || released.includes(me);
+  /* Ask for the passphrase the moment this device claims the host's
+     name without already holding it. */
+  useEffect(() => {
+    if (me === hostId && hostAuth && !hostProven) { setAskPass(true); setPassErr(""); }
+    else setAskPass(false);
+  }, [me, hostId, hostAuth?.hash, hostProven]);
+
+  const submitPassphrase = async () => {
+    if (!hostAuth) return;
+    const h = await hashPassphrase(hostAuth.salt, passInput);
+    if (h !== hostAuth.hash) { setPassErr("That is not the passphrase."); return; }
+    writeHostKey(h);
+    setHostKey(h);
+    setPassInput("");
+    setPassErr("");
+    setAskPass(false);
+  };
+
+  /* Setting or clearing it is the host's own doing. */
+  const setHostPassphrase = async (phrase) => {
+    if (!phrase) {
+      writeHostKey(null);
+      setHostKey(null);
+      commit((c) => ({ ...c, hostAuth: null }), { text: "Host passphrase removed", revert: null });
+      return;
+    }
+    const salt = newSalt();
+    const hash = await hashPassphrase(salt, phrase);
+    writeHostKey(hash);
+    setHostKey(hash);
+    commit((c) => ({ ...c, hostAuth: { salt, hash } }), { text: "Host passphrase set", revert: null });
+  };
+
   const release = (gid, on) =>
     commit(
       (c) => ({
@@ -3120,6 +3166,49 @@ export default function OldWorldCampaignMap() {
               );
             })()}
 
+            {/* --- the host's passphrase --- */}
+            {askPass && (
+              <div
+                className="fixed inset-0 flex items-center justify-center px-4"
+                style={{ zIndex: 80, backgroundColor: "rgba(6,10,13,0.93)" }}
+              >
+                <div
+                  className="rounded p-6 w-full"
+                  style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}`, maxWidth: 420 }}
+                >
+                  <h2 style={{ ...serif, fontSize: "1.4rem", color: INK.paper }}>
+                    {hostName}&rsquo;s passphrase
+                  </h2>
+                  <p className="text-sm mt-2 mb-4" style={{ color: INK.muted }}>
+                    Running the campaign needs it. Without it you can still play as {hostName},
+                    but not start rounds or change the board.
+                  </p>
+                  <form onSubmit={(e) => { e.preventDefault(); submitPassphrase(); }}>
+                    <input
+                      type="password"
+                      value={passInput}
+                      autoFocus
+                      onChange={(e) => { setPassInput(e.target.value); setPassErr(""); }}
+                      className="w-full rounded px-3 py-2 text-sm"
+                      style={{ backgroundColor: INK.night, color: INK.paper, border: `1px solid ${passErr ? "#c9683f" : INK.rule}` }}
+                      aria-label="Host passphrase"
+                    />
+                    {passErr && <p className="text-xs mt-2" style={{ color: "#c9683f" }}>{passErr}</p>}
+                    <div className="flex gap-2 mt-4">
+                      <button type="submit" className="flex-1 rounded py-2 text-sm"
+                              style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer" }}>
+                        Unlock
+                      </button>
+                      <button type="button" onClick={() => { setAskPass(false); setPassInput(""); setPassErr(""); }}
+                              className="rounded py-2 px-4 text-sm" style={ghost}>
+                        Not now
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
             {/* --- your turn --- */}
             {myTurnCall && !cine && (
               <div
@@ -3881,7 +3970,28 @@ export default function OldWorldCampaignMap() {
                 </div>
               ) : (
                 <button onClick={() => setConfirmClear(true)} className="w-full rounded py-2 text-sm" style={ghost}>Release every province</button>
+
               )}
+                {/* Only the device holding this can run the campaign. */}
+                <button
+                  onClick={() => {
+                    if (hostAuth) {
+                      if (window.confirm("Remove the host passphrase? Anyone picking your name could then run the campaign.")) {
+                        setHostPassphrase(null);
+                      }
+                      return;
+                    }
+                    const a = window.prompt("Choose a host passphrase. Only a device that has it can run the campaign.");
+                    if (!a) return;
+                    const bb = window.prompt("Type it again to be sure.");
+                    if (a !== bb) { window.alert("Those did not match — nothing was set."); return; }
+                    setHostPassphrase(a);
+                  }}
+                  className="w-full rounded py-2 text-sm mt-2"
+                  style={ghost}
+                >
+                  {hostAuth ? "Remove the host passphrase" : "Set a host passphrase"}
+                </button>
             </div>
           </div>
 

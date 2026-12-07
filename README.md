@@ -117,6 +117,13 @@ SDK is loaded only if a database is configured.
 - **Hidden orders are hidden by the interface, not by encryption.** A player
   determined to read someone else's pending order could find it. This is a
   game between friends, not a secure system.
+- **The host passphrase** is set from the generals panel. What is stored in
+  the campaign is a salted SHA-256 of it, never the passphrase, so reading
+  the database does not hand it over. Picking the host's name then asks for
+  it; without it you can play as that general but not run the campaign. The
+  check happens in the browser, so someone willing to edit JavaScript can
+  still get past it — it stops a player taking the campaign over, it is not
+  a vault.
 - Region names appear on hover. Admin → *Show every name at once* pins them
   all on, which is usually what you want on a large screen.
 - The map zooms with the widget in its top-left corner, and pans by dragging
