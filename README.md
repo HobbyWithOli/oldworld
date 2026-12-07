@@ -15,8 +15,35 @@ player's screen at the same moment.
    the next player learns nothing from the screen.
 3. Once everyone has ordered, the host reveals. The armies march, each roll of
    the d100 is read out, and any battles are called.
-4. Fight the battles on the table. Record who won. The losers fall back.
+4. Fight the battles on the table. Record who won, then write down the result.
+   The losers fall back.
 5. The host begins the next round.
+
+### Recording a result
+
+Settling a battle happens in two steps: who held the field, then what it cost.
+Per general:
+
+| Field | |
+|---|---|
+| Units slain | required |
+| Units lost | required |
+| Victory points | optional |
+| Banners taken | optional |
+| General felled | optional — their army's own general fell |
+
+With two armies on the table, slain and lost are the same number from opposite
+sides, so typing one fills in the other. With three or more they are entered
+separately. A free-text line for anything worth remembering goes into the log
+alongside the result.
+
+### Standings
+
+The button beside the round card opens the leaderboard: regions held, battles
+won and fought, units slain, kill ratio, victory points, and enemy generals
+felled (credited to whoever held the field). It is recounted from the stored
+battle records every time it is drawn, so correcting a battle corrects the
+table.
 
 ### The travel roll
 

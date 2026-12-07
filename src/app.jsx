@@ -803,6 +803,13 @@ export default function OldWorldCampaignMap() {
   const [retreatPick, setRetreatPick] = useState({}); // generalId -> chosen region
   const [takeRegion, setTakeRegion] = useState(true);
   const [confirmSuggest, setConfirmSuggest] = useState(false);
+  /* The result of the game that was actually played on the table.
+     Settling a battle happens in two steps: who held the field, then
+     what it cost. tally is keyed by general id. */
+  const [tallyStep, setTallyStep] = useState(false);
+  const [tally, setTally] = useState({});
+  const [battleNote, setBattleNote] = useState("");
+  const [boardOpen, setBoardOpen] = useState(false);
 
   const svgRef = useRef(null);
   const stateRef = useRef(campaign);
@@ -1668,6 +1675,15 @@ export default function OldWorldCampaignMap() {
 
   /* A battle is identified by its region, or by its road when it was
      fought between two regions rather than in one. */
+  /* What gets written down after a game. slain and lost are the two
+     numbers every result has; the rest are there when someone
+     bothered to track them. */
+  const blankLine = () => ({ slain: "", lost: "", vp: "", warlord: false, banners: "" });
+  const num = (v) => (v === "" || v === null || v === undefined ? 0 : Number(v) || 0);
+  const lineDone = (l) =>
+    l && l.slain !== "" && l.lost !== "" && Number.isFinite(+l.slain) && Number.isFinite(+l.lost);
+  const tallyDone = (b) => !!b && b.generals.every((gid) => lineDone(tally[gid]));
+
   const battleKey = (b) => b.region || `road:${b.road}`;
   const battleLabel = (b) =>
     b.region
@@ -1675,7 +1691,7 @@ export default function OldWorldCampaignMap() {
       : `the road between ${territoryName(b.between[0])} and ${territoryName(b.between[1])}`;
 
   /* Victors hold the field; the beaten fall back. */
-  const resolveBattle = (key, victorIds, takeRegion) => {
+  const resolveBattle = (key, victorIds, takeRegion, sheet) => {
     const region = key && !String(key).startsWith("road:") ? key : null;
     const beforeArmies = { ...armies };
     const beforeEffects = { ...(campaign.effects || {}) };
@@ -1759,12 +1775,34 @@ export default function OldWorldCampaignMap() {
 
     const names = (ids) => ids.map((id) => campaign.generals.find((g) => g.id === id)?.name || "?").join(" and ");
 
+    /* The result as it was played on the table. Kept whole rather than
+       folded into running totals, so the leaderboard can be recounted
+       and a mistyped battle can be found and fixed. */
+    const record = {
+      id: `b-${Date.now().toString(36)}`,
+      round: campaign.round,
+      at: battleLabel(b),
+      region: b.region || null,
+      victors: [...victorIds],
+      lines: Object.fromEntries(
+        b.generals.map((gid) => {
+          const l = (sheet || {})[gid] || {};
+          return [gid, {
+            slain: num(l.slain), lost: num(l.lost), vp: l.vp === "" ? null : num(l.vp),
+            warlord: !!l.warlord, banners: num(l.banners),
+          }];
+        })
+      ),
+      note: (battleNote || "").trim() || null,
+    };
+
     commit(
       (c) => ({
         ...c,
         armies: nextArmies,
         effects: nextEffects,
         ownership: nextOwnership,
+        stats: [...(c.stats || []), record],
         turn: { ...(c.turn || turn), battles: [...(c.turn?.battles || []).filter((x) => battleKey(x) !== key), ...spawned] },
       }),
       {
@@ -1781,7 +1819,15 @@ export default function OldWorldCampaignMap() {
             : ""
         }${takeRegion && victorIds.length === 1 && region ? `, and takes the region` : ""}${
           spawned.length ? `; fighting breaks out in ${spawned.map((x) => territoryName(x.region)).join(" and ")}` : ""
-        }`,
+        }. ${b.generals
+          .map((gid) => {
+            const l = record.lines[gid];
+            const nm = campaign.generals.find((g) => g.id === gid)?.name || "?";
+            return `${nm} ${l.slain} slain / ${l.lost} lost${l.vp !== null ? `, ${l.vp} VP` : ""}${
+              l.warlord ? ", general felled" : ""
+            }${l.banners ? `, ${l.banners} banner${l.banners === 1 ? "" : "s"} taken` : ""}`;
+          })
+          .join("; ")}${record.note ? `. ${record.note}` : ""}`,
         revert: { kind: "state", armies: beforeArmies, effects: beforeEffects, ownership: beforeOwnership },
       }
     );
@@ -2183,6 +2229,40 @@ export default function OldWorldCampaignMap() {
   const colorOf = (tid) => campaign.generals.find((g) => g.id === campaign.ownership[tid])?.color || INK.land;
   const countFor = (gid) => Object.values(campaign.ownership).filter((v) => v === gid).length;
   const unclaimed = territories.length - Object.keys(campaign.ownership).length;
+
+  /* The leaderboard, recounted from the battle records every time
+     rather than kept as running totals — so correcting one battle
+     corrects the table. */
+  const standings = useMemo(() => {
+    const rows = campaign.generals.map((g) => ({
+      id: g.id, name: g.name, color: g.color, faction: g.faction,
+      regions: Object.values(campaign.ownership).filter((v) => v === g.id).length,
+      fought: 0, won: 0, slain: 0, lost: 0, vp: 0, warlords: 0, banners: 0,
+    }));
+    const by = Object.fromEntries(rows.map((r) => [r.id, r]));
+    for (const rec of campaign.stats || []) {
+      for (const [gid, l] of Object.entries(rec.lines || {})) {
+        const r = by[gid];
+        if (!r) continue;
+        r.fought += 1;
+        if ((rec.victors || []).includes(gid)) r.won += 1;
+        r.slain += l.slain || 0;
+        r.lost += l.lost || 0;
+        r.vp += l.vp || 0;
+        r.banners += l.banners || 0;
+      }
+      /* A felled general is a mark against the army that lost them,
+         and credit to whoever held the field. */
+      for (const [gid, l] of Object.entries(rec.lines || {})) {
+        if (!l.warlord) continue;
+        for (const v of rec.victors || []) if (v !== gid && by[v]) by[v].warlords += 1;
+      }
+    }
+    rows.forEach((r) => {
+      r.ratio = r.lost > 0 ? r.slain / r.lost : r.slain > 0 ? Infinity : 0;
+    });
+    return rows;
+  }, [campaign.generals, campaign.ownership, campaign.stats]);
 
   const selRoute = routes.find((r) => r.id === selectedRoute) || null;
   const selRouteGeom = selRoute ? routeGeom[selRoute.id] || null : null;
@@ -2808,6 +2888,111 @@ export default function OldWorldCampaignMap() {
                 </p>
               </div>
             )}
+
+            {/* --- leaderboard, top right of the map ---
+                 A pop-out rather than a fixed column: it is something
+                 you glance at between turns, not while ordering. */}
+            <button
+              onClick={() => setBoardOpen((o) => !o)}
+              aria-label="Leaderboard"
+              title="Leaderboard"
+              className="absolute rounded px-3"
+              style={{
+                /* Left of the round card, which owns the top-right corner. */
+                top: 14, right: 352, zIndex: 12, height: 34,
+                backgroundColor: boardOpen ? INK.accent : "rgba(16,26,31,0.86)",
+                color: boardOpen ? INK.night : INK.paper,
+                border: `1px solid ${boardOpen ? INK.accent : INK.rule}`,
+                backdropFilter: "blur(2px)", cursor: "pointer",
+                ...sans, fontSize: 13, letterSpacing: "0.04em",
+              }}
+            >
+              Standings
+            </button>
+
+            {boardOpen && (() => {
+              const fought = standings.some((r) => r.fought > 0);
+              const lead = (key) => {
+                const top = Math.max(...standings.map((r) => (Number.isFinite(r[key]) ? r[key] : -1)));
+                return top > 0 ? top : null;
+              };
+              const bests = { regions: lead("regions"), won: lead("won"), slain: lead("slain"), vp: lead("vp"), warlords: lead("warlords") };
+              const rows = [...standings].sort(
+                (a, b) => b.regions - a.regions || b.won - a.won || b.slain - a.slain || a.name.localeCompare(b.name)
+              );
+              const cell = (v, best) => (
+                <td className="text-right tabular-nums py-2 pl-3" style={{ color: best && v === best ? INK.accent : INK.paper, ...sans, fontSize: 14 }}>
+                  {v}
+                </td>
+              );
+              return [
+                <div key="scrim" className="fixed inset-0" style={{ zIndex: 46 }} onClick={() => setBoardOpen(false)} />,
+                <div
+                  key="board"
+                  className="absolute rounded"
+                  style={{
+                    top: 56, right: 14, zIndex: 47, width: 470, maxWidth: "calc(100vw - 28px)",
+                    maxHeight: "72vh", overflowY: "auto",
+                    backgroundColor: INK.night, border: `1px solid ${INK.rule}`,
+                    boxShadow: "0 16px 40px rgba(0,0,0,0.6)",
+                  }}
+                >
+                  <div className="px-4 pt-3 pb-2" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                    <div style={{ ...serif, fontSize: "1.25rem", color: INK.paper }}>Standings</div>
+                    <div className="text-xs" style={{ color: INK.muted }}>
+                      Round {campaign.round} · {unclaimed} region{unclaimed === 1 ? "" : "s"} still unclaimed
+                    </div>
+                  </div>
+
+                  <table className="w-full px-4" style={{ borderCollapse: "collapse" }}>
+                    <thead>
+                      <tr style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                        <th className="text-left py-2 pl-4 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted, letterSpacing: "0.08em" }}>GENERAL</th>
+                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Regions held">LAND</th>
+                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Battles won / fought">WON</th>
+                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Enemy units slain">SLAIN</th>
+                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Slain for every one lost">RATIO</th>
+                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Victory points">VP</th>
+                        <th className="text-right py-2 pl-3 pr-4 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Enemy generals felled">GEN</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.id} style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                          <td className="py-2 pl-4">
+                            <span className="flex items-center gap-2 min-w-0">
+                              <span className="rounded-sm shrink-0" style={{ width: 12, height: 12, backgroundColor: r.color, border: `1px solid ${INK.stroke}` }} />
+                              <span className="min-w-0">
+                                <span className="block truncate" style={{ ...serif, fontSize: 15, color: INK.paper }}>{r.name}</span>
+                                {r.faction && <span className="block truncate text-xs" style={{ color: INK.muted }}>{r.faction}</span>}
+                              </span>
+                            </span>
+                          </td>
+                          {cell(r.regions, bests.regions)}
+                          <td className="text-right tabular-nums py-2 pl-3" style={{ color: bests.won && r.won === bests.won ? INK.accent : INK.paper, ...sans, fontSize: 14 }}>
+                            {r.won}<span style={{ color: INK.muted }}>/{r.fought}</span>
+                          </td>
+                          {cell(r.slain, bests.slain)}
+                          <td className="text-right tabular-nums py-2 pl-3" style={{ ...sans, fontSize: 14, color: INK.muted }}>
+                            {r.lost === 0 && r.slain === 0 ? "—" : r.lost === 0 ? "∞" : r.ratio.toFixed(2)}
+                          </td>
+                          {cell(r.vp, bests.vp)}
+                          <td className="text-right tabular-nums py-2 pl-3 pr-4" style={{ color: bests.warlords && r.warlords === bests.warlords ? INK.accent : INK.paper, ...sans, fontSize: 14 }}>
+                            {r.warlords}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  {!fought && (
+                    <p className="px-4 py-3 text-xs" style={{ color: INK.muted }}>
+                      No battles fought yet — only the land count means anything so far.
+                    </p>
+                  )}
+                </div>,
+              ];
+            })()}
 
             {/* --- zoom widget, top left of the map --- */}
             <div
@@ -3537,7 +3722,9 @@ export default function OldWorldCampaignMap() {
                           </button>
                         </div>
                         {battles.map((b) => (
-                          <button key={battleKey(b)} onClick={() => { setBattleAt(battleKey(b)); setVictors([]); setRetreatPick({}); setTakeRegion(true); }}
+                          <button key={battleKey(b)} onClick={() => { setBattleAt(battleKey(b)); setVictors([]); setRetreatPick({}); setTakeRegion(true);
+                                            setTallyStep(false); setBattleNote("");
+                                            setTally(Object.fromEntries(b.generals.map((gid) => [gid, blankLine()]))); }}
                                   className="w-full rounded py-2 text-sm"
                                   style={{ backgroundColor: "#9c2b2f", color: INK.paper, border: "none", cursor: "pointer" }}>
                             {battleLabel(b)} — {b.generals.length} armies
@@ -3655,136 +3842,248 @@ export default function OldWorldCampaignMap() {
             {battleAt && (() => {
               const b = battles.find((x) => battleKey(x) === battleAt);
               if (!b) return null;
+              const close = () => {
+                setBattleAt(null); setVictors([]); setRetreatPick({});
+                setTallyStep(false); setTally({}); setBattleNote("");
+              };
+              const field = {
+                backgroundColor: INK.night, border: `1px solid ${INK.rule}`, color: INK.paper,
+                borderRadius: 3, padding: "5px 7px", width: 78, ...sans, fontSize: 14,
+              };
+              const duel = b.generals.length === 2;
+              /* In a duel every unit one side killed is a unit the other
+                 side lost, so the two numbers are the same number typed
+                 once. With three armies on the table they are not. */
+              const setLine = (gid, k, v) =>
+                setTally((t) => {
+                  const next = { ...t, [gid]: { ...(t[gid] || blankLine()), [k]: v } };
+                  if (duel && (k === "slain" || k === "lost")) {
+                    const other = b.generals.find((x) => x !== gid);
+                    const mirror = k === "slain" ? "lost" : "slain";
+                    next[other] = { ...(next[other] || blankLine()), [mirror]: v };
+                  }
+                  return next;
+                });
               return (
-                <>
-                  <div className="absolute inset-0" style={{ zIndex: 9, backgroundColor: "rgba(8,12,15,0.6)" }} />
+                <div
+                  className="fixed inset-0 flex items-center justify-center px-4 py-5"
+                  style={{ zIndex: 60, backgroundColor: "rgba(6,10,13,0.92)" }}
+                  onClick={(e) => { if (e.target === e.currentTarget) close(); }}
+                >
                   <div
-                    className="absolute rounded"
+                    className="rounded w-full flex flex-col"
                     style={{
-                      ...sheet(
-                        {
-                          position: "absolute",
-                          zIndex: 10,
-                          left: "50%",
-                          top: "50%",
-                          transform: "translate(-50%, -50%)",
-                          width: 360,
-                          maxWidth: "calc(100% - 28px)",
-                        }
-    ),
                       backgroundColor: INK.panel, border: `1px solid #9c2b2f`,
                       boxShadow: "0 16px 44px rgba(0,0,0,0.65)",
+                      maxWidth: 940, maxHeight: "94vh",
                     }}
                   >
-                    <div className="px-4 pt-4 pb-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>
-                      <div style={{ ...serif, fontSize: "1.25rem", color: INK.paper }}>
-                        Battle at {battleLabel(b)}
-                        {!b.region && (
-                          <span className="block text-xs mt-1" style={{ ...sans, color: INK.muted }}>
-                            They met head-on. The victor finishes the march; the beaten turn back.
-                          </span>
-                        )}
+                    <div className="flex items-start gap-3 px-5 pt-4 pb-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                      <div className="min-w-0 flex-1">
+                        <div style={{ ...serif, fontSize: "1.6rem", color: INK.paper }}>
+                          Battle at {battleLabel(b)}
+                        </div>
+                        <div className="text-sm mt-1" style={{ color: INK.muted }}>
+                          {tallyStep
+                            ? "Write down how the game actually went. Slain and lost are needed; the rest if you tracked them."
+                            : !b.region
+                              ? "They met head-on. Choose who holds the field — the victor finishes the march, the beaten turn back."
+                              : "Choose who holds the field. The rest fall back the way they came."}
+                        </div>
                       </div>
-                      <div className="text-xs" style={{ color: INK.muted }}>
-                        Choose who holds the field. The rest fall back the way they came.
-                      </div>
+                      <button onClick={close} aria-label="Close" className="shrink-0 bg-transparent border-none text-2xl leading-none px-2"
+                              style={{ color: INK.muted, cursor: "pointer" }}>
+                        ×
+                      </button>
                     </div>
 
-                    <div className="px-3 py-2 max-h-72 overflow-y-auto">
-                      {b.generals.map((gid) => {
-                        const g = campaign.generals.find((x) => x.id === gid);
-                        if (!g) return null;
-                        const fx = (campaign.effects || {})[gid];
-                        const won = victors.includes(gid);
-                        return (
-                          <button
-                            key={gid}
-                            onClick={() => setVictors((v) => (v.includes(gid) ? v.filter((x) => x !== gid) : [...v, gid]))}
-                            className="w-full flex items-start gap-3 rounded px-2 py-2 text-left bg-transparent"
-                            style={{ border: `1px solid ${won ? g.color : "transparent"}`, backgroundColor: won ? INK.panelHi : "transparent", cursor: "pointer" }}
-                          >
-                            <svg width="28" height="34" viewBox="0 0 46 56" className="shrink-0 mt-1">
-                              <Shield uid={`battle-${gid}`} x={23} y={28} w={44} color={g.color}
-                                      heraldry={heraldry[gid]} initial={g.name.trim().charAt(0).toUpperCase()} />
-                            </svg>
-                            <span className="flex-1 min-w-0">
-                              <span className="block text-sm" style={{ color: INK.paper }}>
-                                {g.name} {won && <span style={{ color: g.color }}>— victorious</span>}
-                              </span>
-                              {fx ? (
-                                <span className="block text-xs leading-snug" style={{ color: INK.muted }}>
-                                  <span style={{ color: BAND_COLOR[bandOf(fx.n)] }}>{fx.title}</span> — {fx.effect}
+                    {!tallyStep && (
+                      <div className="px-4 py-3 overflow-y-auto" style={{ flex: "1 1 auto" }}>
+                        {b.generals.map((gid) => {
+                          const g = campaign.generals.find((x) => x.id === gid);
+                          if (!g) return null;
+                          const fx = (campaign.effects || {})[gid];
+                          const won = victors.includes(gid);
+                          return (
+                            <button
+                              key={gid}
+                              onClick={() => setVictors((v) => (v.includes(gid) ? v.filter((x) => x !== gid) : [...v, gid]))}
+                              className="w-full flex items-start gap-3 rounded px-3 py-3 text-left bg-transparent mb-1"
+                              style={{ border: `1px solid ${won ? g.color : INK.rule}`, backgroundColor: won ? INK.panelHi : "transparent", cursor: "pointer" }}
+                            >
+                              <svg width="34" height="42" viewBox="0 0 46 56" className="shrink-0 mt-1">
+                                <Shield uid={`battle-${gid}`} x={23} y={28} w={44} color={g.color}
+                                        heraldry={heraldry[gid]} initial={g.name.trim().charAt(0).toUpperCase()} />
+                              </svg>
+                              <span className="flex-1 min-w-0">
+                                <span className="block" style={{ ...serif, fontSize: "1.15rem", color: INK.paper }}>
+                                  {g.name} {won && <span style={{ color: g.color }}>— holds the field</span>}
                                 </span>
-                              ) : (
-                                <span className="block text-xs" style={{ color: INK.muted }}>No effect from the road.</span>
-                              )}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {victors.length > 0 && b.generals.some((gid) => !victors.includes(gid)) && (
-                      <div className="px-4 py-2" style={{ borderTop: `1px solid ${INK.rule}` }}>
-                        <div className="text-xs mb-2" style={{ color: INK.muted }}>The beaten fall back</div>
-                        {b.generals
-                          .filter((gid) => !victors.includes(gid))
-                          .map((gid) => {
-                            const g = campaign.generals.find((x) => x.id === gid);
-                            if (!g) return null;
-                            const opt = b.region
-                              ? retreatOptions(gid, b.region, victors)
-                              : retreatOptions(gid, b.home[gid], victors, [b.home[b.generals.find((x) => x !== gid)]]);
-                            const chosen = opt.options.includes(retreatPick[gid]) ? retreatPick[gid] : opt.options[0];
-                            return (
-                              <div key={gid} className="mb-2">
-                                <div className="text-sm" style={{ color: INK.paper }}>
-                                  <span style={{ color: g.color }}>■</span> {g.name} →{" "}
-                                  {opt.tier === "stand" ? "holds the field" : territoryName(chosen)}
-                                </div>
-                                <div className="text-xs" style={{ color: opt.penalty ? "#d0a04a" : INK.muted }}>
-                                  {RETREAT_TEXT[opt.tier]}
-                                </div>
-                                {opt.options.length > 1 && (
-                                  <div className="text-xs mt-1" style={{ color: INK.muted }}>
-                                    drawn at random from {opt.options.length}: {opt.options.map((id) => territoryName(id)).join(", ")}
-                                  </div>
+                                {fx ? (
+                                  <span className="block text-sm leading-snug" style={{ color: INK.muted }}>
+                                    <span style={{ color: BAND_COLOR[bandOf(fx.n)] }}>{fx.title}</span> — {fx.effect}
+                                  </span>
+                                ) : (
+                                  <span className="block text-sm" style={{ color: INK.muted }}>No effect from the road.</span>
                                 )}
-                              </div>
-                            );
-                          })}
+                              </span>
+                            </button>
+                          );
+                        })}
+
+                        {victors.length > 0 && b.generals.some((gid) => !victors.includes(gid)) && (
+                          <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${INK.rule}` }}>
+                            <div className="text-xs mb-2" style={{ color: INK.muted }}>The beaten fall back</div>
+                            {b.generals
+                              .filter((gid) => !victors.includes(gid))
+                              .map((gid) => {
+                                const g = campaign.generals.find((x) => x.id === gid);
+                                if (!g) return null;
+                                const opt = b.region
+                                  ? retreatOptions(gid, b.region, victors)
+                                  : retreatOptions(gid, b.home[gid], victors, [b.home[b.generals.find((x) => x !== gid)]]);
+                                const chosen = opt.options.includes(retreatPick[gid]) ? retreatPick[gid] : opt.options[0];
+                                return (
+                                  <div key={gid} className="mb-2">
+                                    <div className="text-sm" style={{ color: INK.paper }}>
+                                      <span style={{ color: g.color }}>■</span> {g.name} →{" "}
+                                      {opt.tier === "stand" ? "holds the field" : territoryName(chosen)}
+                                    </div>
+                                    <div className="text-xs" style={{ color: opt.penalty ? "#d0a04a" : INK.muted }}>
+                                      {RETREAT_TEXT[opt.tier]}
+                                    </div>
+                                    {opt.options.length > 1 && (
+                                      <div className="text-xs mt-1" style={{ color: INK.muted }}>
+                                        drawn at random from {opt.options.length}: {opt.options.map((id) => territoryName(id)).join(", ")}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        )}
+
+                        {/* Nothing changes hands on a road: neither side
+                            was holding it, so neither can lose it. */}
+                        {victors.length === 1 && b.region && (
+                          <button
+                            onClick={() => setTakeRegion((t) => !t)}
+                            className="w-full text-left mt-2 py-2 text-sm bg-transparent border-none"
+                            style={{ color: takeRegion ? INK.paper : INK.muted, cursor: "pointer" }}
+                          >
+                            {takeRegion ? "☑" : "☐"} The victor takes {territoryName(b.region)}
+                          </button>
+                        )}
                       </div>
                     )}
 
-                    {/* Nothing changes hands on a road: neither side
-                        was holding it, so neither can lose it. */}
-                    {victors.length === 1 && b.region && (
-                      <button
-                        onClick={() => setTakeRegion((t) => !t)}
-                        className="w-full text-left px-4 py-2 text-xs bg-transparent border-none"
-                        style={{ color: takeRegion ? INK.paper : INK.muted, cursor: "pointer" }}
-                      >
-                        {takeRegion ? "☑" : "☐"} The victor takes {territoryName(b.region)}
-                      </button>
+                    {tallyStep && (
+                      <div className="px-4 py-3 overflow-y-auto" style={{ flex: "1 1 auto" }}>
+                        {b.generals.map((gid) => {
+                          const g = campaign.generals.find((x) => x.id === gid);
+                          if (!g) return null;
+                          const l = tally[gid] || blankLine();
+                          const won = victors.includes(gid);
+                          return (
+                            <div key={gid} className="rounded px-3 py-3 mb-2"
+                                 style={{ border: `1px solid ${won ? g.color : INK.rule}`, backgroundColor: won ? INK.panelHi : "transparent" }}>
+                              <div className="flex items-center gap-3 mb-3">
+                                <svg width="26" height="32" viewBox="0 0 46 56" className="shrink-0">
+                                  <Shield uid={`tally-${gid}`} x={23} y={28} w={44} color={g.color}
+                                          heraldry={heraldry[gid]} initial={g.name.trim().charAt(0).toUpperCase()} />
+                                </svg>
+                                <span style={{ ...serif, fontSize: "1.15rem", color: INK.paper }}>
+                                  {g.name}{won && <span style={{ color: g.color }}> — victor</span>}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-end gap-4">
+                                <label className="block">
+                                  <span className="block text-xs mb-1" style={{ color: INK.paper }}>Units slain *</span>
+                                  <input type="number" min="0" value={l.slain} style={field}
+                                         onChange={(e) => setLine(gid, "slain", e.target.value)} />
+                                </label>
+                                <label className="block">
+                                  <span className="block text-xs mb-1" style={{ color: INK.paper }}>Units lost *</span>
+                                  <input type="number" min="0" value={l.lost} style={field}
+                                         onChange={(e) => setLine(gid, "lost", e.target.value)} />
+                                </label>
+                                <label className="block">
+                                  <span className="block text-xs mb-1" style={{ color: INK.muted }}>Victory points</span>
+                                  <input type="number" value={l.vp} placeholder="—" style={field}
+                                         onChange={(e) => setLine(gid, "vp", e.target.value)} />
+                                </label>
+                                <label className="block">
+                                  <span className="block text-xs mb-1" style={{ color: INK.muted }}>Banners taken</span>
+                                  <input type="number" min="0" value={l.banners} placeholder="—" style={field}
+                                         onChange={(e) => setLine(gid, "banners", e.target.value)} />
+                                </label>
+                                <button
+                                  onClick={() => setLine(gid, "warlord", !l.warlord)}
+                                  className="rounded px-3 py-2 text-sm bg-transparent"
+                                  style={{ border: `1px solid ${l.warlord ? "#d0a04a" : INK.rule}`, color: l.warlord ? "#d0a04a" : INK.muted, cursor: "pointer" }}
+                                >
+                                  {l.warlord ? "☑" : "☐"} General felled
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {duel && (
+                          <p className="text-xs mb-2" style={{ color: INK.muted }}>
+                            Two armies, so slain and lost mirror each other — type one side and the other fills itself in.
+                          </p>
+                        )}
+                        <label className="block mt-1">
+                          <span className="block text-xs mb-1" style={{ color: INK.muted }}>Anything worth remembering (optional)</span>
+                          <input
+                            value={battleNote}
+                            onChange={(e) => setBattleNote(e.target.value)}
+                            placeholder="A Grail Knight charge broke the line on turn four…"
+                            className="w-full rounded"
+                            style={{ ...field, width: "100%" }}
+                          />
+                        </label>
+                      </div>
                     )}
 
                     <div className="p-3 flex gap-2" style={{ borderTop: `1px solid ${INK.rule}` }}>
-                      <button
-                        onClick={() => { resolveBattle(battleKey(b), victors, takeRegion); setBattleAt(null); setVictors([]); setRetreatPick({}); }}
-                        disabled={victors.length === 0}
-                        className="flex-1 rounded py-2 text-sm"
-                        style={victors.length === 0
-                          ? { ...ghost, opacity: 0.5, cursor: "default" }
-                          : { backgroundColor: "#9c2b2f", color: INK.paper, border: "none", cursor: "pointer" }}
-                      >
-                        Settle it
-                      </button>
-                      <button onClick={() => { setBattleAt(null); setVictors([]); setRetreatPick({}); }} className="rounded py-2 px-4 text-sm" style={ghost}>
+                      {!tallyStep ? (
+                        <button
+                          onClick={() => setTallyStep(true)}
+                          disabled={victors.length === 0}
+                          className="flex-1 rounded py-2 text-sm"
+                          style={victors.length === 0
+                            ? { ...ghost, opacity: 0.5, cursor: "default" }
+                            : { backgroundColor: "#9c2b2f", color: INK.paper, border: "none", cursor: "pointer" }}
+                        >
+                          Record the result
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            resolveBattle(battleKey(b), victors, takeRegion, tally);
+                            close();
+                          }}
+                          disabled={!tallyDone(b)}
+                          className="flex-1 rounded py-2 text-sm"
+                          style={!tallyDone(b)
+                            ? { ...ghost, opacity: 0.5, cursor: "default" }
+                            : { backgroundColor: "#9c2b2f", color: INK.paper, border: "none", cursor: "pointer" }}
+                        >
+                          {tallyDone(b) ? "Settle it" : "Slain and lost are needed for every army"}
+                        </button>
+                      )}
+                      {tallyStep && (
+                        <button onClick={() => setTallyStep(false)} className="rounded py-2 px-4 text-sm" style={ghost}>
+                          Back
+                        </button>
+                      )}
+                      <button onClick={close} className="rounded py-2 px-4 text-sm" style={ghost}>
                         Later
                       </button>
                     </div>
                   </div>
-                </>
+                </div>
               );
             })()}
 
