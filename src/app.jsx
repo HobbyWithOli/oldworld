@@ -4933,8 +4933,8 @@ export default function OldWorldCampaignMap() {
                         >
                           {cs.takeable
                             ? cs.from
-                              ? `Take ${territoryName(at)} from ${cs.from.name}${turn.running ? " — at the reveal" : ""}`
-                              : `Claim ${territoryName(at)}${turn.running ? " — at the reveal" : ""}`
+                              ? `Take ${territoryName(at)} from ${cs.from.name}`
+                              : `Claim ${territoryName(at)}`
                             : "Hold position"}
                         </button>
                       );

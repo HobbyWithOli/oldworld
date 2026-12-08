@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "edc47b6007";
+const BUILD = "43212a87d2";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -6474,7 +6474,7 @@ function OldWorldCampaignMap() {
                         borderColor: g.color
                       },
                       title: cs.contested ? "There is an enemy army here — fight the battle first." : sat >= 1 ? "This army has already stood still. Another round and the camp starts to rot." : undefined,
-                      children: cs.takeable ? cs.from ? `Take ${territoryName(at)} from ${cs.from.name}${turn.running ? " — at the reveal" : ""}` : `Claim ${territoryName(at)}${turn.running ? " — at the reveal" : ""}` : "Hold position"
+                      children: cs.takeable ? cs.from ? `Take ${territoryName(at)} from ${cs.from.name}` : `Claim ${territoryName(at)}` : "Hold position"
                     });
                   })(), at && canOrderFor(g.id) && isBretonnian(g) && (() => {
                     const ts = tourneyState(g.id);
