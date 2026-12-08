@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "838b63bbc3";
+const BUILD = "0db437a014";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2167,6 +2167,46 @@ const patronOf = g => {
 const CHAOS_NAMES = ["Vaskar", "Hrothgar", "Sigvald", "Egil", "Thorgrim", "Valnir", "Bjorn", "Skarr", "Haldor", "Grimwald", "Ulfr", "Kolgrim", "Styrkaar", "Arbaal", "Feyd", "Draukar"];
 const CHAOS_EPITHETS = ["the Unbowed", "Twice-Marked", "the Pale", "Iron-Crowned", "the Thrice-Blessed", "Hollow-Eye", "the Unquiet", "Bloodmarked", "the Riven", "Wolf-Sworn", "the Gilded"];
 const chaosName = () => `${pick(CHAOS_NAMES)} ${pick(CHAOS_EPITHETS)}`;
+
+/* ---- the battle as it is being played ------------------------------
+   Victory points are recorded while the game is going on rather than
+   totted up at the end, so the record is what actually happened turn
+   by turn and nobody has to remember. It is kept as a list of events
+   rather than as running totals: two people on two phones can both be
+   adding to it, an event can be taken back without arithmetic, and
+   the totals are always a sum of things that were really entered.
+
+   One side destroying a unit is the other side losing one, so losses
+   are not entered at all — they are read off the other side's kills. */
+const liveOf = (c, key) => {
+  const l = (c && c.live || {})[key] || {};
+  return {
+    round: Math.max(1, l.round || 1),
+    events: l.events || []
+  };
+};
+const liveTotals = (lv, gids) => {
+  const t = {};
+  for (const gid of gids) t[gid] = {
+    vp: 0,
+    slain: 0,
+    lost: 0,
+    banners: 0,
+    warlord: false,
+    challenges: 0
+  };
+  for (const e of lv.events) {
+    const mine = t[e.gid];
+    if (!mine) continue;
+    mine.vp += e.vp || 0;
+    mine.slain += e.slain || 0;
+    mine.banners += e.banners || 0;
+    mine.challenges += e.challenges || 0;
+    if (e.warlord) mine.warlord = true;
+    for (const other of gids) if (other !== e.gid) t[other].lost += e.slain || 0;
+  }
+  return t;
+};
 const gloryOf = (c, gid) => {
   const g = (c && c.glory || {})[gid] || {};
   return {
@@ -2516,7 +2556,7 @@ const RULES = [{
   p: ["The first round an army holds is free — you need it to claim ground you have just marched onto.", "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the province outright as it throws off your banner and devolves into anarchy.", "The army card tells you how long you have been camped before you order another hold."]
 }, {
   h: "Battles",
-  p: ["When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.", "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.", "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.", "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.", "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive. Every game is played on six by four whatever the muster, so there is only ever one board to set up.", "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.", "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.", "Chaos grows by single combat. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table as you always would — but in this campaign the boon does not end with the game. Your champion keeps it, and keeps collecting. Record the challenges you won when you write up the battle, and the gods will want an answer for each one.", "Every gift may be refused, and refusing costs nothing but the chance. Taking one is a roll against everything already won: a D6 that comes up at or under the number your champion already bears and the gods take him instead — every gift gone with him, and a new champion takes up the march bearing nothing. At none he cannot fail. At three it is even money. The arithmetic says stop at three; the fourth gains you almost nothing and costs you champions. Nobody has ever found that argument convincing at the time.", "Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.", "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him.", "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.", "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.", "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.", "Open a battle and press The briefing for a single sheet with everything on it: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table in play with what each result does, the victory points, and whatever each side is carrying from the campaign. Print it or save it as a PDF and take it to the table — then nobody has to open a book or squint at a phone mid-game.", "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it."]
+  p: ["When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.", "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.", "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.", "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.", "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive. Every game is played on six by four whatever the muster, so there is only ever one board to set up.", "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.", "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.", "Chaos grows by single combat. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table as you always would — but in this campaign the boon does not end with the game. Your champion keeps it, and keeps collecting. Record the challenges you won when you write up the battle, and the gods will want an answer for each one.", "Every gift may be refused, and refusing costs nothing but the chance. Taking one is a roll against everything already won: a D6 that comes up at or under the number your champion already bears and the gods take him instead — every gift gone with him, and a new champion takes up the march bearing nothing. At none he cannot fail. At three it is even money. The arithmetic says stop at three; the fourth gains you almost nothing and costs you champions. Nobody has ever found that argument convincing at the time.", "Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.", "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him.", "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.", "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.", "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.", "Open a battle and press Open at the table. That is the game itself, built to be held in one hand while you play, and it works on a phone — open the campaign link on yours and it will hand the page over. There are three tabs.", "Scenario has everything you need to set up: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table with what each result does, the victory points, and whatever each side is carrying out of the campaign. There is still a print button on it if you would rather have paper.", "The game is where the victory points go in as they are scored, round by round, with a button for each of the usual ones — a trove held, a standard taken, their general down — and a box for anything else. Both of you can be adding to the same battle from different phones. Nothing is tallied at the end, because the record is already made: press who held the field and the battle is filed exactly as it was played.", "Lists is for army lists, and is not built yet.", "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it."]
 }, {
   h: "After the game",
   p: ["Say who emerged victorious, and who must slink away in shame. When defeated, your army falls back the way they came. If they cannot (for example due to a rear offensive from another army) then dire consequences may follow for your next battle.", "Units slain and units lost are needed for every army. Victory points, banners taken and whether a general was felled are there if you tracked them, and there is a line for any heroic deeds worthy of tapestries or tales.", "With two armies on the table, slain and lost mirror each other, so you type one side and the other fills itself in."]
@@ -3397,7 +3437,9 @@ function OldWorldCampaignMap() {
   const [challengeLog, setChallengeLog] = useState(null); // how the last scrap went
   const [challengeAt, setChallengeAt] = useState(null); // whose challenge is open, if any
   const [godsAt, setGodsAt] = useState(null); // whose champion is answering the gods
-  const [briefAt, setBriefAt] = useState(null); // which battle's briefing sheet is open
+  const [briefAt, setBriefAt] = useState(null); // which battle is open at the table
+  const [briefTab, setBriefTab] = useState("scenario");
+  const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
   const [godsLog, setGodsLog] = useState(null); // what the gods just said
   const [victors, setVictors] = useState([]);
   const [retreatPick, setRetreatPick] = useState({}); // generalId -> chosen region
@@ -5318,6 +5360,98 @@ function OldWorldCampaignMap() {
       }
     }));
   };
+
+  /* Every tap writes to the shared campaign, because the other player
+     is very likely looking at the same battle on their own phone. */
+  const liveAdd = (key, ev) => commit(c => {
+    const lv = liveOf(c, key);
+    return {
+      ...c,
+      live: {
+        ...(c.live || {}),
+        [key]: {
+          ...lv,
+          events: [...lv.events, {
+            id: `e-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}`,
+            round: lv.round,
+            ...ev
+          }]
+        }
+      }
+    };
+  });
+  const liveUndo = (key, id) => commit(c => {
+    const lv = liveOf(c, key);
+    return {
+      ...c,
+      live: {
+        ...(c.live || {}),
+        [key]: {
+          ...lv,
+          events: lv.events.filter(e => e.id !== id)
+        }
+      }
+    };
+  });
+  const liveRound = (key, n) => commit(c => {
+    const lv = liveOf(c, key);
+    return {
+      ...c,
+      live: {
+        ...(c.live || {}),
+        [key]: {
+          ...lv,
+          round: Math.max(1, n)
+        }
+      }
+    };
+  });
+
+  /* Settling from the live record: the sheet the battle is filed with
+     is the sum of what was entered during the game, so there is no
+     second tally and nothing to transcribe. */
+  const settleLive = (key, b, victorIds, take) => {
+    const lv = liveOf(campaign, key);
+    const tot = liveTotals(lv, b.generals);
+    const sheet = Object.fromEntries(b.generals.map(gid => [gid, {
+      slain: tot[gid].slain,
+      lost: tot[gid].lost,
+      vp: tot[gid].vp,
+      warlord: tot[gid].warlord,
+      banners: tot[gid].banners,
+      challenges: tot[gid].challenges
+    }]));
+    resolveBattle(key, victorIds, take, sheet);
+    commit(c => {
+      const next = {
+        ...(c.live || {})
+      };
+      delete next[key];
+      return {
+        ...c,
+        live: next
+      };
+    });
+    setBriefAt(null);
+  };
+
+  /* The map is drawn for a PC and the page says so in its viewport.
+     The battle is the one thing people will have open on a phone at a
+     table, so while it is open the page is handed back to the device
+     and taken away again on close. */
+  useEffect(() => {
+    const m = document.querySelector('meta[name="viewport"]');
+    if (!m) return undefined;
+    const was = m.getAttribute("content");
+    if (briefAt) m.setAttribute("content", "width=device-width, initial-scale=1, viewport-fit=cover");
+    return () => m.setAttribute("content", was);
+  }, [briefAt]);
+
+  /* A battle that is settled, or vanishes from under you, should not
+     leave the table view open over a map you can no longer act on. */
+  useEffect(() => {
+    if (briefAt && !battles.some(x => battleKey(x) === briefAt)) setBriefAt(null);
+  }, [briefAt, battles]);
   const battleLabel = b => b.region ? territoryName(b.region) : `the road between ${territoryName(b.between[0])} and ${territoryName(b.between[1])}`;
 
   /* Battles fought before motives existed have none, and there is no
@@ -9263,7 +9397,6 @@ function OldWorldCampaignMap() {
               },
               children: children
             });
-            /* What each side brings to the table from the campaign. */
             const notesFor = g => {
               const out = [];
               if (isWoodElf(g)) {
@@ -9295,253 +9428,213 @@ function OldWorldCampaignMap() {
               if (eff) out.push([eff.title, eff.effect]);
               return out;
             };
-            /* Rendered into the body rather than into the app, so
-               that printing can hide everything else by hiding the
-               body's other children — and so a long sheet runs onto
-               a second page instead of being clipped by one of the
-               app's scroll panes. */
-            return createPortal(_jsxs("div", {
+
+            /* The live record. Trove and landmark values move if the
+               motive or the Chaos of War says they do, so the quick
+               buttons always offer what this battle is actually
+               paying. */
+            const lv = liveOf(campaign, briefAt);
+            const tot = liveTotals(lv, b.generals);
+            const rich = b.motive && b.motive.key === "lost-riches";
+            const troveVP = rich ? 20 : 10;
+            const markVP = rich ? 50 : 25;
+            const leader = [...b.generals].sort((x, y) => tot[y].vp - tot[x].vp);
+            const drawn = tot[leader[0]].vp === tot[leader[1] || leader[0]].vp;
+            const Tab = ({
+              id,
+              children
+            }) => _jsx("button", {
+              onClick: () => setBriefTab(id),
+              className: "flex-1 py-2 text-sm",
+              style: {
+                backgroundColor: briefTab === id ? PAPER : "transparent",
+                color: briefTab === id ? INKD : "#cdbf9f",
+                border: "none",
+                borderBottom: briefTab === id ? "none" : `1px solid ${RULE}`,
+                borderRadius: briefTab === id ? "4px 4px 0 0" : 0,
+                cursor: "pointer",
+                minWidth: 80
+              },
+              children: children
+            });
+            return createPortal(_jsx("div", {
               id: "briefing-portal",
               className: "fixed inset-0 overflow-y-auto",
               style: {
                 zIndex: 70,
-                backgroundColor: "rgba(6,10,13,0.95)",
-                padding: "18px 12px"
+                backgroundColor: "rgba(6,10,13,0.96)",
+                padding: "10px 8px 24px"
               },
-              children: [_jsxs("div", {
-                className: "no-print flex justify-center gap-2 mb-3",
-                children: [_jsx("button", {
-                  onClick: () => window.print(),
-                  className: "rounded py-2 px-4 text-sm",
-                  style: {
-                    backgroundColor: "#d0a04a",
-                    color: INK.night,
-                    border: "none",
-                    cursor: "pointer"
-                  },
-                  children: "Print or save as PDF"
-                }), _jsx("button", {
-                  onClick: () => setBriefAt(null),
-                  className: "rounded py-2 px-4 text-sm",
-                  style: ghost,
-                  children: "Close"
-                })]
-              }), _jsxs("div", {
-                className: "sheet mx-auto",
+              children: _jsxs("div", {
+                className: "mx-auto",
                 style: {
-                  backgroundColor: PAPER,
-                  color: INKD,
-                  maxWidth: 840,
-                  padding: "26px 30px 30px",
-                  boxShadow: "0 18px 50px rgba(0,0,0,0.6)",
-                  borderRadius: 2
+                  maxWidth: 860
                 },
                 children: [_jsxs("div", {
-                  style: {
-                    borderBottom: `2px solid ${INKD}`,
-                    paddingBottom: 6,
-                    marginBottom: 10
-                  },
-                  children: [_jsxs("div", {
-                    style: {
-                      fontSize: "0.72rem",
-                      letterSpacing: "0.14em",
-                      textTransform: "uppercase",
-                      color: FAINT
-                    },
-                    children: [campaign.title || "The Old World Campaign", " · Round ", campaign.round]
-                  }), _jsx("div", {
-                    style: {
-                      ...serif,
-                      fontSize: "1.9rem",
-                      lineHeight: 1.1
-                    },
-                    children: battleLabel(b).charAt(0).toUpperCase() + battleLabel(b).slice(1)
-                  }), _jsx("div", {
-                    style: {
-                      ...serif,
-                      fontSize: "1.15rem",
-                      color: FAINT
-                    },
-                    children: gens.map(g => `${g.name} (${g.faction})`).join("  v  ")
-                  })]
-                }), _jsxs("div", {
-                  style: {
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 18,
-                    fontSize: "0.86rem",
-                    marginBottom: 10
-                  },
+                  className: "no-print flex items-center gap-2 mb-2 flex-wrap",
                   children: [_jsxs("span", {
-                    children: [_jsxs("strong", {
-                      children: [sc.points, " points"]
-                    }), " a side"]
-                  }), _jsx("span", {
-                    children: _jsxs("strong", {
-                      children: [sc.rounds, " rounds"]
-                    })
-                  }), _jsxs("span", {
-                    children: ["Table ", _jsx("strong", {
-                      children: sc.table
-                    })]
+                    className: "flex-1 min-w-0 text-sm truncate",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: [battleLabel(b), " · ", gens.map(g => g.name).join(" v ")]
+                  }), _jsx("button", {
+                    onClick: () => setBriefAt(null),
+                    className: "rounded py-1.5 px-3 text-sm",
+                    style: ghost,
+                    children: "Close"
                   })]
                 }), _jsxs("div", {
+                  className: "no-print flex",
                   style: {
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 22
+                    gap: 2
+                  },
+                  children: [_jsx(Tab, {
+                    id: "lists",
+                    children: "Lists"
+                  }), _jsx(Tab, {
+                    id: "scenario",
+                    children: "Scenario"
+                  }), _jsx(Tab, {
+                    id: "game",
+                    children: "The game"
+                  })]
+                }), briefTab === "lists" && _jsxs("div", {
+                  className: "sheet",
+                  style: {
+                    backgroundColor: PAPER,
+                    color: INKD,
+                    padding: "22px 20px 26px",
+                    borderRadius: "0 0 2px 2px"
+                  },
+                  children: [_jsx(H, {
+                    children: "Army lists"
+                  }), _jsx(P, {
+                    children: "Not built yet. When it is, this is where each side's list for the battle will live — written once, kept with the campaign, and carried into the next game with whatever the Roll, the lists, the gods or the tiltyard have done to it since."
+                  }), _jsxs(P, {
+                    muted: true,
+                    children: ["For now, muster to ", sc.points, " points a side and keep the list wherever you usually keep it."]
+                  })]
+                }), briefTab === "game" && _jsxs("div", {
+                  className: "sheet",
+                  style: {
+                    backgroundColor: PAPER,
+                    color: INKD,
+                    padding: "18px 16px 22px",
+                    borderRadius: "0 0 2px 2px"
                   },
                   children: [_jsxs("div", {
+                    className: "flex items-baseline justify-between flex-wrap",
                     style: {
-                      flex: "1 1 330px",
-                      minWidth: 300
+                      gap: 8
                     },
-                    children: [_jsxs(H, {
-                      children: ["Why they are fighting · ", sc.motive.name]
-                    }), whyOf(b) && _jsx(P, {
-                      muted: true,
-                      children: whyOf(b)
-                    }), _jsx(P, {
-                      children: sc.motive.table
-                    }), _jsx("div", {
-                      style: {
-                        height: 10
-                      }
-                    }), _jsxs(H, {
-                      children: ["The ground", bio ? ` · ${bio.name}` : ""]
-                    }), bio ? _jsx(P, {
-                      children: bio.setup
-                    }) : _jsx(P, {
-                      children: "Open road between two provinces."
-                    }), b.region && TERRAIN_NOTES[b.region] && _jsx(P, {
-                      children: TERRAIN_NOTES[b.region]
-                    }), _jsx("div", {
-                      style: {
-                        height: 10
-                      }
-                    }), _jsx(H, {
-                      children: "What is being fought over"
-                    }), _jsxs(P, {
-                      children: [_jsxs("strong", {
-                        children: [sc.objective.name, "."]
-                      }), " ", sc.objective.note]
-                    }), sc.objective.prop && _jsxs(P, {
-                      children: [_jsxs("strong", {
-                        children: [sc.objective.prop.name, "."]
-                      }), " ", sc.objective.prop.effect]
-                    }), _jsx("div", {
-                      style: {
-                        height: 10
-                      }
-                    }), _jsx(H, {
-                      children: "First turn"
-                    }), _jsxs(P, {
-                      children: [sc.first ? `${names(sc.first)} — ${sc.firstWhy}.` : `Roll off for it — ${sc.firstWhy}.`, b.motive && b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && ` ${names(b.motive.defenders)} defends.`, b.motive && b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && ` ${names(b.motive.cornered)} may not leave the table.`]
-                    }), _jsx("div", {
-                      style: {
-                        height: 10
-                      }
-                    }), _jsxs(H, {
-                      children: ["In play · ", sc.happening.name]
-                    }), _jsx(P, {
-                      muted: true,
-                      children: sc.happening.when
-                    }), _jsx("ol", {
-                      style: {
-                        margin: "3px 0 0",
-                        paddingLeft: "1.5em",
-                        fontSize: "0.82rem",
-                        lineHeight: 1.38,
-                        listStyle: "decimal outside"
-                      },
-                      children: sc.happening.rolls.map(([t, d], i) => _jsxs("li", {
+                    children: [_jsxs("div", {
+                      children: [_jsxs("div", {
                         style: {
-                          marginBottom: 2
+                          ...serif,
+                          fontSize: "1.5rem"
                         },
-                        children: [_jsxs("strong", {
-                          children: [t, "."]
-                        }), " ", d]
-                      }, i))
-                    }), _jsxs(P, {
-                      muted: true,
-                      children: ["Generals Companion p", sc.happening.page, "."]
-                    })]
-                  }), _jsxs("div", {
-                    style: {
-                      flex: "1 1 330px",
-                      minWidth: 300
-                    },
-                    children: [_jsxs(H, {
-                      children: ["Deployment · ", sc.deployment.name]
-                    }), _jsx("div", {
-                      style: {
-                        margin: "6px 0"
-                      },
-                      children: _jsx(DeployMap, {
-                        which: sc.deployKey,
-                        regionId: b.region,
-                        biome: b.region ? BIOME_OF[b.region] : null,
-                        objective: sc.objective,
-                        a: gens[0]?.color,
-                        b: gens[1]?.color
-                      })
-                    }), _jsx(P, {
-                      children: sc.deployment.note
-                    }), _jsx(TerrainKey, {
-                      regionId: b.region,
-                      biome: b.region ? BIOME_OF[b.region] : null,
-                      deployKey: sc.deployKey,
-                      objective: sc.objective
-                    }), _jsxs(P, {
-                      muted: true,
-                      children: ["One player picks the map, the other picks their zone; the winner of a roll-off puts the first unit down and you alternate from there. Generals Companion p", sc.deployment.page, "."]
-                    }), _jsx("div", {
-                      style: {
-                        height: 10
-                      }
-                    }), _jsx(H, {
-                      children: "Victory points"
-                    }), _jsxs(P, {
-                      children: [_jsx("strong", {
-                        children: "The King is Dead"
-                      }), " +50 if the enemy General is slain, fled or fleeing at the end.", " ", _jsx("strong", {
-                        children: "Trophies of War"
-                      }), " +25 a standard claimed, and +25 if their Battle Standard Bearer is slain, fled or fleeing. ", _jsx("strong", {
-                        children: "Treasure troves"
-                      }), " +10 each at the end of each of your turns.", " ", _jsx("strong", {
-                        children: "Strategic landmark"
-                      }), " +25 at the end of each of your turns."]
-                    }), _jsx(P, {
-                      muted: true,
-                      children: "Generals Companion p27."
-                    })]
-                  })]
-                }), gens.some(g => notesFor(g).length) && _jsxs(_Fragment, {
-                  children: [_jsx("div", {
-                    style: {
-                      height: 12
-                    }
-                  }), _jsx(H, {
-                    children: "What each side brings"
-                  }), _jsx("div", {
-                    style: {
-                      display: "flex",
-                      flexWrap: "wrap",
-                      gap: 22,
-                      marginTop: 4
-                    },
-                    children: gens.map(g => {
-                      const notes = notesFor(g);
-                      return _jsxs("div", {
+                        children: ["Round ", lv.round, " of ", sc.rounds]
+                      }), _jsx("div", {
                         style: {
-                          flex: "1 1 300px",
-                          minWidth: 280
+                          fontSize: "0.78rem",
+                          color: FAINT
+                        },
+                        children: "Put points in as they are scored. The battle is filed from this, so there is no tally at the end."
+                      })]
+                    }), _jsxs("div", {
+                      className: "flex gap-1",
+                      children: [_jsx("button", {
+                        onClick: () => liveRound(briefAt, lv.round - 1),
+                        disabled: lv.round <= 1,
+                        className: "rounded px-3 py-2 text-sm",
+                        style: {
+                          backgroundColor: "transparent",
+                          border: `1px solid ${RULE}`,
+                          color: lv.round <= 1 ? "#bbb096" : INKD,
+                          cursor: lv.round <= 1 ? "default" : "pointer"
+                        },
+                        children: "Back"
+                      }), _jsx("button", {
+                        onClick: () => liveRound(briefAt, lv.round + 1),
+                        className: "rounded px-3 py-2 text-sm",
+                        style: {
+                          backgroundColor: INKD,
+                          color: PAPER,
+                          border: "none",
+                          cursor: "pointer"
+                        },
+                        children: "Next round"
+                      })]
+                    })]
+                  }), lv.round > sc.rounds && _jsxs("p", {
+                    style: {
+                      fontSize: "0.86rem",
+                      color: "#9c2b2f",
+                      margin: "8px 0 0"
+                    },
+                    children: ["That is the ", sc.rounds, " rounds gone. Settle it below, unless Drawn-out Conflict came up."]
+                  }), gens.map(g => {
+                    const t = tot[g.id];
+                    const mineRound = lv.events.filter(e => e.gid === g.id && e.round === lv.round);
+                    const draft = vpDraft[g.id] || "";
+                    const addFree = () => {
+                      const n = parseInt(draft, 10);
+                      if (!Number.isFinite(n) || n === 0) return;
+                      liveAdd(briefAt, {
+                        gid: g.id,
+                        vp: n,
+                        label: "Points scored"
+                      });
+                      setVpDraft(d => ({
+                        ...d,
+                        [g.id]: ""
+                      }));
+                    };
+                    const addKill = () => {
+                      const n = parseInt(draft, 10);
+                      liveAdd(briefAt, {
+                        gid: g.id,
+                        vp: Number.isFinite(n) ? n : 0,
+                        slain: 1,
+                        label: "Enemy unit destroyed"
+                      });
+                      setVpDraft(d => ({
+                        ...d,
+                        [g.id]: ""
+                      }));
+                    };
+                    const Quick = ({
+                      onClick,
+                      children
+                    }) => _jsx("button", {
+                      onClick: onClick,
+                      className: "rounded px-2 py-2 text-sm",
+                      style: {
+                        backgroundColor: "transparent",
+                        border: `1px solid ${RULE}`,
+                        color: INKD,
+                        cursor: "pointer",
+                        flex: "1 1 auto",
+                        minWidth: 104
+                      },
+                      children: children
+                    });
+                    return _jsxs("div", {
+                      style: {
+                        marginTop: 14,
+                        borderTop: `1px solid ${RULE}`,
+                        paddingTop: 10
+                      },
+                      children: [_jsxs("div", {
+                        className: "flex items-baseline justify-between",
+                        style: {
+                          gap: 8
                         },
                         children: [_jsxs("div", {
                           style: {
                             ...serif,
-                            fontSize: "1rem"
+                            fontSize: "1.2rem"
                           },
                           children: [_jsx("span", {
                             style: {
@@ -9549,28 +9642,434 @@ function OldWorldCampaignMap() {
                             },
                             children: "■"
                           }), " ", g.name]
-                        }), notes.length === 0 ? _jsx(P, {
-                          muted: true,
-                          children: "Nothing but the army list."
-                        }) : notes.map(([t, d], i) => _jsxs(P, {
-                          children: [_jsxs("strong", {
-                            children: [t, "."]
-                          }), " ", d]
-                        }, i))]
-                      }, g.id);
-                    })
+                        }), _jsxs("div", {
+                          style: {
+                            ...serif,
+                            fontSize: "1.7rem"
+                          },
+                          children: [t.vp, _jsx("span", {
+                            style: {
+                              fontSize: "0.8rem",
+                              color: FAINT
+                            },
+                            children: " VP"
+                          })]
+                        })]
+                      }), _jsxs("div", {
+                        style: {
+                          fontSize: "0.76rem",
+                          color: FAINT,
+                          marginBottom: 6
+                        },
+                        children: [t.slain, " destroyed · ", t.lost, " lost · ", t.banners, " standard", t.banners === 1 ? "" : "s", t.warlord ? " · their general down" : "", isChaos(g) ? ` · ${t.challenges} challenge${t.challenges === 1 ? "" : "s"} won` : ""]
+                      }), _jsxs("div", {
+                        className: "flex flex-wrap",
+                        style: {
+                          gap: 5
+                        },
+                        children: [_jsxs(Quick, {
+                          onClick: () => liveAdd(briefAt, {
+                            gid: g.id,
+                            vp: troveVP,
+                            label: "Treasure trove held"
+                          }),
+                          children: ["Trove +", troveVP]
+                        }), sc.objective.kind === "landmark" && _jsxs(Quick, {
+                          onClick: () => liveAdd(briefAt, {
+                            gid: g.id,
+                            vp: markVP,
+                            label: "Landmark held"
+                          }),
+                          children: ["Landmark +", markVP]
+                        }), _jsx(Quick, {
+                          onClick: () => liveAdd(briefAt, {
+                            gid: g.id,
+                            vp: 25,
+                            banners: 1,
+                            label: "Standard taken"
+                          }),
+                          children: "Standard +25"
+                        }), !t.warlord && _jsx(Quick, {
+                          onClick: () => liveAdd(briefAt, {
+                            gid: g.id,
+                            vp: 50,
+                            warlord: true,
+                            label: "The King is Dead"
+                          }),
+                          children: "Their general +50"
+                        }), isChaos(g) && _jsx(Quick, {
+                          onClick: () => liveAdd(briefAt, {
+                            gid: g.id,
+                            challenges: 1,
+                            label: "Challenge won"
+                          }),
+                          children: "Challenge won"
+                        })]
+                      }), _jsxs("div", {
+                        className: "flex flex-wrap items-center",
+                        style: {
+                          gap: 5,
+                          marginTop: 5
+                        },
+                        children: [_jsx("input", {
+                          value: draft,
+                          inputMode: "numeric",
+                          placeholder: "VP",
+                          onChange: e => setVpDraft(d => ({
+                            ...d,
+                            [g.id]: e.target.value.replace(/[^0-9-]/g, "")
+                          })),
+                          "aria-label": `Victory points for ${g.name}`,
+                          style: {
+                            width: 74,
+                            padding: "9px 8px",
+                            fontSize: "1rem",
+                            color: INKD,
+                            background: "#fffaf0",
+                            border: `1px solid ${RULE}`,
+                            borderRadius: 3
+                          }
+                        }), _jsx(Quick, {
+                          onClick: addKill,
+                          children: "Unit destroyed"
+                        }), _jsx(Quick, {
+                          onClick: addFree,
+                          children: "Add points"
+                        })]
+                      }), mineRound.length > 0 && _jsx("div", {
+                        style: {
+                          marginTop: 6
+                        },
+                        children: mineRound.map(e => _jsxs("div", {
+                          className: "flex items-center",
+                          style: {
+                            gap: 8,
+                            fontSize: "0.8rem",
+                            padding: "2px 0"
+                          },
+                          children: [_jsxs("span", {
+                            style: {
+                              flex: 1,
+                              minWidth: 0
+                            },
+                            children: [e.label, e.vp ? ` — ${e.vp} VP` : ""]
+                          }), _jsx("button", {
+                            onClick: () => liveUndo(briefAt, e.id),
+                            className: "bg-transparent border-none p-0",
+                            style: {
+                              color: "#9c2b2f",
+                              cursor: "pointer",
+                              fontSize: "0.78rem",
+                              textDecoration: "underline"
+                            },
+                            children: "undo"
+                          })]
+                        }, e.id))
+                      })]
+                    }, g.id);
+                  }), _jsxs("div", {
+                    style: {
+                      marginTop: 16,
+                      borderTop: `2px solid ${INKD}`,
+                      paddingTop: 10
+                    },
+                    children: [_jsx(H, {
+                      children: "Settle it"
+                    }), _jsxs(P, {
+                      muted: true,
+                      children: ["Remember the end-of-game points before you do:", b.motive && b.motive.key === "conquer-new-lands" && " 25 a quarter held,", b.motive && b.motive.key === "access-rights" && " 50 for holding the passage,", b.motive && b.motive.key === "border-dispute" && " 10 a unit in their half,", " ", "and 25 if their Battle Standard Bearer is down."]
+                    }), _jsxs(P, {
+                      children: [drawn ? "Level on points." : `${campaign.generals.find(g => g.id === leader[0])?.name} leads on points, ${tot[leader[0]].vp} to ${tot[leader[1]].vp}.`, " ", "Who held the field?"]
+                    }), _jsxs("div", {
+                      className: "flex flex-wrap",
+                      style: {
+                        gap: 5
+                      },
+                      children: [gens.map(g => _jsxs("button", {
+                        onClick: () => settleLive(briefAt, b, [g.id], true),
+                        className: "rounded px-3 py-2 text-sm",
+                        style: {
+                          backgroundColor: g.color,
+                          color: INK.night,
+                          border: "none",
+                          cursor: "pointer",
+                          flex: "1 1 auto"
+                        },
+                        children: [g.name, " did"]
+                      }, g.id)), _jsx("button", {
+                        onClick: () => settleLive(briefAt, b, b.generals, false),
+                        className: "rounded px-3 py-2 text-sm",
+                        style: {
+                          backgroundColor: "transparent",
+                          border: `1px solid ${RULE}`,
+                          color: INKD,
+                          cursor: "pointer",
+                          flex: "1 1 auto"
+                        },
+                        children: "Nobody — a draw"
+                      })]
+                    })]
                   })]
-                }), _jsx("p", {
-                  style: {
-                    fontSize: "0.7rem",
-                    color: FAINT,
-                    marginTop: 14,
-                    borderTop: `1px solid ${RULE}`,
-                    paddingTop: 6
-                  },
-                  children: "Scenario, deployment maps, objectives and victory points are from the Battle March Generals Companion, pages 24 to 27, scaled from the book's own board to six by four. The proportions are the book's; the inches are what they come to on this table."
+                }), briefTab === "scenario" && _jsxs(_Fragment, {
+                  children: [_jsx("div", {
+                    className: "no-print flex justify-end mb-1",
+                    children: _jsx("button", {
+                      onClick: () => window.print(),
+                      className: "rounded py-1.5 px-3 text-sm",
+                      style: {
+                        backgroundColor: "#d0a04a",
+                        color: INK.night,
+                        border: "none",
+                        cursor: "pointer"
+                      },
+                      children: "Print or save as PDF"
+                    })
+                  }), _jsxs("div", {
+                    className: "sheet mx-auto",
+                    style: {
+                      backgroundColor: PAPER,
+                      color: INKD,
+                      padding: "22px 20px 26px",
+                      boxShadow: "0 18px 50px rgba(0,0,0,0.6)",
+                      borderRadius: "0 0 2px 2px"
+                    },
+                    children: [_jsxs("div", {
+                      style: {
+                        borderBottom: `2px solid ${INKD}`,
+                        paddingBottom: 6,
+                        marginBottom: 10
+                      },
+                      children: [_jsxs("div", {
+                        style: {
+                          fontSize: "0.72rem",
+                          letterSpacing: "0.14em",
+                          textTransform: "uppercase",
+                          color: FAINT
+                        },
+                        children: [campaign.title || "The Old World Campaign", " · Round ", campaign.round]
+                      }), _jsx("div", {
+                        style: {
+                          ...serif,
+                          fontSize: "1.9rem",
+                          lineHeight: 1.1
+                        },
+                        children: battleLabel(b).charAt(0).toUpperCase() + battleLabel(b).slice(1)
+                      }), _jsx("div", {
+                        style: {
+                          ...serif,
+                          fontSize: "1.15rem",
+                          color: FAINT
+                        },
+                        children: gens.map(g => `${g.name} (${g.faction})`).join("  v  ")
+                      })]
+                    }), _jsxs("div", {
+                      style: {
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: 18,
+                        fontSize: "0.86rem",
+                        marginBottom: 10
+                      },
+                      children: [_jsxs("span", {
+                        children: [_jsxs("strong", {
+                          children: [sc.points, " points"]
+                        }), " a side"]
+                      }), _jsx("span", {
+                        children: _jsxs("strong", {
+                          children: [sc.rounds, " rounds"]
+                        })
+                      }), _jsxs("span", {
+                        children: ["Table ", _jsx("strong", {
+                          children: sc.table
+                        })]
+                      })]
+                    }), _jsxs("div", {
+                      style: {
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: 22
+                      },
+                      children: [_jsxs("div", {
+                        style: {
+                          flex: "1 1 320px",
+                          minWidth: 240
+                        },
+                        children: [_jsxs(H, {
+                          children: ["Why they are fighting · ", sc.motive.name]
+                        }), whyOf(b) && _jsx(P, {
+                          muted: true,
+                          children: whyOf(b)
+                        }), _jsx(P, {
+                          children: sc.motive.table
+                        }), _jsx("div", {
+                          style: {
+                            height: 10
+                          }
+                        }), _jsxs(H, {
+                          children: ["The ground", bio ? ` · ${bio.name}` : ""]
+                        }), bio ? _jsx(P, {
+                          children: bio.setup
+                        }) : _jsx(P, {
+                          children: "Open road between two provinces."
+                        }), b.region && TERRAIN_NOTES[b.region] && _jsx(P, {
+                          children: TERRAIN_NOTES[b.region]
+                        }), _jsx("div", {
+                          style: {
+                            height: 10
+                          }
+                        }), _jsx(H, {
+                          children: "What is being fought over"
+                        }), _jsxs(P, {
+                          children: [_jsxs("strong", {
+                            children: [sc.objective.name, "."]
+                          }), " ", sc.objective.note]
+                        }), sc.objective.prop && _jsxs(P, {
+                          children: [_jsxs("strong", {
+                            children: [sc.objective.prop.name, "."]
+                          }), " ", sc.objective.prop.effect]
+                        }), _jsx("div", {
+                          style: {
+                            height: 10
+                          }
+                        }), _jsx(H, {
+                          children: "First turn"
+                        }), _jsxs(P, {
+                          children: [sc.first ? `${names(sc.first)} — ${sc.firstWhy}.` : `Roll off for it — ${sc.firstWhy}.`, b.motive && b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && ` ${names(b.motive.defenders)} defends.`, b.motive && b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && ` ${names(b.motive.cornered)} may not leave the table.`]
+                        }), _jsx("div", {
+                          style: {
+                            height: 10
+                          }
+                        }), _jsxs(H, {
+                          children: ["In play · ", sc.happening.name]
+                        }), _jsx(P, {
+                          muted: true,
+                          children: sc.happening.when
+                        }), _jsx("ol", {
+                          style: {
+                            margin: "3px 0 0",
+                            paddingLeft: "1.5em",
+                            fontSize: "0.82rem",
+                            lineHeight: 1.38,
+                            listStyle: "decimal outside"
+                          },
+                          children: sc.happening.rolls.map(([t, d], i) => _jsxs("li", {
+                            style: {
+                              marginBottom: 2
+                            },
+                            children: [_jsxs("strong", {
+                              children: [t, "."]
+                            }), " ", d]
+                          }, i))
+                        }), _jsxs(P, {
+                          muted: true,
+                          children: ["Generals Companion p", sc.happening.page, "."]
+                        })]
+                      }), _jsxs("div", {
+                        style: {
+                          flex: "1 1 320px",
+                          minWidth: 240
+                        },
+                        children: [_jsxs(H, {
+                          children: ["Deployment · ", sc.deployment.name]
+                        }), _jsx("div", {
+                          style: {
+                            margin: "6px 0"
+                          },
+                          children: _jsx(DeployMap, {
+                            which: sc.deployKey,
+                            regionId: b.region,
+                            biome: b.region ? BIOME_OF[b.region] : null,
+                            objective: sc.objective,
+                            a: gens[0]?.color,
+                            b: gens[1]?.color
+                          })
+                        }), _jsx(P, {
+                          children: sc.deployment.note
+                        }), _jsx(TerrainKey, {
+                          regionId: b.region,
+                          biome: b.region ? BIOME_OF[b.region] : null,
+                          deployKey: sc.deployKey,
+                          objective: sc.objective
+                        }), _jsxs(P, {
+                          muted: true,
+                          children: ["One player picks the map, the other picks their zone; the winner of a roll-off puts the first unit down and you alternate from there. Generals Companion p", sc.deployment.page, "."]
+                        }), _jsx("div", {
+                          style: {
+                            height: 10
+                          }
+                        }), _jsx(H, {
+                          children: "Victory points"
+                        }), _jsxs(P, {
+                          children: [_jsx("strong", {
+                            children: "The King is Dead"
+                          }), " +50 if the enemy General is slain, fled or fleeing at the end.", " ", _jsx("strong", {
+                            children: "Trophies of War"
+                          }), " +25 a standard claimed, and +25 if their Battle Standard Bearer is slain, fled or fleeing. ", _jsx("strong", {
+                            children: "Treasure troves"
+                          }), " +10 each at the end of each of your turns.", " ", _jsx("strong", {
+                            children: "Strategic landmark"
+                          }), " +25 at the end of each of your turns."]
+                        }), _jsx(P, {
+                          muted: true,
+                          children: "Generals Companion p27."
+                        })]
+                      })]
+                    }), gens.some(g => notesFor(g).length) && _jsxs(_Fragment, {
+                      children: [_jsx("div", {
+                        style: {
+                          height: 12
+                        }
+                      }), _jsx(H, {
+                        children: "What each side brings"
+                      }), _jsx("div", {
+                        style: {
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: 22,
+                          marginTop: 4
+                        },
+                        children: gens.map(g => {
+                          const notes = notesFor(g);
+                          return _jsxs("div", {
+                            style: {
+                              flex: "1 1 280px",
+                              minWidth: 230
+                            },
+                            children: [_jsxs("div", {
+                              style: {
+                                ...serif,
+                                fontSize: "1rem"
+                              },
+                              children: [_jsx("span", {
+                                style: {
+                                  color: g.color
+                                },
+                                children: "■"
+                              }), " ", g.name]
+                            }), notes.length === 0 ? _jsx(P, {
+                              muted: true,
+                              children: "Nothing but the army list."
+                            }) : notes.map(([t, d], i) => _jsxs(P, {
+                              children: [_jsxs("strong", {
+                                children: [t, "."]
+                              }), " ", d]
+                            }, i))]
+                          }, g.id);
+                        })
+                      })]
+                    }), _jsx("p", {
+                      style: {
+                        fontSize: "0.7rem",
+                        color: FAINT,
+                        marginTop: 14,
+                        borderTop: `1px solid ${RULE}`,
+                        paddingTop: 6
+                      },
+                      children: "Scenario, deployment maps, objectives and victory points are from the Battle March Generals Companion, pages 24 to 27, scaled from the book's own board to six by four. The proportions are the book's; the inches are what they come to on this table."
+                    })]
+                  })]
                 })]
-              })]
+              })
             }), document.body);
           })(), godsAt && (() => {
             const gid = godsAt;
@@ -10063,7 +10562,7 @@ function OldWorldCampaignMap() {
                               color: "#d0a04a",
                               cursor: "pointer"
                             },
-                            children: "The briefing"
+                            children: "Open at the table"
                           })]
                         }), whyOf(b) && _jsx("p", {
                           className: "text-sm leading-snug mt-1",

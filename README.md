@@ -353,10 +353,20 @@ fight at two rounds idle (expecting 11.4 against 9) and pay the man off
 at four (8.8 against 9). A small boss should always scrap, having
 nothing to lose.
 
-### The briefing
+### The battle, at the table
 
-One sheet with everything two people need to set a table up and play,
-reached from **The briefing** in the battle panel: points, rounds, table
+Reached from **Open at the table** in the battle panel. Three tabs,
+built to be held in one hand while a game is going on.
+
+**It works on a phone.** The map is drawn for a PC and the page says so
+in its viewport (`width=1280`); while a battle is open that is swapped
+for `width=device-width` and swapped back on close, so the one view
+people will have at a table gets the device and the rest of the app is
+left alone.
+
+**Lists** is a placeholder for army lists.
+
+**Scenario** is the sheet: everything two people need to set up — points, rounds, table
 size, the motive and how victory is decided, the ground, what is being
 fought over, who takes the first turn, the Random Happenings table in
 play, the Battle March victory points, and whatever each side carries
@@ -395,6 +405,25 @@ trigger above them, so nobody needs the book open mid-game.
 trick as the deployment map, so a place always has the same prize in it.
 Two troves, three troves, or a strategic landmark with one of the three
 unusual properties.
+
+**The game** is the live record. Victory points go in as they are
+scored rather than being totted up at the end, with one-tap buttons for
+the fixed sources — trove, standard, their general, and a challenge won
+for Chaos — a box for anything else, and a round counter.
+
+It is stored as a list of **events** rather than running totals, under
+`campaign.live[battleKey]`. That means both players can add to the same
+battle from different phones, any entry can be taken back without
+arithmetic, and the totals are always a sum of things somebody actually
+entered. Losses are never entered: one side destroying a unit *is* the
+other side losing one, so `lost` is read off the opposing side's kills.
+
+Settling from here calls the same `resolveBattle` as the old tally with
+a sheet derived from the events, so everything downstream is unchanged —
+the standings recount, a High Elf's declared deed is checked, a Chaos
+challenge becomes a pending gift, a Warboss grows. The live record is
+then deleted. The typed tally in the battle panel still exists for
+anyone who would rather just write the result up afterwards.
 
 **Printing** goes through the browser's own print dialogue and its Save
 as PDF, so there is no PDF library to ship and the output matches what

@@ -1798,6 +1798,36 @@ const CHAOS_EPITHETS = [
 ];
 const chaosName = () => `${pick(CHAOS_NAMES)} ${pick(CHAOS_EPITHETS)}`;
 
+/* ---- the battle as it is being played ------------------------------
+   Victory points are recorded while the game is going on rather than
+   totted up at the end, so the record is what actually happened turn
+   by turn and nobody has to remember. It is kept as a list of events
+   rather than as running totals: two people on two phones can both be
+   adding to it, an event can be taken back without arithmetic, and
+   the totals are always a sum of things that were really entered.
+
+   One side destroying a unit is the other side losing one, so losses
+   are not entered at all — they are read off the other side's kills. */
+const liveOf = (c, key) => {
+  const l = ((c && c.live) || {})[key] || {};
+  return { round: Math.max(1, l.round || 1), events: l.events || [] };
+};
+const liveTotals = (lv, gids) => {
+  const t = {};
+  for (const gid of gids) t[gid] = { vp: 0, slain: 0, lost: 0, banners: 0, warlord: false, challenges: 0 };
+  for (const e of lv.events) {
+    const mine = t[e.gid];
+    if (!mine) continue;
+    mine.vp += e.vp || 0;
+    mine.slain += e.slain || 0;
+    mine.banners += e.banners || 0;
+    mine.challenges += e.challenges || 0;
+    if (e.warlord) mine.warlord = true;
+    for (const other of gids) if (other !== e.gid) t[other].lost += e.slain || 0;
+  }
+  return t;
+};
+
 const gloryOf = (c, gid) => {
   const g = ((c && c.glory) || {})[gid] || {};
   return {
@@ -2019,7 +2049,10 @@ const RULES = [
       "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.",
       "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.",
       "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.",
-      "Open a battle and press The briefing for a single sheet with everything on it: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table in play with what each result does, the victory points, and whatever each side is carrying from the campaign. Print it or save it as a PDF and take it to the table — then nobody has to open a book or squint at a phone mid-game.",
+      "Open a battle and press Open at the table. That is the game itself, built to be held in one hand while you play, and it works on a phone — open the campaign link on yours and it will hand the page over. There are three tabs.",
+      "Scenario has everything you need to set up: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table with what each result does, the victory points, and whatever each side is carrying out of the campaign. There is still a print button on it if you would rather have paper.",
+      "The game is where the victory points go in as they are scored, round by round, with a button for each of the usual ones — a trove held, a standard taken, their general down — and a box for anything else. Both of you can be adding to the same battle from different phones. Nothing is tallied at the end, because the record is already made: press who held the field and the battle is filed exactly as it was played.",
+      "Lists is for army lists, and is not built yet.",
       "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
     ],
   },
@@ -2358,7 +2391,9 @@ export default function OldWorldCampaignMap() {
   const [challengeLog, setChallengeLog] = useState(null); // how the last scrap went
   const [challengeAt, setChallengeAt] = useState(null); // whose challenge is open, if any
   const [godsAt, setGodsAt] = useState(null); // whose champion is answering the gods
-  const [briefAt, setBriefAt] = useState(null); // which battle's briefing sheet is open
+  const [briefAt, setBriefAt] = useState(null); // which battle is open at the table
+  const [briefTab, setBriefTab] = useState("scenario");
+  const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
   const [godsLog, setGodsLog] = useState(null); // what the gods just said
   const [victors, setVictors] = useState([]);
   const [retreatPick, setRetreatPick] = useState({}); // generalId -> chosen region
@@ -3838,6 +3873,69 @@ export default function OldWorldCampaignMap() {
     if (!n || n === gloryOf(campaign, gid).champion) return;
     commit((c) => ({ ...c, glory: { ...(c.glory || {}), [gid]: { ...gloryOf(c, gid), champion: n } } }));
   };
+
+  /* Every tap writes to the shared campaign, because the other player
+     is very likely looking at the same battle on their own phone. */
+  const liveAdd = (key, ev) =>
+    commit((c) => {
+      const lv = liveOf(c, key);
+      return {
+        ...c,
+        live: {
+          ...(c.live || {}),
+          [key]: { ...lv, events: [...lv.events, { id: `e-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}`, round: lv.round, ...ev }] },
+        },
+      };
+    });
+
+  const liveUndo = (key, id) =>
+    commit((c) => {
+      const lv = liveOf(c, key);
+      return { ...c, live: { ...(c.live || {}), [key]: { ...lv, events: lv.events.filter((e) => e.id !== id) } } };
+    });
+
+  const liveRound = (key, n) =>
+    commit((c) => {
+      const lv = liveOf(c, key);
+      return { ...c, live: { ...(c.live || {}), [key]: { ...lv, round: Math.max(1, n) } } };
+    });
+
+  /* Settling from the live record: the sheet the battle is filed with
+     is the sum of what was entered during the game, so there is no
+     second tally and nothing to transcribe. */
+  const settleLive = (key, b, victorIds, take) => {
+    const lv = liveOf(campaign, key);
+    const tot = liveTotals(lv, b.generals);
+    const sheet = Object.fromEntries(b.generals.map((gid) => [gid, {
+      slain: tot[gid].slain, lost: tot[gid].lost, vp: tot[gid].vp,
+      warlord: tot[gid].warlord, banners: tot[gid].banners, challenges: tot[gid].challenges,
+    }]));
+    resolveBattle(key, victorIds, take, sheet);
+    commit((c) => {
+      const next = { ...(c.live || {}) };
+      delete next[key];
+      return { ...c, live: next };
+    });
+    setBriefAt(null);
+  };
+
+  /* The map is drawn for a PC and the page says so in its viewport.
+     The battle is the one thing people will have open on a phone at a
+     table, so while it is open the page is handed back to the device
+     and taken away again on close. */
+  useEffect(() => {
+    const m = document.querySelector('meta[name="viewport"]');
+    if (!m) return undefined;
+    const was = m.getAttribute("content");
+    if (briefAt) m.setAttribute("content", "width=device-width, initial-scale=1, viewport-fit=cover");
+    return () => m.setAttribute("content", was);
+  }, [briefAt]);
+
+  /* A battle that is settled, or vanishes from under you, should not
+     leave the table view open over a map you can no longer act on. */
+  useEffect(() => {
+    if (briefAt && !battles.some((x) => battleKey(x) === briefAt)) setBriefAt(null);
+  }, [briefAt, battles]);
 
   const battleLabel = (b) =>
     b.region
@@ -6776,11 +6874,13 @@ export default function OldWorldCampaignMap() {
               );
             })()}
 
-            {/* --- the briefing ---
-                Everything two people need to set a table up and play,
-                on one sheet, laid out as paper rather than as app so
-                that what prints is what they are looking at. The
-                browser's own Save as PDF does the rest. */}
+            {/* --- the battle, at the table ---
+                Three tabs, built to be held in one hand while a game
+                is going on: the army lists, the scenario, and the
+                game itself, where victory points go in as they are
+                scored. The scenario sheet is still paper-coloured and
+                still prints, because some people will want it on the
+                table beside them. */}
             {briefAt && (() => {
               const b = battles.find((x) => battleKey(x) === briefAt);
               if (!b) return null;
@@ -6799,7 +6899,6 @@ export default function OldWorldCampaignMap() {
               const P = ({ children, muted }) => (
                 <p style={{ fontSize: "0.86rem", lineHeight: 1.42, color: muted ? FAINT : INKD, margin: "3px 0" }}>{children}</p>
               );
-              /* What each side brings to the table from the campaign. */
               const notesFor = (g) => {
                 const out = [];
                 if (isWoodElf(g)) {
@@ -6837,26 +6936,227 @@ export default function OldWorldCampaignMap() {
                 if (eff) out.push([eff.title, eff.effect]);
                 return out;
               };
-              /* Rendered into the body rather than into the app, so
-                 that printing can hide everything else by hiding the
-                 body's other children — and so a long sheet runs onto
-                 a second page instead of being clipped by one of the
-                 app's scroll panes. */
+
+              /* The live record. Trove and landmark values move if the
+                 motive or the Chaos of War says they do, so the quick
+                 buttons always offer what this battle is actually
+                 paying. */
+              const lv = liveOf(campaign, briefAt);
+              const tot = liveTotals(lv, b.generals);
+              const rich = b.motive && b.motive.key === "lost-riches";
+              const troveVP = rich ? 20 : 10;
+              const markVP = rich ? 50 : 25;
+              const leader = [...b.generals].sort((x, y) => tot[y].vp - tot[x].vp);
+              const drawn = tot[leader[0]].vp === tot[leader[1] || leader[0]].vp;
+
+              const Tab = ({ id, children }) => (
+                <button onClick={() => setBriefTab(id)}
+                        className="flex-1 py-2 text-sm"
+                        style={{ backgroundColor: briefTab === id ? PAPER : "transparent",
+                                 color: briefTab === id ? INKD : "#cdbf9f",
+                                 border: "none", borderBottom: briefTab === id ? "none" : `1px solid ${RULE}`,
+                                 borderRadius: briefTab === id ? "4px 4px 0 0" : 0,
+                                 cursor: "pointer", minWidth: 80 }}>
+                  {children}
+                </button>
+              );
+
               return createPortal((
                 <div id="briefing-portal" className="fixed inset-0 overflow-y-auto"
-                     style={{ zIndex: 70, backgroundColor: "rgba(6,10,13,0.95)", padding: "18px 12px" }}>
-                  <div className="no-print flex justify-center gap-2 mb-3">
-                    <button onClick={() => window.print()} className="rounded py-2 px-4 text-sm"
-                            style={{ backgroundColor: "#d0a04a", color: INK.night, border: "none", cursor: "pointer" }}>
-                      Print or save as PDF
-                    </button>
-                    <button onClick={() => setBriefAt(null)} className="rounded py-2 px-4 text-sm" style={ghost}>
-                      Close
-                    </button>
-                  </div>
+                     style={{ zIndex: 70, backgroundColor: "rgba(6,10,13,0.96)", padding: "10px 8px 24px" }}>
+                  <div className="mx-auto" style={{ maxWidth: 860 }}>
+                    <div className="no-print flex items-center gap-2 mb-2 flex-wrap">
+                      <span className="flex-1 min-w-0 text-sm truncate" style={{ color: INK.muted }}>
+                        {battleLabel(b)} · {gens.map((g) => g.name).join(" v ")}
+                      </span>
+                      <button onClick={() => setBriefAt(null)} className="rounded py-1.5 px-3 text-sm" style={ghost}>
+                        Close
+                      </button>
+                    </div>
+                    <div className="no-print flex" style={{ gap: 2 }}>
+                      <Tab id="lists">Lists</Tab>
+                      <Tab id="scenario">Scenario</Tab>
+                      <Tab id="game">The game</Tab>
+                    </div>
+
+                    {briefTab === "lists" && (
+                      <div className="sheet" style={{ backgroundColor: PAPER, color: INKD, padding: "22px 20px 26px", borderRadius: "0 0 2px 2px" }}>
+                        <H>Army lists</H>
+                        <P>
+                          Not built yet. When it is, this is where each side's list for the battle will live — written
+                          once, kept with the campaign, and carried into the next game with whatever the Roll, the
+                          lists, the gods or the tiltyard have done to it since.
+                        </P>
+                        <P muted>
+                          For now, muster to {sc.points} points a side and keep the list wherever you usually keep it.
+                        </P>
+                      </div>
+                    )}
+
+                    {briefTab === "game" && (
+                      <div className="sheet" style={{ backgroundColor: PAPER, color: INKD, padding: "18px 16px 22px", borderRadius: "0 0 2px 2px" }}>
+                        <div className="flex items-baseline justify-between flex-wrap" style={{ gap: 8 }}>
+                          <div>
+                            <div style={{ ...serif, fontSize: "1.5rem" }}>Round {lv.round} of {sc.rounds}</div>
+                            <div style={{ fontSize: "0.78rem", color: FAINT }}>
+                              Put points in as they are scored. The battle is filed from this, so there is no tally at the end.
+                            </div>
+                          </div>
+                          <div className="flex gap-1">
+                            <button onClick={() => liveRound(briefAt, lv.round - 1)} disabled={lv.round <= 1}
+                                    className="rounded px-3 py-2 text-sm"
+                                    style={{ backgroundColor: "transparent", border: `1px solid ${RULE}`,
+                                             color: lv.round <= 1 ? "#bbb096" : INKD, cursor: lv.round <= 1 ? "default" : "pointer" }}>
+                              Back
+                            </button>
+                            <button onClick={() => liveRound(briefAt, lv.round + 1)}
+                                    className="rounded px-3 py-2 text-sm"
+                                    style={{ backgroundColor: INKD, color: PAPER, border: "none", cursor: "pointer" }}>
+                              Next round
+                            </button>
+                          </div>
+                        </div>
+
+                        {lv.round > sc.rounds && (
+                          <p style={{ fontSize: "0.86rem", color: "#9c2b2f", margin: "8px 0 0" }}>
+                            That is the {sc.rounds} rounds gone. Settle it below, unless Drawn-out Conflict came up.
+                          </p>
+                        )}
+
+                        {gens.map((g) => {
+                          const t = tot[g.id];
+                          const mineRound = lv.events.filter((e) => e.gid === g.id && e.round === lv.round);
+                          const draft = vpDraft[g.id] || "";
+                          const addFree = () => {
+                            const n = parseInt(draft, 10);
+                            if (!Number.isFinite(n) || n === 0) return;
+                            liveAdd(briefAt, { gid: g.id, vp: n, label: "Points scored" });
+                            setVpDraft((d) => ({ ...d, [g.id]: "" }));
+                          };
+                          const addKill = () => {
+                            const n = parseInt(draft, 10);
+                            liveAdd(briefAt, { gid: g.id, vp: Number.isFinite(n) ? n : 0, slain: 1, label: "Enemy unit destroyed" });
+                            setVpDraft((d) => ({ ...d, [g.id]: "" }));
+                          };
+                          const Quick = ({ onClick, children }) => (
+                            <button onClick={onClick} className="rounded px-2 py-2 text-sm"
+                                    style={{ backgroundColor: "transparent", border: `1px solid ${RULE}`, color: INKD,
+                                             cursor: "pointer", flex: "1 1 auto", minWidth: 104 }}>
+                              {children}
+                            </button>
+                          );
+                          return (
+                            <div key={g.id} style={{ marginTop: 14, borderTop: `1px solid ${RULE}`, paddingTop: 10 }}>
+                              <div className="flex items-baseline justify-between" style={{ gap: 8 }}>
+                                <div style={{ ...serif, fontSize: "1.2rem" }}>
+                                  <span style={{ color: g.color }}>■</span> {g.name}
+                                </div>
+                                <div style={{ ...serif, fontSize: "1.7rem" }}>{t.vp}<span style={{ fontSize: "0.8rem", color: FAINT }}> VP</span></div>
+                              </div>
+                              <div style={{ fontSize: "0.76rem", color: FAINT, marginBottom: 6 }}>
+                                {t.slain} destroyed · {t.lost} lost · {t.banners} standard{t.banners === 1 ? "" : "s"}
+                                {t.warlord ? " · their general down" : ""}
+                                {isChaos(g) ? ` · ${t.challenges} challenge${t.challenges === 1 ? "" : "s"} won` : ""}
+                              </div>
+
+                              <div className="flex flex-wrap" style={{ gap: 5 }}>
+                                <Quick onClick={() => liveAdd(briefAt, { gid: g.id, vp: troveVP, label: "Treasure trove held" })}>
+                                  Trove +{troveVP}
+                                </Quick>
+                                {sc.objective.kind === "landmark" && (
+                                  <Quick onClick={() => liveAdd(briefAt, { gid: g.id, vp: markVP, label: "Landmark held" })}>
+                                    Landmark +{markVP}
+                                  </Quick>
+                                )}
+                                <Quick onClick={() => liveAdd(briefAt, { gid: g.id, vp: 25, banners: 1, label: "Standard taken" })}>
+                                  Standard +25
+                                </Quick>
+                                {!t.warlord && (
+                                  <Quick onClick={() => liveAdd(briefAt, { gid: g.id, vp: 50, warlord: true, label: "The King is Dead" })}>
+                                    Their general +50
+                                  </Quick>
+                                )}
+                                {isChaos(g) && (
+                                  <Quick onClick={() => liveAdd(briefAt, { gid: g.id, challenges: 1, label: "Challenge won" })}>
+                                    Challenge won
+                                  </Quick>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center" style={{ gap: 5, marginTop: 5 }}>
+                                <input value={draft} inputMode="numeric" placeholder="VP"
+                                       onChange={(e) => setVpDraft((d) => ({ ...d, [g.id]: e.target.value.replace(/[^0-9-]/g, "") }))}
+                                       aria-label={`Victory points for ${g.name}`}
+                                       style={{ width: 74, padding: "9px 8px", fontSize: "1rem", color: INKD,
+                                                background: "#fffaf0", border: `1px solid ${RULE}`, borderRadius: 3 }} />
+                                <Quick onClick={addKill}>Unit destroyed</Quick>
+                                <Quick onClick={addFree}>Add points</Quick>
+                              </div>
+
+                              {mineRound.length > 0 && (
+                                <div style={{ marginTop: 6 }}>
+                                  {mineRound.map((e) => (
+                                    <div key={e.id} className="flex items-center" style={{ gap: 8, fontSize: "0.8rem", padding: "2px 0" }}>
+                                      <span style={{ flex: 1, minWidth: 0 }}>
+                                        {e.label}{e.vp ? ` — ${e.vp} VP` : ""}
+                                      </span>
+                                      <button onClick={() => liveUndo(briefAt, e.id)}
+                                              className="bg-transparent border-none p-0"
+                                              style={{ color: "#9c2b2f", cursor: "pointer", fontSize: "0.78rem", textDecoration: "underline" }}>
+                                        undo
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        <div style={{ marginTop: 16, borderTop: `2px solid ${INKD}`, paddingTop: 10 }}>
+                          <H>Settle it</H>
+                          <P muted>
+                            Remember the end-of-game points before you do:
+                            {b.motive && b.motive.key === "conquer-new-lands" && " 25 a quarter held,"}
+                            {b.motive && b.motive.key === "access-rights" && " 50 for holding the passage,"}
+                            {b.motive && b.motive.key === "border-dispute" && " 10 a unit in their half,"}
+                            {" "}and 25 if their Battle Standard Bearer is down.
+                          </P>
+                          <P>
+                            {drawn
+                              ? "Level on points."
+                              : `${campaign.generals.find((g) => g.id === leader[0])?.name} leads on points, ${tot[leader[0]].vp} to ${tot[leader[1]].vp}.`}
+                            {" "}Who held the field?
+                          </P>
+                          <div className="flex flex-wrap" style={{ gap: 5 }}>
+                            {gens.map((g) => (
+                              <button key={g.id} onClick={() => settleLive(briefAt, b, [g.id], true)}
+                                      className="rounded px-3 py-2 text-sm"
+                                      style={{ backgroundColor: g.color, color: INK.night, border: "none", cursor: "pointer", flex: "1 1 auto" }}>
+                                {g.name} did
+                              </button>
+                            ))}
+                            <button onClick={() => settleLive(briefAt, b, b.generals, false)}
+                                    className="rounded px-3 py-2 text-sm"
+                                    style={{ backgroundColor: "transparent", border: `1px solid ${RULE}`, color: INKD, cursor: "pointer", flex: "1 1 auto" }}>
+                              Nobody — a draw
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {briefTab === "scenario" && (
+                      <>
+                        <div className="no-print flex justify-end mb-1">
+                          <button onClick={() => window.print()} className="rounded py-1.5 px-3 text-sm"
+                                  style={{ backgroundColor: "#d0a04a", color: INK.night, border: "none", cursor: "pointer" }}>
+                            Print or save as PDF
+                          </button>
+                        </div>
                   <div className="sheet mx-auto"
-                       style={{ backgroundColor: PAPER, color: INKD, maxWidth: 840, padding: "26px 30px 30px",
-                                boxShadow: "0 18px 50px rgba(0,0,0,0.6)", borderRadius: 2 }}>
+                       style={{ backgroundColor: PAPER, color: INKD, padding: "22px 20px 26px",
+                                boxShadow: "0 18px 50px rgba(0,0,0,0.6)", borderRadius: "0 0 2px 2px" }}>
                     <div style={{ borderBottom: `2px solid ${INKD}`, paddingBottom: 6, marginBottom: 10 }}>
                       <div style={{ fontSize: "0.72rem", letterSpacing: "0.14em", textTransform: "uppercase", color: FAINT }}>
                         {campaign.title || "The Old World Campaign"} · Round {campaign.round}
@@ -6876,7 +7176,7 @@ export default function OldWorldCampaignMap() {
                     </div>
 
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 22 }}>
-                      <div style={{ flex: "1 1 330px", minWidth: 300 }}>
+                      <div style={{ flex: "1 1 320px", minWidth: 240 }}>
                         <H>Why they are fighting · {sc.motive.name}</H>
                         {whyOf(b) && <P muted>{whyOf(b)}</P>}
                         <P>{sc.motive.table}</P>
@@ -6917,7 +7217,7 @@ export default function OldWorldCampaignMap() {
                         <P muted>Generals Companion p{sc.happening.page}.</P>
                       </div>
 
-                      <div style={{ flex: "1 1 330px", minWidth: 300 }}>
+                      <div style={{ flex: "1 1 320px", minWidth: 240 }}>
                         <H>Deployment · {sc.deployment.name}</H>
                         <div style={{ margin: "6px 0" }}>
                           <DeployMap which={sc.deployKey} regionId={b.region} biome={b.region ? BIOME_OF[b.region] : null}
@@ -6951,7 +7251,7 @@ export default function OldWorldCampaignMap() {
                           {gens.map((g) => {
                             const notes = notesFor(g);
                             return (
-                              <div key={g.id} style={{ flex: "1 1 300px", minWidth: 280 }}>
+                              <div key={g.id} style={{ flex: "1 1 280px", minWidth: 230 }}>
                                 <div style={{ ...serif, fontSize: "1rem" }}>
                                   <span style={{ color: g.color }}>■</span> {g.name}
                                 </div>
@@ -6972,6 +7272,9 @@ export default function OldWorldCampaignMap() {
                       Companion, pages 24 to 27, scaled from the book's own board to six by four. The proportions are
                       the book's; the inches are what they come to on this table.
                     </p>
+                  </div>
+                      </>
+                    )}
                   </div>
                 </div>
               ), document.body);
@@ -7241,7 +7544,7 @@ export default function OldWorldCampaignMap() {
                                 <button onClick={() => setBriefAt(battleKey(b))}
                                         className="ml-auto rounded px-2 py-1 text-xs bg-transparent"
                                         style={{ border: "1px solid #d0a04a", color: "#d0a04a", cursor: "pointer" }}>
-                                  The briefing
+                                  Open at the table
                                 </button>
                               </div>
                               {whyOf(b) && (
