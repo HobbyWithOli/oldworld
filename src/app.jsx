@@ -674,32 +674,32 @@ const MOTIVES = {
   "property-damage": {
     name: "Property Damage",
     table:
-      "Put the seat of power at the middle of the table — keep, shrine, gatehouse, whatever you have — in ground the holder can defend. Taking it is the only thing that counts.",
+      "The objective here is a seat of power — a keep, a shrine, a gatehouse. Whoever holds the ground begins the game controlling it, and it is worth double victory points to whoever holds it at the end of each of their turns.",
   },
   "nowhere-to-run": {
     name: "Nowhere to Run",
     table:
-      "The cut-off army sets up with an impassable edge at its back: a cliff, a flooded river, a ravine. It may not leave the table, and it does not get to fall back. It fights where it stands.",
+      "The cut-off army has nothing behind it. It may not voluntarily leave the battlefield and may not Give Ground, and it scores nothing for any unit that ends the game fleeing.",
   },
   "access-rights": {
     name: "Access Rights",
     table:
-      "The way through is the prize. Deploy one army in a column along it and the other to either side; whoever holds the length of it at the end holds the passage.",
+      "The way through runs the length of the table. At the end of the game, whoever has more units wholly within 6 inches of the centre line holds the passage and wins 50 victory points.",
   },
   "conquer-new-lands": {
     name: "Conquer New Lands",
     table:
-      "Quarter the table. A quarter goes to whoever has the most units wholly inside it at the end, and the most quarters takes the ground.",
+      "Quarter the table. At the end of the game, every quarter holding more of your units than the enemy's is worth 25 victory points.",
   },
   "border-dispute": {
     name: "Border Dispute",
     table:
-      "No prize but the field. Drive the other army off it, or stand on more of it than they do when the dust settles.",
+      "No prize but the field itself. At the end of the game, every one of your units wholly within the enemy's half of the table is worth 10 victory points.",
   },
   "lost-riches": {
     name: "Lost Riches",
     table:
-      "Scatter four caches across the middle of the table, none of them in a deployment zone. Hold the most of them at the end.",
+      "There is more here than either of you came for. Treasure troves are worth 20 victory points rather than 10, and a strategic landmark 50 rather than 25.",
   },
 };
 
@@ -786,8 +786,10 @@ const musterOf = (c) =>
 /* Battle March is written for 400-750 points on a small table. Past
    that it is simply a game of Warhammer, so say so rather than
    pretending a 2,000 point battle fits on 30 by 44 inches. */
-const tableFor = (pts) =>
-  pts <= 600 ? '30" × 44"' : pts <= 750 ? '36" × 48"' : "6′ × 4′";
+/* One size for every game, whatever the muster: the deployment maps
+   are held as proportions of the table, so they fit it either way and
+   nobody has to own two boards. */
+const tableFor = () => "6′ × 4′";
 const formatFor = (pts) => (pts <= 750 ? "Battle March" : "Standard game");
 
 /* The six deployment maps. The book rolls a D6 for these; we let the
@@ -797,105 +799,145 @@ const formatFor = (pts) => (pts <= 750 ? "Battle March" : "Standard game");
 const DEPLOYMENTS = {
   "pitched-battle": {
     name: "Pitched Battle",
-    note: "A zone along each long edge, 7.5 inches in. Nothing clever: a straight fight across open ground.",
+    note: "A zone along each long edge, 12 inches deep. Nothing clever: a straight fight across open ground.",
     page: 26,
   },
   "close-encounter": {
     name: "Close Encounter",
-    note: "Opposed quarters with a 15 inch circle of open ground at the centre. You begin almost on top of one another.",
+    note: "Opposed quarters with a 24 inch circle of open ground at the centre. You begin almost on top of one another.",
     page: 26,
   },
   "opposed-flanks": {
     name: "Opposed Flanks",
-    note: "Two long diagonal wedges, 18 inches at the deep end. One of your flanks starts in the enemy's lap and the other a long way from the fighting.",
+    note: "Two long diagonal wedges, 29 inches at the deep end. One of your flanks starts in the enemy's lap and the other a long way from the fighting.",
     page: 26,
   },
   "meeting-engagement": {
     name: "Meeting Engagement",
-    note: "Two offset blocks, each 11 inches in from one end and 7.5 inches off the centre line. Two columns running into each other at an angle.",
+    note: "Two offset blocks, each 18 inches in from one end and 12 inches off the centre line. Two columns running into each other at an angle.",
     page: 27,
   },
   "mountain-pass": {
     name: "Mountain Pass",
-    note: "Upright zones 11 inches either side of the centre. A short frontage and no way round.",
+    note: "Upright zones 18 inches either side of the centre. A short frontage and no way round.",
     page: 27,
   },
   outflank: {
     name: "Outflank",
-    note: "A 22 inch diagonal band across the table. Everything arrives at a slant and the corners decide it.",
+    note: "A 36 inch diagonal band across the table. Everything arrives at a slant and the corners decide it.",
     page: 27,
   },
 };
 
-/* The zones, drawn on a 44 by 30 inch table — the smaller of the two
-   Battle March sizes, so the numbers on the diagram are the numbers in
-   the book. Each zone is a polygon in inches from the top left; the
-   dimension lines carry the measurement that defines it, so even if a
-   diagram is drawn a shade off, setting up from the labels is right.
-   The maps themselves are in the Generals Companion on pages 26 and
-   27; these are our own drawings of them. */
-const TBL = { w: 44, h: 30 };
+/* Every game is played on six by four, so the maps are held as
+   fractions of the table rather than as inches. The Generals
+   Companion draws them on its own smaller board; the proportions are
+   the book's and the inches below are what those proportions come to
+   here, which is why Pitched Battle lands on the familiar 12".
+
+   The dimension labels are worked out from the drawing itself, so a
+   figure on the diagram can never drift away from the shape it
+   measures. Maps: Generals Companion pp26-27. */
+const TBL = { w: 72, h: 48 };
 const DEPLOY_GEOM = {
   "pitched-battle": {
-    zones: [
-      [[0, 0], [44, 0], [44, 7.5], [0, 7.5]],
-      [[0, 22.5], [44, 22.5], [44, 30], [0, 30]],
-    ],
-    dims: [
-      { x1: 8, y1: 0, x2: 8, y2: 7.5, label: '7.5"' },
-      { x1: 36, y1: 22.5, x2: 36, y2: 30, label: '7.5"' },
-    ],
+    zones: [[[0, 0], [1, 0], [1, 0.25], [0, 0.25]], [[0, 0.75], [1, 0.75], [1, 1], [0, 1]]],
+    dims: [{ x1: 0.18, y1: 0, x2: 0.18, y2: 0.25 }, { x1: 0.82, y1: 0.75, x2: 0.82, y2: 1 }],
   },
   "close-encounter": {
-    zones: [
-      [[0, 0], [22, 0], [22, 15], [0, 15]],
-      [[22, 15], [44, 15], [44, 30], [22, 30]],
-    ],
-    circle: { cx: 22, cy: 15, r: 7.5, label: '15"' },
+    zones: [[[0, 0], [0.5, 0], [0.5, 0.5], [0, 0.5]], [[0.5, 0.5], [1, 0.5], [1, 1], [0.5, 1]]],
+    circle: { cx: 0.5, cy: 0.5, r: 0.25 },
     dims: [],
   },
   "opposed-flanks": {
-    zones: [
-      [[0, 0], [44, 0], [44, 18]],
-      [[0, 12], [44, 30], [0, 30]],
-    ],
-    dims: [
-      { x1: 41, y1: 0, x2: 41, y2: 18, label: '18"' },
-      { x1: 3, y1: 12, x2: 3, y2: 30, label: '18"' },
-    ],
+    zones: [[[0, 0], [1, 0], [1, 0.6]], [[0, 0.4], [1, 1], [0, 1]]],
+    dims: [{ x1: 0.94, y1: 0, x2: 0.94, y2: 0.6 }, { x1: 0.06, y1: 0.4, x2: 0.06, y2: 1 }],
   },
   "meeting-engagement": {
-    zones: [
-      [[0, 0], [33, 0], [33, 7.5], [0, 7.5]],
-      [[11, 22.5], [44, 22.5], [44, 30], [11, 30]],
-    ],
+    zones: [[[0, 0], [0.75, 0], [0.75, 0.25], [0, 0.25]], [[0.25, 0.75], [1, 0.75], [1, 1], [0.25, 1]]],
     dims: [
-      { x1: 33, y1: 2, x2: 44, y2: 2, label: '11"' },
-      { x1: 0, y1: 28, x2: 11, y2: 28, label: '11"' },
-      { x1: 22, y1: 7.5, x2: 22, y2: 15, label: '7.5"' },
-      { x1: 22, y1: 15, x2: 22, y2: 22.5, label: '7.5"' },
+      { x1: 0.75, y1: 0.06, x2: 1, y2: 0.06 },
+      { x1: 0, y1: 0.94, x2: 0.25, y2: 0.94 },
+      { x1: 0.5, y1: 0.25, x2: 0.5, y2: 0.5 },
+      { x1: 0.5, y1: 0.5, x2: 0.5, y2: 0.75 },
     ],
   },
   "mountain-pass": {
-    zones: [
-      [[0, 0], [11, 0], [11, 30], [0, 30]],
-      [[33, 0], [44, 0], [44, 30], [33, 30]],
-    ],
-    dims: [
-      { x1: 11, y1: 15, x2: 22, y2: 15, label: '11"' },
-      { x1: 22, y1: 15, x2: 33, y2: 15, label: '11"' },
-    ],
+    zones: [[[0, 0], [0.25, 0], [0.25, 1], [0, 1]], [[0.75, 0], [1, 0], [1, 1], [0.75, 1]]],
+    dims: [{ x1: 0.25, y1: 0.5, x2: 0.5, y2: 0.5 }, { x1: 0.5, y1: 0.5, x2: 0.75, y2: 0.5 }],
   },
   outflank: {
-    zones: [
-      [[22, 0], [44, 0], [44, 30]],
-      [[0, 0], [22, 30], [0, 30]],
-    ],
-    dims: [
-      { x1: 0, y1: 2, x2: 22, y2: 2, label: '22"' },
-      { x1: 0, y1: 28, x2: 22, y2: 28, label: '22"' },
-    ],
+    zones: [[[0.5, 0], [1, 0], [1, 1]], [[0, 0], [0.5, 1], [0, 1]]],
+    dims: [{ x1: 0, y1: 0.06, x2: 0.5, y2: 0.06 }, { x1: 0, y1: 0.94, x2: 0.5, y2: 0.94 }],
   },
+};
+
+/* What the country puts on the table. Placed from the region's own
+   name so a province always plays over the same ground, and kept out
+   of the deployment zones so neither side starts inside a wood.
+
+   A pass is the exception: the terrain is the whole point of it, so
+   impassable ground is laid along both long edges to make the
+   corridor the deployment map assumes is there. */
+const TERRAIN_KIT = {
+  forest: [["wood", 4], ["hill", 1]],
+  marsh: [["marsh", 3], ["wood", 1]],
+  mountain: [["rocks", 3], ["hill", 2]],
+  pass: [["rocks", 2]],
+  "arid-hills": [["hill", 3], ["rocks", 1]],
+  tundra: [["rocks", 2], ["wood", 1]],
+  "chaos-waste": [["rocks", 2], ["ruin", 1]],
+  farmland: [["field", 2], ["wood", 1], ["hill", 1]],
+};
+const TERRAIN_LOOK = {
+  wood: { label: "Wood", fill: "#6f8f5f" },
+  hill: { label: "Hill", fill: "#c2a86a" },
+  rocks: { label: "Rocky ground", fill: "#8c8276" },
+  marsh: { label: "Marsh", fill: "#7d8f86" },
+  field: { label: "Field or farmstead", fill: "#c6b183" },
+  ruin: { label: "Ruin", fill: "#9a8e86" },
+  ridge: { label: "Impassable", fill: "#5f5a53" },
+};
+/* Candidate spots, in fractions. The centre is left for a landmark. */
+const TERRAIN_SLOTS = [
+  [0.2, 0.3], [0.2, 0.7], [0.5, 0.18], [0.5, 0.82], [0.8, 0.3], [0.8, 0.7],
+  [0.35, 0.5], [0.65, 0.5], [0.1, 0.5], [0.9, 0.5], [0.35, 0.22], [0.65, 0.78],
+];
+const inPoly = (x, y, poly) => {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+};
+const terrainFor = (regionId, biome, deployKey) => {
+  const g = DEPLOY_GEOM[deployKey];
+  const out = [];
+  if (biome === "pass") {
+    /* The walls of the pass: impassable along both long edges, leaving
+       the corridor the Mountain Pass map is drawn for. */
+    out.push({ type: "ridge", shape: "band", x: 0.5, y: 0.09, w: 0.5, h: 0.18 });
+    out.push({ type: "ridge", shape: "band", x: 0.5, y: 0.91, w: 0.5, h: 0.18 });
+  }
+  const want = [];
+  for (const [type, n] of TERRAIN_KIT[biome] || []) for (let i = 0; i < n; i++) want.push(type);
+  const h = hashOf(regionId || "road");
+  const free = TERRAIN_SLOTS.filter(([x, y]) =>
+    !(g || { zones: [] }).zones.some((z) => inPoly(x, y, z)) &&
+    !(biome === "pass" && (y < 0.2 || y > 0.8))
+  );
+  const pool = free.length ? free : TERRAIN_SLOTS;
+  const used = new Set();
+  want.forEach((type, i) => {
+    let k = (h >> (i * 2)) % pool.length;
+    for (let t = 0; t < pool.length && used.has(k); t++) k = (k + 1) % pool.length;
+    used.add(k);
+    const [x, y] = pool[k];
+    const size = 0.09 + ((h >> (i * 3)) % 4) * 0.012;
+    out.push({ type, shape: "blob", x, y, w: size * (type === "field" ? 1.5 : 1.15), h: size * 1.25 });
+  });
+  return out;
 };
 
 const DEPLOYMENT_OF_BIOME = {
@@ -909,24 +951,50 @@ const DEPLOYMENT_OF_BIOME = {
   farmland: "pitched-battle",
 };
 
-/* One of the Companion's three Random Happenings tables, chosen by the
-   country rather than rolled. Nothing of ours is added: the app names
-   the table, the players roll it at the table. */
+/* One of the Companion's three Random Happenings tables, chosen by
+   the country rather than rolled. The effects are summarised in our
+   own words so that a sheet taken to the table is usable without the
+   book open beside it; the book is still the authority, and the page
+   is given every time. */
 const HAPPENINGS = {
-  wilderness: {
-    name: "Wilderness Terrain",
-    note: "The ground hides what it holds. Roll when a unit ends its move in woods, rocks or mire.",
-    page: 40,
-  },
   weather: {
     name: "Disruptive Weather",
-    note: "The sky takes a hand, and keeps it there for the whole game. Roll once before deployment.",
     page: 39,
+    when: "Roll a D6 before deployment. Whatever comes up stays for the whole game.",
+    rolls: [
+      ["Heavy Downpour", "Every unit is -1 Movement, to a minimum of 1, and Swiftstride cannot be used. Fly does not get you out of it."],
+      ["Fierce Gale", "Missile weapons of Strength 5 or less lose 6\" of range, to a minimum of 3\"."],
+      ["Scorching Heat", "At the start of each of your turns roll a D6 for each of your units. On a 1, D3 of its models must pass a Toughness test or lose a Wound — on a 1 or 2 if they wear heavy armour, full plate or barding."],
+      ["Lightning Strikes", "At the start of each of your turns roll a D6. On a 1 or 2 one of your units, chosen at random, takes D6 Strength 4 hits at AP -1."],
+      ["Dust Devil", "A 3\" blast in the centre of the table scatters D6\" every Start of Turn. Anything it moves over or that moves through it is at -1 Weapon Skill and Ballistic Skill, minimum 1, until the next Start of Turn."],
+      ["Freezing Winds", "At the start of each of your turns roll a D6 for each of your units. On a 1 it must pass a Leadership test or do nothing that turn but compulsory moves."],
+    ],
+  },
+  wilderness: {
+    name: "Wilderness Terrain",
+    page: 40,
+    when: "Roll a D6 when a unit ends its move in a natural terrain feature, or deploys in one, to find out what is in there.",
+    rolls: [
+      ["Briar Patch", "Difficult terrain — but dangerous terrain to anything that marches, charges, flees or pursues through it."],
+      ["Defensive Position", "A unit in it counts as defending a linear obstacle, and anything that charges a unit in it becomes Disrupted."],
+      ["Toxic Spores", "Every model ending its move wholly inside must pass a Toughness test or lose a Wound."],
+      ["Lingering Magic", "Units within it have Magic Resistance (1)."],
+      ["Healing Herbs", "One model in the feature — not in combat, not fleeing, not Stupid — regains a lost Wound, now and at each Start of Turn."],
+      ["Troll's Lair", "An Enraged Troll is in there, and it has effectively charged the unit that disturbed it. Fight a round at once. If the unit wins the Troll is removed; if the Troll wins it stays and guards the place."],
+    ],
   },
   chaos: {
     name: "The Chaos of War",
-    note: "Supplies go astray, ammunition runs short, and strangers wander onto the field.",
     page: 41,
+    when: "From their second turn, whoever took the first turn rolls a D6 at the start of each of their turns. If it is equal to or under the turn number, their opponent rolls on the table — re-rolling anything that has come up already.",
+    rolls: [
+      ["Aetheric Instability", "Any natural double 1, 2 or 3 on a Casting roll is a miscast; any natural double 4, 5 or 6 is a perfect invocation."],
+      ["Misplaced Resources", "A lost baggage cart arrives: scatter from the centre of the table to the edge. Roll off — the winner owns it and must get it away, the loser must destroy it."],
+      ["Dwindling Ammunition", "Missile weapons can only be fired every other turn. Shoot on your first turn and that weapon is silent until your third."],
+      ["Treasures of the Backcountry", "For the rest of the game treasure troves are worth 20 victory points and strategic landmarks 50."],
+      ["Drawn-out Conflict", "The game runs six rounds instead of five."],
+      ["Wandering Mercenaries", "Ten Wandering Mercenaries offer their services. Roll off; the winner gains the unit, arriving from any table edge outside a deployment zone. On a tie both players get one. Worth 50 points for victory points."],
+    ],
   },
 };
 
@@ -1006,7 +1074,7 @@ const scenarioFor = (b, muster) => {
     happening: HAPPENINGS[hap],
     rounds: roundsFor(m.key),
     points: muster,
-    table: tableFor(muster),
+    table: tableFor(),
     format: formatFor(muster),
     first: decisive ? first : null,  // null means roll for it
     firstWhy: decisive ? ft.why : ft.who === "roll" ? ft.why : "neither of you came on the other unawares",
@@ -1751,62 +1819,141 @@ const takeGift = (held) => {
 };
 
 /* The deployment map, drawn to scale on paper colours so it prints
-   the same as it looks. Zones are shaded; the dimension lines carry
-   the measurement that defines each one. */
-function DeployMap({ which, a, b, width = 460 }) {
+   the same as it looks: zones shaded, terrain laid out, objectives
+   marked, and every dimension worked out from the drawing itself. */
+function DeployMap({ which, regionId, biome, objective, a, b, width = 470 }) {
   const g = DEPLOY_GEOM[which];
   if (!g) return null;
-  const pad = 3.2;
-  const vb = `${-pad} ${-pad} ${TBL.w + pad * 2} ${TBL.h + pad * 2}`;
-  const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
+  const { w: W, h: H } = TBL;
+  const X = (f) => f * W, Y = (f) => f * H;
+  const pad = 5;
+  const pts = (poly) => poly.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ");
   const fills = [a || "#8a6a3a", b || "#4a6670"];
+  const round = (n) => (Math.round(n * 2) / 2).toString().replace(/\.0$/, "");
   const Dim = ({ x1, y1, x2, y2, label }) => {
-    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-    const vertical = x1 === x2;
+    const ax = X(x1), ay = Y(y1), bx = X(x2), by = Y(y2);
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    const vertical = Math.abs(ax - bx) < 0.01;
+    const text = label || `${round(vertical ? Math.abs(by - ay) : Math.abs(bx - ax))}"`;
     return (
       <g>
-        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#2e2a24" strokeWidth="0.22"
+        <line x1={ax} y1={ay} x2={bx} y2={by} stroke="#2e2a24" strokeWidth="0.32"
               markerStart="url(#dstart)" markerEnd="url(#dend)" />
-        <text x={vertical ? mx + 0.9 : mx} y={vertical ? my : my - 0.9}
-              fontSize="1.9" fill="#2e2a24" textAnchor={vertical ? "start" : "middle"}
-              style={{ fontFamily: "Georgia, serif" }}>
-          {label}
-        </text>
+        <rect x={vertical ? mx + 0.6 : mx - 3.1} y={vertical ? my - 1.7 : my - 3.6}
+              width="6.2" height="3.4" fill="#efe6d2" opacity="0.88" />
+        <text x={vertical ? mx + 1.4 : mx} y={vertical ? my + 0.9 : my - 1.1}
+              fontSize="2.7" fill="#2e2a24" textAnchor={vertical ? "start" : "middle"}
+              style={{ fontFamily: "Georgia, serif" }}>{text}</text>
       </g>
     );
   };
+  const terrain = terrainFor(regionId, biome, which);
+  /* Troves go out in the open ground, away from either zone; a
+     landmark stands in the middle, which is the point of it. */
+  const marks = [];
+  if (objective) {
+    if (objective.kind === "landmark") marks.push({ kind: "landmark", x: 0.5, y: 0.5 });
+    else {
+      const spots = objective.n === 2 ? [[0.3, 0.5], [0.7, 0.5]] : [[0.28, 0.32], [0.5, 0.68], [0.72, 0.32]];
+      for (const [x, y] of spots) marks.push({ kind: "trove", x, y });
+    }
+  }
   return (
-    <svg viewBox={vb} width={width} style={{ maxWidth: "100%", height: "auto", display: "block" }}>
+    <svg viewBox={`${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2}`} width={width}
+         style={{ maxWidth: "100%", height: "auto", display: "block" }}>
       <defs>
         <marker id="dstart" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
-          <path d="M5,0.6 L1.4,2.5 L5,4.4" fill="none" stroke="#2e2a24" strokeWidth="0.7" />
+          <path d="M5,0.6 L1.4,2.5 L5,4.4" fill="none" stroke="#2e2a24" strokeWidth="0.8" />
         </marker>
         <marker id="dend" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
-          <path d="M0,0.6 L3.6,2.5 L0,4.4" fill="none" stroke="#2e2a24" strokeWidth="0.7" />
+          <path d="M0,0.6 L3.6,2.5 L0,4.4" fill="none" stroke="#2e2a24" strokeWidth="0.8" />
         </marker>
+        <pattern id="hatch" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="2.4" stroke="#2e2a24" strokeWidth="0.5" opacity="0.5" />
+        </pattern>
       </defs>
-      <rect x="0" y="0" width={TBL.w} height={TBL.h} fill="#efe6d2" stroke="#2e2a24" strokeWidth="0.3" />
+
+      <rect x="0" y="0" width={W} height={H} fill="#efe6d2" stroke="#2e2a24" strokeWidth="0.45" />
       {g.zones.map((z, i) => (
-        <polygon key={i} points={pts(z)} fill={fills[i]} fillOpacity="0.42" stroke="#2e2a24" strokeWidth="0.18" />
+        <polygon key={i} points={pts(z)} fill={fills[i]} fillOpacity="0.4" stroke="#2e2a24" strokeWidth="0.26" />
       ))}
       {g.circle && (
         <>
-          <circle cx={g.circle.cx} cy={g.circle.cy} r={g.circle.r} fill="#efe6d2" fillOpacity="0.9"
-                  stroke="#2e2a24" strokeWidth="0.25" />
-          <Dim x1={g.circle.cx - g.circle.r * 0.71} y1={g.circle.cy + g.circle.r * 0.71}
-               x2={g.circle.cx + g.circle.r * 0.71} y2={g.circle.cy - g.circle.r * 0.71} label={g.circle.label} />
+          <circle cx={X(g.circle.cx)} cy={Y(g.circle.cy)} r={Y(g.circle.r)} fill="#efe6d2" fillOpacity="0.92"
+                  stroke="#2e2a24" strokeWidth="0.35" />
+          <Dim x1={g.circle.cx - g.circle.r * 0.71 * (H / W)} y1={g.circle.cy + g.circle.r * 0.71}
+               x2={g.circle.cx + g.circle.r * 0.71 * (H / W)} y2={g.circle.cy - g.circle.r * 0.71}
+               label={`${round(Y(g.circle.r) * 2)}"`} />
         </>
       )}
+
+      {terrain.map((t, i) => {
+        const look = TERRAIN_LOOK[t.type];
+        const cx = X(t.x), cy = Y(t.y), rw = X(t.w) / 2, rh = Y(t.h) / 2;
+        if (t.shape === "band")
+          return (
+            <rect key={i} x={cx - X(t.w) / 2} y={cy - Y(t.h) / 2} width={X(t.w)} height={Y(t.h)}
+                  fill={look.fill} fillOpacity="0.55" stroke="#2e2a24" strokeWidth="0.26" />
+          );
+        if (t.type === "field" || t.type === "ruin")
+          return (
+            <rect key={i} x={cx - rw} y={cy - rh} width={rw * 2} height={rh * 2}
+                  fill={look.fill} fillOpacity="0.5" stroke="#2e2a24" strokeWidth="0.24"
+                  strokeDasharray={t.type === "ruin" ? "1.6 1.1" : undefined} />
+          );
+        if (t.type === "rocks") {
+          const p = `${cx - rw},${cy + rh * 0.4} ${cx - rw * 0.5},${cy - rh} ${cx + rw * 0.3},${cy - rh * 0.6} ${cx + rw},${cy + rh * 0.5} ${cx},${cy + rh}`;
+          return <polygon key={i} points={p} fill={look.fill} fillOpacity="0.6" stroke="#2e2a24" strokeWidth="0.24" />;
+        }
+        return (
+          <ellipse key={i} cx={cx} cy={cy} rx={rw} ry={rh} fill={look.fill} fillOpacity="0.5"
+                   stroke="#2e2a24" strokeWidth="0.24"
+                   strokeDasharray={t.type === "marsh" ? "1.4 1" : undefined} />
+        );
+      })}
+
+      {marks.map((m, i) =>
+        m.kind === "landmark" ? (
+          <g key={i}>
+            <rect x={X(m.x) - 2.6} y={Y(m.y) - 2.6} width="5.2" height="5.2" fill="#efe6d2"
+                  stroke="#2e2a24" strokeWidth="0.5" />
+            <text x={X(m.x)} y={Y(m.y) + 1.1} fontSize="3" textAnchor="middle" fill="#2e2a24"
+                  style={{ fontFamily: "Georgia, serif" }}>L</text>
+          </g>
+        ) : (
+          <g key={i}>
+            <circle cx={X(m.x)} cy={Y(m.y)} r="2.3" fill="#efe6d2" stroke="#2e2a24" strokeWidth="0.5" />
+            <text x={X(m.x)} y={Y(m.y) + 1.05} fontSize="2.9" textAnchor="middle" fill="#2e2a24"
+                  style={{ fontFamily: "Georgia, serif" }}>T</text>
+          </g>
+        )
+      )}
+
       {(g.dims || []).map((d, i) => <Dim key={i} {...d} />)}
-      {/* The table's own measurements, so nobody has to guess the scale. */}
-      <text x={TBL.w / 2} y={-1.1} fontSize="1.9" fill="#6b6050" textAnchor="middle" style={{ fontFamily: "Georgia, serif" }}>
-        {TBL.w}&Prime;
+
+      <text x={W / 2} y={-1.6} fontSize="2.7" fill="#6b6050" textAnchor="middle" style={{ fontFamily: "Georgia, serif" }}>
+        {W / 12}&prime;
       </text>
-      <text x={-1.3} y={TBL.h / 2} fontSize="1.9" fill="#6b6050" textAnchor="middle"
-            transform={`rotate(-90 ${-1.3} ${TBL.h / 2})`} style={{ fontFamily: "Georgia, serif" }}>
-        {TBL.h}&Prime;
+      <text x={-1.9} y={H / 2} fontSize="2.7" fill="#6b6050" textAnchor="middle"
+            transform={`rotate(-90 ${-1.9} ${H / 2})`} style={{ fontFamily: "Georgia, serif" }}>
+        {H / 12}&prime;
       </text>
     </svg>
+  );
+}
+
+/* The legend under the map, naming only what is actually on it. */
+function TerrainKey({ regionId, biome, deployKey, objective }) {
+  const kinds = [...new Set(terrainFor(regionId, biome, deployKey).map((t) => t.type))];
+  const bits = kinds.map((k) => TERRAIN_LOOK[k].label);
+  return (
+    <p style={{ fontSize: "0.74rem", lineHeight: 1.4, color: "#6b6050", margin: "2px 0 0" }}>
+      {bits.length > 0 && <>Suggested terrain: {bits.join(", ").toLowerCase()}. </>}
+      {objective && (objective.kind === "landmark"
+        ? "L is the strategic landmark. "
+        : `T marks a treasure trove (${objective.n}). `)}
+      Move it about as you like — the zones and the measurements are what matter.
+    </p>
   );
 }
 
@@ -1862,7 +2009,7 @@ const RULES = [
       "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.",
       "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.",
       "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.",
-      "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive.",
+      "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive. Every game is played on six by four whatever the muster, so there is only ever one board to set up.",
       "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.",
       "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.",
       "Chaos grows by single combat. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table as you always would — but in this campaign the boon does not end with the game. Your champion keeps it, and keeps collecting. Record the challenges you won when you write up the battle, and the gods will want an answer for each one.",
@@ -1872,7 +2019,7 @@ const RULES = [
       "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.",
       "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.",
       "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.",
-      "Open a battle and press The briefing for a single sheet with everything on it: the points, the rounds, the table size, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements, the victory points, and whatever each side is carrying from the campaign. Print it or save it as a PDF and take it to the table — then nobody has to open a book or squint at a phone mid-game.",
+      "Open a battle and press The briefing for a single sheet with everything on it: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table in play with what each result does, the victory points, and whatever each side is carrying from the campaign. Print it or save it as a PDF and take it to the table — then nobody has to open a book or squint at a phone mid-game.",
       "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
     ],
   },
@@ -6726,7 +6873,6 @@ export default function OldWorldCampaignMap() {
                       <span><strong>{sc.points} points</strong> a side</span>
                       <span><strong>{sc.rounds} rounds</strong></span>
                       <span>Table <strong>{sc.table}</strong></span>
-                      <span style={{ color: FAINT }}>{sc.format}</span>
                     </div>
 
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 22 }}>
@@ -6759,16 +6905,27 @@ export default function OldWorldCampaignMap() {
 
                         <div style={{ height: 10 }} />
                         <H>In play · {sc.happening.name}</H>
-                        <P>{sc.happening.note}</P>
+                        <P muted>{sc.happening.when}</P>
+                        <ol style={{ margin: "3px 0 0", paddingLeft: "1.5em", fontSize: "0.82rem", lineHeight: 1.38,
+                                     listStyle: "decimal outside" }}>
+                          {sc.happening.rolls.map(([t, d], i) => (
+                            <li key={i} style={{ marginBottom: 2 }}>
+                              <strong>{t}.</strong> {d}
+                            </li>
+                          ))}
+                        </ol>
                         <P muted>Generals Companion p{sc.happening.page}.</P>
                       </div>
 
                       <div style={{ flex: "1 1 330px", minWidth: 300 }}>
                         <H>Deployment · {sc.deployment.name}</H>
                         <div style={{ margin: "6px 0" }}>
-                          <DeployMap which={sc.deployKey} a={gens[0]?.color} b={gens[1]?.color} />
+                          <DeployMap which={sc.deployKey} regionId={b.region} biome={b.region ? BIOME_OF[b.region] : null}
+                                     objective={sc.objective} a={gens[0]?.color} b={gens[1]?.color} />
                         </div>
                         <P>{sc.deployment.note}</P>
+                        <TerrainKey regionId={b.region} biome={b.region ? BIOME_OF[b.region] : null}
+                                    deployKey={sc.deployKey} objective={sc.objective} />
                         <P muted>
                           One player picks the map, the other picks their zone; the winner of a roll-off puts the first
                           unit down and you alternate from there. Generals Companion p{sc.deployment.page}.
@@ -6811,8 +6968,9 @@ export default function OldWorldCampaignMap() {
                     )}
 
                     <p style={{ fontSize: "0.7rem", color: FAINT, marginTop: 14, borderTop: `1px solid ${RULE}`, paddingTop: 6 }}>
-                      Measurements are from the Battle March Generals Companion, pages 24 to 27. The diagram is drawn
-                      on the smaller Battle March table; the figures on it are the same whichever size you play on.
+                      Scenario, deployment maps, objectives and victory points are from the Battle March Generals
+                      Companion, pages 24 to 27, scaled from the book's own board to six by four. The proportions are
+                      the book's; the inches are what they come to on this table.
                     </p>
                   </div>
                 </div>
@@ -7123,8 +7281,9 @@ export default function OldWorldCampaignMap() {
                               </Row>
 
                               <Row label={`In play · ${sc.happening.name}`}>
-                                {sc.happening.note}
-                                <span style={{ color: INK.muted }}> Generals Companion p{sc.happening.page}.</span>
+                                {sc.happening.when}
+                                <span style={{ color: INK.muted }}> The six results are on the briefing, and in the
+                                Generals Companion on p{sc.happening.page}.</span>
                               </Row>
 
                               {/* Whatever Athel Loren has made of its
@@ -7633,7 +7792,7 @@ export default function OldWorldCampaignMap() {
               <span className="min-w-0">
                 <span style={{ ...serif, fontSize: "1.05rem" }}>{musterOf(campaign)} points</span>
                 <span className="block text-xs" style={{ color: INK.muted }}>
-                  The muster every army is built to · {formatFor(musterOf(campaign)).toLowerCase()} on {tableFor(musterOf(campaign))}
+                  The muster every army is built to · {formatFor(musterOf(campaign)).toLowerCase()} on {tableFor()}
                 </span>
               </span>
               <div className="flex gap-1 shrink-0">

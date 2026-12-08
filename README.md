@@ -363,11 +363,33 @@ play, the Battle March victory points, and whatever each side carries
 from the campaign — Athel Loren's mood, the Warboss's size, a declared
 deed, a champion's gifts, a knight's honours, even a bad road roll.
 
-**The deployment map is drawn to scale**, as our own rendering of the
-six maps on pages 26–27 of the Generals Companion, on the smaller
-44″ × 30″ table so the dimension lines carry the book's own figures.
-Those figures are the authority: if a polygon is a shade off, setting up
-from the labels is still right.
+**Every game is on 6′ × 4′**, whatever the muster, so there is only one
+board to own. The six deployment maps are therefore held as *fractions*
+of the table rather than as inches, and the dimension labels on the
+diagram are computed from the drawing — a figure can never drift away
+from the shape it measures. The proportions are the Generals Companion's
+(pp26–27); the inches are what they come to here, which is why Pitched
+Battle lands on the familiar 12″.
+
+**The map carries terrain and objectives.** Features are picked by biome
+and placed from a hash of the region id, so a province always plays over
+the same ground, and candidate slots inside a deployment zone are
+skipped. A pass is special-cased: impassable ground runs along both long
+edges between the zones, because a Mountain Pass deployment assumes a
+corridor and without it the map makes no sense. Treasure troves and the
+strategic landmark are marked too. The legend says plainly that terrain
+is a suggestion and the zones and measurements are not.
+
+**Motives are special rules, not deployments.** An earlier version had
+them prescribing how to set up — Access Rights told you to deploy in a
+column, which flatly contradicted whichever deployment map was also on
+the sheet. Each motive is now a victory-point rule layered on top of the
+Battle March objective, the way the Companion's own scenarios work, and
+deployment is left to the deployment map.
+
+**Random Happenings carry their effects.** All six results of whichever
+table is in play are summarised on the sheet in our own words, with the
+trigger above them, so nobody needs the book open mid-game.
 
 **What is fought over comes from the region**, not a D6 — the same hash
 trick as the deployment map, so a place always has the same prize in it.
