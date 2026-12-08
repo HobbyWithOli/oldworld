@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "75c2d2a0a9";
+const BUILD = "75bb1a3d5a";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1814,6 +1814,114 @@ const deedMet = (deedId, line, ctx) => {
   return !!d && !!d.met(line || {}, ctx);
 };
 
+/* ---- the Path to Glory ----------------------------------------------
+   The Chaos track. The rulebook already has the table — Gaze of the
+   Gods, rolled at the table whenever a champion kills his opponent in
+   a challenge — so nothing of it is reproduced here. What the campaign
+   adds is that the boon does not end with the game. The champion keeps
+   it, and keeps collecting.
+
+   The jeopardy is in the collecting, and the March of Chaos says it
+   plainly: a champion who becomes drunk on the gifts he has been given
+   can swiftly find them taken away, leaving a once-mighty warrior as
+   little more than an empty husk or a thoughtless mass of flesh. So
+   every gift offered may be refused, and every gift taken is a roll
+   against everything already won.
+
+   Both Chaos generals play by the same rules. Only the words change,
+   because Khorne and Slaanesh do not ask for the same things or give
+   in the same way. */
+const isChaos = g => !!g && /chaos|khorne|slaanesh|nurgle|tzeentch|undivided/i.test(g.faction || "");
+const PATRONS = {
+  khorne: {
+    name: "Khorne",
+    path: "The Skull Road",
+    gift: "a blessing of the Blood God",
+    gifts: "blessings",
+    offered: "Blood has been spilled where the Blood God could see it.",
+    take: "Take the blessing",
+    refuse: "Spill blood and ask for nothing",
+    refused: "He asks for nothing. The killing was its own reason, which is the only answer Khorne respects.",
+    doom: "The Blood God has no use for a champion who stops to admire himself. He is unmade where he stands, and Khorne cares not from whence the blood flows."
+  },
+  slaanesh: {
+    name: "Slaanesh",
+    path: "The Path of Excess",
+    gift: "an indulgence of the Dark Prince",
+    gifts: "indulgences",
+    offered: "Something exquisite was done in the Dark Prince's sight.",
+    take: "Take the indulgence",
+    refuse: "Refuse, this once",
+    refused: "He turns it down, and savours the refusing. Slaanesh can wait.",
+    doom: "There is a pleasure past bearing and he has found it. What rises from where he knelt is a shape that remembers being a man."
+  },
+  nurgle: {
+    name: "Nurgle",
+    path: "The Garden Path",
+    gift: "a blessing of the Grandfather",
+    gifts: "blessings",
+    offered: "The Grandfather has noticed, and the Grandfather is generous.",
+    take: "Take the blessing",
+    refuse: "Decline, politely",
+    refused: "He declines. The Grandfather is not offended; there is always next time, and the time after.",
+    doom: "The gifts go on being given long after there is anywhere left to put them."
+  },
+  tzeentch: {
+    name: "Tzeentch",
+    path: "The Winding Way",
+    gift: "a boon of the Changer of Ways",
+    gifts: "boons",
+    offered: "A thread has been pulled, and the Changer felt it move.",
+    take: "Take the boon",
+    refuse: "Leave the thread alone",
+    refused: "He leaves it. Somewhere a plan adjusts itself around the refusal.",
+    doom: "Change does not stop merely because a man has had enough of it."
+  },
+  undivided: {
+    name: "the Ruinous Powers",
+    path: "The Path to Glory",
+    gift: "a gift of the gods",
+    gifts: "gifts",
+    offered: "The gods were watching, and they do not watch for nothing.",
+    take: "Take the gift",
+    refuse: "Turn your face away",
+    refused: "He turns his face away. The gods are patient, and they do not forget being refused.",
+    doom: "He is drunk on what he has been given, and the gods take back what they lent. What is left is a thoughtless mass of flesh."
+  }
+};
+const patronOf = g => {
+  const f = g && g.faction || "";
+  for (const k of ["khorne", "slaanesh", "nurgle", "tzeentch"]) if (new RegExp(k, "i").test(f)) return PATRONS[k];
+  return PATRONS.undivided;
+};
+const CHAOS_NAMES = ["Vaskar", "Hrothgar", "Sigvald", "Egil", "Thorgrim", "Valnir", "Bjorn", "Skarr", "Haldor", "Grimwald", "Ulfr", "Kolgrim", "Styrkaar", "Arbaal", "Feyd", "Draukar"];
+const CHAOS_EPITHETS = ["the Unbowed", "Twice-Marked", "the Pale", "Iron-Crowned", "the Thrice-Blessed", "Hollow-Eye", "the Unquiet", "Bloodmarked", "the Riven", "Wolf-Sworn", "the Gilded"];
+const chaosName = () => `${pick(CHAOS_NAMES)} ${pick(CHAOS_EPITHETS)}`;
+const gloryOf = (c, gid) => {
+  const g = (c && c.glory || {})[gid] || {};
+  return {
+    champion: g.champion || null,
+    gifts: g.gifts || [],
+    // [{ note }]
+    husks: g.husks || [],
+    // names of those the gods took
+    pending: Math.max(0, g.pending || 0)
+  };
+};
+
+/* Taking a gift is a roll against everything already won: a D6 that
+   comes up at or under the number already carried and the gods take
+   the champion instead. At nothing held it cannot fail; at three the
+   odds are even, which is where the arithmetic says to stop and where
+   the flavour says to keep going. */
+const takeGift = held => {
+  const r = d6();
+  return {
+    roll: r,
+    doomed: r <= held
+  };
+};
+
 /* The rules of the campaign, as a player needs them. Kept in the app
    rather than in a message somewhere, so there is one copy and it is
    the one everybody is looking at. */
@@ -1834,7 +1942,7 @@ const RULES = [{
   p: ["The first round an army holds is free — you need it to claim ground you have just marched onto.", "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the province outright as it throws off your banner and devolves into anarchy.", "The army card tells you how long you have been camped before you order another hold."]
 }, {
   h: "Battles",
-  p: ["When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.", "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.", "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.", "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.", "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive.", "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.", "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.", "Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.", "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him.", "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.", "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.", "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.", "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it."]
+  p: ["When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.", "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.", "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.", "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.", "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive.", "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.", "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.", "Chaos grows by single combat. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table as you always would — but in this campaign the boon does not end with the game. Your champion keeps it, and keeps collecting. Record the challenges you won when you write up the battle, and the gods will want an answer for each one.", "Every gift may be refused, and refusing costs nothing but the chance. Taking one is a roll against everything already won: a D6 that comes up at or under the number your champion already bears and the gods take him instead — every gift gone with him, and a new champion takes up the march bearing nothing. At none he cannot fail. At three it is even money. The arithmetic says stop at three; the fourth gains you almost nothing and costs you champions. Nobody has ever found that argument convincing at the time.", "Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.", "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him.", "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.", "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.", "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.", "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it."]
 }, {
   h: "After the game",
   p: ["Say who emerged victorious, and who must slink away in shame. When defeated, your army falls back the way they came. If they cannot (for example due to a rear offensive from another army) then dire consequences may follow for your next battle.", "Units slain and units lost are needed for every army. Victory points, banners taken and whether a general was felled are there if you tracked them, and there is a line for any heroic deeds worthy of tapestries or tales.", "With two armies on the table, slain and lost mirror each other, so you type one side and the other fills itself in."]
@@ -2714,6 +2822,8 @@ function OldWorldCampaignMap() {
   const [tilt, setTilt] = useState(null); // the tourney being ridden, if any
   const [challengeLog, setChallengeLog] = useState(null); // how the last scrap went
   const [challengeAt, setChallengeAt] = useState(null); // whose challenge is open, if any
+  const [godsAt, setGodsAt] = useState(null); // whose champion is answering the gods
+  const [godsLog, setGodsLog] = useState(null); // what the gods just said
   const [victors, setVictors] = useState([]);
   const [retreatPick, setRetreatPick] = useState({}); // generalId -> chosen region
   const [takeRegion, setTakeRegion] = useState(true);
@@ -3178,7 +3288,8 @@ function OldWorldCampaignMap() {
       capitals: {},
       favour: {},
       waaagh: {},
-      roll: {}
+      roll: {},
+      glory: {}
     }), {
       text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released${beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""}`,
       revert: {
@@ -4334,7 +4445,8 @@ function OldWorldCampaignMap() {
     lost: "",
     vp: "",
     warlord: false,
-    banners: ""
+    banners: "",
+    challenges: ""
   });
   const num = v => v === "" || v === null || v === undefined ? 0 : Number(v) || 0;
   const lineDone = l => l && l.slain !== "" && l.lost !== "" && Number.isFinite(+l.slain) && Number.isFinite(+l.lost);
@@ -4509,6 +4621,128 @@ function OldWorldCampaignMap() {
       }
     }));
   };
+
+  /* Answering the gods. Refusing costs nothing but the chance;
+     accepting is a roll against everything already carried. */
+  const answerGods = (gid, take) => {
+    const g = campaign.generals.find(x => x.id === gid);
+    const p = patronOf(g);
+    const gl = gloryOf(campaign, gid);
+    if (!gl.pending) return;
+    if (!take) {
+      setGodsLog({
+        generalId: gid,
+        kind: "refused"
+      });
+      commit(c => ({
+        ...c,
+        glory: {
+          ...(c.glory || {}),
+          [gid]: {
+            ...gloryOf(c, gid),
+            pending: gloryOf(c, gid).pending - 1
+          }
+        }
+      }), {
+        text: `${gl.champion} turns away from ${p.name}`,
+        revert: {
+          kind: "glory",
+          generalId: gid,
+          before: (campaign.glory || {})[gid]
+        }
+      });
+      return;
+    }
+    const r = takeGift(gl.gifts.length);
+    if (r.doomed) {
+      const husk = gl.champion;
+      const heir = chaosName();
+      setGodsLog({
+        generalId: gid,
+        kind: "doomed",
+        roll: r.roll,
+        husk,
+        heir,
+        had: gl.gifts.length
+      });
+      commit(c => ({
+        ...c,
+        glory: {
+          ...(c.glory || {}),
+          [gid]: {
+            champion: heir,
+            gifts: [],
+            husks: [...gloryOf(c, gid).husks, husk],
+            pending: Math.max(0, gloryOf(c, gid).pending - 1)
+          }
+        }
+      }), {
+        text: `${husk} is taken by ${p.name} with ${gl.gifts.length} ${p.gifts} on him. ${heir} takes up the march`,
+        revert: {
+          kind: "glory",
+          generalId: gid,
+          before: (campaign.glory || {})[gid]
+        }
+      });
+      return;
+    }
+    setGodsLog({
+      generalId: gid,
+      kind: "given",
+      roll: r.roll,
+      had: gl.gifts.length
+    });
+    commit(c => ({
+      ...c,
+      glory: {
+        ...(c.glory || {}),
+        [gid]: {
+          ...gloryOf(c, gid),
+          gifts: [...gloryOf(c, gid).gifts, {
+            note: ""
+          }],
+          pending: Math.max(0, gloryOf(c, gid).pending - 1)
+        }
+      }
+    }), {
+      text: `${gl.champion} takes ${p.gift} — ${gl.gifts.length + 1} now borne`,
+      revert: {
+        kind: "glory",
+        generalId: gid,
+        before: (campaign.glory || {})[gid]
+      }
+    });
+  };
+
+  /* What the Gaze of the Gods actually gave him, in the player's own
+     words. The app never had that table and does not need it. */
+  const noteGift = (gid, i, note) => commit(c => ({
+    ...c,
+    glory: {
+      ...(c.glory || {}),
+      [gid]: {
+        ...gloryOf(c, gid),
+        gifts: gloryOf(c, gid).gifts.map((x, k) => k === i ? {
+          ...x,
+          note
+        } : x)
+      }
+    }
+  }));
+  const renameChampion = (gid, name) => {
+    const n = (name || "").trim();
+    if (!n || n === gloryOf(campaign, gid).champion) return;
+    commit(c => ({
+      ...c,
+      glory: {
+        ...(c.glory || {}),
+        [gid]: {
+          ...gloryOf(c, gid),
+          champion: n
+        }
+      }
+    }));
+  };
   const battleLabel = b => b.region ? territoryName(b.region) : `the road between ${territoryName(b.between[0])} and ${territoryName(b.between[1])}`;
 
   /* Battles fought before motives existed have none, and there is no
@@ -4634,7 +4868,8 @@ function OldWorldCampaignMap() {
           lost: num(l.lost),
           vp: l.vp === "" ? null : num(l.vp),
           warlord: !!l.warlord,
-          banners: num(l.banners)
+          banners: num(l.banners),
+          challenges: num(l.challenges)
         }];
       })),
       note: (battleNote || "").trim() || null
@@ -4711,6 +4946,25 @@ function OldWorldCampaignMap() {
       });
     }
 
+    /* Single combats won where the gods could see them. The offer
+       stands until it is answered, so a champion who fought three
+       challenges has three decisions waiting for him. */
+    const nextGlory = {
+      ...(campaign.glory || {})
+    };
+    for (const gid of b.generals) {
+      const gg = campaign.generals.find(x => x.id === gid);
+      if (!isChaos(gg)) continue;
+      const won = num(((sheet || {})[gid] || {}).challenges);
+      if (!won) continue;
+      const gl = gloryOf(campaign, gid);
+      nextGlory[gid] = {
+        ...gl,
+        champion: gl.champion || chaosName(),
+        pending: gl.pending + won
+      };
+    }
+
     /* An Orc gets bigger by fighting. Losing still counts — it was
        still a scrap — but winning counts for more. */
     const nextWaaagh = {
@@ -4734,6 +4988,7 @@ function OldWorldCampaignMap() {
       ownership: nextOwnership,
       waaagh: nextWaaagh,
       roll: nextRoll,
+      glory: nextGlory,
       stats: [...(c.stats || []), record],
       turn: {
         ...(c.turn || turn),
@@ -4757,7 +5012,8 @@ function OldWorldCampaignMap() {
         ownership: beforeOwnership,
         stats: beforeStats,
         waaagh: campaign.waaagh || {},
-        roll: campaign.roll || {}
+        roll: campaign.roll || {},
+        glory: campaign.glory || {}
       }
     });
   };
@@ -5238,6 +5494,13 @@ function OldWorldCampaignMap() {
         ...marked,
         roll: {
           ...(marked.roll || {}),
+          [r.generalId]: r.before
+        }
+      };
+      if (r.kind === "glory") return {
+        ...marked,
+        glory: {
+          ...(marked.glory || {}),
           [r.generalId]: r.before
         }
       };
@@ -6653,7 +6916,44 @@ function OldWorldCampaignMap() {
                           children: [" −", (k.disgraces || []).length]
                         })]
                       }, k.id))
-                    }), isHighElf(g) && (() => {
+                    }), isChaos(g) && (() => {
+                      const gl = gloryOf(campaign, g.id);
+                      if (!gl.champion) return null;
+                      const p = patronOf(g);
+                      return _jsxs("div", {
+                        className: "text-xs mt-0.5",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: [canOrderFor(g.id) ? _jsx("input", {
+                          defaultValue: gl.champion,
+                          onBlur: e => renameChampion(g.id, e.target.value),
+                          "aria-label": "This champion's name",
+                          className: "bg-transparent",
+                          style: {
+                            color: g.color,
+                            border: "none",
+                            borderBottom: `1px dashed ${INK.rule}`,
+                            padding: 0,
+                            width: "11em"
+                          }
+                        }, gl.champion) : _jsx("span", {
+                          style: {
+                            color: g.color
+                          },
+                          children: gl.champion
+                        }), _jsxs("span", {
+                          children: [" · ", gl.gifts.length, " ", p.gifts]
+                        }), gl.pending > 0 && _jsxs("span", {
+                          style: {
+                            color: g.color
+                          },
+                          children: [" · ", gl.pending, " to answer"]
+                        }), gl.husks.length > 0 && _jsxs("span", {
+                          children: [" · ", gl.husks.length, " taken before him"]
+                        })]
+                      });
+                    })(), isHighElf(g) && (() => {
                       const r = rollOf(campaign, g.id);
                       if (!r.name && !r.inscribed.length && !r.broken.length && !r.declared) return null;
                       const d = r.declared && DEEDS.find(x => x.n === r.declared.deed);
@@ -7883,7 +8183,7 @@ function OldWorldCampaignMap() {
                   },
                   children: ["Waiting for ", hostName, " to start round ", campaign.round, "."]
                 })]
-              }) : battles.length > 0 || (turn.tourneys || []).length > 0 || (turn.challenges || []).length > 0 ? _jsxs(_Fragment, {
+              }) : battles.length > 0 || (turn.tourneys || []).length > 0 || (turn.challenges || []).length > 0 || campaign.generals.some(g => isChaos(g) && gloryOf(campaign, g.id).pending > 0) ? _jsxs(_Fragment, {
                 children: [battles.length > 0 && _jsxs("div", {
                   className: "flex items-baseline gap-2 flex-wrap",
                   children: [_jsxs("p", {
@@ -7922,6 +8222,30 @@ function OldWorldCampaignMap() {
                     },
                     children: [g.name, " has called a tourney at ", territoryName(tn.region), "."]
                   }, `t-${tn.generalId}`);
+                }), campaign.generals.filter(g => isChaos(g) && gloryOf(campaign, g.id).pending > 0).map(g => {
+                  const gl = gloryOf(campaign, g.id);
+                  const mine = me === g.id || isHost;
+                  const p = patronOf(g);
+                  return mine ? _jsxs("button", {
+                    onClick: () => {
+                      setGodsLog(null);
+                      setGodsAt(g.id);
+                    },
+                    className: "w-full rounded py-2 text-sm",
+                    style: {
+                      backgroundColor: "transparent",
+                      color: g.color,
+                      border: `1px solid ${g.color}`,
+                      cursor: "pointer"
+                    },
+                    children: [p.name, " is watching ", gl.champion, gl.pending > 1 ? ` — ${gl.pending} to answer` : "", me !== g.id ? ` — for ${g.name}` : ""]
+                  }, `gods-${g.id}`) : _jsxs("p", {
+                    className: "text-xs leading-snug",
+                    style: {
+                      color: g.color
+                    },
+                    children: [p.name, " is watching ", g.name, "'s champion."]
+                  }, `gods-${g.id}`);
                 }), (turn.challenges || []).map(ch => {
                   const g = campaign.generals.find(x => x.id === ch.generalId);
                   if (!g) return null;
@@ -8326,6 +8650,214 @@ function OldWorldCampaignMap() {
                 })]
               })
             });
+          })(), godsAt && (() => {
+            const gid = godsAt;
+            const g = campaign.generals.find(x => x.id === gid);
+            const p = patronOf(g);
+            const gl = gloryOf(campaign, gid);
+            const lg = godsLog && godsLog.generalId === gid ? godsLog : null;
+            const risk = gl.gifts.length;
+            return _jsx("div", {
+              className: "fixed inset-0 flex items-center justify-center px-4 py-5",
+              style: {
+                zIndex: 60,
+                backgroundColor: "rgba(6,10,13,0.94)"
+              },
+              children: _jsxs("div", {
+                className: "rounded w-full flex flex-col",
+                style: {
+                  backgroundColor: INK.panel,
+                  border: `1px solid ${g?.color || "#b0478f"}`,
+                  boxShadow: "0 16px 44px rgba(0,0,0,0.65)",
+                  maxWidth: 800,
+                  maxHeight: "94vh"
+                },
+                children: [_jsxs("div", {
+                  className: "px-5 pt-4 pb-3",
+                  style: {
+                    borderBottom: `1px solid ${INK.rule}`
+                  },
+                  children: [_jsx("div", {
+                    style: {
+                      ...serif,
+                      fontSize: "1.6rem",
+                      color: INK.paper
+                    },
+                    children: p.path
+                  }), _jsxs("div", {
+                    className: "text-sm mt-1",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: [gl.champion, " · ", gl.gifts.length, " ", p.gifts, " borne", gl.pending > 0 && ` · ${gl.pending} still owed`, gl.husks.length > 0 && ` · ${gl.husks.length} before him`]
+                  })]
+                }), _jsxs("div", {
+                  className: "px-5 py-4 overflow-y-auto",
+                  style: {
+                    flex: "1 1 auto",
+                    minHeight: 0
+                  },
+                  children: [lg ? _jsxs(_Fragment, {
+                    children: [lg.kind === "refused" && _jsx("p", {
+                      className: "text-sm leading-snug",
+                      style: {
+                        color: INK.paper
+                      },
+                      children: p.refused
+                    }), lg.kind === "given" && _jsxs(_Fragment, {
+                      children: [_jsxs("p", {
+                        className: "text-sm",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: ["He rolls a ", lg.roll, ", bearing ", lg.had, ". The gods are satisfied, for now."]
+                      }), _jsx("p", {
+                        className: "text-sm leading-snug mt-1",
+                        style: {
+                          color: INK.paper
+                        },
+                        children: "Roll on the Gaze of the Gods table and write down what it gave him. He keeps it for the rest of the campaign."
+                      })]
+                    }), lg.kind === "doomed" && _jsxs(_Fragment, {
+                      children: [_jsxs("p", {
+                        className: "text-sm",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: ["He rolls a ", lg.roll, ", bearing ", lg.had, ". It is not enough."]
+                      }), _jsx("p", {
+                        className: "text-sm leading-snug mt-1",
+                        style: {
+                          color: "#c9683f"
+                        },
+                        children: p.doom
+                      }), _jsxs("p", {
+                        className: "text-sm leading-snug mt-2",
+                        style: {
+                          color: INK.paper
+                        },
+                        children: [_jsx("span", {
+                          style: {
+                            ...serif,
+                            fontSize: "1.2rem"
+                          },
+                          children: lg.heir
+                        }), " takes up the march, bearing nothing."]
+                      })]
+                    })]
+                  }) : _jsxs(_Fragment, {
+                    children: [_jsx("p", {
+                      className: "text-sm leading-snug mb-1",
+                      style: {
+                        color: INK.paper
+                      },
+                      children: p.offered
+                    }), _jsx("p", {
+                      className: "text-sm leading-snug mb-3",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: risk === 0 ? "He carries nothing yet, and nothing can be taken from him. This one is free." : `He already bears ${risk}. Take another and roll a D6: a ${risk === 1 ? "1" : `1 to ${risk}`} and the gods take him instead, and everything he has won goes with him.`
+                    }), _jsxs("button", {
+                      onClick: () => answerGods(gid, true),
+                      className: "w-full text-left rounded px-3 py-2 mb-1 bg-transparent",
+                      style: {
+                        border: `1px solid ${INK.rule}`,
+                        cursor: "pointer"
+                      },
+                      children: [_jsx("span", {
+                        className: "block",
+                        style: {
+                          ...serif,
+                          fontSize: "1.1rem",
+                          color: INK.paper
+                        },
+                        children: p.take
+                      }), _jsx("span", {
+                        className: "block text-sm",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: risk === 0 ? "No risk at all." : `${risk} in 6 that this is the last thing he ever does.`
+                      })]
+                    }), _jsxs("button", {
+                      onClick: () => answerGods(gid, false),
+                      className: "w-full text-left rounded px-3 py-2 bg-transparent",
+                      style: {
+                        border: `1px solid ${INK.rule}`,
+                        cursor: "pointer"
+                      },
+                      children: [_jsx("span", {
+                        className: "block",
+                        style: {
+                          ...serif,
+                          fontSize: "1.1rem",
+                          color: INK.paper
+                        },
+                        children: p.refuse
+                      }), _jsx("span", {
+                        className: "block text-sm",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: "Keep what he has. Nothing gained, nothing risked."
+                      })]
+                    })]
+                  }), gl.gifts.length > 0 && _jsxs("div", {
+                    className: "mt-4",
+                    children: [_jsx("p", {
+                      className: "text-xs uppercase mb-1",
+                      style: {
+                        letterSpacing: "0.08em",
+                        color: INK.muted
+                      },
+                      children: "What he bears"
+                    }), gl.gifts.map((gf, i) => _jsx("input", {
+                      defaultValue: gf.note,
+                      onBlur: e => noteGift(gid, i, e.target.value),
+                      placeholder: `${p.gift.charAt(0).toUpperCase()}${p.gift.slice(1)} — what did the Gaze of the Gods give him?`,
+                      className: "w-full bg-transparent text-sm mb-1",
+                      style: {
+                        color: INK.paper,
+                        border: `1px solid ${INK.rule}`,
+                        borderRadius: 3,
+                        padding: "4px 8px"
+                      }
+                    }, i))]
+                  }), gl.husks.length > 0 && _jsxs("p", {
+                    className: "text-xs mt-3",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: ["Taken before him: ", gl.husks.join(", "), "."]
+                  })]
+                }), _jsxs("div", {
+                  className: "px-5 py-3 flex justify-end gap-2",
+                  style: {
+                    borderTop: `1px solid ${INK.rule}`
+                  },
+                  children: [lg && gl.pending > 0 && _jsxs("button", {
+                    onClick: () => setGodsLog(null),
+                    className: "rounded py-2 px-4 text-sm",
+                    style: ghost,
+                    children: [gl.pending, " more to answer"]
+                  }), _jsx("button", {
+                    onClick: () => {
+                      setGodsLog(null);
+                      setGodsAt(null);
+                    },
+                    className: "rounded py-2 px-4 text-sm",
+                    style: {
+                      backgroundColor: g?.color || "#b0478f",
+                      color: INK.night,
+                      border: "none",
+                      cursor: "pointer"
+                    },
+                    children: gl.pending > 0 && !lg ? "Leave it for now" : "Done"
+                  })]
+                })]
+              })
+            });
           })(), challengeOpen && (() => {
             const ch = challengeOpen;
             const g = campaign.generals.find(x => x.id === ch.generalId);
@@ -8670,7 +9202,19 @@ function OldWorldCampaignMap() {
                               children: [" · ", DISGRACES[d - 1].name, ": ", DISGRACES[d - 1].effect]
                             }, `d${i}`))]
                           }, k.id))
-                        }, `ret-${g.id}`)), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isHighElf).map(g => {
+                        }, `ret-${g.id}`)), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => isChaos(g) && gloryOf(campaign, g.id).gifts.length > 0).map(g => {
+                          const gl = gloryOf(campaign, g.id);
+                          const p = patronOf(g);
+                          return _jsx(Row, {
+                            label: `${gl.champion} · ${gl.gifts.length} ${p.gifts}`,
+                            children: _jsx("span", {
+                              style: {
+                                color: g.color
+                              },
+                              children: gl.gifts.map(gf => gf.note).filter(Boolean).join(" · ") || `Borne from the Gaze of the Gods, and kept.`
+                            })
+                          }, `gl-${g.id}`);
+                        }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isHighElf).map(g => {
                           const r = rollOf(campaign, g.id);
                           const can = me === g.id || isHost;
                           const d = r.declared && DEEDS.find(x => x.n === r.declared.deed);
@@ -9050,6 +9594,22 @@ function OldWorldCampaignMap() {
                             placeholder: "—",
                             style: field,
                             onChange: e => setLine(gid, "banners", e.target.value)
+                          })]
+                        }), isChaos(campaign.generals.find(x => x.id === gid)) && _jsxs("label", {
+                          className: "block",
+                          children: [_jsx("span", {
+                            className: "block text-xs mb-1",
+                            style: {
+                              color: "#b0478f"
+                            },
+                            children: "Challenges won"
+                          }), _jsx("input", {
+                            type: "number",
+                            min: "0",
+                            value: l.challenges,
+                            placeholder: "—",
+                            style: field,
+                            onChange: e => setLine(gid, "challenges", e.target.value)
                           })]
                         }), _jsxs("button", {
                           onClick: () => setLine(gid, "warlord", !l.warlord),

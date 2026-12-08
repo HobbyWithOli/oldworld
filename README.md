@@ -231,6 +231,47 @@ half of outcomes between two disgraces down and one honour up, and real
 weight in both tails. Playing the ploys well pushes that upward; the
 numbers above come from a model choosing them at random.
 
+### The Path to Glory
+
+The Chaos track, for both Chaos generals. The rules are identical; only
+the words change, because Khorne and Slaanesh do not ask for the same
+things or give in the same way. The patron is read off the general's
+faction, and Nurgle, Tzeentch and Undivided have their own voices too
+should anyone switch.
+
+**The table is already theirs.** *Gaze of the Gods* is a real special
+rule in Ravening Hordes, rolled at the table whenever a Chaos character
+kills their opponent in a challenge. Nothing of it is reproduced here.
+What the campaign adds is that the boon no longer ends with the game:
+the champion keeps it, and the player writes down what it was.
+
+**The trigger is single combat**, recorded as "challenges won" in the
+post-battle form — the one piece of data no other track needed. Each
+win owes the champion an answer from his patron.
+
+**The jeopardy is the collecting**, as the March of Chaos describes it:
+a champion drunk on the gifts he has been given can find them taken
+away, "leaving a once-mighty warrior as little more than an empty husk
+or a thoughtless mass of flesh." Every gift may be refused for nothing.
+Taking one is a D6 against everything already carried — at or under the
+number borne and the gods take him, every gift with him, and a new
+champion starts from nothing. The old one is remembered as a husk.
+
+| Borne | Chance the gods take him |
+|---|---|
+| 0 | none |
+| 1 | 1 in 6 |
+| 2 | 2 in 6 |
+| 3 | 3 in 6 |
+| 4 | 4 in 6 |
+
+Simulated over twelve offers, a player who stops at three ends with
+2.93 borne and has lost 0.77 champions; one who pushes to four ends
+with 3.07 and has lost 1.76; one who never refuses ends with **1.60**
+and has lost 2.87. Greed is strictly punished and the optimum is
+exactly where the fluff says it is. It is also the only one of the five
+tracks where the ceiling is a decision rather than a cap.
+
 ### The Roll of Honour
 
 The High Elf track, and the mirror of the tourney. Where a Chaos
