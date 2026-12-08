@@ -2127,7 +2127,6 @@ const RULES = [
     p: [
       "Say who emerged victorious, and who must slink away in shame. When defeated, your army falls back the way they came. If they cannot (for example due to a rear offensive from another army) then dire consequences may follow for your next battle.",
       "Units slain and units lost are needed for every army. Victory points, banners taken and whether a general was felled are there if you tracked them, and there is a line for any heroic deeds worthy of tapestries or tales.",
-      "With two armies on the table, slain and lost mirror each other, so you type one side and the other fills itself in.",
     ],
   },
   {
