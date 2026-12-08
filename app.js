@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "0db437a014";
+const BUILD = "15e5c9ceb0";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -488,7 +488,7 @@ const ROAD_MODIFIER = {
 const SUPPLY_CAP = 10;
 const STRANDED_PENALTY = -10;
 const supplyBonus = line => line && line.connected ? Math.min(SUPPLY_CAP, line.length) : STRANDED_PENALTY;
-const D100 = [[1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit may use its standard's re-roll in the first battle round."], [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."], [3, "Powder Soaked Through", "Black powder weapons misfire on a 1 or a 2 for the first two turns."], [4, "The Guide Was Paid Twice", "Your opponent chooses which table edge you deploy from."], [5, "Sleepless Nights", "-1 Leadership for every unit in the first battle round."], [6, "A Mired Column", "Your army may not march in its first turn."], [7, "Bowstrings Slack with Damp", "-1 to hit with all missile fire in your first turn."], [8, "The Ford Ran High", "One unit of your opponent's choice begins the battle disordered."], [9, "Bad Water", "Your General is -1 Leadership for the battle."], [10, "The Scouts Never Returned", "You may make no scouting or vanguard deployments this battle."], [11, "Horses Lamed", "All cavalry are -1 Movement for the battle."], [12, "Rust and Rot", "Armour saves in your Core units are one worse in the first battle round."], [13, "Two Days Lost", "Your opponent adds +1 to the roll for first turn."], [14, "Quarrelling Officers", "Your battle standard grants no re-roll in the first battle round."], [15, "A Toll Too High", "You begin the first magic phase with one fewer power dice."], [16, "Ravens Followed the Column", "One unit of your choice takes a panic test at the start of the battle."], [17, "Provisions Spoiled", "-1 to every Leadership test you take in your first turn."], [18, "The Wrong Valley", "Deploy one unit of your opponent's choosing after all other units."], [19, "Blistered Feet", "Infantry are -1 to charge distance in the first turn."], [20, "Whispers of Desertion", "Your army's first panic test is taken at -1 Leadership."], [21, "Snapped Lance Shafts", "Cavalry are -1 to wound in the first round of combat."], [22, "Cracked Shields", "One unit of your choice loses the benefit of its shields for the battle."], [23, "A Fog That Would Not Lift", "An extra -1 to hit at long range for the first two turns."], [24, "Restless Beasts", "Monsters and chariots may not charge in your first turn."], [25, "Bandits Took the Standard", "One unit begins the battle without its standard."], [26, "Sour Omens", "Your wizards suffer -1 on their first casting attempt."], [27, "Rain-Rotted Fletchings", "Bows and crossbows are -1 Strength for the first turn."], [28, "A Missed Muster", "One unit arrives late, entering from your table edge at the start of turn two."], [29, "Broken Wheel Ruts", "War machines may not fire in your first turn."], [30, "Grumbling in the Ranks", "Your General's inspiring presence has half its usual range in the first turn."], [31, "Nightmares of the Pass", "-1 to your first break test."], [32, "Thin Rations", "Units of yours that flee add +1\" to their flee distance."], [33, "The Sergeant Never Woke", "One unit counts one rank fewer in the first round of combat."], [34, "Salt-Stiffened Rope", "War machines take -1 on their first to-hit or artillery roll."], [35, "Cursed Milestones", "Your opponent may re-roll the roll for first turn."], [36, "A Long Way Round", "You must deploy first this battle."], [37, "Bruised and Footsore", "Infantry are -1 to hit in the first round of combat."], [38, "A Sullen Camp", "One unit of your opponent's choice is -1 Leadership for the battle."], [39, "The Map Was Lost", "You may make no pre-battle moves or redeployments."], [40, "A Trail of Ravens", "Your opponent may swap the positions of two of their units after deployment."], [41, "An Uneventful March", "No effect."], [42, "A Quiet Road", "No effect."], [43, "Nothing but Rain", "No effect."], [44, "Old Ruins Passed at Dusk", "No effect, though the sentries will talk about it for weeks."], [45, "A Pedlar's Company", "No effect, but you carry the local gossip into the region."], [46, "A Wayside Shrine", "You may re-roll this result once. The second stands."], [47, "Songs Traded with a Caravan", "No effect."], [48, "A Cold Camp", "No effect."], [49, "Fair Weather", "No effect."], [50, "The Road Was Kind", "No effect."], [51, "A Broken Cart, Repaired", "No effect."], [52, "A Stray Dog Adopted", "No effect. Name it; it marches with you until you roll on this table again."], [53, "Mixed Fortune", "+1 to hit in the first round of combat, but -1 Leadership for the first turn."], [54, "A Costly Shortcut", "You may choose your deployment edge, but you deploy first."], [55, "Fresh Horses Bought", "Cavalry gain +1\" Movement, but no standard re-rolls in your first turn."], [56, "Recruits from the Villages", "One unit gains a model, but is -1 Leadership for the battle."], [57, "A Hard Pace Set", "+1 to the roll for first turn, but infantry are -1 to charge distance in turn one."], [58, "Plunder on the Way", "You gain a re-roll for one break test. So does your opponent."], [59, "Rumours Ahead", "Your opponent declares one unit's position before deployment, then deploys after you."], [60, "A Toll Paid in Blood", "One unit is a model down, but gains +1 Leadership on its first break test."], [61, "Dry Roads", "Your army may march in its first turn even close to the enemy."], [62, "Well Fed", "+1 Leadership for your first panic test."], [63, "A Local Guide", "You may redeploy one unit once deployment is complete."], [64, "Sharpened on the March", "One unit of your choice is +1 to wound in the first round of combat."], [65, "Fresh Fletchings", "+1 to hit with missile fire in your first turn."], [66, "A Following Wind", "+1\" Movement for all units in the first turn."], [67, "The Old Road Found", "+1 to the roll for first turn."], [68, "Scouts Ranged Wide", "You choose your deployment edge."], [69, "Rested Horses", "Cavalry add +1\" to charge distance in the first turn."], [70, "Repaired on the Road", "One war machine may re-roll its first misfire."], [71, "Camp Followers with Needles", "One unit of your choice has +1 to its armour save in the first battle round."], [72, "The Column Was Blessed", "Re-roll one failed panic test this battle."], [73, "First to the Field", "Your opponent deploys first."], [74, "Good Omens in the Sky", "Your wizards add +1 to their first casting attempt."], [75, "The Spoils Sold Well", "One character gains a single re-roll of any one dice roll this battle."], [76, "Drilled on the March", "One unit is +1 to hit in the first round of combat."], [77, "Word Ran Ahead of You", "One enemy unit of your choice takes a panic test at the start of the battle."], [78, "A Warm Billet", "+1 Leadership for all units in the first battle round."], [79, "A March Stolen", "One unit may move up to 6\" before the first turn."], [80, "The Standard Restitched", "Your battle standard's re-roll may be used twice in your first turn."], [81, "A Bridge Held Open", "Your army ignores the first dangerous terrain test it is called on to take."], [82, "Powder from a Dwarf Trader", "Black powder weapons cannot misfire on their first shot."], [83, "Veterans Rejoined", "One Core unit gains two models."], [84, "Shod Anew", "All cavalry gain +1\" Movement for the battle."], [85, "Bright Steel", "+1 to wound in the first round of combat, army-wide."], [86, "The Enemy's Courier Taken", "You may read your opponent's army list before deployment."], [87, "A Legend Marches With You", "One character gains +1 Attack in the first round of combat."], [88, "The Sky Cleared", "Ignore long range penalties for shooting in your first turn."], [89, "Loot Enough for All", "+1 Leadership for every unit on its first break test."], [90, "The Ambush Turned", "One enemy unit begins the battle disordered."], [91, "Perfect Order", "You choose whether to deploy first or second."], [92, "A Prince's Welcome", "Add one power dice to your first magic phase."], [93, "A Fortified Camp", "One unit of your choice begins the battle in cover."], [94, "Old Rivals Reconciled", "Re-roll all failed Leadership tests in the first battle round."], [95, "A Gift of Horses", "One infantry unit gains +2\" Movement for the battle."], [96, "The Road Sang", "+1 to hit in the first round of combat, army-wide."], [97, "Blessed at the Shrine", "Re-roll one failed save at any point this battle."], [98, "The Enemy Marched Worse", "Your opponent takes -1 on the roll for first turn."], [99, "A Hero's Return", "One character gains a re-roll of any one dice roll and +1 Leadership for the battle."], [100, "Everything Went Right", "Choose any result from 61 to 99 and apply that instead."]].map(([n, title, effect]) => ({
+const D100 = [[1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit may use its standard's re-roll in the first battle round."], [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."], [3, "Powder Soaked Through", "Black powder weapons misfire on a 1 or a 2 for the first two turns."], [4, "The Guide Was Paid Twice", "Your opponent chooses which table edge you deploy from."], [5, "Sleepless Nights", "-1 Leadership for every unit in the first battle round."], [6, "A Mired Column", "Your army may not march in its first turn."], [7, "Bowstrings Slack with Damp", "-1 to hit with all missile fire in your first turn."], [8, "The Ford Ran High", "One unit of your opponent's choice begins the battle disordered."], [9, "Bad Water", "Your General is -1 Leadership for the battle."], [10, "The Scouts Never Returned", "You may make no scouting or vanguard deployments this battle."], [11, "Horses Lamed", "All cavalry are -1 Movement for the battle."], [12, "Rust and Rot", "Armour saves in your Core units are one worse in the first battle round."], [13, "Two Days Lost", "Your opponent adds +1 to the roll for first turn."], [14, "Quarrelling Officers", "Your battle standard grants no re-roll in the first battle round."], [15, "A Toll Too High", "You begin the first magic phase with one fewer power dice."], [16, "Ravens Followed the Column", "One unit of your choice takes a panic test at the start of the battle."], [17, "Provisions Spoiled", "-1 to every Leadership test you take in your first turn."], [18, "The Wrong Valley", "Deploy one unit of your opponent's choosing after all other units."], [19, "Blistered Feet", "Infantry are -1 to charge distance in the first turn."], [20, "Whispers of Desertion", "Your army's first panic test is taken at -1 Leadership."], [21, "Snapped Lance Shafts", "Cavalry are -1 to wound in the first round of combat."], [22, "Cracked Shields", "One unit of your choice loses the benefit of its shields for the battle."], [23, "A Fog That Would Not Lift", "An extra -1 to hit at long range for the first two turns."], [24, "Restless Beasts", "Monsters and chariots may not charge in your first turn."], [25, "Bandits Took the Standard", "One unit begins the battle without its standard."], [26, "Sour Omens", "Your wizards suffer -1 on their first casting attempt."], [27, "Rain-Rotted Fletchings", "Bows and crossbows are -1 Strength for the first turn."], [28, "A Missed Muster", "One unit arrives late, entering from your table edge at the start of turn two."], [29, "Broken Wheel Ruts", "War machines may not fire in your first turn."], [30, "Grumbling in the Ranks", "Your General's inspiring presence has half its usual range in the first turn."], [31, "Nightmares of the Pass", "-1 to your first break test."], [32, "Thin Rations", "Units of yours that flee add +1\" to their flee distance."], [33, "The Sergeant Never Woke", "One unit counts one rank fewer in the first round of combat."], [34, "Salt-Stiffened Rope", "War machines take -1 on their first to-hit or artillery roll."], [35, "Cursed Milestones", "Your opponent may re-roll the roll for first turn."], [36, "A Long Way Round", "You must deploy first this battle."], [37, "Bruised and Footsore", "Infantry are -1 to hit in the first round of combat."], [38, "A Sullen Camp", "One unit of your opponent's choice is -1 Leadership for the battle."], [39, "The Map Was Lost", "You may make no pre-battle moves or redeployments."], [40, "A Trail of Ravens", "Your opponent may swap the positions of two of their units after deployment."], [41, "An Uneventful March", "No effect."], [42, "A Quiet Road", "No effect."], [43, "Nothing but Rain", "No effect."], [44, "Old Ruins Passed at Dusk", "No effect, though the sentries will talk about it for weeks."], [45, "A Pedlar's Company", "No effect, but you carry the local gossip into the territory."], [46, "A Wayside Shrine", "You may re-roll this result once. The second stands."], [47, "Songs Traded with a Caravan", "No effect."], [48, "A Cold Camp", "No effect."], [49, "Fair Weather", "No effect."], [50, "The Road Was Kind", "No effect."], [51, "A Broken Cart, Repaired", "No effect."], [52, "A Stray Dog Adopted", "No effect. Name it; it marches with you until you roll on this table again."], [53, "Mixed Fortune", "+1 to hit in the first round of combat, but -1 Leadership for the first turn."], [54, "A Costly Shortcut", "You may choose your deployment edge, but you deploy first."], [55, "Fresh Horses Bought", "Cavalry gain +1\" Movement, but no standard re-rolls in your first turn."], [56, "Recruits from the Villages", "One unit gains a model, but is -1 Leadership for the battle."], [57, "A Hard Pace Set", "+1 to the roll for first turn, but infantry are -1 to charge distance in turn one."], [58, "Plunder on the Way", "You gain a re-roll for one break test. So does your opponent."], [59, "Rumours Ahead", "Your opponent declares one unit's position before deployment, then deploys after you."], [60, "A Toll Paid in Blood", "One unit is a model down, but gains +1 Leadership on its first break test."], [61, "Dry Roads", "Your army may march in its first turn even close to the enemy."], [62, "Well Fed", "+1 Leadership for your first panic test."], [63, "A Local Guide", "You may redeploy one unit once deployment is complete."], [64, "Sharpened on the March", "One unit of your choice is +1 to wound in the first round of combat."], [65, "Fresh Fletchings", "+1 to hit with missile fire in your first turn."], [66, "A Following Wind", "+1\" Movement for all units in the first turn."], [67, "The Old Road Found", "+1 to the roll for first turn."], [68, "Scouts Ranged Wide", "You choose your deployment edge."], [69, "Rested Horses", "Cavalry add +1\" to charge distance in the first turn."], [70, "Repaired on the Road", "One war machine may re-roll its first misfire."], [71, "Camp Followers with Needles", "One unit of your choice has +1 to its armour save in the first battle round."], [72, "The Column Was Blessed", "Re-roll one failed panic test this battle."], [73, "First to the Field", "Your opponent deploys first."], [74, "Good Omens in the Sky", "Your wizards add +1 to their first casting attempt."], [75, "The Spoils Sold Well", "One character gains a single re-roll of any one dice roll this battle."], [76, "Drilled on the March", "One unit is +1 to hit in the first round of combat."], [77, "Word Ran Ahead of You", "One enemy unit of your choice takes a panic test at the start of the battle."], [78, "A Warm Billet", "+1 Leadership for all units in the first battle round."], [79, "A March Stolen", "One unit may move up to 6\" before the first turn."], [80, "The Standard Restitched", "Your battle standard's re-roll may be used twice in your first turn."], [81, "A Bridge Held Open", "Your army ignores the first dangerous terrain test it is called on to take."], [82, "Powder from a Dwarf Trader", "Black powder weapons cannot misfire on their first shot."], [83, "Veterans Rejoined", "One Core unit gains two models."], [84, "Shod Anew", "All cavalry gain +1\" Movement for the battle."], [85, "Bright Steel", "+1 to wound in the first round of combat, army-wide."], [86, "The Enemy's Courier Taken", "You may read your opponent's army list before deployment."], [87, "A Legend Marches With You", "One character gains +1 Attack in the first round of combat."], [88, "The Sky Cleared", "Ignore long range penalties for shooting in your first turn."], [89, "Loot Enough for All", "+1 Leadership for every unit on its first break test."], [90, "The Ambush Turned", "One enemy unit begins the battle disordered."], [91, "Perfect Order", "You choose whether to deploy first or second."], [92, "A Prince's Welcome", "Add one power dice to your first magic phase."], [93, "A Fortified Camp", "One unit of your choice begins the battle in cover."], [94, "Old Rivals Reconciled", "Re-roll all failed Leadership tests in the first battle round."], [95, "A Gift of Horses", "One infantry unit gains +2\" Movement for the battle."], [96, "The Road Sang", "+1 to hit in the first round of combat, army-wide."], [97, "Blessed at the Shrine", "Re-roll one failed save at any point this battle."], [98, "The Enemy Marched Worse", "Your opponent takes -1 on the roll for first turn."], [99, "A Hero's Return", "One character gains a re-roll of any one dice roll and +1 Leadership for the battle."], [100, "Everything Went Right", "Choose any result from 61 to 99 and apply that instead."]].map(([n, title, effect]) => ({
   n,
   title,
   effect
@@ -687,7 +687,7 @@ function Shield({
    the second consecutive round an army rolls here, and the longer it
    sits the further down the table it goes. The last results cost land
    outright: a province left under an idle garrison stops obeying. */
-const STAGNATION = [[1, "Rations Short", "No unit may use its standard's re-roll in the first two battle rounds."], [2, "Idle Hands", "Your army may not march in its first turn."], [3, "Rust in the Scabbards", "-1 to hit in the first round of combat, army-wide."], [4, "Boredom and Drink", "-1 Leadership on your first break test, and your opponent adds +1 to the roll for first turn."], [5, "Horses Gone Soft", "All cavalry are -1 Movement for the battle."], [6, "The Quartermaster Fled", "You begin the first magic phase with one fewer power dice and your baggage is lost."], [7, "Sickness in the Lines", "Choose one Core unit; it fights the battle two models short."], [8, "Rumour Among the Followers", "Your army's first two panic tests are taken at -1 Leadership."], [9, "The Wells Ran Foul", "-1 Leadership army-wide for the first two battle rounds."], [10, "Nothing Left to Burn", "Your opponent chooses your table edge and deploys second."], [11, "Desertion by Night", "Your opponent picks one Core unit; it does not fight this battle."], [12, "The Flux Takes Hold", "One unit of your opponent's choice fights at half strength, rounding down."], [13, "Pay Long Overdue", "No unit may be given a re-roll from any source in the first two battle rounds."], [14, "Beastmen in the Treeline", "Deploy your whole army last, and one unit of your opponent's choice begins disordered."], [15, "Warpstone in the Water", "Your General fights at -1 Leadership and -1 Attack for the battle."], [16, "The Camp Burns", "Your battle standard grants no re-roll this battle, and the army is -1 Leadership throughout."], [17, "Mutiny in the Ranks", "Your General may not use Inspiring Presence this battle, and one Core unit of your opponent's choice will not move in your first turn."], [18, "Plague Pits", "Two Core units each fight the battle two models short."], [19, "The Province Rises", "The region your army sits in throws off your banner. It is lost, and you fight your next battle at -1 Leadership army-wide."], [20, "A Chaos Incursion", "Something came down out of the north while you sat. The region is lost, and your next battle is fought at -1 to hit and -1 Leadership, army-wide."]].map(([n, title, effect]) => ({
+const STAGNATION = [[1, "Rations Short", "No unit may use its standard's re-roll in the first two battle rounds."], [2, "Idle Hands", "Your army may not march in its first turn."], [3, "Rust in the Scabbards", "-1 to hit in the first round of combat, army-wide."], [4, "Boredom and Drink", "-1 Leadership on your first break test, and your opponent adds +1 to the roll for first turn."], [5, "Horses Gone Soft", "All cavalry are -1 Movement for the battle."], [6, "The Quartermaster Fled", "You begin the first magic phase with one fewer power dice and your baggage is lost."], [7, "Sickness in the Lines", "Choose one Core unit; it fights the battle two models short."], [8, "Rumour Among the Followers", "Your army's first two panic tests are taken at -1 Leadership."], [9, "The Wells Ran Foul", "-1 Leadership army-wide for the first two battle rounds."], [10, "Nothing Left to Burn", "Your opponent chooses your table edge and deploys second."], [11, "Desertion by Night", "Your opponent picks one Core unit; it does not fight this battle."], [12, "The Flux Takes Hold", "One unit of your opponent's choice fights at half strength, rounding down."], [13, "Pay Long Overdue", "No unit may be given a re-roll from any source in the first two battle rounds."], [14, "Beastmen in the Treeline", "Deploy your whole army last, and one unit of your opponent's choice begins disordered."], [15, "Warpstone in the Water", "Your General fights at -1 Leadership and -1 Attack for the battle."], [16, "The Camp Burns", "Your battle standard grants no re-roll this battle, and the army is -1 Leadership throughout."], [17, "Mutiny in the Ranks", "Your General may not use Inspiring Presence this battle, and one Core unit of your opponent's choice will not move in your first turn."], [18, "Plague Pits", "Two Core units each fight the battle two models short."], [19, "The Land Rises", "The territory your army sits in throws off your banner. It is lost, and you fight your next battle at -1 Leadership army-wide."], [20, "A Chaos Incursion", "Something came down out of the north while you sat. The territory is lost, and your next battle is fought at -1 to hit and -1 Leadership, army-wide."]].map(([n, title, effect]) => ({
   n,
   title,
   effect,
@@ -2270,7 +2270,7 @@ function DeployMap({
     const mx = (ax + bx) / 2,
       my = (ay + by) / 2;
     const vertical = Math.abs(ax - bx) < 0.01;
-    const text = label || `${round(vertical ? Math.abs(by - ay) : Math.abs(bx - ax))}"`;
+    const text = label || `${round(vertical ? Math.abs(by - ay) : Math.abs(bx - ax))}\u2033`;
     return _jsxs("g", {
       children: [_jsx("line", {
         x1: ax,
@@ -2295,7 +2295,7 @@ function DeployMap({
         fill: "#2e2a24",
         textAnchor: vertical ? "start" : "middle",
         style: {
-          fontFamily: "Georgia, serif"
+          fontFamily: "'IM Fell English', Georgia, serif"
         },
         children: text
       })]
@@ -2398,7 +2398,7 @@ function DeployMap({
         y1: g.circle.cy + g.circle.r * 0.71,
         x2: g.circle.cx + g.circle.r * 0.71 * (H / W),
         y2: g.circle.cy - g.circle.r * 0.71,
-        label: `${round(Y(g.circle.r) * 2)}"`
+        label: `${round(Y(g.circle.r) * 2)}\u2033`
       })]
     }), terrain.map((t, i) => {
       const look = TERRAIN_LOOK[t.type];
@@ -2464,7 +2464,7 @@ function DeployMap({
         textAnchor: "middle",
         fill: "#2e2a24",
         style: {
-          fontFamily: "Georgia, serif"
+          fontFamily: "'IM Fell English', Georgia, serif"
         },
         children: "L"
       })]
@@ -2483,7 +2483,7 @@ function DeployMap({
         textAnchor: "middle",
         fill: "#2e2a24",
         style: {
-          fontFamily: "Georgia, serif"
+          fontFamily: "'IM Fell English', Georgia, serif"
         },
         children: "T"
       })]
@@ -2496,7 +2496,7 @@ function DeployMap({
       fill: "#6b6050",
       textAnchor: "middle",
       style: {
-        fontFamily: "Georgia, serif"
+        fontFamily: "'IM Fell English', Georgia, serif"
       },
       children: [W / 12, "′"]
     }), _jsxs("text", {
@@ -2507,7 +2507,7 @@ function DeployMap({
       textAnchor: "middle",
       transform: `rotate(-90 ${-1.9} ${H / 2})`,
       style: {
-        fontFamily: "Georgia, serif"
+        fontFamily: "'IM Fell English', Georgia, serif"
       },
       children: [H / 12, "′"]
     })]
@@ -2547,25 +2547,40 @@ const RULES = [{
   p: ["Generals are called in turn. When it is your turn you give one order for your one army.", "Nothing you do is visible to anyone else until the round is revealed. Orders are sealed, so the next player learns nothing from the screen.", "When everyone has ordered, the Grand Duke reveals the round. Armies march, ground changes hands, and any battles are laid out for everyone to see."]
 }, {
   h: "Your order",
-  p: ["Click the region your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:", "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is -5 and a mountain pass -10 for the dangers of those routes.", "Hold: stay where you are. This may seem appealing, but beware, the rot will soon set in if you remain still for too long.", "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that region in the same round, the claim fails and a battle decides the owner of that territory."]
+  p: ["Click the territory your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:", "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is -5 and a mountain pass -10 for the dangers of those routes.", "Hold: stay where you are. This may seem appealing, but beware, the rot will soon set in if you remain still for too long.", "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it."]
 }, {
   h: "Capitals and supply",
-  p: ["Every general has a capital — the region you started in, marked by a keep flying your colours. This cannot be moved by any means.", "An army is fed down a supply line of your own regions running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.", "If a supply line is cut, an army will be Stranded. A Stranded army marches badly — enough to start your next battle at a real disadvantage. You are stranded if you are standing on ground that is not yours, if no unbroken run of your regions reaches home, or if your capital has fallen. Losing your capital strands every army you have.", "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one region out of the middle of someone's territory severs everything beyond it, and leaving your capital undefended can have serious consequences."]
+  p: ["Every general has a capital — the territory you started in, marked by a keep flying your colours. This cannot be moved by any means.", "An army is fed down a supply line of your own territories running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.", "If a supply line is cut, an army will be Stranded. A Stranded army marches badly — enough to start your next battle at a real disadvantage. You are stranded if you are standing on ground that is not yours, if no unbroken run of your territories reaches home, or if your capital has fallen. Losing your capital strands every army you have.", "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one territory out of the middle of someone's holdings severs everything beyond it, and leaving your capital undefended can have serious consequences."]
 }, {
-  h: "The Rot Sets In",
-  p: ["The first round an army holds is free — you need it to claim ground you have just marched onto.", "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the province outright as it throws off your banner and devolves into anarchy.", "The army card tells you how long you have been camped before you order another hold."]
+  h: "The Rot sets in",
+  p: ["The first round an army holds is free — you need it to claim ground you have just marched onto.", "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the territory outright as it throws off your banner and devolves into anarchy.", "The army card tells you how long you have been camped before you order another hold."]
 }, {
   h: "Battles",
-  p: ["When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.", "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.", "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.", "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.", "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive. Every game is played on six by four whatever the muster, so there is only ever one board to set up.", "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.", "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.", "Chaos grows by single combat. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table as you always would — but in this campaign the boon does not end with the game. Your champion keeps it, and keeps collecting. Record the challenges you won when you write up the battle, and the gods will want an answer for each one.", "Every gift may be refused, and refusing costs nothing but the chance. Taking one is a roll against everything already won: a D6 that comes up at or under the number your champion already bears and the gods take him instead — every gift gone with him, and a new champion takes up the march bearing nothing. At none he cannot fail. At three it is even money. The arithmetic says stop at three; the fourth gains you almost nothing and costs you champions. Nobody has ever found that argument convincing at the time.", "Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.", "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him.", "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.", "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.", "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.", "Open a battle and press Open at the table. That is the game itself, built to be held in one hand while you play, and it works on a phone — open the campaign link on yours and it will hand the page over. There are three tabs.", "Scenario has everything you need to set up: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table with what each result does, the victory points, and whatever each side is carrying out of the campaign. There is still a print button on it if you would rather have paper.", "The game is where the victory points go in as they are scored, round by round, with a button for each of the usual ones — a trove held, a standard taken, their general down — and a box for anything else. Both of you can be adding to the same battle from different phones. Nothing is tallied at the end, because the record is already made: press who held the field and the battle is filed exactly as it was played.", "Lists is for army lists, and is not built yet.", "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it."]
+  p: ["When two armies meet in a territory at the reveal of a round, or when two armies take the same road in opposite directions, a battle follows. In a territory, who holds it is decided by the battle; on the road they meet in the middle and fight there, and no territory changes hands.", "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.", "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.", "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.", "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive. Every game is played on six by four whatever the muster, so there is only ever one board to set up.", "Open a battle and press Open at the table. That is the game itself, built to be held in one hand while you play, and it works on a phone — open the campaign link on yours and it will hand the page over. There are three tabs.", "Scenario has everything you need to set up: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table with what each result does, the victory points, and whatever each side is carrying out of the campaign. There is still a print button on it if you would rather have paper.", "The game is where the victory points go in as they are scored, round by round, with a button for each of the usual ones — a trove held, a standard taken, their general down — and a box for anything else. Both of you can be adding to the same battle from different phones. Nothing is tallied at the end, because the record is already made: press who held the field and the battle is filed exactly as it was played.", "Lists is for army lists, and is not built yet.", "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it."]
+}, {
+  h: "Bretonnia · the tourney",
+  p: ["Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.", "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward."]
+}, {
+  h: "Chaos · the Path to Glory",
+  p: ["Chaos grows by single combat. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table as you always would — but in this campaign the boon does not end with the game. Your champion keeps it, and keeps collecting. Record the challenges you won when you write up the battle, and the gods will want an answer for each one.", "Every gift may be refused, and refusing costs nothing but the chance. Taking one is a roll against everything already won: a D6 that comes up at or under the number your champion already bears and the gods take him instead — every gift gone with him, and a new champion takes up the march bearing nothing. At none he cannot fail. At three it is even money. The arithmetic says stop at three; the fourth gains you almost nothing and costs you champions. Nobody has ever found that argument convincing at the time."]
+}, {
+  h: "Greenskins · Da Biggest an' Da Best",
+  p: ["Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.", "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him."]
+}, {
+  h: "High Elves · the Roll of Honour",
+  p: ["A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.", "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about."]
+}, {
+  h: "Wood Elves · the favour of Athel Loren",
+  p: ["The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight."]
 }, {
   h: "After the game",
   p: ["Say who emerged victorious, and who must slink away in shame. When defeated, your army falls back the way they came. If they cannot (for example due to a rear offensive from another army) then dire consequences may follow for your next battle.", "Units slain and units lost are needed for every army. Victory points, banners taken and whether a general was felled are there if you tracked them, and there is a line for any heroic deeds worthy of tapestries or tales.", "With two armies on the table, slain and lost mirror each other, so you type one side and the other fills itself in."]
 }, {
   h: "Standings",
-  p: ["The button by the round card opens the table: regions held, battles won, units slain, kill ratio, victory points and enemy generals felled. The leader in each column is picked out in gold."]
+  p: ["The button by the round card opens the table: territories held, battles won, units slain, kill ratio, victory points and enemy generals felled. The leader in each column is picked out in gold."]
 }, {
   h: "Getting around the map",
-  p: ["Drag the map to move it. Zoom with the control at the top left. The button in the header switches between the full-width map and a view of the whole thing at once.", "Hovering a region names it and says who holds it. Roads stay hidden until you pick up an army, so the map stays legible."]
+  p: ["Drag the map to move it. Zoom with the control at the top left. The button in the header switches between the full-width map and a view of the whole thing at once.", "Hovering a territory names it and says who holds it. Roads stay hidden until you pick up an army, so the map stays legible."]
 }];
 const FIXED_GENERALS = [{
   id: "oli",
@@ -3241,11 +3256,29 @@ const emptyCampaign = () => SAVED_CAMPAIGN ? {
   log: [],
   updatedAt: 0
 };
+
+/* Three faces, and only three.
+
+   display  — IM Fell English, for anything that behaves like a title.
+   caps     — IM Fell English SC, which draws lower case as small caps
+              by itself, so text set in it is written normally and
+              never put through text-transform.
+   serif    — EB Garamond, the body. Set everywhere by the page's own
+              stylesheet, so it rarely has to be named.
+
+   Georgia stands behind all three if the web fonts do not arrive. */
+const display = {
+  fontFamily: "'IM Fell English', Georgia, serif"
+};
+const caps = {
+  fontFamily: "'IM Fell English SC', Georgia, serif",
+  letterSpacing: "0.04em"
+};
 const serif = {
-  fontFamily: "Georgia, 'Iowan Old Style', 'Times New Roman', serif"
+  fontFamily: "'IM Fell English', Georgia, 'Iowan Old Style', serif"
 };
 const sans = {
-  fontFamily: "'Helvetica Neue', Helvetica, Arial, sans-serif"
+  fontFamily: "'EB Garamond', Georgia, serif"
 };
 const ghost = {
   backgroundColor: "transparent",
@@ -3908,7 +3941,7 @@ function OldWorldCampaignMap() {
       roll: {},
       glory: {}
     }), {
-      text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released${beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""}`,
+      text: `Map cleared — ${held} ${held === 1 ? "territory" : "territories"} released${beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""}`,
       revert: {
         kind: "state",
         ownership: before,
@@ -3951,7 +3984,7 @@ function OldWorldCampaignMap() {
         ownership
       };
     }, {
-      text: `${g.name} left the campaign${held ? ` — ${held} province${held === 1 ? "" : "s"} released` : ""}`,
+      text: `${g.name} left the campaign${held ? ` — ${held} ${held === 1 ? "territory" : "territories"} released` : ""}`,
       revert: {
         kind: "general",
         general: g,
@@ -5709,7 +5742,7 @@ function OldWorldCampaignMap() {
         if (r.tier === "home") return `${nm} turns back to ${territoryName(r.to)}`;
         if (r.tier === "stand") return `${nm} is pinned in ${battleLabel(b)} (${r.roll.title})`;
         return `${nm} falls back to ${territoryName(r.to)}${r.roll ? ` through hostile country (${r.roll.title})` : ""}`;
-      }).join(", ")}` : ""}${takeRegion && victorIds.length === 1 && region ? `, and takes the region` : ""}${spawned.length ? `; fighting breaks out in ${spawned.map(x => territoryName(x.region)).join(" and ")}` : ""}. ${b.generals.map(gid => {
+      }).join(", ")}` : ""}${takeRegion && victorIds.length === 1 && region ? `, and takes the territory` : ""}${spawned.length ? `; fighting breaks out in ${spawned.map(x => territoryName(x.region)).join(" and ")}` : ""}. ${b.generals.map(gid => {
         const l = record.lines[gid];
         const nm = campaign.generals.find(g => g.id === gid)?.name || "?";
         return `${nm} ${l.slain} slain / ${l.lost} lost${l.vp !== null ? `, ${l.vp} VP` : ""}${l.warlord ? ", general felled" : ""}${l.banners ? `, ${l.banners} banner${l.banners === 1 ? "" : "s"} taken` : ""}`;
@@ -5852,7 +5885,7 @@ function OldWorldCampaignMap() {
     if (!orig) return;
     const [left, right] = splitPolygon(orig.points, a, b);
     if (left.length < 3 || right.length < 3) {
-      setSplitNote("That line missed the province — draw it right across.");
+      setSplitNote("That line missed the territory — draw it right across.");
       return;
     }
     setSplitNote("");
@@ -5917,7 +5950,7 @@ function OldWorldCampaignMap() {
   };
   const saveShape = () => {
     if (!pending) return;
-    const name = pendingName.trim() || "Unnamed province";
+    const name = pendingName.trim() || "Unnamed territory";
     const id = `t-${Date.now().toString(36)}`;
     const t = {
       id,
@@ -6373,7 +6406,7 @@ function OldWorldCampaignMap() {
   const sheet = desktop => desktop;
   const overlayBusy = !!(armySel || claiming || march || battleAt);
   const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "" : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "";
-  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the region it connects to.` : "Tap two regions to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the province." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the province a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a province to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a province, then choose who holds it." : turn.running ? "Click an army to see where it could march. Yours moves on your turn." : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
+  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the territory it connects to.` : "Tap two territories to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the territory." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the territory a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a territory to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a territory, then choose who holds it." : turn.running ? "Click an army to see where it could march. Yours moves on your turn." : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
   return _jsx("div", {
     className: "w-full p-2 md:p-3",
     style: {
@@ -7195,7 +7228,7 @@ function OldWorldCampaignMap() {
                         fontSize: 11,
                         color: INK.muted
                       },
-                      title: "Regions held",
+                      title: "Territories held",
                       children: "LAND"
                     }), _jsx("th", {
                       className: "text-right py-2 pl-3 font-normal",
@@ -7924,8 +7957,9 @@ function OldWorldCampaignMap() {
                     }), at && destinations.length > 0 && _jsxs("div", {
                       className: "mt-3",
                       children: [_jsx("p", {
-                        className: "text-xs uppercase mb-2",
+                        className: "text-sm mb-2",
                         style: {
+                          ...caps,
                           color: INK.muted,
                           letterSpacing: "0.08em"
                         },
@@ -8435,8 +8469,9 @@ function OldWorldCampaignMap() {
                   }, battleKey(b))), unopposed.length > 0 && _jsxs("div", {
                     className: "mt-1",
                     children: [_jsx("p", {
-                      className: "text-xs uppercase mb-2",
+                      className: "text-sm mb-2",
                       style: {
+                        ...caps,
                         color: INK.muted,
                         letterSpacing: "0.08em"
                       },
@@ -8474,8 +8509,9 @@ function OldWorldCampaignMap() {
                   }), ((turn.reveal || {}).challenges || []).length > 0 && _jsxs("div", {
                     className: "mb-5",
                     children: [_jsx("p", {
-                      className: "text-xs uppercase mb-2",
+                      className: "text-sm mb-2",
                       style: {
+                        ...caps,
                         color: "#6f9c57",
                         letterSpacing: "0.08em"
                       },
@@ -8499,8 +8535,9 @@ function OldWorldCampaignMap() {
                   }), ((turn.reveal || {}).calledTourneys || []).length > 0 && _jsxs("div", {
                     className: "mb-5",
                     children: [_jsx("p", {
-                      className: "text-xs uppercase mb-2",
+                      className: "text-sm mb-2",
                       style: {
+                        ...caps,
                         color: "#d0a04a",
                         letterSpacing: "0.08em"
                       },
@@ -8523,8 +8560,9 @@ function OldWorldCampaignMap() {
                   }), ((turn.reveal || {}).favourMoves || []).length > 0 && _jsxs("div", {
                     className: "mb-5",
                     children: [_jsx("p", {
-                      className: "text-xs uppercase mb-2",
+                      className: "text-sm mb-2",
                       style: {
+                        ...caps,
                         color: "#6f9c57",
                         letterSpacing: "0.08em"
                       },
@@ -8566,8 +8604,9 @@ function OldWorldCampaignMap() {
                   }), ((turn.reveal || {}).rotted || []).length > 0 && _jsxs("div", {
                     className: "mb-5",
                     children: [_jsx("p", {
-                      className: "text-xs uppercase mb-2",
+                      className: "text-sm mb-2",
                       style: {
+                        ...caps,
                         color: "#c9683f",
                         letterSpacing: "0.08em"
                       },
@@ -8607,8 +8646,9 @@ function OldWorldCampaignMap() {
                   }), ((turn.reveal || {}).tookGround || []).length > 0 && _jsxs("div", {
                     className: "mb-5",
                     children: [_jsx("p", {
-                      className: "text-xs uppercase mb-2",
+                      className: "text-sm mb-2",
                       style: {
+                        ...caps,
                         color: INK.muted,
                         letterSpacing: "0.08em"
                       },
@@ -8632,8 +8672,9 @@ function OldWorldCampaignMap() {
                   }), ((turn.reveal || {}).brokenClaims || []).length > 0 && _jsxs("div", {
                     className: "mb-5",
                     children: [_jsx("p", {
-                      className: "text-xs uppercase mb-2",
+                      className: "text-sm mb-2",
                       style: {
+                        ...caps,
                         color: INK.muted,
                         letterSpacing: "0.08em"
                       },
@@ -9260,9 +9301,9 @@ function OldWorldCampaignMap() {
                     }, i))
                   }), !t.done && _jsxs(_Fragment, {
                     children: [_jsx("p", {
-                      className: "text-xs uppercase mb-2",
+                      className: "text-sm mb-2",
                       style: {
-                        letterSpacing: "0.08em",
+                        ...caps,
                         color: INK.muted
                       },
                       children: "Level your lance"
@@ -9841,9 +9882,9 @@ function OldWorldCampaignMap() {
                       },
                       children: [_jsxs("div", {
                         style: {
-                          fontSize: "0.72rem",
-                          letterSpacing: "0.14em",
-                          textTransform: "uppercase",
+                          ...caps,
+                          fontSize: "0.86rem",
+                          letterSpacing: "0.1em",
                           color: FAINT
                         },
                         children: [campaign.title || "The Old World Campaign", " · Round ", campaign.round]
@@ -10227,9 +10268,9 @@ function OldWorldCampaignMap() {
                   }), gl.gifts.length > 0 && _jsxs("div", {
                     className: "mt-4",
                     children: [_jsx("p", {
-                      className: "text-xs uppercase mb-1",
+                      className: "text-sm mb-1",
                       style: {
-                        letterSpacing: "0.08em",
+                        ...caps,
                         color: INK.muted
                       },
                       children: "What he bears"
@@ -10518,9 +10559,9 @@ function OldWorldCampaignMap() {
                       }) => _jsxs("div", {
                         className: "mt-2",
                         children: [_jsx("div", {
-                          className: "text-xs uppercase",
+                          className: "text-sm",
                           style: {
-                            letterSpacing: "0.08em",
+                            ...caps,
                             color: INK.muted
                           },
                           children: label
@@ -10652,9 +10693,9 @@ function OldWorldCampaignMap() {
                           return _jsxs("div", {
                             className: "mt-2",
                             children: [_jsxs("div", {
-                              className: "text-xs uppercase",
+                              className: "text-sm",
                               style: {
-                                letterSpacing: "0.08em",
+                                ...caps,
                                 color: INK.muted
                               },
                               children: [r.name || g.name, " · the Roll of Honour"]
@@ -10843,9 +10884,9 @@ function OldWorldCampaignMap() {
                             color: INK.muted
                           },
                           children: [_jsx("span", {
-                            className: "text-xs uppercase mr-1",
+                            className: "text-sm mr-1",
                             style: {
-                              letterSpacing: "0.08em",
+                              ...caps,
                               color: INK.muted
                             },
                             children: fx.stagnation ? "the rot ·" : "the road ·"
@@ -11563,7 +11604,7 @@ function OldWorldCampaignMap() {
               onClick: () => setConfirmClear(true),
               className: "w-full rounded py-2 text-sm",
               style: ghost,
-              children: "Release every province"
+              children: "Release every territory"
             }), _jsx("button", {
               onClick: () => {
                 if (hostAuth) {
@@ -11819,13 +11860,13 @@ function OldWorldCampaignMap() {
                     style: {
                       color: INK.muted
                     },
-                    children: "Name this province."
+                    children: "Name this territory."
                   }), _jsx("input", {
                     autoFocus: true,
                     value: pendingName,
                     onChange: e => setPendingName(e.target.value),
                     onKeyDown: e => e.key === "Enter" && saveShape(),
-                    placeholder: "Province name",
+                    placeholder: "Territory name",
                     className: "w-full rounded px-2 py-2 text-sm",
                     style: {
                       backgroundColor: INK.night,
@@ -11844,7 +11885,7 @@ function OldWorldCampaignMap() {
                         border: "none",
                         cursor: "pointer"
                       },
-                      children: "Save province"
+                      children: "Save territory"
                     }), _jsx("button", {
                       onClick: () => setPending(null),
                       className: "rounded py-2 px-3 text-sm",
@@ -11919,13 +11960,13 @@ function OldWorldCampaignMap() {
                         border: `1px solid ${INK.rule}`,
                         outline: "none"
                       },
-                      "aria-label": "Province name"
+                      "aria-label": "Territory name"
                     }), _jsx("input", {
                       value: selectedT.group || "",
                       onChange: e => patchTerritory(selectedT.id, {
                         group: e.target.value
                       }),
-                      placeholder: "Region it belongs to",
+                      placeholder: "Territory it belongs to",
                       className: "w-full rounded px-2 py-2 text-xs",
                       style: {
                         backgroundColor: INK.night,
@@ -11933,7 +11974,7 @@ function OldWorldCampaignMap() {
                         border: `1px solid ${INK.rule}`,
                         outline: "none"
                       },
-                      "aria-label": "Region"
+                      "aria-label": "Territory"
                     }), _jsx("textarea", {
                       value: (selectedT.perils || []).join("\n"),
                       onChange: e => patchTerritory(selectedT.id, {
@@ -11949,14 +11990,14 @@ function OldWorldCampaignMap() {
                         outline: "none",
                         resize: "vertical"
                       },
-                      "aria-label": "Peril messages for this region"
+                      "aria-label": "Peril messages for this territory"
                     }), splitting ? _jsxs(_Fragment, {
                       children: [_jsx("p", {
                         className: "text-xs leading-snug",
                         style: {
                           color: INK.accent
                         },
-                        children: splitting.length === 0 ? "Tap where the cut starts, just outside the province." : "Now tap where it ends, on the far side."
+                        children: splitting.length === 0 ? "Tap where the cut starts, just outside the territory." : "Now tap where it ends, on the far side."
                       }), _jsx("button", {
                         onClick: () => setSplitting(null),
                         className: "w-full rounded py-2 text-sm",
@@ -12142,7 +12183,7 @@ function OldWorldCampaignMap() {
                   style: {
                     color: INK.muted
                   },
-                  children: routePick ? `${territoryName(routePick)} picked — now tap the region it connects to.` : "Tap two regions to link them, or tap a line to change or close it. The number on each region is how many routes it has."
+                  children: routePick ? `${territoryName(routePick)} picked — now tap the territory it connects to.` : "Tap two territories to link them, or tap a line to change or close it. The number on each is how many routes it has."
                 }), confirmSuggest ? _jsxs("div", {
                   className: "flex gap-2",
                   children: [_jsx("button", {

@@ -7,6 +7,14 @@
 <meta name="description" content="A campaign map for Warhammer: The Old World.">
 <meta name="theme-color" content="#101a1f">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- IM Fell English is the face Games Workshop set their own small
+     caps in — it is Igino Marini's digitisation of a seventeenth
+     century English type and is in the public domain. EB Garamond
+     stands in for Brioso Pro, which is Adobe's and not ours to ship:
+     same calligraphic old-style bones, free to use. -->
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <style>
   html, body { margin: 0; padding: 0; height: 100%; background: #101a1f; }
@@ -15,10 +23,19 @@
   html, body { overflow: hidden; }
   #root { height: 100%; }
   body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: 'EB Garamond', Georgia, 'Iowan Old Style', serif;
+    font-size: 17px;          /* Garamond sets small; this is its 15px */
+    line-height: 1.45;
     color: #e9e3d3;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
+  /* Tailwind's size utilities are built for a 16px sans. Nudged up so
+     that text-xs is still readable set in a Garamond. */
+  .text-xs  { font-size: 0.80rem !important; line-height: 1.4 !important; }
+  .text-sm  { font-size: 0.92rem !important; line-height: 1.45 !important; }
+  /* Numbers in tables and tallies should line up in columns. */
+  .tnum { font-variant-numeric: tabular-nums lining-nums; }
   /* A quiet scrollbar, so the sidebar doesn't put a bright stripe down
      the middle of the parchment. */
   * { scrollbar-width: thin; scrollbar-color: #26404a transparent; }
@@ -67,7 +84,7 @@
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=0db437a014"></script>
+  <script type="module" src="app.js?v=15e5c9ceb0"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>

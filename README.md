@@ -610,3 +610,54 @@ SDK is loaded only if a database is configured.
 - Sound is synthesised in the browser, so there are no audio files. The
   toggle by the title mutes it, and the choice is remembered.
 - Take a backup from Admin → Backup after a session worth keeping.
+
+## How it is set and what it is called
+
+### Type
+
+Three faces, and only three. The books themselves are set in Brioso Pro
+with Elysium and Carta Marina for display — all Adobe's, none of them
+ours to ship — but `pdffonts` on the Core Rulebook turns up one we *can*
+use: **IM Fell English SC**, Igino Marini's digitisation of a
+seventeenth-century English type, in the public domain and on Google
+Fonts. Games Workshop set their own small caps in it.
+
+| | Face | Used for |
+|---|---|---|
+| `display` / `serif` | IM Fell English | Titles, headings, map labels |
+| `caps` | IM Fell English SC | Eyebrow labels and section tags |
+| body | EB Garamond | Everything else |
+
+IM Fell English SC draws lower case *as* small caps, so text set in it
+is written normally and never put through `text-transform: uppercase` —
+that was the old approach and it is gone. EB Garamond stands in for
+Brioso Pro: the same calligraphic old-style bones, free to use. Georgia
+backs all three up if the web fonts do not arrive.
+
+Garamond sets small, so the page's base is 17px and Tailwind's `text-xs`
+and `text-sm` are nudged up to suit a serif rather than the 16px sans
+they were drawn for.
+
+### Words
+
+One word per thing, in anything a player reads:
+
+| | Not |
+|---|---|
+| **territory** | region, province |
+| **general** (the persona) | — |
+| **player** (the human at the screen) | — |
+| **the Grand Duke** | the host |
+| **round** (of the campaign) | turn |
+| **turn** (within a game) | round |
+| **muster** | points limit |
+
+The code still says `region` throughout, because that is the field name
+and comments should match the code they sit beside. Only player-facing
+strings were changed.
+
+The five faction tracks each have a name and are always called by it:
+**the tourney**, **the Path to Glory**, **Da Biggest an' Da Best**, **the
+Roll of Honour**, **the favour of Athel Loren**. They used to be nine
+loose paragraphs inside the Battles section of the rules; each now has
+its own heading.

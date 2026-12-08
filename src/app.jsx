@@ -369,7 +369,7 @@ const D100 = [
   [42, "A Quiet Road", "No effect."],
   [43, "Nothing but Rain", "No effect."],
   [44, "Old Ruins Passed at Dusk", "No effect, though the sentries will talk about it for weeks."],
-  [45, "A Pedlar's Company", "No effect, but you carry the local gossip into the region."],
+  [45, "A Pedlar's Company", "No effect, but you carry the local gossip into the territory."],
   [46, "A Wayside Shrine", "You may re-roll this result once. The second stands."],
   [47, "Songs Traded with a Caravan", "No effect."],
   [48, "A Cold Camp", "No effect."],
@@ -576,8 +576,8 @@ const STAGNATION = [
   [16, "The Camp Burns", "Your battle standard grants no re-roll this battle, and the army is -1 Leadership throughout."],
   [17, "Mutiny in the Ranks", "Your General may not use Inspiring Presence this battle, and one Core unit of your opponent's choice will not move in your first turn."],
   [18, "Plague Pits", "Two Core units each fight the battle two models short."],
-  [19, "The Province Rises", "The region your army sits in throws off your banner. It is lost, and you fight your next battle at -1 Leadership army-wide."],
-  [20, "A Chaos Incursion", "Something came down out of the north while you sat. The region is lost, and your next battle is fought at -1 to hit and -1 Leadership, army-wide."],
+  [19, "The Land Rises", "The territory your army sits in throws off your banner. It is lost, and you fight your next battle at -1 Leadership army-wide."],
+  [20, "A Chaos Incursion", "Something came down out of the north while you sat. The territory is lost, and your next battle is fought at -1 to hit and -1 Leadership, army-wide."],
 ].map(([n, title, effect]) => ({ n, title, effect, revolt: n >= 19 }));
 
 /* ---- battlefield terrain -------------------------------------------
@@ -1864,7 +1864,7 @@ function DeployMap({ which, regionId, biome, objective, a, b, width = 470 }) {
     const ax = X(x1), ay = Y(y1), bx = X(x2), by = Y(y2);
     const mx = (ax + bx) / 2, my = (ay + by) / 2;
     const vertical = Math.abs(ax - bx) < 0.01;
-    const text = label || `${round(vertical ? Math.abs(by - ay) : Math.abs(bx - ax))}"`;
+    const text = label || `${round(vertical ? Math.abs(by - ay) : Math.abs(bx - ax))}\u2033`;
     return (
       <g>
         <line x1={ax} y1={ay} x2={bx} y2={by} stroke="#2e2a24" strokeWidth="0.32"
@@ -1873,7 +1873,7 @@ function DeployMap({ which, regionId, biome, objective, a, b, width = 470 }) {
               width="6.2" height="3.4" fill="#efe6d2" opacity="0.88" />
         <text x={vertical ? mx + 1.4 : mx} y={vertical ? my + 0.9 : my - 1.1}
               fontSize="2.7" fill="#2e2a24" textAnchor={vertical ? "start" : "middle"}
-              style={{ fontFamily: "Georgia, serif" }}>{text}</text>
+              style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>{text}</text>
       </g>
     );
   };
@@ -1913,7 +1913,7 @@ function DeployMap({ which, regionId, biome, objective, a, b, width = 470 }) {
                   stroke="#2e2a24" strokeWidth="0.35" />
           <Dim x1={g.circle.cx - g.circle.r * 0.71 * (H / W)} y1={g.circle.cy + g.circle.r * 0.71}
                x2={g.circle.cx + g.circle.r * 0.71 * (H / W)} y2={g.circle.cy - g.circle.r * 0.71}
-               label={`${round(Y(g.circle.r) * 2)}"`} />
+               label={`${round(Y(g.circle.r) * 2)}\u2033`} />
         </>
       )}
 
@@ -1948,24 +1948,24 @@ function DeployMap({ which, regionId, biome, objective, a, b, width = 470 }) {
             <rect x={X(m.x) - 2.6} y={Y(m.y) - 2.6} width="5.2" height="5.2" fill="#efe6d2"
                   stroke="#2e2a24" strokeWidth="0.5" />
             <text x={X(m.x)} y={Y(m.y) + 1.1} fontSize="3" textAnchor="middle" fill="#2e2a24"
-                  style={{ fontFamily: "Georgia, serif" }}>L</text>
+                  style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>L</text>
           </g>
         ) : (
           <g key={i}>
             <circle cx={X(m.x)} cy={Y(m.y)} r="2.3" fill="#efe6d2" stroke="#2e2a24" strokeWidth="0.5" />
             <text x={X(m.x)} y={Y(m.y) + 1.05} fontSize="2.9" textAnchor="middle" fill="#2e2a24"
-                  style={{ fontFamily: "Georgia, serif" }}>T</text>
+                  style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>T</text>
           </g>
         )
       )}
 
       {(g.dims || []).map((d, i) => <Dim key={i} {...d} />)}
 
-      <text x={W / 2} y={-1.6} fontSize="2.7" fill="#6b6050" textAnchor="middle" style={{ fontFamily: "Georgia, serif" }}>
+      <text x={W / 2} y={-1.6} fontSize="2.7" fill="#6b6050" textAnchor="middle" style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>
         {W / 12}&prime;
       </text>
       <text x={-1.9} y={H / 2} fontSize="2.7" fill="#6b6050" textAnchor="middle"
-            transform={`rotate(-90 ${-1.9} ${H / 2})`} style={{ fontFamily: "Georgia, serif" }}>
+            transform={`rotate(-90 ${-1.9} ${H / 2})`} style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>
         {H / 12}&prime;
       </text>
     </svg>
@@ -2009,51 +2009,76 @@ const RULES = [
   {
     h: "Your order",
     p: [
-      "Click the region your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:",
+      "Click the territory your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:",
       "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is -5 and a mountain pass -10 for the dangers of those routes.",
       "Hold: stay where you are. This may seem appealing, but beware, the rot will soon set in if you remain still for too long.",
-      "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that region in the same round, the claim fails and a battle decides the owner of that territory.",
+      "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it.",
     ],
   },
   {
     h: "Capitals and supply",
     p: [
-      "Every general has a capital — the region you started in, marked by a keep flying your colours. This cannot be moved by any means.",
-      "An army is fed down a supply line of your own regions running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.",
-      "If a supply line is cut, an army will be Stranded. A Stranded army marches badly — enough to start your next battle at a real disadvantage. You are stranded if you are standing on ground that is not yours, if no unbroken run of your regions reaches home, or if your capital has fallen. Losing your capital strands every army you have.",
-      "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one region out of the middle of someone's territory severs everything beyond it, and leaving your capital undefended can have serious consequences.",
+      "Every general has a capital — the territory you started in, marked by a keep flying your colours. This cannot be moved by any means.",
+      "An army is fed down a supply line of your own territories running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.",
+      "If a supply line is cut, an army will be Stranded. A Stranded army marches badly — enough to start your next battle at a real disadvantage. You are stranded if you are standing on ground that is not yours, if no unbroken run of your territories reaches home, or if your capital has fallen. Losing your capital strands every army you have.",
+      "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one territory out of the middle of someone's holdings severs everything beyond it, and leaving your capital undefended can have serious consequences.",
     ],
   },
   {
-    h: "The Rot Sets In",
+    h: "The Rot sets in",
     p: [
       "The first round an army holds is free — you need it to claim ground you have just marched onto.",
-      "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the province outright as it throws off your banner and devolves into anarchy.",
+      "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the territory outright as it throws off your banner and devolves into anarchy.",
       "The army card tells you how long you have been camped before you order another hold.",
     ],
   },
   {
     h: "Battles",
     p: [
-      "When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.",
+      "When two armies meet in a territory at the reveal of a round, or when two armies take the same road in opposite directions, a battle follows. In a territory, who holds it is decided by the battle; on the road they meet in the middle and fight there, and no territory changes hands.",
       "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.",
       "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.",
       "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.",
       "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive. Every game is played on six by four whatever the muster, so there is only ever one board to set up.",
-      "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.",
-      "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.",
-      "Chaos grows by single combat. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table as you always would — but in this campaign the boon does not end with the game. Your champion keeps it, and keeps collecting. Record the challenges you won when you write up the battle, and the gods will want an answer for each one.",
-      "Every gift may be refused, and refusing costs nothing but the chance. Taking one is a roll against everything already won: a D6 that comes up at or under the number your champion already bears and the gods take him instead — every gift gone with him, and a new champion takes up the march bearing nothing. At none he cannot fail. At three it is even money. The arithmetic says stop at three; the fourth gains you almost nothing and costs you champions. Nobody has ever found that argument convincing at the time.",
-      "Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.",
-      "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him.",
-      "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.",
-      "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.",
-      "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.",
       "Open a battle and press Open at the table. That is the game itself, built to be held in one hand while you play, and it works on a phone — open the campaign link on yours and it will hand the page over. There are three tabs.",
       "Scenario has everything you need to set up: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table with what each result does, the victory points, and whatever each side is carrying out of the campaign. There is still a print button on it if you would rather have paper.",
       "The game is where the victory points go in as they are scored, round by round, with a button for each of the usual ones — a trove held, a standard taken, their general down — and a box for anything else. Both of you can be adding to the same battle from different phones. Nothing is tallied at the end, because the record is already made: press who held the field and the battle is filed exactly as it was played.",
       "Lists is for army lists, and is not built yet.",
       "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
+    ],
+  },
+  {
+    h: "Bretonnia · the tourney",
+    p: [
+      "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.",
+      "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.",
+    ],
+  },
+  {
+    h: "Chaos · the Path to Glory",
+    p: [
+      "Chaos grows by single combat. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table as you always would — but in this campaign the boon does not end with the game. Your champion keeps it, and keeps collecting. Record the challenges you won when you write up the battle, and the gods will want an answer for each one.",
+      "Every gift may be refused, and refusing costs nothing but the chance. Taking one is a roll against everything already won: a D6 that comes up at or under the number your champion already bears and the gods take him instead — every gift gone with him, and a new champion takes up the march bearing nothing. At none he cannot fail. At three it is even money. The arithmetic says stop at three; the fourth gains you almost nothing and costs you champions. Nobody has ever found that argument convincing at the time.",
+    ],
+  },
+  {
+    h: "Greenskins · Da Biggest an' Da Best",
+    p: [
+      "Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.",
+      "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him.",
+    ],
+  },
+  {
+    h: "High Elves · the Roll of Honour",
+    p: [
+      "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.",
+      "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.",
+    ],
+  },
+  {
+    h: "Wood Elves · the favour of Athel Loren",
+    p: [
+      "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.",
     ],
   },
   {
@@ -2067,14 +2092,14 @@ const RULES = [
   {
     h: "Standings",
     p: [
-      "The button by the round card opens the table: regions held, battles won, units slain, kill ratio, victory points and enemy generals felled. The leader in each column is picked out in gold.",
+      "The button by the round card opens the table: territories held, battles won, units slain, kill ratio, victory points and enemy generals felled. The leader in each column is picked out in gold.",
     ],
   },
   {
     h: "Getting around the map",
     p: [
       "Drag the map to move it. Zoom with the control at the top left. The button in the header switches between the full-width map and a view of the whole thing at once.",
-      "Hovering a region names it and says who holds it. Roads stay hidden until you pick up an army, so the map stays legible.",
+      "Hovering a territory names it and says who holds it. Roads stay hidden until you pick up an army, so the map stays legible.",
     ],
   },
 ];
@@ -2208,8 +2233,20 @@ const emptyCampaign = () =>
         updatedAt: 0,
       };
 
-const serif = { fontFamily: "Georgia, 'Iowan Old Style', 'Times New Roman', serif" };
-const sans = { fontFamily: "'Helvetica Neue', Helvetica, Arial, sans-serif" };
+/* Three faces, and only three.
+
+   display  — IM Fell English, for anything that behaves like a title.
+   caps     — IM Fell English SC, which draws lower case as small caps
+              by itself, so text set in it is written normally and
+              never put through text-transform.
+   serif    — EB Garamond, the body. Set everywhere by the page's own
+              stylesheet, so it rarely has to be named.
+
+   Georgia stands behind all three if the web fonts do not arrive. */
+const display = { fontFamily: "'IM Fell English', Georgia, serif" };
+const caps = { fontFamily: "'IM Fell English SC', Georgia, serif", letterSpacing: "0.04em" };
+const serif = { fontFamily: "'IM Fell English', Georgia, 'Iowan Old Style', serif" };
+const sans = { fontFamily: "'EB Garamond', Georgia, serif" };
 const ghost = { backgroundColor: "transparent", color: INK.muted, border: `1px solid ${INK.rule}`, cursor: "pointer" };
 
 export default function OldWorldCampaignMap() {
@@ -2804,7 +2841,7 @@ export default function OldWorldCampaignMap() {
     /* Capitals go too: they are the ground a general started on, and
        a cleared board has no such ground until the next round begins. */
     commit((c) => ({ ...c, ownership: {}, stats: [], capitals: {}, favour: {}, waaagh: {}, roll: {}, glory: {} }), {
-      text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released${
+      text: `Map cleared — ${held} ${held === 1 ? "territory" : "territories"} released${
         beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""
       }`,
       revert: {
@@ -2841,7 +2878,7 @@ export default function OldWorldCampaignMap() {
         return { ...c, generals: c.generals.filter((x) => x.id !== g.id), ownership };
       },
       {
-        text: `${g.name} left the campaign${held ? ` — ${held} province${held === 1 ? "" : "s"} released` : ""}`,
+        text: `${g.name} left the campaign${held ? ` — ${held} ${held === 1 ? "territory" : "territories"} released` : ""}`,
         revert: { kind: "general", general: g, index, patch },
       }
     );
@@ -4153,7 +4190,7 @@ export default function OldWorldCampaignMap() {
                 })
                 .join(", ")}`
             : ""
-        }${takeRegion && victorIds.length === 1 && region ? `, and takes the region` : ""}${
+        }${takeRegion && victorIds.length === 1 && region ? `, and takes the territory` : ""}${
           spawned.length ? `; fighting breaks out in ${spawned.map((x) => territoryName(x.region)).join(" and ")}` : ""
         }. ${b.generals
           .map((gid) => {
@@ -4297,7 +4334,7 @@ export default function OldWorldCampaignMap() {
 
     const [left, right] = splitPolygon(orig.points, a, b);
     if (left.length < 3 || right.length < 3) {
-      setSplitNote("That line missed the province — draw it right across.");
+      setSplitNote("That line missed the territory — draw it right across.");
       return;
     }
     setSplitNote("");
@@ -4344,7 +4381,7 @@ export default function OldWorldCampaignMap() {
 
   const saveShape = () => {
     if (!pending) return;
-    const name = pendingName.trim() || "Unnamed province";
+    const name = pendingName.trim() || "Unnamed territory";
     const id = `t-${Date.now().toString(36)}`;
     const t = { id, name, realm: "Drawn", points: pending };
     commit((c) => ({ ...c, territories: [...(c.territories || BUILTIN), t] }), {
@@ -4698,26 +4735,26 @@ export default function OldWorldCampaignMap() {
         : `${campaign.generals.find((g) => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`)
     : routing
     ? routePick
-      ? `${territoryName(routePick)} picked — tap the region it connects to.`
-      : "Tap two regions to link them. The number on each is how many routes it has."
+      ? `${territoryName(routePick)} picked — tap the territory it connects to.`
+      : "Tap two territories to link them. The number on each is how many routes it has."
     : selRoute
     ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.`
     : splitting
     ? splitting.length === 0
-      ? "Tap where the cut starts — just outside the province."
+      ? "Tap where the cut starts — just outside the territory."
       : "Now tap the far side. The line runs straight between the two."
     : drawing
     ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.`
     : pending
-    ? "Give the province a name in the panel, then save it."
+    ? "Give the territory a name in the panel, then save it."
     : editing
     ? selectedT
       ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.`
-      : "Tap a province to reshape or rename it, or start a new one."
+      : "Tap a territory to reshape or rename it, or start a new one."
     : hover
     ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}`
     : isHost
-    ? "Tap a province, then choose who holds it."
+    ? "Tap a territory, then choose who holds it."
     : turn.running
     ? "Click an army to see where it could march. Yours moves on your turn."
     : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
@@ -5395,7 +5432,7 @@ export default function OldWorldCampaignMap() {
                     <thead>
                       <tr style={{ borderBottom: `1px solid ${INK.rule}` }}>
                         <th className="text-left py-2 pl-4 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted, letterSpacing: "0.08em" }}>GENERAL</th>
-                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Regions held">LAND</th>
+                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Territories held">LAND</th>
                         <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Battles won / fought">WON</th>
                         <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Enemy units slain">SLAIN</th>
                         <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Slain for every one lost">RATIO</th>
@@ -5871,7 +5908,7 @@ export default function OldWorldCampaignMap() {
                     {/* --- where it can go --- */}
                     {at && destinations.length > 0 && (
                       <div className="mt-3">
-                        <p className="text-xs uppercase mb-2" style={{ color: INK.muted, letterSpacing: "0.08em" }}>
+                        <p className="text-sm mb-2" style={{ ...caps, color: INK.muted, letterSpacing: "0.08em" }}>
                           {canOrderFor(g.id) ? "March to" : "Roads out"}
                         </p>
                         {/* Two across, so every road out is on screen at
@@ -6211,7 +6248,7 @@ export default function OldWorldCampaignMap() {
 
                       {unopposed.length > 0 && (
                         <div className="mt-1">
-                          <p className="text-xs uppercase mb-2" style={{ color: INK.muted, letterSpacing: "0.08em" }}>
+                          <p className="text-sm mb-2" style={{ ...caps, color: INK.muted, letterSpacing: "0.08em" }}>
                             Marched unopposed
                           </p>
                           {unopposed.map((m) => {
@@ -6234,7 +6271,7 @@ export default function OldWorldCampaignMap() {
                       {/* Trouble inside a tribe. */}
                       {((turn.reveal || {}).challenges || []).length > 0 && (
                         <div className="mb-5">
-                          <p className="text-xs uppercase mb-2" style={{ color: "#6f9c57", letterSpacing: "0.08em" }}>
+                          <p className="text-sm mb-2" style={{ ...caps, color: "#6f9c57", letterSpacing: "0.08em" }}>
                             Trouble in the tribe
                           </p>
                           {(turn.reveal.challenges || []).map((ch) => {
@@ -6255,7 +6292,7 @@ export default function OldWorldCampaignMap() {
                           than letting the camp go sour. */}
                       {((turn.reveal || {}).calledTourneys || []).length > 0 && (
                         <div className="mb-5">
-                          <p className="text-xs uppercase mb-2" style={{ color: "#d0a04a", letterSpacing: "0.08em" }}>
+                          <p className="text-sm mb-2" style={{ ...caps, color: "#d0a04a", letterSpacing: "0.08em" }}>
                             The tiltyards
                           </p>
                           {(turn.reveal.calledTourneys || []).map((tn) => {
@@ -6273,7 +6310,7 @@ export default function OldWorldCampaignMap() {
                       {/* Which way the forest has turned. */}
                       {((turn.reveal || {}).favourMoves || []).length > 0 && (
                         <div className="mb-5">
-                          <p className="text-xs uppercase mb-2" style={{ color: "#6f9c57", letterSpacing: "0.08em" }}>
+                          <p className="text-sm mb-2" style={{ ...caps, color: "#6f9c57", letterSpacing: "0.08em" }}>
                             The favour of Athel Loren
                           </p>
                           {(turn.reveal.favourMoves || []).map((fm) => {
@@ -6301,7 +6338,7 @@ export default function OldWorldCampaignMap() {
                       {/* Camps that have sat too long. */}
                       {((turn.reveal || {}).rotted || []).length > 0 && (
                         <div className="mb-5">
-                          <p className="text-xs uppercase mb-2" style={{ color: "#c9683f", letterSpacing: "0.08em" }}>
+                          <p className="text-sm mb-2" style={{ ...caps, color: "#c9683f", letterSpacing: "0.08em" }}>
                             The idle camps
                           </p>
                           {(turn.reveal.rotted || []).map((rt) => {
@@ -6325,7 +6362,7 @@ export default function OldWorldCampaignMap() {
                       {/* Ground that changed hands without a fight. */}
                       {((turn.reveal || {}).tookGround || []).length > 0 && (
                         <div className="mb-5">
-                          <p className="text-xs uppercase mb-2" style={{ color: INK.muted, letterSpacing: "0.08em" }}>
+                          <p className="text-sm mb-2" style={{ ...caps, color: INK.muted, letterSpacing: "0.08em" }}>
                             Ground taken
                           </p>
                           {(turn.reveal.tookGround || []).map((tg) => {
@@ -6345,7 +6382,7 @@ export default function OldWorldCampaignMap() {
                       {/* A claim an enemy march has undone. */}
                       {((turn.reveal || {}).brokenClaims || []).length > 0 && (
                         <div className="mb-5">
-                          <p className="text-xs uppercase mb-2" style={{ color: INK.muted, letterSpacing: "0.08em" }}>
+                          <p className="text-sm mb-2" style={{ ...caps, color: INK.muted, letterSpacing: "0.08em" }}>
                             Claims contested
                           </p>
                           {(turn.reveal.brokenClaims || []).map((bc) => {
@@ -6805,7 +6842,7 @@ export default function OldWorldCampaignMap() {
 
                       {!t.done && (
                         <>
-                          <p className="text-xs uppercase mb-2" style={{ letterSpacing: "0.08em", color: INK.muted }}>
+                          <p className="text-sm mb-2" style={{ ...caps, color: INK.muted }}>
                             Level your lance
                           </p>
                           {open.map((p) => (
@@ -7158,7 +7195,7 @@ export default function OldWorldCampaignMap() {
                        style={{ backgroundColor: PAPER, color: INKD, padding: "22px 20px 26px",
                                 boxShadow: "0 18px 50px rgba(0,0,0,0.6)", borderRadius: "0 0 2px 2px" }}>
                     <div style={{ borderBottom: `2px solid ${INKD}`, paddingBottom: 6, marginBottom: 10 }}>
-                      <div style={{ fontSize: "0.72rem", letterSpacing: "0.14em", textTransform: "uppercase", color: FAINT }}>
+                      <div style={{ ...caps, fontSize: "0.86rem", letterSpacing: "0.1em", color: FAINT }}>
                         {campaign.title || "The Old World Campaign"} · Round {campaign.round}
                       </div>
                       <div style={{ ...serif, fontSize: "1.9rem", lineHeight: 1.1 }}>
@@ -7359,7 +7396,7 @@ export default function OldWorldCampaignMap() {
 
                       {gl.gifts.length > 0 && (
                         <div className="mt-4">
-                          <p className="text-xs uppercase mb-1" style={{ letterSpacing: "0.08em", color: INK.muted }}>
+                          <p className="text-sm mb-1" style={{ ...caps, color: INK.muted }}>
                             What he bears
                           </p>
                           {gl.gifts.map((gf, i) => (
@@ -7530,7 +7567,7 @@ export default function OldWorldCampaignMap() {
                             (ids || []).map((id) => campaign.generals.find((g) => g.id === id)?.name).filter(Boolean).join(" and ");
                           const Row = ({ label, children }) => (
                             <div className="mt-2">
-                              <div className="text-xs uppercase" style={{ letterSpacing: "0.08em", color: INK.muted }}>{label}</div>
+                              <div className="text-sm" style={{ ...caps, color: INK.muted }}>{label}</div>
                               <p className="text-sm leading-snug" style={{ color: INK.paper, opacity: 0.88 }}>{children}</p>
                             </div>
                           );
@@ -7645,7 +7682,7 @@ export default function OldWorldCampaignMap() {
                                   const open = deedsOpen(r);
                                   return (
                                     <div key={`roll-${g.id}`} className="mt-2">
-                                      <div className="text-xs uppercase" style={{ letterSpacing: "0.08em", color: INK.muted }}>
+                                      <div className="text-sm" style={{ ...caps, color: INK.muted }}>
                                         {r.name || g.name} · the Roll of Honour
                                       </div>
                                       {d ? (
@@ -7776,7 +7813,7 @@ export default function OldWorldCampaignMap() {
                                 </span>
                                 {fx ? (
                                   <span className="block text-sm leading-snug" style={{ color: INK.muted }}>
-                                    <span className="text-xs uppercase mr-1" style={{ letterSpacing: "0.08em", color: INK.muted }}>
+                                    <span className="text-sm mr-1" style={{ ...caps, color: INK.muted }}>
                                       {fx.stagnation ? "the rot ·" : "the road ·"}
                                     </span>
                                     <span style={{ color: BAND_COLOR[bandOf(fx.n)] }}>{fx.title}</span> — {fx.effect}
@@ -8176,7 +8213,7 @@ export default function OldWorldCampaignMap() {
                   </div>
                 </div>
               ) : (
-                <button onClick={() => setConfirmClear(true)} className="w-full rounded py-2 text-sm" style={ghost}>Release every province</button>
+                <button onClick={() => setConfirmClear(true)} className="w-full rounded py-2 text-sm" style={ghost}>Release every territory</button>
 
               )}
                 {/* Only the device holding this can run the campaign. */}
@@ -8323,18 +8360,18 @@ export default function OldWorldCampaignMap() {
                 <div className="px-4 pb-4 flex flex-col gap-3">
                   {pending ? (
                     <>
-                      <p className="text-xs leading-snug" style={{ color: INK.muted }}>Name this province.</p>
+                      <p className="text-xs leading-snug" style={{ color: INK.muted }}>Name this territory.</p>
                       <input
                         autoFocus
                         value={pendingName}
                         onChange={(e) => setPendingName(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && saveShape()}
-                        placeholder="Province name"
+                        placeholder="Territory name"
                         className="w-full rounded px-2 py-2 text-sm"
                         style={{ backgroundColor: INK.night, color: INK.paper, border: `1px solid ${INK.rule}`, outline: "none" }}
                       />
                       <div className="flex gap-2">
-                        <button onClick={saveShape} className="flex-1 rounded py-2 text-sm" style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer" }}>Save province</button>
+                        <button onClick={saveShape} className="flex-1 rounded py-2 text-sm" style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer" }}>Save territory</button>
                         <button onClick={() => setPending(null)} className="rounded py-2 px-3 text-sm" style={ghost}>Discard</button>
                       </div>
                     </>
@@ -8366,15 +8403,15 @@ export default function OldWorldCampaignMap() {
                             onChange={(e) => patchTerritory(selectedT.id, { name: e.target.value })}
                             className="w-full rounded px-2 py-2 text-sm"
                             style={{ backgroundColor: INK.night, color: INK.paper, border: `1px solid ${INK.rule}`, outline: "none" }}
-                            aria-label="Province name"
+                            aria-label="Territory name"
                           />
                           <input
                             value={selectedT.group || ""}
                             onChange={(e) => patchTerritory(selectedT.id, { group: e.target.value })}
-                            placeholder="Region it belongs to"
+                            placeholder="Territory it belongs to"
                             className="w-full rounded px-2 py-2 text-xs"
                             style={{ backgroundColor: INK.night, color: INK.muted, border: `1px solid ${INK.rule}`, outline: "none" }}
-                            aria-label="Region"
+                            aria-label="Territory"
                           />
 
                           <textarea
@@ -8384,14 +8421,14 @@ export default function OldWorldCampaignMap() {
                             rows={4}
                             className="w-full rounded px-2 py-2 text-xs"
                             style={{ backgroundColor: INK.night, color: INK.paper, border: `1px solid ${INK.rule}`, outline: "none", resize: "vertical" }}
-                            aria-label="Peril messages for this region"
+                            aria-label="Peril messages for this territory"
                           />
 
                           {splitting ? (
                             <>
                               <p className="text-xs leading-snug" style={{ color: INK.accent }}>
                                 {splitting.length === 0
-                                  ? "Tap where the cut starts, just outside the province."
+                                  ? "Tap where the cut starts, just outside the territory."
                                   : "Now tap where it ends, on the far side."}
                               </p>
                               <button onClick={() => setSplitting(null)} className="w-full rounded py-2 text-sm" style={ghost}>Cancel the cut</button>
@@ -8501,8 +8538,8 @@ export default function OldWorldCampaignMap() {
                   ) : (
                     <p className="text-xs leading-snug" style={{ color: INK.muted }}>
                       {routePick
-                        ? `${territoryName(routePick)} picked — now tap the region it connects to.`
-                        : "Tap two regions to link them, or tap a line to change or close it. The number on each region is how many routes it has."}
+                        ? `${territoryName(routePick)} picked — now tap the territory it connects to.`
+                        : "Tap two territories to link them, or tap a line to change or close it. The number on each is how many routes it has."}
                     </p>
                   )}
 
