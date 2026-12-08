@@ -674,7 +674,7 @@ const MOTIVES = {
   "property-damage": {
     name: "Property Damage",
     table:
-      "The objective here is a seat of power — a keep, a shrine, a gatehouse. Whoever holds the ground begins the game controlling it, and it is worth double victory points to whoever holds it at the end of each of their turns.",
+      "A seat of power stands here — a keep, a shrine, a gatehouse — and one of you has come to pull it down. The strategic landmark, or if there is none the objective nearest the centre of the table, is that seat. Whoever already holds this ground controls it from the first turn and the other must wrest it from them. It is worth double victory points to whoever controls it at the end of each of their turns.",
   },
   "nowhere-to-run": {
     name: "Nowhere to Run",
@@ -689,17 +689,17 @@ const MOTIVES = {
   "conquer-new-lands": {
     name: "Conquer New Lands",
     table:
-      "Quarter the table. At the end of the game, every quarter holding more of your units than the enemy's is worth 25 victory points.",
+      "Their ground, and you have come to take it. Quarter the table. A quarter belongs to whichever player has the most units wholly within it at the end of the game, and the player holding the most quarters has taken the land. Each quarter you hold is worth 25 victory points.",
   },
   "border-dispute": {
     name: "Border Dispute",
     table:
-      "No prize but the field itself. At the end of the game, every one of your units wholly within the enemy's half of the table is worth 10 victory points.",
+      "No prize here but the field itself, and the only way to settle it is to drive them off it. At the end of the game, whichever player has more units left on the battlefield has held the ground; units that have fled the field do not count. Every one of your units wholly within the enemy's half is worth a further 10 victory points.",
   },
   "lost-riches": {
     name: "Lost Riches",
     table:
-      "There is more here than either of you came for. Treasure troves are worth 20 victory points rather than 10, and a strategic landmark 50 rather than 25.",
+      "There is more here than either of you came for. Whichever player controls the most objectives at the end of the game carries the riches away. Treasure troves are worth 20 victory points rather than 10, and a strategic landmark 50 rather than 25.",
   },
 };
 
