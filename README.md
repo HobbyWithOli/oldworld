@@ -283,29 +283,29 @@ the battle panel, where the other side can see it and go out of their
 way to deny it. Declaring is optional — promising nothing costs
 nothing.
 
-| Deed | Kept when | Inscribed |
+| Deed | Kept when | Glorious Honour |
 |---|---|---|
-| The Warlord's Due | You fell the enemy general | +1 Weapon Skill |
-| Banners of the Fallen | You take two or more enemy standards | +1 Wound |
-| Not One Spear Wasted | You win having lost two units or fewer | +1 Leadership |
-| The Long Count | You slay five or more enemy units | +1 Attack |
-| A Debt Repaid | You beat a general who has beaten you earlier | +1 Initiative |
-| The Perfect Record | You win without losing a single unit | +1 to armour value |
+| Cut off the head! | You fell the enemy general | +1 Weapon Skill |
+| Burn their banners! | You take two or more enemy standards | +1 Wound |
+| Show them our skill! | You win having lost two units or fewer | +1 Leadership |
+| Drive them back! | You slay five or more enemy units | +1 Attack |
+| Bring honour to Ulthuan! | You beat a general who has beaten you earlier | +1 Initiative |
+| The Lion roars! | You win without losing a single unit | +1 to armour value |
 
 **Nothing new is written down.** Every condition is checked against the
 tally that gets filled in after the game anyway — slain, lost, the
 warlord felled, standards taken, who won — plus `campaign.stats` for
-*A Debt Repaid*, which is why only the app can offer that one: it knows
+*Bring honour to Ulthuan!*, which is why only the app can offer that one: it knows
 who has beaten whom across the whole campaign.
 
-**Failure marks you.** A broken word is a small permanent penalty,
+**Failure marks you.** A Mark of Shame is a small permanent penalty,
 rolled from a table mirroring the Bretonnian disgraces and capped at
 three. The deed itself stays on the list and can be attempted again —
 only an inscribed deed leaves the pool, so the list shrinks as you
 succeed and the easy ones go first.
 
-**Redemption is declared, not awarded.** A prince carrying a mark can
-name a deed *to clear his name* rather than for the Roll, and must do so
+**Penance is declared, not awarded.** A prince carrying a Mark of Shame
+can name a deed *as penance* rather than for a Glorious Honour, and must do so
 before the battle. That avoids the trap the tourney fell into, where
 automatic redemption meant honours never happened: here it is the
 player's call, made without knowing how the day will go.
@@ -441,9 +441,10 @@ The Wood Elves' own track, and the first of the faction mechanics. Athel
 Loren tolerates its elves rather than belongs to them, and what it watches
 is not whether they win but what kind of country they are taking.
 
-At each reveal the ground a Wood Elf holds is scored — woods and mire
-count for it, tilled fields and blighted waste against it, and rock, ice
-and the passes not at all. Only the sign matters: more wild than tilled
+At each reveal the ground a Wood Elf holds is scored — woods, mire and
+the unploughed hills count for it, tilled fields and blighted waste
+against it, and rock, ice, the passes and the two bare southern hill
+provinces — Estalia and the Badlands — not at all. Only the sign matters: more wild than tilled
 and the favour rises one step, more tilled than wild and it falls one.
 Acreage is irrelevant, so a small holding of the right ground is as good
 as a large one, and the mood moves slowly enough to feel it turning and

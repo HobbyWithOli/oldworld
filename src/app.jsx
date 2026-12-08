@@ -1094,14 +1094,25 @@ const scenarioFor = (b, muster) => {
    Wood Elf the only general on the board with a wrong kind of ground. */
 const isWoodElf = (g) => !!g && /wood\s*el[fv]/i.test(g.faction || "");
 
-/* What the forest makes of a province. It loves the wild places, has
-   no use for tilled fields or blighted ones, and no opinion at all
-   about rock and ice. */
+/* What the forest makes of a province. It loves the wild places —
+   wood, mire and the dry hills nothing has ever ploughed — has no use
+   for tilled fields or blighted ones, and no opinion at all about
+   rock and ice. */
 const FAVOUR_GROUND = {
   forest: 1,
   marsh: 1,
+  "arid-hills": 1,
   farmland: -1,
   "chaos-waste": -1,
+};
+
+/* Two of the dry-hill provinces are too wide, too far south and too
+   bare for Athel Loren to have a view on them. They are named here
+   rather than given a ground of their own, which would change the
+   terrain their battles are fought over. */
+const FAVOUR_LAND = {
+  "t-the-badlands": 0,
+  "t-estalia": 0,
 };
 
 /* Seven moods, and the forest changes its mind by one step a round, so
@@ -1127,11 +1138,25 @@ const favourOf = (c, gid) => {
    sign is all that matters: the mood moves a step, not a number, so a
    sprawling empire of fields is no worse than a small one — it is the
    kind of ground that counts, not the acreage. */
+/* What the forest counts a single province as, by name, so a player
+   can look at any territory and know which way it pulls without
+   working it out from the ground type. */
+const favourValue = (tid) => {
+  const named = FAVOUR_LAND[tid];
+  return Number.isFinite(named) ? named : FAVOUR_GROUND[BIOME_OF[tid]] || 0;
+};
+const landClass = (tid) => {
+  const v = favourValue(tid);
+  if (v > 0) return "Wilderness";
+  if (v < 0) return BIOME_OF[tid] === "chaos-waste" ? "Blighted Land" : "Tilled Land";
+  return null;
+};
+
 const favourLean = (ownership, gid) => {
   let n = 0;
   for (const [tid, owner] of Object.entries(ownership || {})) {
     if (owner !== gid) continue;
-    n += FAVOUR_GROUND[BIOME_OF[tid]] || 0;
+    n += favourValue(tid);
   }
   return n === 0 ? 0 : n > 0 ? 1 : -1;
 };
@@ -1617,49 +1642,49 @@ const tnum = (v) => (v === "" || v === null || v === undefined ? 0 : Number(v) |
 const DEEDS = [
   {
     n: 1,
-    name: "The Warlord's Due",
+    name: "Cut off the head!",
     says: "I will bring down the one who leads them.",
-    needs: "Fell the enemy general.",
+    needs: "Slay the Warlord.",
     gain: "+1 Weapon Skill.",
     met: (l) => !!l.warlord,
   },
   {
     n: 2,
-    name: "Banners of the Fallen",
+    name: "Burn their banners!",
     says: "I will take their standards from them.",
-    needs: "Take two or more enemy standards.",
+    needs: "Take two standards in a single game.",
     gain: "+1 Wound.",
     met: (l) => tnum(l.banners) >= 2,
   },
   {
     n: 3,
-    name: "Not One Spear Wasted",
+    name: "Show them our skill!",
     says: "I will win this, and I will bring them home.",
-    needs: "Win, having lost no more than two units.",
+    needs: "Win a game having lost no more than two units.",
     gain: "+1 Leadership.",
     met: (l, ctx) => ctx.won && tnum(l.lost) <= 2,
   },
   {
     n: 4,
-    name: "The Long Count",
+    name: "Drive them back!",
     says: "I will break five of their companies before the day is out.",
-    needs: "Slay five or more enemy units.",
+    needs: "Break five units in a single game.",
     gain: "+1 Attack.",
     met: (l) => tnum(l.slain) >= 5,
   },
   {
     n: 5,
-    name: "A Debt Repaid",
+    name: "Bring honour to Ulthuan!",
     says: "This one has beaten me before. Not again.",
-    needs: "Beat a general who has beaten you earlier in this campaign.",
+    needs: "Beat someone who has beaten you before.",
     gain: "+1 Initiative.",
     met: (l, ctx) => ctx.won && ctx.repaid,
   },
   {
     n: 6,
-    name: "The Perfect Record",
+    name: "The Lion roars!",
     says: "Not one of mine will fall.",
-    needs: "Win without losing a single unit.",
+    needs: "Win a game without losing any units.",
     gain: "+1 to armour value.",
     met: (l, ctx) => ctx.won && tnum(l.lost) === 0,
   },
@@ -2002,7 +2027,7 @@ const RULES = [
     h: "A round",
     p: [
       "Generals are called in turn. When it is your turn you give one order for your one army.",
-      "Nothing you do is visible to anyone else until the round is revealed. Orders are sealed, so the next player learns nothing from the screen.",
+      "Nothing you do is visible to anyone else until the round is revealed.",
       "When everyone has ordered, the Grand Duke reveals the round. Armies march, ground changes hands, and any battles are laid out for everyone to see.",
     ],
   },
@@ -2011,16 +2036,16 @@ const RULES = [
     p: [
       "Click the territory your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:",
       "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is -5 and a mountain pass -10 for the dangers of those routes.",
-      "Hold: stay where you are. This may seem appealing, but beware, the rot will soon set in if you remain still for too long.",
+      "Hold: stay where you are. This may seem appealing, but beware, the Rot will soon set in if you remain still for too long.",
       "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it.",
     ],
   },
   {
     h: "Capitals and supply",
     p: [
-      "Every general has a capital — the territory you started in, marked by a keep flying your colours. This cannot be moved by any means.",
+      "Every general has a capital, the territory you started in, marked by a keep flying your colours. This cannot be moved by any means.",
       "An army is fed down a supply line of your own territories running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.",
-      "If a supply line is cut, an army will be Stranded. A Stranded army marches badly — enough to start your next battle at a real disadvantage. You are stranded if you are standing on ground that is not yours, if no unbroken run of your territories reaches home, or if your capital has fallen. Losing your capital strands every army you have.",
+      "If a supply line is cut, an army will be Stranded. You are stranded if you are standing on ground that is not yours, if no unbroken run of your territories reaches home, or if your capital has fallen. Losing your capital strands every army you have. A Stranded army is more likely to start its next battle at a disadvantage.",
       "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one territory out of the middle of someone's holdings severs everything beyond it, and leaving your capital undefended can have serious consequences.",
     ],
   },
@@ -2035,51 +2060,67 @@ const RULES = [
   {
     h: "Battles",
     p: [
-      "When two armies meet in a territory at the reveal of a round, or when two armies take the same road in opposite directions, a battle follows. In a territory, who holds it is decided by the battle; on the road they meet in the middle and fight there, and no territory changes hands.",
-      "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.",
-      "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.",
-      "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.",
-      "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive. Every game is played on six by four whatever the muster, so there is only ever one board to set up.",
-      "Open a battle and press Open at the table. That is the game itself, built to be held in one hand while you play, and it works on a phone — open the campaign link on yours and it will hand the page over. There are three tabs.",
+      "When two armies meet in a territory at the reveal of a round, or when two armies take the same road in opposite directions, a battle follows. In a territory, the battle decides who claims the territory; on the road they meet in the middle and fight there, and no territory changes hands.",
+      "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March, the Rot or any other effect has taken on both armies.",
+      "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run.",
+      "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field.",
+      "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000. Every game is played on a 6′ × 4′ table.",
+      "Open a battle and press Open at the table. This is a tracker for your games of Warhammer: The Old World. This is designed for your mobile device and has 3 sections:",
       "Scenario has everything you need to set up: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table with what each result does, the victory points, and whatever each side is carrying out of the campaign. There is still a print button on it if you would rather have paper.",
       "The game is where the victory points go in as they are scored, round by round, with a button for each of the usual ones — a trove held, a standard taken, their general down — and a box for anything else. Both of you can be adding to the same battle from different phones. Nothing is tallied at the end, because the record is already made: press who held the field and the battle is filed exactly as it was played.",
-      "Lists is for army lists, and is not built yet.",
-      "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
+      "Lists is for army lists, and is not built yet. COMING SOON",
     ],
   },
   {
-    h: "Bretonnia · the tourney",
+    h: "Faction rules",
     p: [
-      "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.",
-      "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.",
+      "Each faction has a bespoke risk-reward faction rule that plays to their own particular strengths. These are listed below.",
+    ],
+  },
+  {
+    h: "Bretonnia · the Tourney",
+    p: [
+      "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot. You may not call a tourney two rounds running.",
+      "Up to three knights from a Bretonnian army may compete. They will participate in three jousts, three passes each, played in the app against a rival dukedom, following the rules from Full Tilt. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together.",
+      "The three who ride for you are characters in your army, named by you. Win the day and the knight who rode best is raised before the court and a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items is awarded. Lose and the knight who rode worst is marked with a disgrace. A draw has no effect. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from. Only one knight can be honoured or disgraced per tourney, and nobody can be honoured or disgraced more than three times.",
     ],
   },
   {
     h: "Chaos · the Path to Glory",
     p: [
-      "Chaos grows by single combat. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table as you always would — but in this campaign the boon does not end with the game. Your champion keeps it, and keeps collecting. Record the challenges you won when you write up the battle, and the gods will want an answer for each one.",
-      "Every gift may be refused, and refusing costs nothing but the chance. Taking one is a roll against everything already won: a D6 that comes up at or under the number your champion already bears and the gods take him instead — every gift gone with him, and a new champion takes up the march bearing nothing. At none he cannot fail. At three it is even money. The arithmetic says stop at three; the fourth gains you almost nothing and costs you champions. Nobody has ever found that argument convincing at the time.",
+      "Chaos grows by single combat to draw the Gaze of the Dark Gods. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table, but in this campaign the boon does not end with the game. Your champion keeps it permanently, accruing gifts for their service to their patron. Record the challenges you won when you write up a battle.",
+      "For each challenge won, you may either refuse or accept a gift from your patron god. If you refuse, nothing happens. If you accept a gift you roll a D6 and compare it to the number of gifts already received. If the roll is equal to or lower than the number of gifts already received, your character is lost, either turned into a chaos spawn, or a fate much worse at the whims of their dark masters. Replace them with a new character of the same type without any gifts.",
     ],
   },
   {
     h: "Greenskins · Da Biggest an' Da Best",
     p: [
-      "Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.",
-      "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him.",
+      "Greenskins grow by fighting. Every battle a Greenskin army has, its Warboss will grow in strength and stature, represented by WAAAGH points. You gain one for a scrap you lost (any scrap is a good scrap), two for a scrap you won. Every three points the Warboss grows in strength: Leadership first, then Strength, then a Wound, then an Attack. These buffs are cumulative.",
+      "The danger is not the enemy, but your own lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, coming back bolder for every round you ignore it. Only an actual battle quiets them down.",
+      "When an underling steps up you can choose either to let ’im ’ave a go, or send ’im off wiv some boyz.",
+      "If you decide to let ’im ’ave a go, the Warboss directly confronts his mutinous underling in a fight to the death. The bigger the Warboss, the more likely you are to fight them off; while the longer you have been standing about the worse your odds. Lose, and there is a new boss, the old one is removed from your roster and a new Warboss is named, keeping only a few of the old one's WAAAGH points.",
+      "If you send ’im off, he takes some of your army with him, which costs the boss three WAAAGH points but avoids bloodshed.",
     ],
   },
   {
     h: "High Elves · the Roll of Honour",
     p: [
-      "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.",
-      "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.",
+      "A prince of Ulthuan says beforehand what he means to do, in front of everybody.",
+      "Before a battle you may name one deed from the Roll of Honour. You must also decide if you are seeking to fulfil this deed as a Glorious Honour, or to seek penance for a Mark of Shame.",
+      "Each deed can only be chosen once. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.",
+      "Make good on it and the deed is inscribed: gain a Glorious Honour, or cancel out an existing Mark of Shame.",
+      "Fail and your word is broken, earning your general a Mark of Shame. Your general may have up to three Marks of Shame.",
     ],
+    rows: DEEDS.map((d) => [d.name, d.needs.replace(/\.$/, "")]),
   },
   {
     h: "Wood Elves · the favour of Athel Loren",
     p: [
-      "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.",
+      "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and their prowess is closely tied to the forests of the Old World.",
+      "Hold more Wilderness than Tilled or Blighted Land and Athel Loren's favour rises a step at every reveal; hold more Tilled or Blighted Land than Wilderness and risk being forsaken by the forest. Mountains, passes and the frozen north move it neither way, and every territory says which it is when you look at it.",
+      "Where the favour stands shows on the army card and on every battle sheet you fight under.",
     ],
+    rows: FAVOUR_STEPS.map((s) => [`${s.n > 0 ? "+" : s.n < 0 ? "−" : ""}${Math.abs(s.n)} · ${s.name}`, s.table]),
   },
   {
     h: "After the game",
@@ -3845,7 +3886,7 @@ export default function OldWorldCampaignMap() {
       }),
       {
         text: deedId
-          ? `${r.name || g?.name} declares ${d.name}: "${d.says}"`
+          ? `${r.name || g?.name} declares “${d.name}” — ${d.says}`
           : `${g?.name || "A general"} declares no deed`,
         revert: { kind: "roll", generalId: gid, before: (campaign.roll || {})[gid] },
       }
@@ -4204,10 +4245,10 @@ export default function OldWorldCampaignMap() {
           rollOutcomes.length
             ? `. ${rollOutcomes
                 .map((o) =>
-                  o.kind === "inscribe" ? `${o.name} makes good on ${o.deed.name}, and it is written down`
-                  : o.kind === "redeem" ? `${o.name} makes good on ${o.deed.name}, and ${BROKEN_WORDS[o.mark - 1].name} is struck from the Roll`
-                  : o.kind === "spared" ? `${o.name} fails ${o.deed.name}, and there is nothing left for the Roll to say about him`
-                  : `${o.name} fails ${o.deed.name}: ${BROKEN_WORDS[o.mark - 1].name}`
+                  o.kind === "inscribe" ? `${o.name} makes good on “${o.deed.name}” — a Glorious Honour`
+                  : o.kind === "redeem" ? `${o.name} makes good on “${o.deed.name}”, and ${BROKEN_WORDS[o.mark - 1].name} is struck from the Roll`
+                  : o.kind === "spared" ? `${o.name} fails “${o.deed.name}”, and there is nothing left for the Roll to say about him`
+                  : `${o.name} fails “${o.deed.name}”: ${BROKEN_WORDS[o.mark - 1].name}`
                 )
                 .join("; ")}`
             : ""
@@ -5655,6 +5696,7 @@ export default function OldWorldCampaignMap() {
                       {at && biomeOf(at) && (
                         <div className="text-xs truncate mt-0.5" style={{ color: INK.muted }}>
                           {biomeOf(at).name}
+                          {landClass(at) && ` · ${landClass(at)}`}
                         </div>
                       )}
                       {((campaign.retinue || {})[g.id] || []).some((k) => (k.honours || []).length || (k.disgraces || []).length) && (
@@ -5704,8 +5746,8 @@ export default function OldWorldCampaignMap() {
                                      className="bg-transparent"
                                      style={{ color: "#6fb3c9", border: "none", borderBottom: `1px dashed ${INK.rule}`, padding: 0, width: "11em" }} />
                             ) : r.name ? <span style={{ color: "#6fb3c9" }}>{r.name}</span> : null}
-                            {r.inscribed.length > 0 && <span style={{ color: "#6fb3c9" }}> · {r.inscribed.length} inscribed</span>}
-                            {r.broken.length > 0 && <span style={{ color: "#c9683f" }}> · {r.broken.length} broken</span>}
+                            {r.inscribed.length > 0 && <span style={{ color: "#6fb3c9" }}> · {r.inscribed.length} Glorious Honour{r.inscribed.length === 1 ? "" : "s"}</span>}
+                            {r.broken.length > 0 && <span style={{ color: "#c9683f" }}> · {r.broken.length} Mark{r.broken.length === 1 ? "" : "s"} of Shame</span>}
                             {d && <span> · declared {d.name}</span>}
                           </div>
                         );
@@ -6110,6 +6152,22 @@ export default function OldWorldCampaignMap() {
                         {sec.p.map((line, i) => (
                           <p key={i} className="text-sm leading-relaxed mb-2" style={{ color: INK.paper }}>{line}</p>
                         ))}
+                        {/* A named list belonging to the section — the
+                            Roll of Honour's six deeds, so a player can
+                            read what is on offer without opening a
+                            battle. */}
+                        {sec.rows && (
+                          <table className="text-sm mt-1" style={{ borderCollapse: "collapse" }}>
+                            <tbody>
+                              {sec.rows.map(([cry, needs]) => (
+                                <tr key={cry}>
+                                  <td className="pr-3 align-baseline" style={{ color: INK.accent, whiteSpace: "nowrap", paddingBottom: 3 }}>{cry}</td>
+                                  <td className="align-baseline" style={{ color: INK.paper, paddingBottom: 3 }}>{needs}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
                       </section>
                     ))}
                   </div>
@@ -7461,7 +7519,7 @@ export default function OldWorldCampaignMap() {
                           <button onClick={() => resolveChallenge(ch, true)}
                                   className="w-full text-left rounded px-3 py-2 mb-1 bg-transparent"
                                   style={{ border: `1px solid ${INK.rule}`, cursor: "pointer" }}>
-                            <span className="block" style={{ ...serif, fontSize: "1.1rem", color: INK.paper }}>Let 'im 'ave a go</span>
+                            <span className="block" style={{ ...serif, fontSize: "1.1rem", color: INK.paper }}>Let ’im ’ave a go</span>
                             <span className="block text-sm" style={{ color: INK.muted }}>
                               Settle it in front of everybody. Win and {w.boss} comes out of it bigger. Lose and there is a new
                               boss, and most of what this one grew into goes with him.
@@ -7470,9 +7528,9 @@ export default function OldWorldCampaignMap() {
                           <button onClick={() => resolveChallenge(ch, false)}
                                   className="w-full text-left rounded px-3 py-2 bg-transparent"
                                   style={{ border: `1px solid ${INK.rule}`, cursor: "pointer" }}>
-                            <span className="block" style={{ ...serif, fontSize: "1.1rem", color: INK.paper }}>Send 'im off wiv some boyz</span>
+                            <span className="block" style={{ ...serif, fontSize: "1.1rem", color: INK.paper }}>Send ’im off wiv some boyz</span>
                             <span className="block text-sm" style={{ color: INK.muted }}>
-                              No risk and no argument, but he does not go alone. {w.boss} keeps the job and loses {SEND_OFF_COST} of his size.
+                              No risk and no argument, but he does not go alone. {w.boss} keeps the job and loses {SEND_OFF_COST} WAAAGH points.
                             </span>
                           </button>
                         </>
@@ -7486,7 +7544,7 @@ export default function OldWorldCampaignMap() {
                             {r.kept ? `${r.boss} is still the boss` : `${r.boss} is the boss now`}
                           </p>
                           <p className="text-sm" style={{ color: INK.muted }}>
-                            {WAAAGH_TIERS[tierIndex(r.size)].name} · size {r.from} → {r.size}
+                            {WAAAGH_TIERS[tierIndex(r.size)].name} · {r.from} → {r.size} WAAAGH points
                           </p>
                         </>
                       )}
@@ -7591,7 +7649,7 @@ export default function OldWorldCampaignMap() {
                               <Row label="Victory">{sc.motive.table}</Row>
 
                               {b.region && biomeOf(b.region) && (
-                                <Row label={`Set-up · ${biomeOf(b.region).name}`}>
+                                <Row label={`Set-up · ${biomeOf(b.region).name}${landClass(b.region) ? ` · ${landClass(b.region)}` : ""}`}>
                                   {biomeOf(b.region).setup}
                                   {TERRAIN_NOTES[b.region] && (
                                     <span style={{ color: "#d0a04a" }}> {TERRAIN_NOTES[b.region]}</span>
@@ -7691,8 +7749,8 @@ export default function OldWorldCampaignMap() {
                                           <span style={{ color: INK.paper, opacity: 0.85 }}>{d.needs}</span>{" "}
                                           <span style={{ color: INK.muted }}>
                                             {r.declared.purpose === "redeem"
-                                              ? `Declared to strike ${BROKEN_WORDS[r.broken[r.broken.length - 1] - 1]?.name} from the Roll.`
-                                              : `Declared for the Roll: ${d.gain}`}
+                                              ? `Declared as penance for ${BROKEN_WORDS[r.broken[r.broken.length - 1] - 1]?.name}.`
+                                              : `Declared for a Glorious Honour: ${d.gain}`}
                                           </span>{" "}
                                           {can && (
                                             <button onClick={() => declareDeed(g.id, null)}
@@ -7705,8 +7763,8 @@ export default function OldWorldCampaignMap() {
                                       ) : can ? (
                                         <>
                                           <p className="text-sm leading-snug" style={{ color: INK.paper, opacity: 0.85 }}>
-                                            Name a deed, and the Roll will hold you to it. Fail and it marks you; there is no
-                                            shame in promising nothing.
+                                            Name a deed, and the Roll will hold you to it. Fail and it costs you a Mark of Shame;
+                                            there is no shame in promising nothing.
                                           </p>
                                           {open.map((dd) => (
                                             <div key={dd.n} className="flex gap-1 flex-wrap mt-1">
@@ -7720,8 +7778,8 @@ export default function OldWorldCampaignMap() {
                                                 <button onClick={() => declareDeed(g.id, dd.n, "redeem")}
                                                         className="rounded px-2 py-1 bg-transparent text-xs"
                                                         style={{ border: `1px solid ${INK.rule}`, color: "#6fb3c9", cursor: "pointer" }}
-                                                        title="Make good on this deed to strike your most recent broken word instead of adding to the Roll">
-                                                  to clear your name
+                                                        title="Make good on this deed to strike your most recent Mark of Shame instead of gaining a Glorious Honour">
+                                                  as penance
                                                 </button>
                                               )}
                                             </div>
