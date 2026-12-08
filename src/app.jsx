@@ -787,8 +787,8 @@ const musterOf = (c) =>
    that it is simply a game of Warhammer, so say so rather than
    pretending a 2,000 point battle fits on 30 by 44 inches. */
 const tableFor = (pts) =>
-  pts <= 600 ? '30" × 44"' : pts <= 750 ? '36" × 48"' : "a full table";
-const formatFor = (pts) => (pts <= 750 ? "Battle March" : "a standard game");
+  pts <= 600 ? '30" × 44"' : pts <= 750 ? '36" × 48"' : "6′ × 4′";
+const formatFor = (pts) => (pts <= 750 ? "Battle March" : "Standard game");
 
 /* The six deployment maps. The book rolls a D6 for these; we let the
    ground choose, so a region keeps its character every time it is
@@ -6714,7 +6714,9 @@ export default function OldWorldCampaignMap() {
                       <div style={{ fontSize: "0.72rem", letterSpacing: "0.14em", textTransform: "uppercase", color: FAINT }}>
                         {campaign.title || "The Old World Campaign"} · Round {campaign.round}
                       </div>
-                      <div style={{ ...serif, fontSize: "1.9rem", lineHeight: 1.1 }}>{battleLabel(b)}</div>
+                      <div style={{ ...serif, fontSize: "1.9rem", lineHeight: 1.1 }}>
+                        {battleLabel(b).charAt(0).toUpperCase() + battleLabel(b).slice(1)}
+                      </div>
                       <div style={{ ...serif, fontSize: "1.15rem", color: FAINT }}>
                         {gens.map((g) => `${g.name} (${g.faction})`).join("  v  ")}
                       </div>
@@ -7631,7 +7633,7 @@ export default function OldWorldCampaignMap() {
               <span className="min-w-0">
                 <span style={{ ...serif, fontSize: "1.05rem" }}>{musterOf(campaign)} points</span>
                 <span className="block text-xs" style={{ color: INK.muted }}>
-                  The muster every army is built to · {formatFor(musterOf(campaign))} on {tableFor(musterOf(campaign))}
+                  The muster every army is built to · {formatFor(musterOf(campaign)).toLowerCase()} on {tableFor(musterOf(campaign))}
                 </span>
               </span>
               <div className="flex gap-1 shrink-0">

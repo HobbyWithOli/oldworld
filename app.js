@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "7f67fc2a93";
+const BUILD = "95ff69080c";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -885,8 +885,8 @@ const musterOf = c => MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT
 /* Battle March is written for 400-750 points on a small table. Past
    that it is simply a game of Warhammer, so say so rather than
    pretending a 2,000 point battle fits on 30 by 44 inches. */
-const tableFor = pts => pts <= 600 ? '30" × 44"' : pts <= 750 ? '36" × 48"' : "a full table";
-const formatFor = pts => pts <= 750 ? "Battle March" : "a standard game";
+const tableFor = pts => pts <= 600 ? '30" × 44"' : pts <= 750 ? '36" × 48"' : "6′ × 4′";
+const formatFor = pts => pts <= 750 ? "Battle March" : "Standard game";
 
 /* The six deployment maps. The book rolls a D6 for these; we let the
    ground choose, so a region keeps its character every time it is
@@ -9089,7 +9089,7 @@ function OldWorldCampaignMap() {
                       fontSize: "1.9rem",
                       lineHeight: 1.1
                     },
-                    children: battleLabel(b)
+                    children: battleLabel(b).charAt(0).toUpperCase() + battleLabel(b).slice(1)
                   }), _jsx("div", {
                     style: {
                       ...serif,
@@ -10583,7 +10583,7 @@ function OldWorldCampaignMap() {
                 style: {
                   color: INK.muted
                 },
-                children: ["The muster every army is built to · ", formatFor(musterOf(campaign)), " on ", tableFor(musterOf(campaign))]
+                children: ["The muster every army is built to · ", formatFor(musterOf(campaign)).toLowerCase(), " on ", tableFor(musterOf(campaign))]
               })]
             }), _jsxs("div", {
               className: "flex gap-1 shrink-0",
