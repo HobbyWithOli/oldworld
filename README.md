@@ -231,6 +231,44 @@ half of outcomes between two disgraces down and one honour up, and real
 weight in both tails. Playing the ploys well pushes that upward; the
 numbers above come from a model choosing them at random.
 
+### The Roll of Honour
+
+The High Elf track, and the mirror of the tourney. Where a Chaos
+champion is given gifts at random and an Orc simply grows, a prince of
+Ulthuan says beforehand what he intends to do and is held to it.
+
+**Declaration is open.** Before the battle the prince names one deed in
+the battle panel, where the other side can see it and go out of their
+way to deny it. Declaring is optional — promising nothing costs
+nothing.
+
+| Deed | Kept when | Inscribed |
+|---|---|---|
+| The Warlord's Due | You fell the enemy general | +1 Weapon Skill |
+| Banners of the Fallen | You take two or more enemy standards | +1 Wound |
+| Not One Spear Wasted | You win having lost two units or fewer | +1 Leadership |
+| The Long Count | You slay five or more enemy units | +1 Attack |
+| A Debt Repaid | You beat a general who has beaten you earlier | +1 Initiative |
+| The Perfect Record | You win without losing a single unit | +1 to armour value |
+
+**Nothing new is written down.** Every condition is checked against the
+tally that gets filled in after the game anyway — slain, lost, the
+warlord felled, standards taken, who won — plus `campaign.stats` for
+*A Debt Repaid*, which is why only the app can offer that one: it knows
+who has beaten whom across the whole campaign.
+
+**Failure marks you.** A broken word is a small permanent penalty,
+rolled from a table mirroring the Bretonnian disgraces and capped at
+three. The deed itself stays on the list and can be attempted again —
+only an inscribed deed leaves the pool, so the list shrinks as you
+succeed and the easy ones go first.
+
+**Redemption is declared, not awarded.** A prince carrying a mark can
+name a deed *to clear his name* rather than for the Roll, and must do so
+before the battle. That avoids the trap the tourney fell into, where
+automatic redemption meant honours never happened: here it is the
+player's call, made without knowing how the day will go.
+
 ### Da Biggest an' Da Best
 
 The Greenskin track, and the mirror of Bretonnia's: where a knight is

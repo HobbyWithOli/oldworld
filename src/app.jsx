@@ -1428,6 +1428,119 @@ const settleChallenge = (size, restless, fight) => {
   };
 };
 
+/* ---- the Roll of Honour ---------------------------------------------
+   The High Elf track. Where a Chaos champion is given gifts at random
+   and an Orc simply grows, a prince of Ulthuan says beforehand what he
+   intends to do, in front of everybody, and is held to it. Nothing is
+   rolled on the way in; the only question is whether he does it.
+
+   Every deed is checked against the tally that gets filled in after
+   the game anyway — units slain, units lost, the warlord felled,
+   standards taken, who won — so nobody has to adjudicate anything and
+   there is nothing new to write down.
+
+   It mirrors the tourney deliberately. An achieved deed is inscribed
+   and cannot be claimed twice; a broken word is a small permanent
+   mark, rolled, capped, and struck off by a later deed if the prince
+   declares it to that purpose instead of to his own glory. */
+const isHighElf = (g) => !!g && /high elf|high elves/i.test(g.faction || "");
+
+/* The tally's own num() lives inside the component; the deeds are
+   checked out here, so they need their own. */
+const tnum = (v) => (v === "" || v === null || v === undefined ? 0 : Number(v) || 0);
+
+const DEEDS = [
+  {
+    n: 1,
+    name: "The Warlord's Due",
+    says: "I will bring down the one who leads them.",
+    needs: "Fell the enemy general.",
+    gain: "+1 Weapon Skill.",
+    met: (l) => !!l.warlord,
+  },
+  {
+    n: 2,
+    name: "Banners of the Fallen",
+    says: "I will take their standards from them.",
+    needs: "Take two or more enemy standards.",
+    gain: "+1 Wound.",
+    met: (l) => tnum(l.banners) >= 2,
+  },
+  {
+    n: 3,
+    name: "Not One Spear Wasted",
+    says: "I will win this, and I will bring them home.",
+    needs: "Win, having lost no more than two units.",
+    gain: "+1 Leadership.",
+    met: (l, ctx) => ctx.won && tnum(l.lost) <= 2,
+  },
+  {
+    n: 4,
+    name: "The Long Count",
+    says: "I will break five of their companies before the day is out.",
+    needs: "Slay five or more enemy units.",
+    gain: "+1 Attack.",
+    met: (l) => tnum(l.slain) >= 5,
+  },
+  {
+    n: 5,
+    name: "A Debt Repaid",
+    says: "This one has beaten me before. Not again.",
+    needs: "Beat a general who has beaten you earlier in this campaign.",
+    gain: "+1 Initiative.",
+    met: (l, ctx) => ctx.won && ctx.repaid,
+  },
+  {
+    n: 6,
+    name: "The Perfect Record",
+    says: "Not one of mine will fall.",
+    needs: "Win without losing a single unit.",
+    gain: "+1 to armour value.",
+    met: (l, ctx) => ctx.won && tnum(l.lost) === 0,
+  },
+];
+
+const BROKEN_WORDS = [
+  { n: 1, name: "A Promise Unkept", effect: "-1 Leadership." },
+  { n: 2, name: "The Court's Doubt", effect: "-1 Weapon Skill." },
+  { n: 3, name: "A Name Diminished", effect: "-1 Initiative." },
+  { n: 4, name: "The Ithilmar Reclaimed", effect: "-1 to armour value. The finer harness has gone to someone thought worthier of it." },
+  { n: 5, name: "Spears Withheld", effect: "May carry 10 points fewer of magic items than the list allows." },
+  { n: 6, name: "Passed Over", effect: "May not be the army's General while any other character could be." },
+];
+const BROKEN_CAP = 3;
+
+const ELF_NAMES = [
+  "Aenarion", "Caradryel", "Eltharion", "Finubar", "Imrik", "Korhandir", "Lathain",
+  "Mentheus", "Nyandir", "Seraphon", "Thyriol", "Yrtle", "Aislinn", "Belannaer",
+];
+const ELF_HOUSES = [
+  "of Lothern", "of Chrace", "of Saphery", "of Eataine", "of Yvresse", "of Avelorn",
+  "of Caledor", "of Tiranoc", "of Ellyrion", "of Cothique",
+];
+const elfName = () => `${pick(ELF_NAMES)} ${pick(ELF_HOUSES)}`;
+
+const rollOf = (c, gid) => {
+  const r = ((c && c.roll) || {})[gid] || {};
+  return {
+    name: r.name || null,
+    inscribed: r.inscribed || [],
+    broken: r.broken || [],
+    declared: r.declared || null, // { deed, purpose: "inscribe" | "redeem" }
+  };
+};
+
+/* What a prince may still promise: anything not already written down
+   as done. A broken word does not take a deed off the list — that is
+   the difference between this and burning it. */
+const deedsOpen = (r) => DEEDS.filter((d) => !r.inscribed.includes(d.n));
+
+/* Whether the promise was kept, read off the tally. */
+const deedMet = (deedId, line, ctx) => {
+  const d = DEEDS.find((x) => x.n === deedId);
+  return !!d && !!d.met(line || {}, ctx);
+};
+
 /* The rules of the campaign, as a player needs them. Kept in the app
    rather than in a message somewhere, so there is one copy and it is
    the one everybody is looking at. */
@@ -1485,6 +1598,8 @@ const RULES = [
       "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.",
       "Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.",
       "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him.",
+      "A prince of Ulthuan says beforehand what he means to do, in front of everybody. Before a battle you may name one deed from the Roll of Honour — fell their general, take two of their standards, win having lost no more than two units, break five of their companies, beat someone who has beaten you before, or win without losing anybody at all. Your opponent sees what you have promised and is welcome to try and stop you. There is no shame in promising nothing.",
+      "Make good on it and the deed is inscribed, and your prince keeps what it is worth for the rest of the campaign: a point of a characteristic, a Wound, a point of armour. Each deed can only be written down once, so the easy ones go early and what is left gets harder. Fail and your word is broken, and that is a mark as permanent as the honour would have been, up to three of them. A prince already carrying a mark may declare a deed to clear his name instead of to his own glory — he has to say which before the battle, not after. It is checked against the result you record, so there is nothing to argue about.",
       "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.",
       "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it.",
     ],
@@ -2231,7 +2346,7 @@ export default function OldWorldCampaignMap() {
     if (!held && !beforeStats.length) return;
     /* Capitals go too: they are the ground a general started on, and
        a cleared board has no such ground until the next round begins. */
-    commit((c) => ({ ...c, ownership: {}, stats: [], capitals: {}, favour: {}, waaagh: {} }), {
+    commit((c) => ({ ...c, ownership: {}, stats: [], capitals: {}, favour: {}, waaagh: {}, roll: {} }), {
       text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released${
         beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""
       }`,
@@ -3220,6 +3335,35 @@ export default function OldWorldCampaignMap() {
     commit((c) => ({ ...c, waaagh: { ...(c.waaagh || {}), [gid]: { ...waaaghOf(c, gid), boss: n } } }));
   };
 
+  /* Declared out loud, before the battle, where the other side can
+     see it and go out of their way to stop it. A prince carrying a
+     broken word says at the same time what the deed is for: his own
+     name on the Roll, or the striking of the mark. He has to choose
+     before he knows how the day goes, which is the point of it. */
+  const declareDeed = (gid, deedId, purpose) => {
+    const g = campaign.generals.find((x) => x.id === gid);
+    const r = rollOf(campaign, gid);
+    const d = DEEDS.find((x) => x.n === deedId);
+    commit(
+      (c) => ({
+        ...c,
+        roll: { ...(c.roll || {}), [gid]: { ...rollOf(c, gid), name: r.name || elfName(), declared: deedId ? { deed: deedId, purpose } : null } },
+      }),
+      {
+        text: deedId
+          ? `${r.name || g?.name} declares ${d.name}: "${d.says}"`
+          : `${g?.name || "A general"} declares no deed`,
+        revert: { kind: "roll", generalId: gid, before: (campaign.roll || {})[gid] },
+      }
+    );
+  };
+
+  const renamePrince = (gid, name) => {
+    const n = (name || "").trim();
+    if (!n || n === rollOf(campaign, gid).name) return;
+    commit((c) => ({ ...c, roll: { ...(c.roll || {}), [gid]: { ...rollOf(c, gid), name: n } } }));
+  };
+
   const battleLabel = (b) =>
     b.region
       ? territoryName(b.region)
@@ -3346,6 +3490,44 @@ export default function OldWorldCampaignMap() {
       note: (battleNote || "").trim() || null,
     };
 
+    /* Whether the promise was kept. Read off the same tally that has
+       just been filled in, so there is nothing to adjudicate: the
+       numbers either say he did it or they say he did not. */
+    const nextRoll = { ...(campaign.roll || {}) };
+    const rollOutcomes = [];
+    for (const gid of b.generals) {
+      const gg = campaign.generals.find((x) => x.id === gid);
+      if (!isHighElf(gg)) continue;
+      const r = rollOf(campaign, gid);
+      if (!r.declared) continue;
+      const won = victorIds.includes(gid);
+      /* A debt is owed by anyone in this fight who has beaten this
+         general in an earlier one. */
+      const repaid = (campaign.stats || []).some(
+        (st) => (st.victors || []).some((v) => v !== gid && b.generals.includes(v)) && st.lines && st.lines[gid]
+      );
+      const met = deedMet(r.declared.deed, (sheet || {})[gid], { won, repaid });
+      const d = DEEDS.find((x) => x.n === r.declared.deed);
+      let next = { ...r, declared: null };
+      let kind;
+      if (met && r.declared.purpose === "redeem" && r.broken.length) {
+        const mark = r.broken[r.broken.length - 1];
+        next = { ...next, broken: r.broken.slice(0, -1) };
+        kind = { kind: "redeem", deed: d, mark };
+      } else if (met) {
+        next = { ...next, inscribed: [...r.inscribed, d.n] };
+        kind = { kind: "inscribe", deed: d };
+      } else if (r.broken.length >= BROKEN_CAP) {
+        kind = { kind: "spared", deed: d };
+      } else {
+        const mark = 1 + Math.floor(Math.random() * BROKEN_WORDS.length);
+        next = { ...next, broken: [...r.broken, mark] };
+        kind = { kind: "broken", deed: d, mark };
+      }
+      nextRoll[gid] = next;
+      rollOutcomes.push({ generalId: gid, name: r.name, ...kind });
+    }
+
     /* An Orc gets bigger by fighting. Losing still counts — it was
        still a scrap — but winning counts for more. */
     const nextWaaagh = { ...(campaign.waaagh || {}) };
@@ -3368,6 +3550,7 @@ export default function OldWorldCampaignMap() {
         effects: nextEffects,
         ownership: nextOwnership,
         waaagh: nextWaaagh,
+        roll: nextRoll,
         stats: [...(c.stats || []), record],
         turn: { ...(c.turn || turn), battles: [...(c.turn?.battles || []).filter((x) => battleKey(x) !== key), ...spawned] },
       }),
@@ -3393,8 +3576,20 @@ export default function OldWorldCampaignMap() {
               l.warlord ? ", general felled" : ""
             }${l.banners ? `, ${l.banners} banner${l.banners === 1 ? "" : "s"} taken` : ""}`;
           })
-          .join("; ")}${record.note ? `. ${record.note}` : ""}`,
-        revert: { kind: "state", armies: beforeArmies, effects: beforeEffects, ownership: beforeOwnership, stats: beforeStats },
+          .join("; ")}${record.note ? `. ${record.note}` : ""}${
+          rollOutcomes.length
+            ? `. ${rollOutcomes
+                .map((o) =>
+                  o.kind === "inscribe" ? `${o.name} makes good on ${o.deed.name}, and it is written down`
+                  : o.kind === "redeem" ? `${o.name} makes good on ${o.deed.name}, and ${BROKEN_WORDS[o.mark - 1].name} is struck from the Roll`
+                  : o.kind === "spared" ? `${o.name} fails ${o.deed.name}, and there is nothing left for the Roll to say about him`
+                  : `${o.name} fails ${o.deed.name}: ${BROKEN_WORDS[o.mark - 1].name}`
+                )
+                .join("; ")}`
+            : ""
+        }`,
+        revert: { kind: "state", armies: beforeArmies, effects: beforeEffects, ownership: beforeOwnership, stats: beforeStats,
+                  waaagh: campaign.waaagh || {}, roll: campaign.roll || {} },
       }
     );
   };
@@ -3761,6 +3956,8 @@ export default function OldWorldCampaignMap() {
           return { ...marked, retinue: { ...(marked.retinue || {}), [r.generalId]: r.before } };
         if (r.kind === "waaagh")
           return { ...marked, waaagh: { ...(marked.waaagh || {}), [r.generalId]: r.before } };
+        if (r.kind === "roll")
+          return { ...marked, roll: { ...(marked.roll || {}), [r.generalId]: r.before } };
 
         /* A state revert names only the parts it changed; anything it
            leaves out is left alone. */
@@ -4847,6 +5044,26 @@ export default function OldWorldCampaignMap() {
                             ))}
                         </div>
                       )}
+                      {/* What the Roll says about this prince. */}
+                      {isHighElf(g) && (() => {
+                        const r = rollOf(campaign, g.id);
+                        if (!r.name && !r.inscribed.length && !r.broken.length && !r.declared) return null;
+                        const d = r.declared && DEEDS.find((x) => x.n === r.declared.deed);
+                        return (
+                          <div className="text-xs mt-0.5" style={{ color: INK.muted }}>
+                            {r.name && canOrderFor(g.id) ? (
+                              <input key={r.name} defaultValue={r.name}
+                                     onBlur={(e) => renamePrince(g.id, e.target.value)}
+                                     aria-label="This prince's name"
+                                     className="bg-transparent"
+                                     style={{ color: "#6fb3c9", border: "none", borderBottom: `1px dashed ${INK.rule}`, padding: 0, width: "11em" }} />
+                            ) : r.name ? <span style={{ color: "#6fb3c9" }}>{r.name}</span> : null}
+                            {r.inscribed.length > 0 && <span style={{ color: "#6fb3c9" }}> · {r.inscribed.length} inscribed</span>}
+                            {r.broken.length > 0 && <span style={{ color: "#c9683f" }}> · {r.broken.length} broken</span>}
+                            {d && <span> · declared {d.name}</span>}
+                          </div>
+                        );
+                      })()}
                       {/* How big the boss has got, and how close the
                           lads are to doing something about it. */}
                       {isGreenskin(g) && (() => {
@@ -6243,6 +6460,90 @@ export default function OldWorldCampaignMap() {
                                       ))}
                                   </Row>
                                 ))}
+
+                              {/* Said out loud before the lines are
+                                  drawn, so the other side knows what
+                                  to deny him. */}
+                              {b.generals
+                                .map((gid) => campaign.generals.find((g) => g.id === gid))
+                                .filter(isHighElf)
+                                .map((g) => {
+                                  const r = rollOf(campaign, g.id);
+                                  const can = me === g.id || isHost;
+                                  const d = r.declared && DEEDS.find((x) => x.n === r.declared.deed);
+                                  const open = deedsOpen(r);
+                                  return (
+                                    <div key={`roll-${g.id}`} className="mt-2">
+                                      <div className="text-xs uppercase" style={{ letterSpacing: "0.08em", color: INK.muted }}>
+                                        {r.name || g.name} · the Roll of Honour
+                                      </div>
+                                      {d ? (
+                                        <p className="text-sm leading-snug" style={{ color: "#6fb3c9" }}>
+                                          {d.name} — &ldquo;{d.says}&rdquo;{" "}
+                                          <span style={{ color: INK.paper, opacity: 0.85 }}>{d.needs}</span>{" "}
+                                          <span style={{ color: INK.muted }}>
+                                            {r.declared.purpose === "redeem"
+                                              ? `Declared to strike ${BROKEN_WORDS[r.broken[r.broken.length - 1] - 1]?.name} from the Roll.`
+                                              : `Declared for the Roll: ${d.gain}`}
+                                          </span>{" "}
+                                          {can && (
+                                            <button onClick={() => declareDeed(g.id, null)}
+                                                    className="ml-2 bg-transparent border-none p-0 text-xs"
+                                                    style={{ color: INK.muted, cursor: "pointer", textDecoration: "underline" }}>
+                                              take it back
+                                            </button>
+                                          )}
+                                        </p>
+                                      ) : can ? (
+                                        <>
+                                          <p className="text-sm leading-snug" style={{ color: INK.paper, opacity: 0.85 }}>
+                                            Name a deed, and the Roll will hold you to it. Fail and it marks you; there is no
+                                            shame in promising nothing.
+                                          </p>
+                                          {open.map((dd) => (
+                                            <div key={dd.n} className="flex gap-1 flex-wrap mt-1">
+                                              <button onClick={() => declareDeed(g.id, dd.n, "inscribe")}
+                                                      className="flex-1 text-left rounded px-2 py-1 bg-transparent"
+                                                      style={{ border: `1px solid ${INK.rule}`, cursor: "pointer", minWidth: 220 }}>
+                                                <span className="block text-sm" style={{ color: INK.paper }}>{dd.name}</span>
+                                                <span className="block text-xs" style={{ color: INK.muted }}>{dd.needs} {dd.gain}</span>
+                                              </button>
+                                              {r.broken.length > 0 && (
+                                                <button onClick={() => declareDeed(g.id, dd.n, "redeem")}
+                                                        className="rounded px-2 py-1 bg-transparent text-xs"
+                                                        style={{ border: `1px solid ${INK.rule}`, color: "#6fb3c9", cursor: "pointer" }}
+                                                        title="Make good on this deed to strike your most recent broken word instead of adding to the Roll">
+                                                  to clear your name
+                                                </button>
+                                              )}
+                                            </div>
+                                          ))}
+                                          {open.length === 0 && (
+                                            <p className="text-sm" style={{ color: INK.muted }}>
+                                              Every deed on the Roll is already written down in your name.
+                                            </p>
+                                          )}
+                                        </>
+                                      ) : (
+                                        <p className="text-sm" style={{ color: INK.muted }}>No deed declared.</p>
+                                      )}
+                                      {(r.inscribed.length > 0 || r.broken.length > 0) && (
+                                        <p className="text-sm leading-snug mt-1">
+                                          {r.inscribed.map((n) => (
+                                            <span key={`i${n}`} style={{ color: "#6fb3c9" }}>
+                                              {DEEDS[n - 1].name}: {DEEDS[n - 1].gain}{" "}
+                                            </span>
+                                          ))}
+                                          {r.broken.map((n, i) => (
+                                            <span key={`b${i}`} style={{ color: "#c9683f" }}>
+                                              {BROKEN_WORDS[n - 1].name}: {BROKEN_WORDS[n - 1].effect}{" "}
+                                            </span>
+                                          ))}
+                                        </p>
+                                      )}
+                                    </div>
+                                  );
+                                })}
 
                               {b.generals
                                 .map((gid) => campaign.generals.find((g) => g.id === gid))
