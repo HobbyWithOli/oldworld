@@ -19,6 +19,7 @@ import { transformAsync } from "@babel/core";
 
 const REACT = "https://esm.sh/react@18.3.1";
 const REACT_DOM = "https://esm.sh/react-dom@18.3.1/client";
+const REACT_DOM_ROOT = "https://esm.sh/react-dom@18.3.1";
 
 const src = readFileSync(new URL("./src/app.jsx", import.meta.url), "utf8");
 
@@ -26,6 +27,7 @@ const src = readFileSync(new URL("./src/app.jsx", import.meta.url), "utf8");
    needs a real URL, so it is rewritten on the way through. */
 const wired = src
   .replace(/from\s+["']react["']/, `from "${REACT}"`)
+  .replace(/from\s+["']react-dom["']/, `from "${REACT_DOM_ROOT}"`)
   /* app.js is written to the root, so its siblings move down a level. */
   .replace(/from\s+["']\.\/(sound|net|config)\.js["']/g, 'from "./src/$1.js"');
 

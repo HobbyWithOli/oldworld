@@ -37,12 +37,36 @@
   #boot .bar i { display: block; height: 100%; width: 40%; background: #7fa8c9;
                  animation: sweep 1.1s ease-in-out infinite; }
   @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+
+  /* Printing a briefing. The app is dark and the sheet is paper, so
+     everything but the sheet is taken out of the way and the sheet is
+     let off the screen's height limits to run onto a second page if it
+     needs one. The scroll lock above has to go too, or the browser
+     prints only what happened to be visible. */
+  @media print {
+    html, body { overflow: visible !important; height: auto !important; background: #fff !important; }
+    #root { height: auto !important; }
+    body > *:not(#briefing-portal) { display: none !important; }
+    /* The sheet is shown over a dark overlay on screen; on paper the
+       overlay is just a black border, so it goes. */
+    #briefing-portal {
+      position: static !important; background: transparent !important;
+      padding: 0 !important; overflow: visible !important;
+    }
+    #briefing-portal .sheet {
+      max-height: none !important; overflow: visible !important;
+      box-shadow: none !important; border: none !important;
+      margin: 0 !important; width: 100% !important; max-width: none !important;
+    }
+    .no-print { display: none !important; }
+    @page { margin: 14mm; }
+  }
 </style>
 </head>
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=75bb1a3d5a"></script>
+  <script type="module" src="app.js?v=7f67fc2a93"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>

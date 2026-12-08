@@ -353,6 +353,37 @@ fight at two rounds idle (expecting 11.4 against 9) and pay the man off
 at four (8.8 against 9). A small boss should always scrap, having
 nothing to lose.
 
+### The briefing
+
+One sheet with everything two people need to set a table up and play,
+reached from **The briefing** in the battle panel: points, rounds, table
+size, the motive and how victory is decided, the ground, what is being
+fought over, who takes the first turn, the Random Happenings table in
+play, the Battle March victory points, and whatever each side carries
+from the campaign — Athel Loren's mood, the Warboss's size, a declared
+deed, a champion's gifts, a knight's honours, even a bad road roll.
+
+**The deployment map is drawn to scale**, as our own rendering of the
+six maps on pages 26–27 of the Generals Companion, on the smaller
+44″ × 30″ table so the dimension lines carry the book's own figures.
+Those figures are the authority: if a polygon is a shade off, setting up
+from the labels is still right.
+
+**What is fought over comes from the region**, not a D6 — the same hash
+trick as the deployment map, so a place always has the same prize in it.
+Two troves, three troves, or a strategic landmark with one of the three
+unusual properties.
+
+**Printing** goes through the browser's own print dialogue and its Save
+as PDF, so there is no PDF library to ship and the output matches what
+is on screen. The sheet is rendered on paper colours even inside the
+dark app, for that reason. It is put into `document.body` with a portal
+rather than left inside the app tree — printing hides every other child
+of the body, which cannot reach inside `#root`, and a sheet left in one
+of the app's scroll panes gets clipped to one page instead of running
+onto a second. It prints correctly whether or not the person ticks
+background graphics.
+
 ### The favour of Athel Loren
 
 The Wood Elves' own track, and the first of the faction mechanics. Athel
