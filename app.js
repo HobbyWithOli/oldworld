@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "bc84b37a0c";
+const BUILD = "3eef788807";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1382,7 +1382,7 @@ const favourValue = tid => {
 };
 const landClass = tid => {
   const v = favourValue(tid);
-  if (v > 0) return "Wilderness";
+  if (v > 0) return "The Wild";
   if (v < 0) return BIOME_OF[tid] === "chaos-waste" ? "Blighted Land" : "Tilled Land";
   return null;
 };
@@ -2019,7 +2019,7 @@ const DEEDS = [{
   n: 1,
   name: "Cut off the head!",
   says: "I will bring down the one who leads them.",
-  needs: "Slay the Warlord.",
+  needs: "Fell the General.",
   gain: "+1 Weapon Skill.",
   met: l => !!l.warlord
 }, {
@@ -2040,7 +2040,7 @@ const DEEDS = [{
   n: 4,
   name: "Drive them back!",
   says: "I will break five of their companies before the day is out.",
-  needs: "Break five units in a single game.",
+  needs: "Slay five units in a single game.",
   gain: "+1 Attack.",
   met: l => tnum(l.slain) >= 5
 }, {
@@ -2599,7 +2599,7 @@ const RULES = [{
   rows: DEEDS.map(d => [d.name, d.needs.replace(/\.$/, "")])
 }, {
   h: "Wood Elves · the favour of Athel Loren",
-  p: ["The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and their prowess is closely tied to the forests of the Old World.", "Hold more Wilderness than Tilled or Blighted Land and Athel Loren's favour rises a step at every reveal; hold more Tilled or Blighted Land than Wilderness and risk being forsaken by the forest. Mountains, passes and the frozen north move it neither way, and every territory says which it is when you look at it.", "Where the favour stands shows on the army card and on every battle sheet you fight under."],
+  p: ["The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and their prowess is closely tied to the forests of the Old World.", "Hold more of the Wild than Tilled or Blighted Land and Athel Loren's favour rises a step at every reveal; hold more Tilled or Blighted Land than Wild and risk being forsaken by the forest. Mountains, passes and the frozen north move it neither way, and every territory says which it is when you look at it.", "Where the favour stands shows on the army card and on every battle sheet you fight under."],
   rows: FAVOUR_STEPS.map(s => [`${s.n > 0 ? "+" : s.n < 0 ? "−" : ""}${Math.abs(s.n)} · ${s.name}`, s.table])
 }, {
   h: "After the game",

@@ -285,7 +285,7 @@ nothing.
 
 | Deed | Kept when | Glorious Honour |
 |---|---|---|
-| Cut off the head! | You fell the enemy general | +1 Weapon Skill |
+| Cut off the head! | You fell the General | +1 Weapon Skill |
 | Burn their banners! | You take two or more enemy standards | +1 Wound |
 | Show them our skill! | You win having lost two units or fewer | +1 Leadership |
 | Drive them back! | You slay five or more enemy units | +1 Attack |
