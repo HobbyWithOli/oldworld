@@ -7,7 +7,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "43212a87d2";
+const BUILD = "bfe4ecd973";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1607,6 +1607,100 @@ const tourneyOutcome = t => {
   };
 };
 
+/* ---- Da Biggest an' Da Best -----------------------------------------
+   The Greenskin track, and the exact opposite of Bretonnia's. An Orc
+   gets bigger by fighting, so a Warboss grows with every battle his
+   army has, won or lost — a good scrap is a good scrap.
+
+   The jeopardy is not the enemy, it is the tribe. A boss who stops
+   fighting has lads with nothing to do and time to think about who is
+   really in charge, and the bigger he has got the better a prize his
+   job looks. So the growth and the danger run off the same thing: keep
+   fighting and you keep growing, stop and somebody comes for you. */
+const isGreenskin = g => !!g && /(orc|goblin|greenskin)/i.test(g.faction || "");
+
+/* Cumulative: a boss at the top has everything below him as well. */
+const WAAAGH_TIERS = [{
+  at: 0,
+  name: "Just Anuvver Boss",
+  gain: null
+}, {
+  at: 3,
+  name: "Gettin' a Reputation",
+  gain: "+1 Leadership. The lads have started listening."
+}, {
+  at: 6,
+  name: "Big an' Mean",
+  gain: "+1 Strength."
+}, {
+  at: 9,
+  name: "Dead 'Ard",
+  gain: "+1 Wound."
+}, {
+  at: 12,
+  name: "Da Biggest an' Da Best",
+  gain: "+1 Attack."
+}];
+const WAAAGH_MAX = 14;
+const tierIndex = size => {
+  let i = 0;
+  WAAAGH_TIERS.forEach((t, k) => {
+    if (size >= t.at) i = k;
+  });
+  return i;
+};
+const waaaghOf = (c, gid) => {
+  const w = (c && c.waaagh || {})[gid] || {};
+  return {
+    size: Math.max(0, Math.min(WAAAGH_MAX, Number.isFinite(w.size) ? w.size : 0)),
+    boss: w.boss || null,
+    restless: Number.isFinite(w.restless) ? w.restless : 0
+  };
+};
+const ORC_NAMES = ["Gurzag", "Morglum", "Uzgob", "Grimgor", "Throgg", "Azhag", "Dregg", "Krusha", "Snagga", "Borgut", "Wazzok", "Ugrok", "Gnashrak", "Skabnoze", "Zarkrag", "Hakka"];
+const ORC_EPITHETS = ["da Basher", "Skullsplitta", "Iron-Gob", "da Mangler", "Bonebreaka", "Three-Teef", "da Stomper", "Red-Eye", "Choppaface", "da Loud", "Git-Grinda", "Bigfist"];
+const orcName = () => `${pick(ORC_NAMES)} ${pick(ORC_EPITHETS)}`;
+
+/* A boss who stops fighting gets challenged. Two rounds without a
+   scrap is long enough for the idea to occur to somebody, and a boss
+   worth challenging has to be worth the trouble. */
+const CHALLENGE_AFTER = 2;
+const CHALLENGE_FROM_SIZE = 3;
+/* Settling a challenge settles nothing: the lads are still bored, and
+   the next one who fancies it is bolder than the last. Only an actual
+   battle puts the counter back to nothing, which is the whole point —
+   there is no way to hold the job except to keep finding fights. */
+const RESTLESS_CAP = 6;
+const DEPOSED_SIZE = 3;
+const SEND_OFF_COST = 3;
+
+/* The scrap. The boss brings what he has grown into; the challenger
+   brings how long the lads have been standing about. Ties go to the
+   boss, because he is already holding the stick. */
+const settleChallenge = (size, restless, fight) => {
+  if (!fight) {
+    return {
+      fought: false,
+      kept: true,
+      size: Math.max(0, size - SEND_OFF_COST),
+      log: [`The boyz are sent off to find their own fights, and they take a good few of the lads with them.`]
+    };
+  }
+  const bossRoll = d6(),
+    bossBonus = tierIndex(size);
+  const rivalRoll = d6(),
+    rivalBonus = restless;
+  const boss = bossRoll + bossBonus,
+    rival = rivalRoll + rivalBonus;
+  const kept = boss >= rival;
+  return {
+    fought: true,
+    kept,
+    size: kept ? Math.min(WAAAGH_MAX, size + 1) : DEPOSED_SIZE,
+    log: [`The boss swings: ${bossRoll}${bossBonus ? ` and ${bossBonus} for being that big` : ""} — ${boss}.`, `The challenger swings: ${rivalRoll}${rivalBonus ? ` and ${rivalBonus} for how bored the lads are` : ""} — ${rival}.`, kept ? `The boss puts him down in front of everybody, and gets a bit bigger on the strength of it.` : `The boss goes down, and does not get up. There is a new boss.`]
+  };
+};
+
 /* The rules of the campaign, as a player needs them. Kept in the app
    rather than in a message somewhere, so there is one copy and it is
    the one everybody is looking at. */
@@ -1627,7 +1721,7 @@ const RULES = [{
   p: ["The first round an army holds is free — you need it to claim ground you have just marched onto.", "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the province outright as it throws off your banner and devolves into anarchy.", "The army card tells you how long you have been camped before you order another hold."]
 }, {
   h: "Battles",
-  p: ["When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.", "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.", "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.", "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.", "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive.", "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.", "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.", "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.", "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it."]
+  p: ["When two armies meet in a region at the reveal of a turn, or when two armies taking the same road in opposite directions meet, a battle will ensue. If in a territory the fate of that territory will be decided, if on the road they meet in the middle and fight on the road, and neither region changes hands.", "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March or the Rot has taken on both armies.", "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run. The reason sets how the game is won.", "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field. Nothing to look up except the page references, which are there if you want the diagrams.", "Everyone musters to the same points, and it rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000 when the real armies arrive.", "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot — three knights a side, three jousts, three passes each, played in the app against a rival dukedom. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together. You may not call a tourney two rounds running, so standing still is half as costly for Bretonnia, not free.", "The three who ride for you are characters in your army, named by you, and the same three every time. Win the day and the knight who rode best is raised before the court — a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items. Lose it and the knight who rode worst is marked with a disgrace, permanent in the same way and just as real. A draw changes nothing. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from — but only the knight who earns the day gets that, and nobody can be raised or marked more than three times. Calling a tourney is a risk, not a reward.", "Greenskins grow by fighting. Every battle a Greenskin army has makes its Warboss bigger — one for a scrap, two for a scrap you won — and at every third step he gets something for it: Leadership first, then Strength, then a Wound, then an Attack, each one kept on top of the last. Losing still counts. A good scrap is a good scrap.", "The danger is not the enemy, it is the lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, and he keeps coming back bolder for every round you duck it — only an actual battle quiets them down. When he steps up you either let him have a go, which the boss usually wins and grows on, or send him off with a warband of his own, which costs the boss three of his size and no blood. The bigger you are the better you fight them off; the longer you have been standing about the worse your odds. Lose, and there is a new boss, and most of what the old one grew into goes in the dirt with him.", "The Wood Elves answer to Athel Loren, which tolerates its elves rather than belongs to them, and watches what kind of country they are taking rather than whether they win. Hold more wild ground than tilled — woods and mire against field and blight — and its favour rises a step at every reveal; hold more tilled than wild and it falls. At the top the forest sends its own to fight beside you; at the bottom it withdraws until there is nothing in your army but elves. Rock, ice and the high passes move it neither way. Where it stands shows on the army card and in every battle you fight.", "Battles are decided through games of Warhammer the Old World. Fight the game on the table. Then come back and record it."]
 }, {
   h: "After the game",
   p: ["Say who emerged victorious, and who must slink away in shame. When defeated, your army falls back the way they came. If they cannot (for example due to a rear offensive from another army) then dire consequences may follow for your next battle.", "Units slain and units lost are needed for every army. Victory points, banners taken and whether a general was felled are there if you tracked them, and there is a line for any heroic deeds worthy of tapestries or tales.", "With two armies on the table, slain and lost mirror each other, so you type one side and the other fills itself in."]
@@ -2505,6 +2599,8 @@ function OldWorldCampaignMap() {
   const [showCampaign, setShowCampaign] = useState(true);
   const [battleAt, setBattleAt] = useState(null); // region id being resolved
   const [tilt, setTilt] = useState(null); // the tourney being ridden, if any
+  const [challengeLog, setChallengeLog] = useState(null); // how the last scrap went
+  const [challengeAt, setChallengeAt] = useState(null); // whose challenge is open, if any
   const [victors, setVictors] = useState([]);
   const [retreatPick, setRetreatPick] = useState({}); // generalId -> chosen region
   const [takeRegion, setTakeRegion] = useState(true);
@@ -2967,7 +3063,8 @@ function OldWorldCampaignMap() {
       ownership: {},
       stats: [],
       capitals: {},
-      favour: {}
+      favour: {},
+      waaagh: {}
     }), {
       text: `Map cleared — ${held} province${held === 1 ? "" : "s"} released${beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""}`,
       revert: {
@@ -3942,6 +4039,47 @@ function OldWorldCampaignMap() {
        be lost by an army that has been sitting on it too long. */
     for (const rv of revolts) delete nextOwnership[rv.region];
 
+    /* A Greenskin army that is not about to fight has lads standing
+       around with time to think, and a big boss is a prize worth
+       thinking about. The counter resets the moment a battle is
+       recorded, so the way to keep the job is to keep finding scraps. */
+    const nextWaaagh = {
+      ...(campaign.waaagh || {})
+    };
+    const challenges = [];
+    for (const g of campaign.generals) {
+      if (!isGreenskin(g)) continue;
+      const w = waaaghOf(campaign, g.id);
+      const fighting = newBattles.some(b => b.generals.includes(g.id));
+      if (fighting) {
+        nextWaaagh[g.id] = {
+          ...w,
+          boss: w.boss || orcName(),
+          restless: 0
+        };
+        continue;
+      }
+      const restless = Math.min(RESTLESS_CAP, w.restless + 1);
+      if (restless >= CHALLENGE_AFTER && w.size >= CHALLENGE_FROM_SIZE) {
+        challenges.push({
+          generalId: g.id,
+          challenger: orcName(),
+          restless
+        });
+        nextWaaagh[g.id] = {
+          ...w,
+          boss: w.boss || orcName(),
+          restless
+        };
+      } else {
+        nextWaaagh[g.id] = {
+          ...w,
+          boss: w.boss || orcName(),
+          restless
+        };
+      }
+    }
+
     /* What Athel Loren makes of the round, read off the ground its
        elves ended it holding — so a province taken this round counts
        at once, and one that has just revolted no longer does. */
@@ -3972,6 +4110,7 @@ function OldWorldCampaignMap() {
       capitals: foundedCaps,
       favour: nextFavour,
       lastTourney: nextLastTourney,
+      waaagh: nextWaaagh,
       turn: {
         ...(c.turn || turn),
         index: -1,
@@ -3981,11 +4120,13 @@ function OldWorldCampaignMap() {
           tookGround,
           rotted,
           favourMoves,
-          calledTourneys
+          calledTourneys,
+          challenges
         },
         battles: newBattles,
         claims: {},
-        tourneys: calledTourneys
+        tourneys: calledTourneys,
+        challenges
       }
     }), {
       text: `Round ${campaign.round} revealed — ${moves.filter(m => !m.held).length} armies on the march, ${newBattles.length} battle${newBattles.length === 1 ? "" : "s"}${tookGround.length ? `; ${tookGround.map(tg => `${nameOfG(tg.generalId)} takes ${territoryName(tg.region)}${tg.from ? ` from ${nameOfG(tg.from)}` : ""}`).join(", ")}` : ""}${brokenClaims.length ? `; ${brokenClaims.map(bc => `${nameOfG(bc.generalId)}'s claim on ${territoryName(bc.region)} is contested by ${bc.by.map(nameOfG).join(" and ")}`).join(", ")}` : ""}${rotted.length ? `; ${rotted.map(rt => `${nameOfG(rt.generalId)}'s camp at ${territoryName(rt.region)} — ${rt.roll.title}`).join(", ")}` : ""}${revolts.length ? `; ${revolts.map(rv => `${territoryName(rv.region)} is lost`).join(", ")}` : ""}`,
@@ -3996,7 +4137,8 @@ function OldWorldCampaignMap() {
         ownership: campaign.ownership,
         idle: prevIdle,
         capitals: campaign.capitals || {},
-        favour: campaign.favour || {}
+        favour: campaign.favour || {},
+        waaagh: campaign.waaagh || {}
       }
     });
   };
@@ -4151,10 +4293,69 @@ function OldWorldCampaignMap() {
       };
     });
   };
+
+  /* Settling a challenge: either the boss squares up to him, or the
+     upstart is sent off with a warband of his own and takes a good
+     part of the tribe with him. */
+  const resolveChallenge = (ch, fight) => {
+    const g = campaign.generals.find(x => x.id === ch.generalId);
+    const w = waaaghOf(campaign, ch.generalId);
+    const r = settleChallenge(w.size, ch.restless, fight);
+    const boss = r.kept ? w.boss : ch.challenger;
+    setChallengeLog({
+      ...ch,
+      ...r,
+      boss,
+      was: w.boss,
+      from: w.size
+    });
+    commit(c => ({
+      ...c,
+      waaagh: {
+        ...(c.waaagh || {}),
+        [ch.generalId]: {
+          size: r.size,
+          boss,
+          restless: w.restless
+        }
+      },
+      turn: {
+        ...(c.turn || turn),
+        challenges: ((c.turn || {}).challenges || []).filter(x => x.generalId !== ch.generalId)
+      }
+    }), {
+      text: !r.fought ? `${g?.name || "A general"}: ${ch.challenger} is sent off with a warband of his own, and ${w.boss} is still the boss` : r.kept ? `${g?.name || "A general"}: ${w.boss} puts ${ch.challenger} down and gets bigger for it` : `${g?.name || "A general"}: ${ch.challenger} does for ${w.boss}. There is a new boss`,
+      revert: {
+        kind: "waaagh",
+        generalId: ch.generalId,
+        before: (campaign.waaagh || {})[ch.generalId]
+      }
+    });
+  };
+
+  /* Committed on blur rather than on every keystroke: this is a save
+     to the shared campaign, not a text field in a form. */
+  const renameBoss = (gid, name) => {
+    const n = (name || "").trim();
+    if (!n || n === waaaghOf(campaign, gid).boss) return;
+    commit(c => ({
+      ...c,
+      waaagh: {
+        ...(c.waaagh || {}),
+        [gid]: {
+          ...waaaghOf(c, gid),
+          boss: n
+        }
+      }
+    }));
+  };
   const battleLabel = b => b.region ? territoryName(b.region) : `the road between ${territoryName(b.between[0])} and ${territoryName(b.between[1])}`;
 
   /* Battles fought before motives existed have none, and there is no
      honest way to work one out after the fact — the position is gone. */
+  /* The panel stays open on the result after it is settled, which is
+     why the resolved log counts as an open challenge. */
+  const challengeOpen = challengeLog || (challengeAt ? (turn.challenges || []).find(c => c.generalId === challengeAt) : null) || null;
   const motiveOf = b => b && b.motive && MOTIVES[b.motive.key] ? MOTIVES[b.motive.key] : null;
   const scenarioOf = b => scenarioFor(b, musterOf(campaign));
   const whyOf = b => motiveWhy(b && b.motive, id => campaign.generals.find(g => g.id === id)?.name || null, territoryName);
@@ -4278,11 +4479,29 @@ function OldWorldCampaignMap() {
       })),
       note: (battleNote || "").trim() || null
     };
+
+    /* An Orc gets bigger by fighting. Losing still counts — it was
+       still a scrap — but winning counts for more. */
+    const nextWaaagh = {
+      ...(campaign.waaagh || {})
+    };
+    for (const gid of b.generals) {
+      const gg = campaign.generals.find(x => x.id === gid);
+      if (!isGreenskin(gg)) continue;
+      const w = waaaghOf(campaign, gid);
+      nextWaaagh[gid] = {
+        ...w,
+        boss: w.boss || orcName(),
+        size: Math.min(WAAAGH_MAX, w.size + (victorIds.includes(gid) ? 2 : 1)),
+        restless: 0
+      };
+    }
     commit(c => ({
       ...c,
       armies: nextArmies,
       effects: nextEffects,
       ownership: nextOwnership,
+      waaagh: nextWaaagh,
       stats: [...(c.stats || []), record],
       turn: {
         ...(c.turn || turn),
@@ -4774,6 +4993,13 @@ function OldWorldCampaignMap() {
           [r.generalId]: r.before
         }
       };
+      if (r.kind === "waaagh") return {
+        ...marked,
+        waaagh: {
+          ...(marked.waaagh || {}),
+          [r.generalId]: r.before
+        }
+      };
 
       /* A state revert names only the parts it changed; anything it
          leaves out is left alone. */
@@ -4785,7 +5011,8 @@ function OldWorldCampaignMap() {
         stats: r.stats !== undefined ? r.stats : marked.stats,
         idle: r.idle !== undefined ? r.idle : marked.idle,
         capitals: r.capitals !== undefined ? r.capitals : marked.capitals,
-        favour: r.favour !== undefined ? r.favour : marked.favour
+        favour: r.favour !== undefined ? r.favour : marked.favour,
+        waaagh: r.waaagh !== undefined ? r.waaagh : marked.waaagh
       };
       if (r.kind === "armies") return {
         ...marked,
@@ -6185,7 +6412,35 @@ function OldWorldCampaignMap() {
                           children: [" −", (k.disgraces || []).length]
                         })]
                       }, k.id))
-                    }), isWoodElf(g) && (() => {
+                    }), isGreenskin(g) && (() => {
+                      const w = waaaghOf(campaign, g.id);
+                      const t = WAAAGH_TIERS[tierIndex(w.size)];
+                      const close = w.restless >= CHALLENGE_AFTER - 1 && w.size >= CHALLENGE_FROM_SIZE;
+                      return _jsxs("div", {
+                        className: "text-xs mt-0.5",
+                        style: {
+                          color: w.size >= 6 ? "#6f9c57" : INK.muted
+                        },
+                        children: [w.boss && canOrderFor(g.id) ? _jsx("input", {
+                          defaultValue: w.boss,
+                          onBlur: e => renameBoss(g.id, e.target.value),
+                          "aria-label": "The warboss's name",
+                          className: "bg-transparent",
+                          style: {
+                            color: "#6f9c57",
+                            border: "none",
+                            borderBottom: `1px dashed ${INK.rule}`,
+                            padding: 0,
+                            width: "11em"
+                          }
+                        }, w.boss) : w.boss ? `${w.boss} — ` : "", w.boss && canOrderFor(g.id) ? " — " : "", t.name, _jsxs("span", {
+                          style: {
+                            color: close ? "#c9683f" : INK.muted
+                          },
+                          children: [" · ", w.restless === 0 ? "fresh from a scrap" : close ? `${w.restless} rounds without a fight, and the lads are talking` : `${w.restless} round${w.restless === 1 ? "" : "s"} without a fight`]
+                        })]
+                      });
+                    })(), isWoodElf(g) && (() => {
                       const st = favourStep(favourOf(campaign, g.id));
                       const lean = favourLean(campaign.ownership, g.id);
                       return _jsxs("div", {
@@ -6926,6 +7181,31 @@ function OldWorldCampaignMap() {
                         })]
                       }, m.generalId);
                     })]
+                  }), ((turn.reveal || {}).challenges || []).length > 0 && _jsxs("div", {
+                    className: "mb-5",
+                    children: [_jsx("p", {
+                      className: "text-xs uppercase mb-2",
+                      style: {
+                        color: "#6f9c57",
+                        letterSpacing: "0.08em"
+                      },
+                      children: "Trouble in the tribe"
+                    }), (turn.reveal.challenges || []).map(ch => {
+                      const g = campaign.generals.find(x => x.id === ch.generalId);
+                      const w = waaaghOf(campaign, ch.generalId);
+                      return _jsxs("p", {
+                        className: "text-sm mb-1",
+                        style: {
+                          color: INK.paper
+                        },
+                        children: [_jsx("span", {
+                          style: {
+                            color: g?.color
+                          },
+                          children: "■"
+                        }), " ", ch.challenger, " reckons he could do a better job than ", w.boss || `${g?.name}'s boss`, " — ", ch.restless, " rounds without a scrap is long enough for anyone to start thinking."]
+                      }, ch.generalId);
+                    })]
                   }), ((turn.reveal || {}).calledTourneys || []).length > 0 && _jsxs("div", {
                     className: "mb-5",
                     children: [_jsx("p", {
@@ -7083,7 +7363,7 @@ function OldWorldCampaignMap() {
                         }), " ", g?.name, "’s claim on ", territoryName(bc.region), " fails —", " ", bc.by.map(id => campaign.generals.find(x => x.id === id)?.name || "someone").join(" and "), " ", "marched in. The ground stays where it was; the battle decides it."]
                       }, bc.generalId);
                     })]
-                  }), battles.length === 0 && unopposed.length === 0 && ((turn.reveal || {}).tookGround || []).length === 0 && ((turn.reveal || {}).rotted || []).length === 0 && ((turn.reveal || {}).calledTourneys || []).length === 0 && ((turn.reveal || {}).favourMoves || []).length === 0 && ((turn.reveal || {}).brokenClaims || []).length === 0 && _jsx("p", {
+                  }), battles.length === 0 && unopposed.length === 0 && ((turn.reveal || {}).tookGround || []).length === 0 && ((turn.reveal || {}).rotted || []).length === 0 && ((turn.reveal || {}).calledTourneys || []).length === 0 && ((turn.reveal || {}).challenges || []).length === 0 && ((turn.reveal || {}).favourMoves || []).length === 0 && ((turn.reveal || {}).brokenClaims || []).length === 0 && _jsx("p", {
                     className: "text-sm",
                     style: {
                       color: INK.muted
@@ -7322,7 +7602,7 @@ function OldWorldCampaignMap() {
                   },
                   children: ["Waiting for ", hostName, " to start round ", campaign.round, "."]
                 })]
-              }) : battles.length > 0 || (turn.tourneys || []).length > 0 ? _jsxs(_Fragment, {
+              }) : battles.length > 0 || (turn.tourneys || []).length > 0 || (turn.challenges || []).length > 0 ? _jsxs(_Fragment, {
                 children: [battles.length > 0 && _jsxs("div", {
                   className: "flex items-baseline gap-2 flex-wrap",
                   children: [_jsxs("p", {
@@ -7361,6 +7641,30 @@ function OldWorldCampaignMap() {
                     },
                     children: [g.name, " has called a tourney at ", territoryName(tn.region), "."]
                   }, `t-${tn.generalId}`);
+                }), (turn.challenges || []).map(ch => {
+                  const g = campaign.generals.find(x => x.id === ch.generalId);
+                  if (!g) return null;
+                  const mine = me === ch.generalId || isHost;
+                  return mine ? _jsxs("button", {
+                    onClick: () => {
+                      setChallengeLog(null);
+                      setChallengeAt(ch.generalId);
+                    },
+                    className: "w-full rounded py-2 text-sm",
+                    style: {
+                      backgroundColor: "transparent",
+                      color: "#6f9c57",
+                      border: "1px solid #6f9c57",
+                      cursor: "pointer"
+                    },
+                    children: [ch.challenger, " fancies the job", me !== ch.generalId ? ` — for ${g.name}` : ""]
+                  }, `c-${ch.generalId}`) : _jsxs("p", {
+                    className: "text-xs leading-snug",
+                    style: {
+                      color: "#6f9c57"
+                    },
+                    children: ["Somebody in ", g.name, "'s tribe fancies the job."]
+                  }, `c-${ch.generalId}`);
                 }), battles.map(b => _jsxs("button", {
                   onClick: () => {
                     setBattleAt(battleKey(b));
@@ -7741,6 +8045,155 @@ function OldWorldCampaignMap() {
                 })]
               })
             });
+          })(), challengeOpen && (() => {
+            const ch = challengeOpen;
+            const g = campaign.generals.find(x => x.id === ch.generalId);
+            const w = waaaghOf(campaign, ch.generalId);
+            const r = challengeLog && challengeLog.generalId === ch.generalId ? challengeLog : null;
+            return _jsx("div", {
+              className: "fixed inset-0 flex items-center justify-center px-4 py-5",
+              style: {
+                zIndex: 60,
+                backgroundColor: "rgba(6,10,13,0.93)"
+              },
+              children: _jsxs("div", {
+                className: "rounded w-full flex flex-col",
+                style: {
+                  backgroundColor: INK.panel,
+                  border: "1px solid #35643c",
+                  boxShadow: "0 16px 44px rgba(0,0,0,0.65)",
+                  maxWidth: 760,
+                  maxHeight: "94vh"
+                },
+                children: [_jsxs("div", {
+                  className: "px-5 pt-4 pb-3",
+                  style: {
+                    borderBottom: `1px solid ${INK.rule}`
+                  },
+                  children: [_jsx("div", {
+                    style: {
+                      ...serif,
+                      fontSize: "1.6rem",
+                      color: INK.paper
+                    },
+                    children: "Somebody fancies the job"
+                  }), _jsxs("div", {
+                    className: "text-sm mt-1",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: [g?.name, " · ", w.boss, " is ", WAAAGH_TIERS[tierIndex(w.size)].name.toLowerCase(), ", and the lads have gone", " ", ch.restless, " round", ch.restless === 1 ? "" : "s", " without a scrap"]
+                  })]
+                }), _jsx("div", {
+                  className: "px-5 py-4 overflow-y-auto",
+                  style: {
+                    flex: "1 1 auto",
+                    minHeight: 0
+                  },
+                  children: !r ? _jsxs(_Fragment, {
+                    children: [_jsxs("p", {
+                      className: "text-sm leading-snug mb-3",
+                      style: {
+                        color: INK.paper
+                      },
+                      children: [_jsx("span", {
+                        style: {
+                          ...serif,
+                          fontSize: "1.2rem",
+                          color: "#6f9c57"
+                        },
+                        children: ch.challenger
+                      }), " ", "has been saying, loudly and to anybody who will listen, that he could do a better job of it. Enough of the lads have stopped laughing that something has to happen."]
+                    }), _jsxs("button", {
+                      onClick: () => resolveChallenge(ch, true),
+                      className: "w-full text-left rounded px-3 py-2 mb-1 bg-transparent",
+                      style: {
+                        border: `1px solid ${INK.rule}`,
+                        cursor: "pointer"
+                      },
+                      children: [_jsx("span", {
+                        className: "block",
+                        style: {
+                          ...serif,
+                          fontSize: "1.1rem",
+                          color: INK.paper
+                        },
+                        children: "Let 'im 'ave a go"
+                      }), _jsxs("span", {
+                        className: "block text-sm",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: ["Settle it in front of everybody. Win and ", w.boss, " comes out of it bigger. Lose and there is a new boss, and most of what this one grew into goes with him."]
+                      })]
+                    }), _jsxs("button", {
+                      onClick: () => resolveChallenge(ch, false),
+                      className: "w-full text-left rounded px-3 py-2 bg-transparent",
+                      style: {
+                        border: `1px solid ${INK.rule}`,
+                        cursor: "pointer"
+                      },
+                      children: [_jsx("span", {
+                        className: "block",
+                        style: {
+                          ...serif,
+                          fontSize: "1.1rem",
+                          color: INK.paper
+                        },
+                        children: "Send 'im off wiv some boyz"
+                      }), _jsxs("span", {
+                        className: "block text-sm",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: ["No risk and no argument, but he does not go alone. ", w.boss, " keeps the job and loses ", SEND_OFF_COST, " of his size."]
+                      })]
+                    })]
+                  }) : _jsxs(_Fragment, {
+                    children: [r.log.map((line, i) => _jsx("p", {
+                      className: "text-sm leading-snug",
+                      style: {
+                        color: i === r.log.length - 1 ? INK.paper : INK.muted
+                      },
+                      children: line
+                    }, i)), _jsx("p", {
+                      className: "mt-3",
+                      style: {
+                        ...serif,
+                        fontSize: "1.25rem",
+                        color: r.kept ? "#6f9c57" : "#c9683f"
+                      },
+                      children: r.kept ? `${r.boss} is still the boss` : `${r.boss} is the boss now`
+                    }), _jsxs("p", {
+                      className: "text-sm",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: [WAAAGH_TIERS[tierIndex(r.size)].name, " · size ", r.from, " → ", r.size]
+                    })]
+                  })
+                }), r && _jsx("div", {
+                  className: "px-5 py-3 flex justify-end",
+                  style: {
+                    borderTop: `1px solid ${INK.rule}`
+                  },
+                  children: _jsx("button", {
+                    onClick: () => {
+                      setChallengeLog(null);
+                      setChallengeAt(null);
+                    },
+                    className: "rounded py-2 px-4 text-sm",
+                    style: {
+                      backgroundColor: "#6f9c57",
+                      color: INK.night,
+                      border: "none",
+                      cursor: "pointer"
+                    },
+                    children: "Right then"
+                  })
+                })]
+              })
+            });
           })(), battleAt && (() => {
             const b = battles.find(x => battleKey(x) === battleAt);
             if (!b) return null;
@@ -7936,7 +8389,19 @@ function OldWorldCampaignMap() {
                               children: [" · ", DISGRACES[d - 1].name, ": ", DISGRACES[d - 1].effect]
                             }, `d${i}`))]
                           }, k.id))
-                        }, `ret-${g.id}`)), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isWoodElf).map(g => {
+                        }, `ret-${g.id}`)), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => isGreenskin(g) && waaaghOf(campaign, g.id).size >= WAAAGH_TIERS[1].at).map(g => {
+                          const w = waaaghOf(campaign, g.id);
+                          const gained = WAAAGH_TIERS.slice(1, tierIndex(w.size) + 1);
+                          return _jsx(Row, {
+                            label: `${w.boss || g.name} · ${WAAAGH_TIERS[tierIndex(w.size)].name}`,
+                            children: _jsx("span", {
+                              style: {
+                                color: "#6f9c57"
+                              },
+                              children: gained.map(t => t.gain).join(" ")
+                            })
+                          }, `w-${g.id}`);
+                        }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isWoodElf).map(g => {
                           const st = favourStep(favourOf(campaign, g.id));
                           return _jsx(Row, {
                             label: `${g.name} · ${st.name}`,

@@ -231,6 +231,49 @@ half of outcomes between two disgraces down and one honour up, and real
 weight in both tails. Playing the ploys well pushes that upward; the
 numbers above come from a model choosing them at random.
 
+### Da Biggest an' Da Best
+
+The Greenskin track, and the mirror of Bretonnia's: where a knight is
+rewarded for resting, an Orc is punished for it.
+
+**Growth** comes from violence alone. Every battle a Greenskin army
+fights adds to the Warboss's size — one for a scrap, two for one he
+won. Losing still counts. Nothing else moves it.
+
+| Size | | What the Warboss gets |
+|---|---|---|
+| 0 | Just Anuvver Boss | — |
+| 3 | Gettin' a Reputation | +1 Leadership |
+| 6 | Big an' Mean | +1 Strength |
+| 9 | Dead 'Ard | +1 Wound |
+| 12 | Da Biggest an' Da Best | +1 Attack |
+
+Cumulative, and capped at 14. The boss is named by the player and the
+name is kept on the campaign.
+
+**The jeopardy is internal.** Two rounds without a battle and somebody
+in the tribe fancies the job. The counter behind that is reset by
+battles and by nothing else — not by settling the challenge — so a
+Greenskin who stops fighting gets a challenger every round, each one
+bolder than the last. The only way to keep the job is to keep finding
+fights.
+
+When one steps up there are two answers. **Let 'im 'ave a go** is a
+scrap: the boss rolls a D6 plus his tier, the challenger rolls a D6
+plus how long the lads have been idle, ties to the boss. Win and he
+grows another point; lose and there is a new boss at size 3, with
+everything above that gone. **Send 'im off wiv some boyz** costs three
+size and carries no risk.
+
+Both are live options, which took a correction to get right. With the
+restless counter resetting on a settled challenge it was always exactly
+2 when one fired, so the odds never varied and sending him off was
+strictly worse — a choice that is never correct is not a choice. With
+the counter running on, the crossover is real: a boss at size 12 should
+fight at two rounds idle (expecting 11.4 against 9) and pay the man off
+at four (8.8 against 9). A small boss should always scrap, having
+nothing to lose.
+
 ### The favour of Athel Loren
 
 The Wood Elves' own track, and the first of the faction mechanics. Athel
