@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "5e7de81a8f";
+const BUILD = "bd567adc6b";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -890,6 +890,157 @@ const musterOf = c => MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT
    nobody has to own two boards. */
 const tableFor = () => "6′ × 4′";
 const formatFor = pts => pts <= 750 ? "Battle March" : "Standard game";
+
+/* ---- Muster lists ------------------------------------------------
+   A general keeps one standing list all campaign. It is the same
+   army between battles, which is the whole reason the faction tracks
+   work: the knight who was disgraced last month is still on it, and
+   the champion carrying four gifts is the one who earned them.
+
+   What a list may contain changes shape at 750 points, and not just
+   by degree. Below that the Generals' Companion's Battle March rules
+   apply (p25): a smaller minimum, and a ceiling on any ONE unit of
+   each kind. From 750 up the Core Rulebook's ordinary percentages
+   apply (p278), which cap each CATEGORY's total instead and put a
+   floor under Core. So the panel has to show whichever set is in
+   force rather than one list of numbers. */
+const UNIT_CATS = [{
+  key: "character",
+  name: "Characters",
+  one: "character"
+}, {
+  key: "core",
+  name: "Core",
+  one: "Core unit"
+}, {
+  key: "special",
+  name: "Special",
+  one: "Special unit"
+}, {
+  key: "rare",
+  name: "Rare",
+  one: "Rare unit"
+}, {
+  key: "mercenary",
+  name: "Mercenaries",
+  one: "Mercenary unit"
+}];
+const CAT_NAME = Object.fromEntries(UNIT_CATS.map(c => [c.key, c.name]));
+const CAT_ONE = Object.fromEntries(UNIT_CATS.map(c => [c.key, c.one]));
+
+/* Battle March, 400-750 points: no category limits at all, only a cap
+   on how much may go into a single unit, and two non-character units
+   rather than three. */
+const BM_SINGLE = {
+  character: 0.25,
+  core: 0.35,
+  special: 0.3,
+  rare: 0.25,
+  mercenary: 0.25
+};
+const BM_MIN_UNITS = 2;
+
+/* A standard game: category totals, with Core a floor rather than a
+   ceiling. Allies are not modelled — nobody in this campaign is
+   fielding an allied contingent. */
+const STD_CAT = {
+  character: {
+    max: 0.5
+  },
+  core: {
+    min: 0.25
+  },
+  special: {
+    max: 0.5
+  },
+  rare: {
+    max: 0.25
+  },
+  mercenary: {
+    max: 0.2
+  }
+};
+const STD_MIN_UNITS = 3;
+const rosterOf = (c, gid) => {
+  const r = (c && c.rosters || {})[gid] || {};
+  return {
+    units: Array.isArray(r.units) ? r.units : [],
+    notes: r.notes || "",
+    updatedAt: r.updatedAt || 0
+  };
+};
+
+/* Every unit anyone types is kept per faction and shared, so the next
+   person to field it picks it off a list. The catalogue is the
+   campaign's own, built by the people playing it. */
+const catalogueOf = (c, faction) => {
+  const all = c && c.catalogue || {};
+  const list = all[faction];
+  return Array.isArray(list) ? list : [];
+};
+const unitPts = u => {
+  const n = Number(u && u.pts);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+};
+
+/* Totals, and every limit the muster puts on them. Nothing here
+   blocks a list — a warning is a warning, and six friends at a table
+   can decide for themselves. */
+const musterCheck = (units, muster) => {
+  const rows = (Array.isArray(units) ? units : []).filter(u => u && u.name);
+  const total = rows.reduce((n, u) => n + unitPts(u), 0);
+  const byCat = {};
+  for (const c of UNIT_CATS) byCat[c.key] = 0;
+  for (const u of rows) {
+    const k = byCat[u.cat] === undefined ? "core" : u.cat;
+    byCat[k] += unitPts(u);
+  }
+  const nonChar = rows.filter(u => u.cat !== "character").length;
+  const bm = muster <= 750;
+  const notes = [];
+  if (total > muster) notes.push({
+    bad: true,
+    text: `${total - muster} points over the muster.`
+  });
+  const minUnits = bm ? BM_MIN_UNITS : STD_MIN_UNITS;
+  if (rows.length && nonChar < minUnits) notes.push({
+    bad: true,
+    text: `${minUnits} non-character units needed; this list has ${nonChar}.`
+  });
+  if (bm) {
+    /* One cap per unit, so the offender is a row rather than a column. */
+    for (const u of rows) {
+      const cap = BM_SINGLE[u.cat] || BM_SINGLE.core;
+      const p = unitPts(u);
+      if (muster > 0 && p > cap * muster) notes.push({
+        bad: true,
+        text: `${u.name} is ${p} points, over the ${Math.round(cap * 100)}% a single ${CAT_ONE[u.cat] || "Core unit"} may take (${Math.floor(cap * muster)}).`
+      });
+    }
+  } else {
+    for (const c of UNIT_CATS) {
+      const lim = STD_CAT[c.key] || {};
+      const p = byCat[c.key];
+      if (lim.max !== undefined && muster > 0 && p > lim.max * muster) notes.push({
+        bad: true,
+        text: `${c.name} at ${p} points, over the ${Math.round(lim.max * 100)}% ceiling (${Math.floor(lim.max * muster)}).`
+      });
+      if (lim.min !== undefined && muster > 0 && rows.length && p < lim.min * muster) notes.push({
+        bad: true,
+        text: `${c.name} at ${p} points, under the ${Math.round(lim.min * 100)}% floor (${Math.ceil(lim.min * muster)}).`
+      });
+    }
+  }
+  return {
+    total,
+    left: muster - total,
+    byCat,
+    nonChar,
+    units: rows.length,
+    battleMarch: bm,
+    notes
+  };
+};
 
 /* The six deployment maps. The book rolls a D6 for these; we let the
    ground choose, so a region keeps its character every time it is
@@ -2557,6 +2708,294 @@ function TerrainKey({
     children: [bits.length > 0 && _jsxs(_Fragment, {
       children: ["Suggested terrain: ", bits.join(", ").toLowerCase(), ". "]
     }), objective && (objective.kind === "landmark" ? "L is the strategic landmark. " : `T marks a treasure trove (${objective.n}). `), "Move it about as you like — the zones and the measurements are what matter."]
+  });
+}
+
+/* A general's muster list. Module level, not nested in the render,
+   because the add row keeps its own draft state and a component
+   rebuilt every render would be a fresh component each keystroke and
+   lose it.
+
+   Two surfaces: the dark campaign panel and the battle sheet's paper,
+   hence `tone`. */
+function MusterList({
+  general,
+  roster,
+  muster,
+  catalogue,
+  editable,
+  onAdd,
+  onSet,
+  onDrop,
+  tone = "dark"
+}) {
+  const [draft, setDraft] = useState({
+    name: "",
+    cat: "core",
+    pts: ""
+  });
+  const paper = tone === "paper";
+  const col = {
+    ink: paper ? "#2e2a24" : INK.paper,
+    faint: paper ? "#6b6050" : INK.muted,
+    rule: paper ? "#cdbf9f" : INK.rule,
+    warn: paper ? "#9c4a2b" : "#c9683f",
+    accent: paper ? "#6b5a3a" : INK.accent
+  };
+  const chk = musterCheck(roster.units, muster);
+  const listId = `cat-${general.id}`;
+
+  /* Picking a catalogue entry fills in the rest of the row. Typing a
+     name nobody has used yet leaves the other two to the player, and
+     adding it files it for next time. */
+  const pickName = name => {
+    const hit = catalogue.find(x => (x.name || "").toLowerCase() === name.trim().toLowerCase());
+    setDraft(hit ? {
+      name,
+      cat: hit.cat || "core",
+      pts: String(unitPts(hit))
+    } : {
+      ...draft,
+      name
+    });
+  };
+  const submit = () => {
+    if (!draft.name.trim()) return;
+    onAdd({
+      name: draft.name,
+      cat: draft.cat,
+      pts: draft.pts
+    });
+    setDraft({
+      name: "",
+      cat: draft.cat,
+      pts: ""
+    });
+  };
+  const field = {
+    ...serif,
+    fontSize: "0.92rem",
+    color: col.ink,
+    background: "transparent",
+    border: "none",
+    borderBottom: `1px dashed ${col.rule}`,
+    padding: "2px 0"
+  };
+  return _jsxs("div", {
+    children: [_jsxs("div", {
+      className: "flex items-baseline justify-between gap-3",
+      style: {
+        borderBottom: `1px solid ${col.rule}`,
+        paddingBottom: 4
+      },
+      children: [_jsxs("div", {
+        className: "min-w-0",
+        children: [_jsx("span", {
+          style: {
+            ...serif,
+            fontSize: "1.05rem",
+            color: general.color || col.ink
+          },
+          children: general.name
+        }), general.faction && _jsx("span", {
+          className: "ml-2",
+          style: {
+            fontSize: "0.82rem",
+            color: col.faint
+          },
+          children: general.faction
+        })]
+      }), _jsxs("div", {
+        className: "tnum whitespace-nowrap",
+        style: {
+          ...serif,
+          fontSize: "1.05rem",
+          color: chk.total > muster ? col.warn : col.ink
+        },
+        children: [chk.total, " / ", muster]
+      })]
+    }), chk.units === 0 && _jsx("p", {
+      style: {
+        fontSize: "0.86rem",
+        color: col.faint,
+        margin: "8px 0 0"
+      },
+      children: editable ? "Nothing mustered yet." : "No list yet."
+    }), UNIT_CATS.map(c => {
+      const rows = roster.units.filter(u => u.cat === c.key || c.key === "core" && !UNIT_CATS.some(x => x.key === u.cat));
+      if (!rows.length) return null;
+      return _jsxs("div", {
+        className: "mt-2",
+        children: [_jsxs("div", {
+          style: {
+            ...caps,
+            fontSize: "0.76rem",
+            color: col.faint
+          },
+          children: [c.name, _jsx("span", {
+            className: "tnum ml-2",
+            children: chk.byCat[c.key]
+          }), muster > 0 && _jsxs("span", {
+            className: "ml-1",
+            children: ["(", Math.round(100 * chk.byCat[c.key] / muster), "%)"]
+          })]
+        }), rows.map(u => _jsxs("div", {
+          className: "flex items-baseline gap-2",
+          style: {
+            padding: "1px 0"
+          },
+          children: [editable ? _jsx("input", {
+            value: u.name,
+            onChange: e => onSet(u.id, {
+              name: e.target.value
+            }),
+            "aria-label": `Name of ${u.name || "this unit"}`,
+            className: "flex-1 min-w-0",
+            style: {
+              ...field,
+              fontSize: "0.95rem",
+              borderBottom: "none"
+            }
+          }) : _jsx("span", {
+            className: "flex-1 min-w-0 truncate",
+            style: {
+              ...serif,
+              fontSize: "0.95rem",
+              color: col.ink
+            },
+            children: u.name
+          }), editable ? _jsx("input", {
+            value: u.pts,
+            onChange: e => onSet(u.id, {
+              pts: e.target.value
+            }),
+            inputMode: "numeric",
+            "aria-label": `Points for ${u.name || "this unit"}`,
+            className: "tnum text-right",
+            style: {
+              ...field,
+              width: 52,
+              borderBottom: "none"
+            }
+          }) : _jsx("span", {
+            className: "tnum text-right",
+            style: {
+              ...serif,
+              fontSize: "0.95rem",
+              color: col.ink,
+              width: 52
+            },
+            children: unitPts(u)
+          }), editable && _jsx("button", {
+            onClick: () => onDrop(u.id),
+            "aria-label": `Remove ${u.name}`,
+            style: {
+              ...serif,
+              fontSize: "0.95rem",
+              color: col.faint,
+              lineHeight: 1,
+              padding: "0 2px"
+            },
+            children: "×"
+          })]
+        }, u.id))]
+      }, c.key);
+    }), editable && _jsxs("div", {
+      className: "mt-3 flex items-end gap-2 flex-wrap",
+      style: {
+        borderTop: `1px solid ${col.rule}`,
+        paddingTop: 8
+      },
+      children: [_jsx("datalist", {
+        id: listId,
+        children: catalogue.map(x => _jsx("option", {
+          value: x.name,
+          children: `${CAT_ONE[x.cat] || "Core unit"} · ${unitPts(x)} pts`
+        }, `${x.name}-${x.cat}-${x.pts}`))
+      }), _jsx("input", {
+        value: draft.name,
+        list: listId,
+        onChange: e => pickName(e.target.value),
+        onKeyDown: e => e.key === "Enter" && submit(),
+        placeholder: "Unit",
+        "aria-label": "Unit to add",
+        style: {
+          ...field,
+          flex: "1 1 100%",
+          minWidth: 120
+        }
+      }), _jsx("select", {
+        value: draft.cat,
+        onChange: e => setDraft({
+          ...draft,
+          cat: e.target.value
+        }),
+        "aria-label": "Category",
+        style: {
+          ...field,
+          color: col.ink
+        },
+        children: UNIT_CATS.map(c => _jsx("option", {
+          value: c.key,
+          style: {
+            color: "#2e2a24"
+          },
+          children: c.one.replace(/ unit$/, "")
+        }, c.key))
+      }), _jsx("input", {
+        value: draft.pts,
+        onChange: e => setDraft({
+          ...draft,
+          pts: e.target.value
+        }),
+        onKeyDown: e => e.key === "Enter" && submit(),
+        inputMode: "numeric",
+        placeholder: "pts",
+        "aria-label": "Points for the new unit",
+        className: "tnum text-right",
+        style: {
+          ...field,
+          width: 60
+        }
+      }), _jsx("button", {
+        onClick: submit,
+        disabled: !draft.name.trim(),
+        style: {
+          ...caps,
+          fontSize: "0.82rem",
+          color: draft.name.trim() ? col.ink : col.faint,
+          border: `1px solid ${col.rule}`,
+          padding: "3px 10px"
+        },
+        children: "Muster"
+      })]
+    }), _jsx("p", {
+      style: {
+        fontSize: "0.76rem",
+        color: col.faint,
+        margin: "8px 0 0",
+        lineHeight: 1.45
+      },
+      children: chk.battleMarch ? _jsxs(_Fragment, {
+        children: ["Battle March limits: ", BM_MIN_UNITS, " non-character units, and at ", muster, " points no more than", " ", Math.floor(BM_SINGLE.character * muster), " on one character, ", Math.floor(BM_SINGLE.core * muster), " on one Core unit, ", Math.floor(BM_SINGLE.special * muster), " on one Special, ", Math.floor(BM_SINGLE.rare * muster), " on one Rare or Mercenary."]
+      }) : _jsxs(_Fragment, {
+        children: [STD_MIN_UNITS, " non-character units, Characters up to 50%, Core at least 25%, Special up to 50%, Rare up to 25%, Mercenaries up to 20%."]
+      })
+    }), chk.notes.length > 0 && _jsx("ul", {
+      style: {
+        margin: "6px 0 0",
+        padding: 0,
+        listStyle: "none"
+      },
+      children: chk.notes.map((n, i) => _jsx("li", {
+        style: {
+          fontSize: "0.82rem",
+          color: col.warn,
+          lineHeight: 1.45
+        },
+        children: n.text
+      }, i))
+    })]
   });
 }
 
@@ -5180,6 +5619,100 @@ function OldWorldCampaignMap() {
 
   /* Renaming a knight before the lances go down: these are models in
      somebody's army, and they should carry the names on the bases. */
+  /* ---- Muster lists ----------------------------------------------
+     A general's list is theirs to edit, and the Grand Duke's on their
+     behalf. Every list is readable by everybody: there are no sealed
+     army lists, only sealed orders. */
+  const canEditRoster = gid => !!me && (me === gid || isHost);
+
+  /* Adding a row also files the unit in the campaign's catalogue, so
+     the next person to field it picks it off a list instead of typing
+     it again. One commit does both, or the second would build on the
+     state before the first. */
+  const addUnit = (gid, u) => {
+    const name = (u.name || "").trim();
+    if (!name) return;
+    const row = {
+      id: `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      name,
+      cat: u.cat || "core",
+      pts: unitPts(u)
+    };
+    const faction = (campaign.generals.find(x => x.id === gid) || {}).faction || "";
+    commit(c => {
+      const cur = rosterOf(c, gid);
+      const next = {
+        ...c,
+        rosters: {
+          ...(c.rosters || {}),
+          [gid]: {
+            ...cur,
+            units: [...cur.units, row],
+            updatedAt: Date.now()
+          }
+        }
+      };
+      /* A unit with no points is a half-finished row, not a catalogue
+         entry. And an entry is keyed on its name and kind alone, with
+         the newest cost winning: that way a mistyped cost is put right
+         by typing it again rather than sitting in the list forever
+         beside the correct one. Unit size lives in the name. */
+      if (!faction || row.pts <= 0) return next;
+      const list = catalogueOf(c, faction);
+      const same = x => (x.name || "").toLowerCase() === name.toLowerCase() && x.cat === row.cat;
+      if (list.some(x => same(x) && unitPts(x) === row.pts)) return next;
+      return {
+        ...next,
+        catalogue: {
+          ...(c.catalogue || {}),
+          [faction]: [...list.filter(x => !same(x)), {
+            name,
+            cat: row.cat,
+            pts: row.pts
+          }].sort((a, b) => a.name.localeCompare(b.name))
+        }
+      };
+    }, {
+      kind: "roster",
+      text: `${(campaign.generals.find(x => x.id === gid) || {}).name || "A general"} musters ${name}`
+    });
+  };
+  const setUnit = (gid, rowId, patch) => {
+    commit(c => {
+      const cur = rosterOf(c, gid);
+      const units = cur.units.map(u => u.id === rowId ? {
+        ...u,
+        ...patch
+      } : u);
+      return {
+        ...c,
+        rosters: {
+          ...(c.rosters || {}),
+          [gid]: {
+            ...cur,
+            units,
+            updatedAt: Date.now()
+          }
+        }
+      };
+    });
+  };
+  const dropUnit = (gid, rowId) => {
+    commit(c => {
+      const cur = rosterOf(c, gid);
+      return {
+        ...c,
+        rosters: {
+          ...(c.rosters || {}),
+          [gid]: {
+            ...cur,
+            units: cur.units.filter(u => u.id !== rowId),
+            updatedAt: Date.now()
+          }
+        }
+      };
+    });
+  };
   const renameKnight = (gid, idx, name) => {
     setTilt(t => {
       if (!t) return t;
@@ -8059,6 +8592,29 @@ function OldWorldCampaignMap() {
                       },
                       children: turn.running && currentGeneral && currentGeneral.id !== g.id ? `Viewing only, it is ${currentGeneral.name}'s turn` : "Not your army — you can look, but not move it."
                     })]
+                  }), _jsxs("div", {
+                    className: "mt-4 pt-3",
+                    style: {
+                      borderTop: `1px solid ${INK.rule}`
+                    },
+                    children: [_jsx("div", {
+                      style: {
+                        ...caps,
+                        fontSize: "0.78rem",
+                        color: INK.muted,
+                        marginBottom: 6
+                      },
+                      children: "Muster list"
+                    }), _jsx(MusterList, {
+                      general: g,
+                      roster: rosterOf(campaign, g.id),
+                      muster: musterOf(campaign),
+                      catalogue: catalogueOf(campaign, g.faction || ""),
+                      editable: canEditRoster(g.id),
+                      onAdd: u => addUnit(g.id, u),
+                      onSet: (rowId, patch) => setUnit(g.id, rowId, patch),
+                      onDrop: rowId => dropUnit(g.id, rowId)
+                    })]
                   })]
                 }), _jsxs("div", {
                   className: "p-2 flex gap-2 items-center",
@@ -9604,11 +10160,25 @@ function OldWorldCampaignMap() {
                   },
                   children: [_jsx(H, {
                     children: "Army lists"
-                  }), _jsx(P, {
-                    children: "Not built yet. When it is, this is where each side's list for the battle will live — written once, kept with the campaign, and carried into the next game with whatever the Roll, the lists, the gods or the tiltyard have done to it since."
-                  }), _jsxs(P, {
-                    muted: true,
-                    children: ["For now, muster to ", sc.points, " points a side and keep the list wherever you usually keep it."]
+                  }), b.generals.map((gid, i) => {
+                    const gg = campaign.generals.find(x => x.id === gid);
+                    if (!gg) return null;
+                    return _jsx("div", {
+                      style: {
+                        marginTop: i === 0 ? 4 : 22
+                      },
+                      children: _jsx(MusterList, {
+                        general: gg,
+                        roster: rosterOf(campaign, gid),
+                        muster: sc.points,
+                        catalogue: catalogueOf(campaign, gg.faction || ""),
+                        editable: canEditRoster(gid),
+                        onAdd: u => addUnit(gid, u),
+                        onSet: (rowId, patch) => setUnit(gid, rowId, patch),
+                        onDrop: rowId => dropUnit(gid, rowId),
+                        tone: "paper"
+                      })
+                    }, gid);
                   })]
                 }), briefTab === "game" && _jsxs("div", {
                   className: "sheet",
