@@ -847,10 +847,16 @@ const catalogueOf = (c, faction) => {
   return Array.isArray(list) ? list : [];
 };
 
-const unitPts = (u) => {
-  const n = Number(u && u.pts);
+/* Points in the army lists are per model, so a row is a cost each and
+   a number of models. Rows written before the count existed carry a
+   flat `pts` and no `per`; they are read as one model at that cost. */
+const num = (v) => {
+  const n = Number(v);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 };
+const unitPer = (u) => (u && u.per !== undefined && u.per !== "" ? num(u.per) : num(u && u.pts));
+const unitN = (u) => (u && u.per !== undefined && u.per !== "" ? Math.max(1, num(u.n) || 1) : 1);
+const unitPts = (u) => unitPer(u) * unitN(u);
 
 /* Totals, and every limit the muster puts on them. Nothing here
    blocks a list — a warning is a warning, and six friends at a table
@@ -2126,7 +2132,7 @@ function TerrainKey({ regionId, biome, deployKey, objective }) {
    Two surfaces: the dark campaign panel and the battle sheet's paper,
    hence `tone`. */
 function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet, onDrop, tone = "dark" }) {
-  const [draft, setDraft] = useState({ name: "", cat: "core", pts: "" });
+  const [draft, setDraft] = useState({ name: "", cat: "core", per: "", n: "" });
   const paper = tone === "paper";
   const col = {
     ink: paper ? "#2e2a24" : INK.paper,
@@ -2143,12 +2149,14 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
      adding it files it for next time. */
   const pickName = (name) => {
     const hit = catalogue.find((x) => (x.name || "").toLowerCase() === name.trim().toLowerCase());
-    setDraft(hit ? { name, cat: hit.cat || "core", pts: String(unitPts(hit)) } : { ...draft, name });
+    setDraft(hit
+      ? { name, cat: hit.cat || "core", per: String(num(hit.per)), n: String(Math.max(1, num(hit.min) || 1)) }
+      : { ...draft, name });
   };
   const submit = () => {
     if (!draft.name.trim()) return;
-    onAdd({ name: draft.name, cat: draft.cat, pts: draft.pts });
-    setDraft({ name: "", cat: draft.cat, pts: "" });
+    onAdd({ name: draft.name, cat: draft.cat, per: draft.per, n: draft.n });
+    setDraft({ name: "", cat: draft.cat, per: "", n: "" });
   };
 
   const field = {
@@ -2203,17 +2211,29 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                   <span className="flex-1 min-w-0 truncate" style={{ ...serif, fontSize: "0.95rem", color: col.ink }}>{u.name}</span>
                 )}
                 {editable ? (
-                  <input
-                    value={u.pts}
-                    onChange={(e) => onSet(u.id, { pts: e.target.value })}
-                    inputMode="numeric"
-                    aria-label={`Points for ${u.name || "this unit"}`}
-                    className="tnum text-right"
-                    style={{ ...field, width: 52, borderBottom: "none" }}
-                  />
+                  <>
+                    <input
+                      value={u.n === undefined ? 1 : u.n}
+                      onChange={(e) => onSet(u.id, { n: e.target.value })}
+                      inputMode="numeric"
+                      aria-label={`How many ${u.name || "of this unit"}`}
+                      className="tnum text-right"
+                      style={{ ...field, width: 34, borderBottom: "none", color: col.faint }}
+                    />
+                    <span style={{ color: col.faint, fontSize: "0.8rem" }}>×</span>
+                    <input
+                      value={u.per === undefined ? u.pts : u.per}
+                      onChange={(e) => onSet(u.id, { per: e.target.value })}
+                      inputMode="numeric"
+                      aria-label={`Points each for ${u.name || "this unit"}`}
+                      className="tnum text-right"
+                      style={{ ...field, width: 40, borderBottom: "none", color: col.faint }}
+                    />
+                  </>
                 ) : (
-                  <span className="tnum text-right" style={{ ...serif, fontSize: "0.95rem", color: col.ink, width: 52 }}>{unitPts(u)}</span>
+                  unitN(u) > 1 && <span className="tnum" style={{ color: col.faint, fontSize: "0.8rem" }}>{unitN(u)} × {unitPer(u)}</span>
                 )}
+                <span className="tnum text-right" style={{ ...serif, fontSize: "0.95rem", color: col.ink, width: 52 }}>{unitPts(u)}</span>
                 {editable && (
                   <button
                     onClick={() => onDrop(u.id)}
@@ -2233,7 +2253,7 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
         <div className="mt-3 flex items-end gap-2 flex-wrap" style={{ borderTop: `1px solid ${col.rule}`, paddingTop: 8 }}>
           <datalist id={listId}>
             {catalogue.map((x) => (
-              <option key={`${x.name}-${x.cat}-${x.pts}`} value={x.name}>{`${CAT_ONE[x.cat] || "Core unit"} · ${unitPts(x)} pts`}</option>
+              <option key={`${x.name}-${x.cat}-${x.pts}`} value={x.name}>{`${CAT_ONE[x.cat] || "Core unit"} · ${num(x.per)} pts each`}</option>
             ))}
           </datalist>
           <input
@@ -2256,14 +2276,25 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
             ))}
           </select>
           <input
-            value={draft.pts}
-            onChange={(e) => setDraft({ ...draft, pts: e.target.value })}
+            value={draft.n}
+            onChange={(e) => setDraft({ ...draft, n: e.target.value })}
             onKeyDown={(e) => e.key === "Enter" && submit()}
             inputMode="numeric"
-            placeholder="pts"
-            aria-label="Points for the new unit"
+            placeholder="no."
+            aria-label="How many models"
             className="tnum text-right"
-            style={{ ...field, width: 60 }}
+            style={{ ...field, width: 44 }}
+          />
+          <span style={{ color: col.faint, fontSize: "0.8rem" }}>×</span>
+          <input
+            value={draft.per}
+            onChange={(e) => setDraft({ ...draft, per: e.target.value })}
+            onKeyDown={(e) => e.key === "Enter" && submit()}
+            inputMode="numeric"
+            placeholder="each"
+            aria-label="Points each for the new unit"
+            className="tnum text-right"
+            style={{ ...field, width: 52 }}
           />
           <button
             onClick={submit}
@@ -4135,7 +4166,9 @@ export default function OldWorldCampaignMap() {
   const addUnit = (gid, u) => {
     const name = (u.name || "").trim();
     if (!name) return;
-    const row = { id: `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, name, cat: u.cat || "core", pts: unitPts(u) };
+    const per = num(u.per);
+    const n = Math.max(1, num(u.n) || 1);
+    const row = { id: `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, name, cat: u.cat || "core", per, n };
     const faction = (campaign.generals.find((x) => x.id === gid) || {}).faction || "";
     commit((c) => {
       const cur = rosterOf(c, gid);
@@ -4144,19 +4177,19 @@ export default function OldWorldCampaignMap() {
          entry. And an entry is keyed on its name and kind alone, with
          the newest cost winning: that way a mistyped cost is put right
          by typing it again rather than sitting in the list forever
-         beside the correct one. Unit size lives in the name. */
-      if (!faction || row.pts <= 0) return next;
+         beside the correct one. */
+      if (!faction || per <= 0) return next;
       const list = catalogueOf(c, faction);
       const same = (x) => (x.name || "").toLowerCase() === name.toLowerCase() && x.cat === row.cat;
-      if (list.some((x) => same(x) && unitPts(x) === row.pts)) return next;
+      if (list.some((x) => same(x) && num(x.per) === per)) return next;
       return {
         ...next,
         catalogue: {
           ...(c.catalogue || {}),
-          [faction]: [...list.filter((x) => !same(x)), { name, cat: row.cat, pts: row.pts }].sort((a, b) => a.name.localeCompare(b.name)),
+          [faction]: [...list.filter((x) => !same(x)), { name, cat: row.cat, per, min: n }].sort((a, b) => a.name.localeCompare(b.name)),
         },
       };
-    }, { kind: "roster", text: `${(campaign.generals.find((x) => x.id === gid) || {}).name || "A general"} musters ${name}` });
+    }, { kind: "roster", text: `${(campaign.generals.find((x) => x.id === gid) || {}).name || "A general"} musters ${n > 1 ? `${n} ` : ""}${name}` });
   };
 
   const setUnit = (gid, rowId, patch) => {

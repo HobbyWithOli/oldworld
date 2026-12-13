@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "bd567adc6b";
+const BUILD = "df3173c804";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -978,10 +978,17 @@ const catalogueOf = (c, faction) => {
   const list = all[faction];
   return Array.isArray(list) ? list : [];
 };
-const unitPts = u => {
-  const n = Number(u && u.pts);
+
+/* Points in the army lists are per model, so a row is a cost each and
+   a number of models. Rows written before the count existed carry a
+   flat `pts` and no `per`; they are read as one model at that cost. */
+const num = v => {
+  const n = Number(v);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 };
+const unitPer = u => u && u.per !== undefined && u.per !== "" ? num(u.per) : num(u && u.pts);
+const unitN = u => u && u.per !== undefined && u.per !== "" ? Math.max(1, num(u.n) || 1) : 1;
+const unitPts = u => unitPer(u) * unitN(u);
 
 /* Totals, and every limit the muster puts on them. Nothing here
    blocks a list — a warning is a warning, and six friends at a table
@@ -2732,7 +2739,8 @@ function MusterList({
   const [draft, setDraft] = useState({
     name: "",
     cat: "core",
-    pts: ""
+    per: "",
+    n: ""
   });
   const paper = tone === "paper";
   const col = {
@@ -2753,7 +2761,8 @@ function MusterList({
     setDraft(hit ? {
       name,
       cat: hit.cat || "core",
-      pts: String(unitPts(hit))
+      per: String(num(hit.per)),
+      n: String(Math.max(1, num(hit.min) || 1))
     } : {
       ...draft,
       name
@@ -2764,12 +2773,14 @@ function MusterList({
     onAdd({
       name: draft.name,
       cat: draft.cat,
-      pts: draft.pts
+      per: draft.per,
+      n: draft.n
     });
     setDraft({
       name: "",
       cat: draft.cat,
-      pts: ""
+      per: "",
+      n: ""
     });
   };
   const field = {
@@ -2864,20 +2875,50 @@ function MusterList({
               color: col.ink
             },
             children: u.name
-          }), editable ? _jsx("input", {
-            value: u.pts,
-            onChange: e => onSet(u.id, {
-              pts: e.target.value
-            }),
-            inputMode: "numeric",
-            "aria-label": `Points for ${u.name || "this unit"}`,
-            className: "tnum text-right",
+          }), editable ? _jsxs(_Fragment, {
+            children: [_jsx("input", {
+              value: u.n === undefined ? 1 : u.n,
+              onChange: e => onSet(u.id, {
+                n: e.target.value
+              }),
+              inputMode: "numeric",
+              "aria-label": `How many ${u.name || "of this unit"}`,
+              className: "tnum text-right",
+              style: {
+                ...field,
+                width: 34,
+                borderBottom: "none",
+                color: col.faint
+              }
+            }), _jsx("span", {
+              style: {
+                color: col.faint,
+                fontSize: "0.8rem"
+              },
+              children: "×"
+            }), _jsx("input", {
+              value: u.per === undefined ? u.pts : u.per,
+              onChange: e => onSet(u.id, {
+                per: e.target.value
+              }),
+              inputMode: "numeric",
+              "aria-label": `Points each for ${u.name || "this unit"}`,
+              className: "tnum text-right",
+              style: {
+                ...field,
+                width: 40,
+                borderBottom: "none",
+                color: col.faint
+              }
+            })]
+          }) : unitN(u) > 1 && _jsxs("span", {
+            className: "tnum",
             style: {
-              ...field,
-              width: 52,
-              borderBottom: "none"
-            }
-          }) : _jsx("span", {
+              color: col.faint,
+              fontSize: "0.8rem"
+            },
+            children: [unitN(u), " × ", unitPer(u)]
+          }), _jsx("span", {
             className: "tnum text-right",
             style: {
               ...serif,
@@ -2910,7 +2951,7 @@ function MusterList({
         id: listId,
         children: catalogue.map(x => _jsx("option", {
           value: x.name,
-          children: `${CAT_ONE[x.cat] || "Core unit"} · ${unitPts(x)} pts`
+          children: `${CAT_ONE[x.cat] || "Core unit"} · ${num(x.per)} pts each`
         }, `${x.name}-${x.cat}-${x.pts}`))
       }), _jsx("input", {
         value: draft.name,
@@ -2943,19 +2984,40 @@ function MusterList({
           children: c.one.replace(/ unit$/, "")
         }, c.key))
       }), _jsx("input", {
-        value: draft.pts,
+        value: draft.n,
         onChange: e => setDraft({
           ...draft,
-          pts: e.target.value
+          n: e.target.value
         }),
         onKeyDown: e => e.key === "Enter" && submit(),
         inputMode: "numeric",
-        placeholder: "pts",
-        "aria-label": "Points for the new unit",
+        placeholder: "no.",
+        "aria-label": "How many models",
         className: "tnum text-right",
         style: {
           ...field,
-          width: 60
+          width: 44
+        }
+      }), _jsx("span", {
+        style: {
+          color: col.faint,
+          fontSize: "0.8rem"
+        },
+        children: "×"
+      }), _jsx("input", {
+        value: draft.per,
+        onChange: e => setDraft({
+          ...draft,
+          per: e.target.value
+        }),
+        onKeyDown: e => e.key === "Enter" && submit(),
+        inputMode: "numeric",
+        placeholder: "each",
+        "aria-label": "Points each for the new unit",
+        className: "tnum text-right",
+        style: {
+          ...field,
+          width: 52
         }
       }), _jsx("button", {
         onClick: submit,
@@ -5632,11 +5694,14 @@ function OldWorldCampaignMap() {
   const addUnit = (gid, u) => {
     const name = (u.name || "").trim();
     if (!name) return;
+    const per = num(u.per);
+    const n = Math.max(1, num(u.n) || 1);
     const row = {
       id: `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
       name,
       cat: u.cat || "core",
-      pts: unitPts(u)
+      per,
+      n
     };
     const faction = (campaign.generals.find(x => x.id === gid) || {}).faction || "";
     commit(c => {
@@ -5656,11 +5721,11 @@ function OldWorldCampaignMap() {
          entry. And an entry is keyed on its name and kind alone, with
          the newest cost winning: that way a mistyped cost is put right
          by typing it again rather than sitting in the list forever
-         beside the correct one. Unit size lives in the name. */
-      if (!faction || row.pts <= 0) return next;
+         beside the correct one. */
+      if (!faction || per <= 0) return next;
       const list = catalogueOf(c, faction);
       const same = x => (x.name || "").toLowerCase() === name.toLowerCase() && x.cat === row.cat;
-      if (list.some(x => same(x) && unitPts(x) === row.pts)) return next;
+      if (list.some(x => same(x) && num(x.per) === per)) return next;
       return {
         ...next,
         catalogue: {
@@ -5668,13 +5733,14 @@ function OldWorldCampaignMap() {
           [faction]: [...list.filter(x => !same(x)), {
             name,
             cat: row.cat,
-            pts: row.pts
+            per,
+            min: n
           }].sort((a, b) => a.name.localeCompare(b.name))
         }
       };
     }, {
       kind: "roster",
-      text: `${(campaign.generals.find(x => x.id === gid) || {}).name || "A general"} musters ${name}`
+      text: `${(campaign.generals.find(x => x.id === gid) || {}).name || "A general"} musters ${n > 1 ? `${n} ` : ""}${name}`
     });
   };
   const setUnit = (gid, rowId, patch) => {
