@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "df3173c804";
+const BUILD = "34425987b8";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -928,9 +928,13 @@ const UNIT_CATS = [{
 const CAT_NAME = Object.fromEntries(UNIT_CATS.map(c => [c.key, c.name]));
 const CAT_ONE = Object.fromEntries(UNIT_CATS.map(c => [c.key, c.one]));
 
-/* Battle March, 400-750 points: no category limits at all, only a cap
-   on how much may go into a single unit, and two non-character units
-   rather than three. */
+/* Both sets of rules apply below 750, which is easy to read the wrong
+   way round. The faction's Grand Army percentages are part of the army
+   list and hold at every size. Battle March does not replace them: it
+   adds a cap on how much may go into any ONE unit, and lowers the
+   minimum from three non-character units to two. Old World Builder
+   reads it the same way — at 500 it still shows Characters capped at
+   250 and Core needing 125. */
 const BM_SINGLE = {
   character: 0.25,
   core: 0.35,
@@ -939,10 +943,11 @@ const BM_SINGLE = {
   mercenary: 0.25
 };
 const BM_MIN_UNITS = 2;
+const STD_MIN_UNITS = 3;
+const BATTLE_MARCH_MAX = 750;
 
-/* A standard game: category totals, with Core a floor rather than a
-   ceiling. Allies are not modelled — nobody in this campaign is
-   fielding an allied contingent. */
+/* The Grand Army percentages: Core a floor, the rest ceilings. Allies
+   are not modelled — nobody here is fielding an allied contingent. */
 const STD_CAT = {
   character: {
     max: 0.5
@@ -960,7 +965,6 @@ const STD_CAT = {
     max: 0.2
   }
 };
-const STD_MIN_UNITS = 3;
 const rosterOf = (c, gid) => {
   const r = (c && c.rosters || {})[gid] || {};
   return {
@@ -1003,39 +1007,49 @@ const musterCheck = (units, muster) => {
     byCat[k] += unitPts(u);
   }
   const nonChar = rows.filter(u => u.cat !== "character").length;
-  const bm = muster <= 750;
+  const bm = muster <= BATTLE_MARCH_MAX;
   const notes = [];
+  const pc = f => Math.round(f * 100);
   if (total > muster) notes.push({
     bad: true,
     text: `${total - muster} points over the muster.`
   });
-  const minUnits = bm ? BM_MIN_UNITS : STD_MIN_UNITS;
-  if (rows.length && nonChar < minUnits) notes.push({
-    bad: true,
-    text: `${minUnits} non-character units needed; this list has ${nonChar}.`
-  });
-  if (bm) {
-    /* One cap per unit, so the offender is a row rather than a column. */
-    for (const u of rows) {
-      const cap = BM_SINGLE[u.cat] || BM_SINGLE.core;
-      const p = unitPts(u);
-      if (muster > 0 && p > cap * muster) notes.push({
-        bad: true,
-        text: `${u.name} is ${p} points, over the ${Math.round(cap * 100)}% a single ${CAT_ONE[u.cat] || "Core unit"} may take (${Math.floor(cap * muster)}).`
-      });
-    }
-  } else {
+  if (rows.length && muster > 0) {
+    /* An army needs somebody to lead it. */
+    if (byCat.character === 0) notes.push({
+      bad: true,
+      text: "No character to act as your General."
+    });
+    const minUnits = bm ? BM_MIN_UNITS : STD_MIN_UNITS;
+    if (nonChar < minUnits) notes.push({
+      bad: true,
+      text: `${minUnits} non-character units needed; this list has ${nonChar}.`
+    });
+
+    /* The Grand Army percentages, which hold at every muster. */
     for (const c of UNIT_CATS) {
       const lim = STD_CAT[c.key] || {};
       const p = byCat[c.key];
-      if (lim.max !== undefined && muster > 0 && p > lim.max * muster) notes.push({
+      if (lim.max !== undefined && p > lim.max * muster) notes.push({
         bad: true,
-        text: `${c.name} at ${p} points, over the ${Math.round(lim.max * 100)}% ceiling (${Math.floor(lim.max * muster)}).`
+        text: `${c.name} at ${p} points, over the ${pc(lim.max)}% ceiling (${Math.floor(lim.max * muster)}).`
       });
-      if (lim.min !== undefined && muster > 0 && rows.length && p < lim.min * muster) notes.push({
+      if (lim.min !== undefined && p < lim.min * muster) notes.push({
         bad: true,
-        text: `${c.name} at ${p} points, under the ${Math.round(lim.min * 100)}% floor (${Math.ceil(lim.min * muster)}).`
+        text: `${c.name} at ${p} points, under the ${pc(lim.min)}% floor (${Math.ceil(lim.min * muster)}).`
       });
+    }
+
+    /* And below 750, Battle March's extra ceiling on any one unit. */
+    if (bm) {
+      for (const u of rows) {
+        const cap = BM_SINGLE[u.cat] || BM_SINGLE.core;
+        const p = unitPts(u);
+        if (p > cap * muster) notes.push({
+          bad: true,
+          text: `${u.name} is ${p} points, over the ${pc(cap)}% a single ${CAT_ONE[u.cat] || "Core unit"} may take (${Math.floor(cap * muster)}).`
+        });
+      }
     }
   }
   return {
@@ -3031,18 +3045,18 @@ function MusterList({
         },
         children: "Muster"
       })]
-    }), _jsx("p", {
+    }), _jsxs("p", {
       style: {
         fontSize: "0.76rem",
         color: col.faint,
         margin: "8px 0 0",
         lineHeight: 1.45
       },
-      children: chk.battleMarch ? _jsxs(_Fragment, {
-        children: ["Battle March limits: ", BM_MIN_UNITS, " non-character units, and at ", muster, " points no more than", " ", Math.floor(BM_SINGLE.character * muster), " on one character, ", Math.floor(BM_SINGLE.core * muster), " on one Core unit, ", Math.floor(BM_SINGLE.special * muster), " on one Special, ", Math.floor(BM_SINGLE.rare * muster), " on one Rare or Mercenary."]
+      children: ["Characters up to ", Math.floor(0.5 * muster), ", Core at least ", Math.ceil(0.25 * muster), ", Special up to", " ", Math.floor(0.5 * muster), ", Rare up to ", Math.floor(0.25 * muster), ", Mercenaries up to ", Math.floor(0.2 * muster), ".", chk.battleMarch ? _jsxs(_Fragment, {
+        children: [" ", "Battle March adds a cap on any one unit — ", Math.floor(BM_SINGLE.character * muster), " on a character,", " ", Math.floor(BM_SINGLE.core * muster), " on a Core unit, ", Math.floor(BM_SINGLE.special * muster), " on a Special,", " ", Math.floor(BM_SINGLE.rare * muster), " on a Rare or Mercenary — and asks for ", BM_MIN_UNITS, " non-character units rather than ", STD_MIN_UNITS, "."]
       }) : _jsxs(_Fragment, {
-        children: [STD_MIN_UNITS, " non-character units, Characters up to 50%, Core at least 25%, Special up to 50%, Rare up to 25%, Mercenaries up to 20%."]
-      })
+        children: [" ", STD_MIN_UNITS, " non-character units, and a character to lead them."]
+      })]
     }), chk.notes.length > 0 && _jsx("ul", {
       style: {
         margin: "6px 0 0",
