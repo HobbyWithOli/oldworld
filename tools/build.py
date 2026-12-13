@@ -1,6 +1,8 @@
 import pdfplumber, re, subprocess, statistics, json
-PDF="/mnt/user-data/uploads/Forces_of_Fantasy.pdf"
-RANGES={"Bretonnia":(86,119),"Wood Elves":(120,155),"High Elves":(156,196)}
+import os
+PDF=os.environ.get("BOOK","/mnt/user-data/uploads/Forces_of_Fantasy.pdf")
+import json as _j
+RANGES=_j.loads(os.environ.get("RANGES",'{"Bretonnia":[86,119],"Wood Elves":[120,155],"High Elves":[156,196]}'))
 ANCH=re.compile(r'^(Options:|Unit Size:|Troop Type:|Base Size:|Equipment:)$')
 HDR=re.compile(r'\bM\s+WS\s+BS\s+S\s+T\s+W\s+I\s+A\s+Ld\s+Points\b')
 LEAD=re.compile(r'\s*\.{3,}\s*')
@@ -35,11 +37,21 @@ def parse_page(txt):
         j=i+1
         while j < len(lines) and j < i+8:
             row=lines[j]
-            if len(row) >= pcol:
-                tk=row[max(0,pcol-5):pcol+9].split()
-                if tk and re.match(r'^\+?\d{1,4}$', tk[0]):
-                    nm=re.split(r'\s{2,}', row[:pcol].strip())[0].strip()
-                    if nm: profiles.append({"name":nm, "pts":tk[0]})
+            if len(row) >= pcol - 2:
+                # Points is the rightmost column; pick the numeric token
+                # whose centre sits closest to the header's, rather than
+                # the first one in a window - a row can carry * or - in
+                # the stat columns and shift everything along.
+                pmid = pcol + 3
+                best=None
+                for m2 in re.finditer(r'\+?\d{1,4}', row):
+                    if m2.start() < pcol - 14: continue
+                    mid=(m2.start()+m2.end())/2
+                    d=abs(mid-pmid)
+                    if best is None or d < best[0]: best=(d, m2.group(0))
+                if best and best[0] <= 12:
+                    nm=re.split(r'\s{2,}', row[:max(0,pcol-14)].strip())[0].strip()
+                    if nm: profiles.append({"name":nm, "pts":best[1]})
             j+=1
         meta={}
         for k in range(i, min(i+22, len(lines))):
@@ -90,4 +102,4 @@ with pdfplumber.open(PDF) as doc:
             ents += parse_page(crop_text(n,L))
         out[fac]=ents
         print(f"{fac}: {len(ents)} entries, {sum(len(e['options']) for e in ents)} options")
-json.dump(out, open("entries.json","w"), indent=1)
+json.dump(out, open(os.environ.get("ENT","entries.json"),"w"), indent=1)

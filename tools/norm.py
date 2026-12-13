@@ -1,6 +1,21 @@
 import json, re
-d=json.load(open("entries.json"))
+import os
+d=json.load(open(os.environ.get("ENT","entries.json")))
 NAMED=re.compile(r'^(?:A|An)\s+([A-Z][A-Za-z\- ]+?)\s+may\b', re.I)
+# the books print a troop-type tab in the margin; it lands where the
+# entry's own heading would, so it must never be mistaken for one
+TAB={"character","characters","infantry","cavalry","chariot","chariots","monster",
+     "monsters","war machine","war machines","core","special","rare","mercenaries",
+     "behemoth","swarm","swarms","unit","units"}
+def entry_name(title, prof):
+    """The book's heading, when it says more than the profile row does."""
+    if not title: return prof
+    t=title.strip()
+    if t.lower() in TAB: return prof
+    sing=re.sub(r's$','',t)
+    # a heading like "Gorebeast Chariots" over a profile row of "Chariot"
+    if prof.lower() in sing.lower() and len(sing) > len(prof): return sing
+    return prof
 out={}
 for fac, ents in d.items():
     units=[]
@@ -8,7 +23,7 @@ for fac, ents in d.items():
         base=[p for p in e["profiles"] if not p["pts"].startswith("+")]
         ups =[p for p in e["profiles"] if p["pts"].startswith("+")]
         for p in base:
-            nm=p["name"]
+            nm=entry_name(e.get("entry"), p["name"])
             opts=[]
             for o in e["options"]:
                 m=NAMED.match(o["label"])
@@ -33,9 +48,13 @@ for fac, ents in d.items():
         k=(u["name"], u["pts"])
         if k not in best or len(u["options"]) > len(best[k]["options"]): best[k]=u
     keep=list(best.values())
+    seen={}
+    for u in keep: seen[u["name"]]=seen.get(u["name"],0)+1
+    for u in keep:
+        if seen[u["name"]] > 1: u["name"] = f"{u['name']} ({u['pts']} pts)"
     out[fac]=keep
     print(f"{fac}: {len(keep)} units, {sum(len(u['options']) for u in keep)} options")
-json.dump(out, open("units.json","w"), indent=1)
+json.dump(out, open(os.environ.get("UNITS","units.json"),"w"), indent=1)
 
 L=["# Forces of Fantasy — units and options","",
    "Pulled from the book's text, not retyped. Points are **per model**; options say which.",
@@ -51,4 +70,4 @@ for fac, us in out.items():
                 g="" if o["group"] is None else f"group {o['group']}"
                 L.append(f"| {o['label']} | {o['pts']}{' (budget)' if o['kind']=='budget' else ''} | {o['per']} | {g} |")
         L.append("")
-open("units-and-options.md","w").write("\n".join(L))
+open(os.environ.get("MD","units-and-options.md"),"w").write("\n".join(L))

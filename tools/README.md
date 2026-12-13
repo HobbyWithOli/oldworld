@@ -28,4 +28,21 @@ book makes them a pick-one choice.
 The output is NOT committed: it is Games Workshop's data, and this repo is
 a public site. It is loaded into the campaign's own store instead.
 
+## Running it
+
+    BOOK=/path/Forces_of_Fantasy.pdf \
+    RANGES='{"Bretonnia":[86,119],"Wood Elves":[120,155],"High Elves":[156,196]}' \
+    python3 build.py && python3 norm.py
+
+    BOOK=/path/Ravening_Hordes.pdf \
+    RANGES='{"Orcs & Goblins":[12,55],"Chaos":[56,91]}' \
+    ENT=rh_entries.json UNITS=rh_units.json MD=rh.md \
+    python3 build.py && python3 norm.py
+
+Ranges are PDF pages, which run one ahead of the printed numbers.
+
+Between them the two books give the five armies this campaign uses:
+132 units and 622 options. Both Chaos generals draw on Warriors of
+Chaos, so they share one catalogue.
+
 Needs the book PDFs, which are likewise not in the repo.
