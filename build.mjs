@@ -97,7 +97,16 @@ const maphiv = assetHash("map-hi.webp");
 
 /* Hashed with the placeholders still in it, so the same source always
    gives the same stamp. */
-const stamp = createHash("sha256").update(out).digest("hex").slice(0, 10);
+/* The stamp has to cover index.html as well. A change to the page's
+   own styles - the type scale on a phone, say - leaves app.js
+   untouched, and a stamp taken from app.js alone would not move, so
+   version.json would not move either and nobody holding a cached page
+   would ever be told there was a newer one. The stamp is taken from
+   the markup with any previous ?v= removed, so it does not chase its
+   own tail. */
+const shell = readFileSync(new URL("./index.html", import.meta.url), "utf8")
+  .replace(/src="app\.js(?:\?v=[a-f0-9]+)?"/, 'src="app.js"');
+const stamp = createHash("sha256").update(out).update(shell).digest("hex").slice(0, 10);
 writeFileSync(
   new URL("./app.js", import.meta.url),
   out.replace("__BUILD__", stamp).replace("__MAPV__", mapv).replace("__MAPHIV__", maphiv)
