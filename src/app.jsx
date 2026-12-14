@@ -3080,6 +3080,11 @@ function RuleLine({ name, url, page, text, base, col }) {
    unit: its profile, what it carries, what it rides, what magic it
    holds, and every rule that applies, spelled out. */
 function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE, credit }) {
+  /* Folded shut by default: an army's worth of rules is seven screens
+     of scrolling, and at the table you want the one unit you are
+     fighting with. Shut, a card still shows its profile. */
+  const [open, setOpen] = useState({});
+  const toggle = (id) => setOpen((o) => ({ ...o, [id]: !o[id] }));
   const look = (name) => catalogue.find((x) => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
   const itemOf = (name) => items.find((x) => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
   const col = { ink: "#2e2a24", faint: "#6b6050", rule: "#cdbf9f", accent: "#6b5a3a" };
@@ -3123,11 +3128,12 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
 
       {/* Every rule written out makes a long page. This is how you get
           back to a unit without scrolling through three others. */}
-      {rows.length > 2 && (
-        <div className="no-print flex flex-wrap" style={{ gap: 4, marginBottom: 10 }}>
+      {rows.length > 1 && (
+        <div className="no-print flex flex-wrap items-center" style={{ gap: 4, marginBottom: 10 }}>
           {rows.map((u) => (
             <button key={u.id}
-                    onClick={() => { const el = document.getElementById(`card-${u.id}`);
+                    onClick={() => { setOpen((o) => ({ ...o, [u.id]: true }));
+                                     const el = document.getElementById(`card-${u.id}`);
                                      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }}
                     className="rounded px-2 py-1"
                     style={{ ...serif, fontSize: "0.78rem", color: col.ink, background: "transparent",
@@ -3135,6 +3141,15 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
               {unitN(u) > 1 ? `${unitN(u)} × ` : ""}{u.name}
             </button>
           ))}
+          <button onClick={() => {
+                    const anyShut = rows.some((u) => !open[u.id]);
+                    setOpen(Object.fromEntries(rows.map((u) => [u.id, anyShut])));
+                  }}
+                  className="rounded px-2 py-1"
+                  style={{ fontSize: "0.72rem", color: col.faint, background: "transparent",
+                           border: `1px dashed ${col.rule}`, cursor: "pointer" }}>
+            {rows.some((u) => !open[u.id]) ? "Open all" : "Close all"}
+          </button>
         </div>
       )}
 
@@ -3173,18 +3188,28 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                      style={{ border: `1px solid ${col.rule}`, borderRadius: 2, padding: "9px 10px",
                               marginBottom: 8, background: "#fffdf6", breakInside: "avoid",
                               scrollMarginTop: 8 }}>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span style={{ ...serif, fontSize: "1.02rem", color: col.ink }}>
-                      {n > 1 && <span className="tnum" style={{ color: col.faint }}>{n} × </span>}
-                      {u.name}
-                    </span>
-                    <span className="tnum" style={{ ...serif, fontSize: "0.95rem", color: col.ink }}>{unitPts(u)}</span>
-                  </div>
-                  <div style={{ fontSize: "0.72rem", color: col.faint }}>
-                    {[TROOP_TYPES[e.troop] || e.troop, e.page].filter(Boolean).join(" · ")}
-                  </div>
-                  <Profile stats={e.stats} col={col} />
+                  <button onClick={() => toggle(u.id)}
+                          aria-expanded={!!open[u.id]}
+                          aria-label={`${open[u.id] ? "Fold up" : "Open"} ${u.name}`}
+                          style={{ width: "100%", textAlign: "left", background: "transparent",
+                                   border: "none", padding: 0, cursor: "pointer", color: "inherit" }}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span style={{ ...serif, fontSize: "1.02rem", color: col.ink }}>
+                        <span className="no-print" style={{ color: col.faint, fontSize: "0.8rem" }}>
+                          {open[u.id] ? "▾ " : "▸ "}
+                        </span>
+                        {n > 1 && <span className="tnum" style={{ color: col.faint }}>{n} × </span>}
+                        {u.name}
+                      </span>
+                      <span className="tnum" style={{ ...serif, fontSize: "0.95rem", color: col.ink }}>{unitPts(u)}</span>
+                    </div>
+                    <div style={{ fontSize: "0.72rem", color: col.faint }}>
+                      {[TROOP_TYPES[e.troop] || e.troop, e.page].filter(Boolean).join(" · ")}
+                    </div>
+                    <Profile stats={e.stats} col={col} />
+                  </button>
 
+                  <div className="card-body" style={{ display: open[u.id] ? "block" : "none" }}>
                   <div style={{ marginTop: 6 }}>
                     {gear.length > 0 && <Field label="Carries">{gear.map((x) => x.o.label).join(", ")}</Field>}
                     {command.length > 0 && <Field label="Command">{command.map((x) => x.o.label).join(", ")}</Field>}
@@ -3250,6 +3275,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                       ))}
                     </div>
                   )}
+                  </div>
                 </div>
               );
             })}

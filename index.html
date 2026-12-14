@@ -77,6 +77,9 @@
       border-radius: 0 !important; padding: 0 !important;
     }
     .no-print { display: none !important; }
+    /* A card folded shut on screen still prints whole: paper has no
+       tap to open it. */
+    .card-body { display: block !important; }
     @page { margin: 14mm; }
   }
 </style>
@@ -84,7 +87,7 @@
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=3ab07dcf65"></script>
+  <script type="module" src="app.js?v=feb5c39c50"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>

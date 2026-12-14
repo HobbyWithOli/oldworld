@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "3ab07dcf65";
+const BUILD = "feb5c39c50";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4269,6 +4269,14 @@ function ArmyCards({
   base = RULES_BASE,
   credit
 }) {
+  /* Folded shut by default: an army's worth of rules is seven screens
+     of scrolling, and at the table you want the one unit you are
+     fighting with. Shut, a card still shows its profile. */
+  const [open, setOpen] = useState({});
+  const toggle = id => setOpen(o => ({
+    ...o,
+    [id]: !o[id]
+  }));
   const look = name => catalogue.find(x => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
   const itemOf = name => items.find(x => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
   const col = {
@@ -4341,14 +4349,18 @@ function ArmyCards({
         },
         children: [total, " pts"]
       })]
-    }), rows.length > 2 && _jsx("div", {
-      className: "no-print flex flex-wrap",
+    }), rows.length > 1 && _jsxs("div", {
+      className: "no-print flex flex-wrap items-center",
       style: {
         gap: 4,
         marginBottom: 10
       },
-      children: rows.map(u => _jsxs("button", {
+      children: [rows.map(u => _jsxs("button", {
         onClick: () => {
+          setOpen(o => ({
+            ...o,
+            [u.id]: true
+          }));
           const el = document.getElementById(`card-${u.id}`);
           if (el) el.scrollIntoView({
             behavior: "smooth",
@@ -4365,7 +4377,21 @@ function ArmyCards({
           cursor: "pointer"
         },
         children: [unitN(u) > 1 ? `${unitN(u)} × ` : "", u.name]
-      }, u.id))
+      }, u.id)), _jsx("button", {
+        onClick: () => {
+          const anyShut = rows.some(u => !open[u.id]);
+          setOpen(Object.fromEntries(rows.map(u => [u.id, anyShut])));
+        },
+        className: "rounded px-2 py-1",
+        style: {
+          fontSize: "0.72rem",
+          color: col.faint,
+          background: "transparent",
+          border: `1px dashed ${col.rule}`,
+          cursor: "pointer"
+        },
+        children: rows.some(u => !open[u.id]) ? "Open all" : "Close all"
+      })]
     }), UNIT_CATS.map(c => {
       const mine = rows.filter(u => u.cat === c.key || c.key === "core" && !UNIT_CATS.some(x => x.key === u.cat));
       if (!mine.length) return null;
@@ -4434,149 +4460,176 @@ function ArmyCards({
               breakInside: "avoid",
               scrollMarginTop: 8
             },
-            children: [_jsxs("div", {
-              className: "flex items-baseline justify-between gap-2",
-              children: [_jsxs("span", {
-                style: {
-                  ...serif,
-                  fontSize: "1.02rem",
-                  color: col.ink
-                },
-                children: [n > 1 && _jsxs("span", {
-                  className: "tnum",
-                  style: {
-                    color: col.faint
-                  },
-                  children: [n, " × "]
-                }), u.name]
-              }), _jsx("span", {
-                className: "tnum",
-                style: {
-                  ...serif,
-                  fontSize: "0.95rem",
-                  color: col.ink
-                },
-                children: unitPts(u)
-              })]
-            }), _jsx("div", {
+            children: [_jsxs("button", {
+              onClick: () => toggle(u.id),
+              "aria-expanded": !!open[u.id],
+              "aria-label": `${open[u.id] ? "Fold up" : "Open"} ${u.name}`,
               style: {
-                fontSize: "0.72rem",
-                color: col.faint
+                width: "100%",
+                textAlign: "left",
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                cursor: "pointer",
+                color: "inherit"
               },
-              children: [TROOP_TYPES[e.troop] || e.troop, e.page].filter(Boolean).join(" · ")
-            }), _jsx(Profile, {
-              stats: e.stats,
-              col: col
-            }), _jsxs("div", {
-              style: {
-                marginTop: 6
-              },
-              children: [gear.length > 0 && _jsx(Field, {
-                label: "Carries",
-                children: gear.map(x => x.o.label).join(", ")
-              }), command.length > 0 && _jsx(Field, {
-                label: "Command",
-                children: command.map(x => x.o.label).join(", ")
-              }), mountPick && _jsxs(Field, {
-                label: "Rides",
-                children: [mountPick.o.label, mount && mount.troop && _jsxs("span", {
+              children: [_jsxs("div", {
+                className: "flex items-baseline justify-between gap-2",
+                children: [_jsxs("span", {
                   style: {
-                    color: col.faint
+                    ...serif,
+                    fontSize: "1.02rem",
+                    color: col.ink
                   },
-                  children: [" · ", TROOP_TYPES[mount.troop] || mount.troop]
-                }), mount && _jsx(Profile, {
-                  stats: mount.stats,
-                  col: col
-                })]
-              }), magic.length > 0 && _jsx(Field, {
-                label: "Magic",
-                children: magic.map((x, i) => _jsxs("span", {
-                  children: [i > 0 ? ", " : "", x.p.name, _jsxs("span", {
+                  children: [_jsx("span", {
+                    className: "no-print",
+                    style: {
+                      color: col.faint,
+                      fontSize: "0.8rem"
+                    },
+                    children: open[u.id] ? "▾ " : "▸ "
+                  }), n > 1 && _jsxs("span", {
                     className: "tnum",
                     style: {
                       color: col.faint
                     },
-                    children: [" ", num(x.p.pts)]
-                  })]
-                }, i))
+                    children: [n, " × "]
+                  }), u.name]
+                }), _jsx("span", {
+                  className: "tnum",
+                  style: {
+                    ...serif,
+                    fontSize: "0.95rem",
+                    color: col.ink
+                  },
+                  children: unitPts(u)
+                })]
+              }), _jsx("div", {
+                style: {
+                  fontSize: "0.72rem",
+                  color: col.faint
+                },
+                children: [TROOP_TYPES[e.troop] || e.troop, e.page].filter(Boolean).join(" · ")
+              }), _jsx(Profile, {
+                stats: e.stats,
+                col: col
               })]
-            }), magic.length > 0 && _jsx("div", {
+            }), _jsxs("div", {
+              className: "card-body",
               style: {
-                marginTop: 6
+                display: open[u.id] ? "block" : "none"
               },
-              children: magic.map((x, i) => {
-                const it = itemOf(x.p.name) || {};
-                return _jsx(RuleLine, {
-                  name: x.p.name,
-                  url: it.url,
-                  page: it.page,
-                  text: it.url ? text.get(it.url) : null,
+              children: [_jsxs("div", {
+                style: {
+                  marginTop: 6
+                },
+                children: [gear.length > 0 && _jsx(Field, {
+                  label: "Carries",
+                  children: gear.map(x => x.o.label).join(", ")
+                }), command.length > 0 && _jsx(Field, {
+                  label: "Command",
+                  children: command.map(x => x.o.label).join(", ")
+                }), mountPick && _jsxs(Field, {
+                  label: "Rides",
+                  children: [mountPick.o.label, mount && mount.troop && _jsxs("span", {
+                    style: {
+                      color: col.faint
+                    },
+                    children: [" · ", TROOP_TYPES[mount.troop] || mount.troop]
+                  }), mount && _jsx(Profile, {
+                    stats: mount.stats,
+                    col: col
+                  })]
+                }), magic.length > 0 && _jsx(Field, {
+                  label: "Magic",
+                  children: magic.map((x, i) => _jsxs("span", {
+                    children: [i > 0 ? ", " : "", x.p.name, _jsxs("span", {
+                      className: "tnum",
+                      style: {
+                        color: col.faint
+                      },
+                      children: [" ", num(x.p.pts)]
+                    })]
+                  }, i))
+                })]
+              }), magic.length > 0 && _jsx("div", {
+                style: {
+                  marginTop: 6
+                },
+                children: magic.map((x, i) => {
+                  const it = itemOf(x.p.name) || {};
+                  return _jsx(RuleLine, {
+                    name: x.p.name,
+                    url: it.url,
+                    page: it.page,
+                    text: it.url ? text.get(it.url) : null,
+                    base: base,
+                    col: col
+                  }, `i${i}`);
+                })
+              }), mount && mount.url && text.get(mount.url) && _jsx("div", {
+                style: {
+                  marginTop: 2
+                },
+                children: _jsx(RuleLine, {
+                  name: mount.name,
+                  url: mount.url,
+                  page: mount.page,
+                  text: text.get(mount.url),
                   base: base,
                   col: col
-                }, `i${i}`);
-              })
-            }), mount && mount.url && text.get(mount.url) && _jsx("div", {
-              style: {
-                marginTop: 2
-              },
-              children: _jsx(RuleLine, {
-                name: mount.name,
-                url: mount.url,
-                page: mount.page,
-                text: text.get(mount.url),
-                base: base,
-                col: col
-              })
-            }), rules.length > 0 && _jsxs("div", {
-              style: {
-                marginTop: 6
-              },
-              children: [_jsx("div", {
+                })
+              }), rules.length > 0 && _jsxs("div", {
                 style: {
-                  ...caps,
-                  fontSize: "0.68rem",
-                  color: col.faint
-                },
-                children: "Special rules"
-              }), rules.map((r, i) => _jsx(RuleLine, {
-                name: r.name,
-                url: r.url,
-                page: r.page,
-                text: r.url ? text.get(r.url) : null,
-                base: base,
-                col: col
-              }, i))]
-            }), myLores.length > 0 && _jsxs("div", {
-              style: {
-                marginTop: 6
-              },
-              children: [_jsx("div", {
-                style: {
-                  ...caps,
-                  fontSize: "0.68rem",
-                  color: col.faint
-                },
-                children: "Magic"
-              }), myLores.map((lore, li) => _jsxs("div", {
-                style: {
-                  marginTop: 3
+                  marginTop: 6
                 },
                 children: [_jsx("div", {
                   style: {
-                    ...serif,
-                    fontSize: "0.9rem",
-                    color: col.ink
+                    ...caps,
+                    fontSize: "0.68rem",
+                    color: col.faint
                   },
-                  children: lore.name
-                }), (lore.spells || []).map((sp, si) => _jsx(RuleLine, {
-                  name: `${sp.index === "signature" ? "Signature" : sp.index} · ${sp.name}`,
-                  url: sp.url,
-                  page: sp.page,
-                  text: sp.url ? text.get(sp.url) : null,
+                  children: "Special rules"
+                }), rules.map((r, i) => _jsx(RuleLine, {
+                  name: r.name,
+                  url: r.url,
+                  page: r.page,
+                  text: r.url ? text.get(r.url) : null,
                   base: base,
                   col: col
-                }, si))]
-              }, li))]
+                }, i))]
+              }), myLores.length > 0 && _jsxs("div", {
+                style: {
+                  marginTop: 6
+                },
+                children: [_jsx("div", {
+                  style: {
+                    ...caps,
+                    fontSize: "0.68rem",
+                    color: col.faint
+                  },
+                  children: "Magic"
+                }), myLores.map((lore, li) => _jsxs("div", {
+                  style: {
+                    marginTop: 3
+                  },
+                  children: [_jsx("div", {
+                    style: {
+                      ...serif,
+                      fontSize: "0.9rem",
+                      color: col.ink
+                    },
+                    children: lore.name
+                  }), (lore.spells || []).map((sp, si) => _jsx(RuleLine, {
+                    name: `${sp.index === "signature" ? "Signature" : sp.index} · ${sp.name}`,
+                    url: sp.url,
+                    page: sp.page,
+                    text: sp.url ? text.get(sp.url) : null,
+                    base: base,
+                    col: col
+                  }, si))]
+                }, li))]
+              })]
             })]
           }, u.id);
         })]
