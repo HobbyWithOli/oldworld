@@ -4061,8 +4061,12 @@ export default function OldWorldCampaignMap() {
   const commit = useCallback(async (mutate, entry) => {
     const prev = stateRef.current;
     const changed = mutate(prev);
+    /* An entry marked `wipe` starts the log again from itself: a reset
+       keeps no record of what it cleared, so there is nothing left to
+       undo it with and nothing claiming otherwise. */
     const log = entry
-      ? [{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), undone: false, ...entry }, ...prev.log].slice(0, LOG_CAP)
+      ? [{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), undone: false, ...entry },
+         ...(entry.wipe ? [] : prev.log)].slice(0, LOG_CAP)
       : prev.log;
 
     const next = { ...changed, log, updatedAt: Date.now() };
@@ -4347,25 +4351,23 @@ export default function OldWorldCampaignMap() {
   /* Clearing the board starts the campaign over, so the battle
      records go with it — a leaderboard counting games from a
      campaign that no longer exists is worse than no leaderboard. */
+  /* Back to an empty board. Everything the campaign recorded goes -
+     who held what, the battles, the knights' honours, the WAAAGH, the
+     log itself - and everything the players brought stays: the
+     generals, their lists and the catalogue they were built from.
+     The log is wiped too, so there is nothing left to undo this with;
+     the confirmation says so. */
+  const RESET_TO = {
+    ownership: {}, armies: {}, effects: {}, capitals: {}, stats: [], released: [],
+    favour: {}, waaagh: {}, roll: {}, glory: {}, retinue: {}, idle: {},
+    lastTourney: {}, live: {}, round: 1,
+    turn: { running: false, index: 0, orders: {}, reveal: null, battles: [] },
+  };
+
   const clearAll = () => {
     setConfirmClear(false);
-    const before = { ...campaign.ownership };
-    const beforeStats = campaign.stats || [];
-    const held = Object.keys(before).length;
-    if (!held && !beforeStats.length) return;
-    /* Capitals go too: they are the ground a general started on, and
-       a cleared board has no such ground until the next round begins. */
-    commit((c) => ({ ...c, ownership: {}, stats: [], capitals: {}, favour: {}, waaagh: {}, roll: {}, glory: {} }), {
-      text: `Map cleared — ${held} ${held === 1 ? "territory" : "territories"} released${
-        beforeStats.length ? `, ${beforeStats.length} battle record${beforeStats.length === 1 ? "" : "s"} wiped` : ""
-      }`,
-      revert: {
-        kind: "state",
-        ownership: before,
-        stats: beforeStats,
-        capitals: campaign.capitals || {},
-      },
-    });
+    commit((c) => ({ ...c, ...RESET_TO }),
+           { text: "The campaign was reset — every province released, every record cleared", wipe: true, revert: null });
   };
 
   const addGeneral = () => {
@@ -6573,12 +6575,16 @@ export default function OldWorldCampaignMap() {
           {/* Title, status and controls on one line. The map is nearly
               square, so on a wide screen its size is decided entirely by
               the height left over — every row above it costs map. */}
-          <div className="flex items-center gap-3 mb-1.5">
+          {/* On a phone this row is longer than the screen, so it
+              wraps rather than running off the edge, and its controls
+              are tall enough to hit with a thumb. */}
+          <div className="flex items-center gap-x-3 gap-y-1 mb-1.5 flex-wrap">
             <input
               value={campaign.title}
               onChange={(e) => commit((c) => ({ ...c, title: e.target.value }))}
               className="bg-transparent border-none outline-none shrink-0"
-              style={{ ...serif, fontSize: "1.15rem", color: INK.paper, width: "23ch", maxWidth: "38%" }}
+              style={{ ...serif, fontSize: "1.15rem", color: INK.paper, width: "23ch",
+                       maxWidth: "min(38%, 100%)", minWidth: 0, flex: "1 1 auto" }}
               aria-label="Campaign name"
             />
             <p className="text-xs flex-1 min-w-0 truncate" style={{ color: INK.muted }}>{statusLine}</p>
@@ -6593,7 +6599,7 @@ export default function OldWorldCampaignMap() {
                 if (next && next.trim().toLowerCase() !== campaignCode()) setCampaignCode(next);
               }}
               title={shared ? "Shared with everyone using this code" : "Not shared — this screen only"}
-              className="text-xs rounded px-2 py-1 shrink-0"
+              className="text-xs rounded px-2 py-1.5 shrink-0"
               style={{ ...ghost, color: shared ? INK.accent : INK.muted }}
             >
               <span style={{ opacity: 0.7 }}>{shared ? "shared" : "local"} ·</span> {campaignCode()}
@@ -6603,7 +6609,7 @@ export default function OldWorldCampaignMap() {
               onClick={() => setMuted(sfx.toggleMute())}
               aria-label={muted ? "Turn sound on" : "Turn sound off"}
               title={muted ? "Turn sound on" : "Turn sound off"}
-              className="text-xs rounded px-2 py-1 shrink-0"
+              className="text-xs rounded px-2 py-1.5 shrink-0"
               style={ghost}
             >
               {muted ? "♪ off" : "♪ on"}
@@ -6615,7 +6621,7 @@ export default function OldWorldCampaignMap() {
             {meLoaded && !me && (
               <button
                 onClick={() => { setSkipMe(false); setShowCampaign(true); }}
-                className="text-xs rounded px-2 py-1 shrink-0"
+                className="text-xs rounded px-2 py-1.5 shrink-0"
                 style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer" }}
               >
                 Pick your general
@@ -6630,7 +6636,7 @@ export default function OldWorldCampaignMap() {
               title="How the campaign works"
               className="text-xs rounded shrink-0"
               style={{
-                ...ghost, color: INK.accent, width: 24, height: 24,
+                ...ghost, color: INK.accent, width: 30, height: 30,
                 borderRadius: 999, lineHeight: 1, padding: 0,
                 ...serif, fontSize: 14,
               }}
@@ -6647,7 +6653,7 @@ export default function OldWorldCampaignMap() {
                 onClick={() => setBuilderFor(me)}
                 aria-label="List builder"
                 title="Write your muster list"
-                className="text-xs rounded px-2 py-1 shrink-0"
+                className="text-xs rounded px-2 py-1.5 shrink-0"
                 style={{ ...ghost, color: builderFor ? INK.accent : INK.muted }}
               >
                 ▤ list builder
@@ -6660,7 +6666,7 @@ export default function OldWorldCampaignMap() {
                 onClick={() => setPanelOpen((v) => !v)}
                 aria-label="Generals and armies"
                 title="Generals, armies and admin"
-                className="text-xs rounded px-2 py-1 shrink-0"
+                className="text-xs rounded px-2 py-1.5 shrink-0"
                 style={{ ...ghost, color: panelOpen ? INK.accent : INK.muted }}
               >
                 ☰ generals
@@ -6671,7 +6677,7 @@ export default function OldWorldCampaignMap() {
               onClick={() => setFitMap((v) => !v)}
               aria-label={fitMap ? "Show the map full width" : "Fit the whole map on screen"}
               title={fitMap ? "Full width — bigger map, the page scrolls" : "Fit the whole map on one screen"}
-              className="text-xs rounded px-2 py-1 shrink-0"
+              className="text-xs rounded px-2 py-1.5 shrink-0"
               style={{ ...ghost, color: fitMap ? INK.accent : INK.muted }}
             >
               {fitMap ? "▣ whole map" : "▭ full width"}
@@ -6692,7 +6698,7 @@ export default function OldWorldCampaignMap() {
               }}
               aria-label={isFull ? "Leave full screen" : "Fill the screen"}
               title={isFull ? "Leave full screen" : "Fill the screen"}
-              className="text-xs rounded px-2 py-1 shrink-0"
+              className="text-xs rounded px-2 py-1.5 shrink-0"
               style={{ ...ghost, color: isFull ? INK.accent : INK.muted }}
             >
               {isFull ? "⤡ exit" : "⤢ full screen"}
@@ -8348,8 +8354,9 @@ export default function OldWorldCampaignMap() {
                     Round {campaign.round}
                     {turn.running && <span className="text-xs" style={{ color: INK.muted }}> · in play</span>}
                   </span>
-                  <button onClick={() => setShowCampaign((v) => !v)} className="text-sm bg-transparent border-none p-0"
-                          style={{ color: INK.muted, cursor: "pointer" }} aria-label="Toggle campaign panel">
+                  <button onClick={() => setShowCampaign((v) => !v)} className="text-sm bg-transparent border-none"
+                          style={{ color: INK.muted, cursor: "pointer", minWidth: 32, minHeight: 32, padding: 0 }}
+                          aria-label="Toggle campaign panel">
                     {showCampaign ? "▾" : "▸"}
                   </button>
                 </div>
@@ -10154,7 +10161,7 @@ export default function OldWorldCampaignMap() {
                 onClick={() => setPanelOpen(false)}
                 aria-label="Close the panel"
                 className="bg-transparent border-none text-2xl leading-none px-2"
-                style={{ color: INK.muted, cursor: "pointer" }}
+                style={{ color: INK.muted, cursor: "pointer", minHeight: 36, minWidth: 36 }}
               >
                 ×
               </button>
@@ -10205,15 +10212,15 @@ export default function OldWorldCampaignMap() {
                   <div key={g.id} className="flex items-center gap-3 rounded px-2 py-2">
                     <span className="rounded-sm shrink-0" style={{ width: 20, height: 20, backgroundColor: g.color, border: `1px solid ${INK.stroke}` }} />
                     <div className="flex-1 min-w-0">
-                      <input value={g.name} onChange={(e) => editGeneral(g.id, "name", e.target.value)} className="w-full bg-transparent border-none outline-none text-sm p-0" style={{ color: INK.paper }} aria-label="General's name" />
-                      <input value={g.faction} onChange={(e) => editGeneral(g.id, "faction", e.target.value)} placeholder="Faction" className="w-full bg-transparent border-none outline-none text-xs p-0" style={{ color: INK.muted }} aria-label="Faction" />
+                      <input value={g.name} onChange={(e) => editGeneral(g.id, "name", e.target.value)} className="w-full bg-transparent border-none outline-none text-sm" style={{ color: INK.paper, padding: "4px 0", minHeight: 30 }} aria-label="General's name" />
+                      <input value={g.faction} onChange={(e) => editGeneral(g.id, "faction", e.target.value)} placeholder="Faction" className="w-full bg-transparent border-none outline-none text-xs" style={{ color: INK.muted, padding: "4px 0", minHeight: 28 }} aria-label="Faction" />
                     </div>
                     <button
                       onClick={() => commit((c) => ({ ...c, hostId: g.id }), { text: `${g.name} runs the campaign`, revert: null })}
                       aria-label={g.id === hostId ? `${g.name} runs the campaign` : `Let ${g.name} run the campaign`}
                       title={g.id === hostId ? "Runs the campaign" : "Let them run the campaign"}
-                      className="text-sm bg-transparent border-none p-0 shrink-0 leading-none"
-                      style={{ color: g.id === hostId ? INK.accent : INK.rule, cursor: "pointer", width: 16 }}
+                      className="text-sm bg-transparent border-none shrink-0 leading-none"
+                      style={{ color: g.id === hostId ? INK.accent : INK.rule, cursor: "pointer", minWidth: 30, minHeight: 30, padding: 0 }}
                     >
                       ♔
                     </button>
@@ -10223,14 +10230,14 @@ export default function OldWorldCampaignMap() {
                       onClick={() => release(g.id, !released.includes(g.id))}
                       aria-label={released.includes(g.id) ? `${g.name} can choose again` : `Let ${g.name} choose again`}
                       title={released.includes(g.id) ? "Waiting for them to choose again" : "Let this player choose a different general"}
-                      className="text-sm bg-transparent border-none p-0 shrink-0 leading-none"
-                      style={{ color: released.includes(g.id) ? INK.accent : INK.rule, cursor: "pointer", width: 16 }}
+                      className="text-sm bg-transparent border-none shrink-0 leading-none"
+                      style={{ color: released.includes(g.id) ? INK.accent : INK.rule, cursor: "pointer", minWidth: 30, minHeight: 30, padding: 0 }}
                     >
                       ↻
                     </button>
                     <span className="text-sm tabular-nums" style={{ color: INK.paper }}>{held}</span>
                     {campaign.generals.length > 1 && (
-                      <button onClick={() => setRemoving(g.id)} aria-label={`Remove ${g.name}`} className="text-base bg-transparent border-none p-0 shrink-0 leading-none" style={{ color: INK.muted, cursor: "pointer", width: 14 }}>×</button>
+                      <button onClick={() => setRemoving(g.id)} aria-label={`Remove ${g.name}`} className="text-base bg-transparent border-none shrink-0 leading-none" style={{ color: INK.muted, cursor: "pointer", minWidth: 30, minHeight: 30, padding: 0 }}>×</button>
                     )}
                   </div>
                 );
@@ -10248,16 +10255,18 @@ export default function OldWorldCampaignMap() {
               {confirmClear ? (
                 <div>
                   <p className="text-xs mb-2 leading-snug" style={{ color: "#d0a04a" }}>
-                    Every province is released and the {(campaign.stats || []).length} recorded
-                    battle{(campaign.stats || []).length === 1 ? " goes" : "s go"} with them, so the standings start over.
+                    Every province is released, and with it everything the campaign has recorded:
+                    the {(campaign.stats || []).length} battle{(campaign.stats || []).length === 1 ? "" : "s"},
+                    the standings, the knights' honours, the WAAAGH, and the log. Armies and
+                    their lists stay. The log goes too, so there will be nothing left to undo this with.
                   </p>
                   <div className="flex gap-2">
-                    <button onClick={clearAll} className="flex-1 rounded py-2 text-sm" style={{ backgroundColor: "#9c2b2f", color: INK.paper, border: "none", cursor: "pointer" }}>Clear it all</button>
+                    <button onClick={clearAll} className="flex-1 rounded py-2 text-sm" style={{ backgroundColor: "#9c2b2f", color: INK.paper, border: "none", cursor: "pointer" }}>Reset it all</button>
                     <button onClick={() => setConfirmClear(false)} className="rounded py-2 px-3 text-sm" style={ghost}>Keep</button>
                   </div>
                 </div>
               ) : (
-                <button onClick={() => setConfirmClear(true)} className="w-full rounded py-2 text-sm" style={ghost}>Release every territory</button>
+                <button onClick={() => setConfirmClear(true)} className="w-full rounded py-2 text-sm" style={ghost}>Reset the campaign</button>
 
               )}
                 {/* Only the device holding this can run the campaign. */}
