@@ -58,7 +58,7 @@ def idxkey(s):
 IDX = {idxkey(k): v for k, v in rules_index.items()}
 IDX_KEYS = sorted(IDX)
 
-def look(name):
+def look(name, slug=None):
     k = idxkey(name)
     if not k: return None
     # "Regeneration (5+)" and "Fly (10)" are one rule with a value on
@@ -67,13 +67,21 @@ def look(name):
     for c in (k, bare, re.sub(r"ies$", "y", k), re.sub(r"s$", "", k), "the " + k,
               re.sub(r"^the ", "", k), re.sub(r"s$", "", bare)):
         if c and c in IDX: return IDX[c]
+    # Several armies have a Chaos Armour, so "chaos armour" alone is
+    # ambiguous and the army settles it.
+    if slug:
+        army = idxkey(slug.replace("-", " "))
+        for c in (f"{k} {army}", f"{bare} {army}"):
+            if c in IDX: return IDX[c]
     # "Orion" -> "orion the king in the woods", but only when one entry fits
-    pre = [x for x in IDX_KEYS if x.startswith(k + " ")]
-    return IDX[pre[0]] if len(pre) == 1 else None
+    for base in (k, bare):
+        pre = [x for x in IDX_KEYS if x.startswith(base + " ")]
+        if len(pre) == 1: return IDX[pre[0]]
+    return None
 
-def ref(name):
+def ref(name, slug=None):
     """What the app needs to show a thing and link to its rule."""
-    hit = look(name)
+    hit = look(name, slug)
     if not hit: return {}
     out = {}
     if hit.get("url"): out["url"] = hit["url"]
@@ -84,12 +92,12 @@ def ref(name):
                         for row in hit["stats"]]
     return out
 
-def rules_for(u):
+def rules_for(u, slug=None):
     out = []
     for name in re.split(r",\s*", en(u.get("specialRules"), "")):
         n = name.strip()
         if not n: continue
-        out.append({"name": n, **ref(n)})
+        out.append({"name": n, **ref(n, slug)})
     return out
 
 # Old World Builder omits the per-model flag on these, so a unit-wide
@@ -127,22 +135,34 @@ def opts_for(u, slug):
                 rec["locked"] = True
             if o.get("magic"):
                 rec["grants"] = en(o)
+            # An option that names a special rule - a Mark of Chaos, a
+            # Kindred - carries that rule with it. Only special rules:
+            # matching an option called "Shields" against the whole
+            # index would link it to somebody's magic shield.
+            r = ref(en(o), slug)
+            if str(r.get("url", "")).startswith("special-rules/"):
+                rec["url"], rec["page"] = r["url"], r.get("page", "")
             # An option can carry its own choice beneath it - a Wizard
             # and the levels it may be bought up to. The parent is the
             # label, the children are a pick-one of their own, and the
             # points live on the children.
             kids = [k for k in (o.get("options") or []) if allowed(k, slug)]
             if kids:
+                rec.pop("url", None); rec.pop("page", None)
                 gid = f"sub-{len(out)}"
                 rec["locked"] = True if o.get("alwaysActive") else rec.get("locked", False)
                 if not rec["locked"]: rec.pop("locked", None)
                 out.append(rec)
                 for k in kids:
+                    kr = ref(en(k), slug)
+                    krule = ({"url": kr["url"], "page": kr.get("page", "")}
+                             if str(kr.get("url", "")).startswith("special-rules/") else {})
                     out.append({"label": en(k), "pts": int(k.get("points") or 0),
                                 "per": "model" if k.get("perModel") else "unit",
                                 "section": section, "group": gid, "kind": "option",
                                 **({"default": True} if k.get("active") else {}),
-                                **({"needs": rec["label"]} if not rec.get("locked") else {})})
+                                **({"needs": rec["label"]} if not rec.get("locked") else {}),
+                                **krule})
                 continue
             out.append(rec)
     add(u.get("equipment"), "equipment", "equippedDefault")
@@ -185,7 +205,7 @@ def units_for(fac, slug):
                 "per": int(u.get("points") or 0),
                 "min": max(1, int(u.get("minimum") or 1)),
                 "options": opts_for(u, slug),
-                "rules": rules_for(u),
+                "rules": rules_for(u, slug),
                 **ref(en(u)),
             }
             if u.get("maximum"): rec["max"] = int(u["maximum"])

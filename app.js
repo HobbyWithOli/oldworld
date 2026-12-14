@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "d0fcaa8d18";
+const BUILD = "bc9b74de0d";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4396,6 +4396,9 @@ function ArmyCards({
   for (const u of rows) {
     const e = look(u.name) || {};
     for (const r of e.rules || u.rules || []) if (r.url) wanted.push(r.url);
+    (u.options || []).forEach((o, i) => {
+      if (o.url && o.kind !== "budget" && (u.opts || {})[i]) wanted.push(o.url);
+    });
     const picked = Object.values(u.picks || {}).flat().filter(Boolean);
     for (const p of picked) {
       const it = itemOf(p.name);
@@ -4527,7 +4530,17 @@ function ArmyCards({
             p,
             o: (u.options || [])[i]
           }))).filter(x => x.p && x.p.name);
-          const rules = e.rules || u.rules || [];
+          /* What the unit always has, plus whatever its choices
+             brought with them, each rule only once. */
+          const chosen = (u.options || []).map((o, i) => ({
+            o,
+            i
+          })).filter(x => on(x.i) && x.o.url && x.o.kind !== "budget").map(x => ({
+            name: x.o.label,
+            url: x.o.url,
+            page: x.o.page
+          }));
+          const rules = [...(e.rules || u.rules || []), ...chosen].filter((r, i, all) => all.findIndex(x => (x.url || x.name) === (r.url || r.name)) === i);
           /* One lore, the one chosen. A wizard with a single lore
              available has nothing to choose, so it is simply hers. */
           const loreKeys = u.lore ? [u.lore] : (u.lores || []).length === 1 ? u.lores : [];
@@ -7508,6 +7521,14 @@ function OldWorldCampaignMap() {
          absence test has to come first. */
       group: o.group === null || o.group === undefined || o.group === "" ? null : Number.isFinite(Number(o.group)) ? Number(o.group) : String(o.group).slice(0, 24),
       kind: o.kind === "budget" ? "budget" : "option",
+      /* An option that names a special rule carries it, so a Mark of
+         Khorne brings Khorne's rule and not the default's. */
+      ...(o.url ? {
+        url: String(o.url).slice(0, 160)
+      } : {}),
+      ...(o.page ? {
+        page: String(o.page).slice(0, 40)
+      } : {}),
       ...(Number.isFinite(Number(o.alt)) && Number(o.alt) > 0 ? {
         alt: Number(o.alt),
         altSide: Number(o.altSide) === 1 ? 1 : 0
