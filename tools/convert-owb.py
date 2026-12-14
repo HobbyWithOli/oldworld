@@ -20,7 +20,17 @@ lores_raw = json.load(open(f"{REPO}/src/assets/lores-of-magic-with-spells.json")
 items_raw = json.load(open(f"{GAMES}/magic-items.json"))
 
 def en(o, d=""):
+    """The English name. A note can be a list of them - "0-1 per army",
+       "Replace Close Order" - which reads as a sentence, not a list."""
+    if isinstance(o, list):
+        return ", ".join(x for x in (en(i) for i in o) if x) or d
     return (o or {}).get("name_en", d) if isinstance(o, dict) else (o or d)
+
+def plain(name):
+    """Old World Builder tells two same-named units apart with a brace -
+       Griffon {high elves}. Inside one army's list there is only ever
+       the one, so the brace is noise on a card."""
+    return re.sub(r"\s*\{[^}]*\}", "", name or "").strip()
 
 def allowed(o, slug):
     """Options can be limited to one army composition. This campaign uses
@@ -226,6 +236,18 @@ out["_lores"] = {k: {"name": i18n.get(f"magic.lore.{k}", k),
                                    s.lower().replace("&", "and")).strip("-"), s.title()))}
                                 for s, v in sp.items()]}
                  for k, sp in lores_raw.items()}
+# Every reference has been resolved by now, so the display names can
+# drop the disambiguating braces they were matched on.
+def tidy(x):
+    if isinstance(x, dict):
+        for k in ("name", "label"):
+            if isinstance(x.get(k), str): x[k] = plain(x[k])
+        for v in x.values(): tidy(v)
+    elif isinstance(x, list):
+        for v in x: tidy(v)
+for fac, v in out.items():
+    if not fac.startswith("_"): tidy(v)
+
 out["_rulesBase"] = "https://tow.whfb.app/"
 out["_credit"] = ("Unit, item and spell data from Old World Builder "
                   "(old-world-builder.com), CC BY 4.0. Rules links to tow.whfb.app.")
