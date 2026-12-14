@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "ef9b07dd62";
+const BUILD = "cdb34d5ce7";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -3901,6 +3901,562 @@ function MusterList({
   });
 }
 
+/* ------------------------------------------------------------------
+   The army, as it is at the table.
+
+   Rule wording is not ours and is not kept here, in the repository or
+   in the campaign. It is read from the online rules index when a card
+   is opened, the way Old World Builder reads it, and cached in the
+   reader's own browser. So the text on a card belongs to whoever is
+   holding the phone, and an errata there arrives here without anybody
+   rebuilding anything. */
+const RULES_BASE = "https://tow.whfb.app/";
+const RULE_CACHE_KEY = "oldworld-rule-text-v1";
+const RULE_CACHE_MAX = 400;
+const ruleText = new Map(); // path -> string | null (null: looked, nothing there)
+let ruleCacheLoaded = false;
+const loadRuleCache = () => {
+  if (ruleCacheLoaded) return;
+  ruleCacheLoaded = true;
+  try {
+    for (const [k, v] of JSON.parse(localStorage.getItem(RULE_CACHE_KEY) || "[]")) ruleText.set(k, v);
+  } catch (err) {/* a browser with no storage still works, just slower */}
+};
+const saveRuleCache = () => {
+  try {
+    localStorage.setItem(RULE_CACHE_KEY, JSON.stringify([...ruleText].slice(-RULE_CACHE_MAX)));
+  } catch (err) {/* out of quota: the in-memory cache carries the session */}
+};
+
+/* The index's own minimal view of a page, reduced to its prose. */
+const fetchRule = async (path, base) => {
+  if (ruleText.has(path)) return ruleText.get(path);
+  let text = null;
+  try {
+    const res = await fetch(`${base}${path}?minimal=true&utm_source=oldworld-campaign&utm_medium=referral`);
+    if (res.ok) {
+      const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+      for (const sel of ["section.rule-description p", ".rule-description p", "article section p", "main article p", "article p"]) {
+        const ps = [...doc.querySelectorAll(sel)].filter(p => !p.closest("nav") && !p.closest("footer") && !p.closest(".metadata") && p.textContent.trim().length > 20 && !/^Source:/i.test(p.textContent.trim()));
+        if (ps.length) {
+          text = ps.map(p => p.textContent.trim()).join("\n\n");
+          break;
+        }
+      }
+    }
+  } catch (err) {/* offline, or the index moved: the page reference still shows */}
+  ruleText.set(path, text);
+  return text;
+};
+
+/* Fetches the wording for everything on screen, a few at a time so a
+   big army does not open forty connections at once. */
+function useRuleText(paths, base) {
+  const [, bump] = useState(0);
+  const want = paths.filter(Boolean).join("|");
+  useEffect(() => {
+    loadRuleCache();
+    let live = true;
+    const todo = [...new Set(want.split("|").filter(Boolean))].filter(p => !ruleText.has(p));
+    if (!todo.length) {
+      bump(n => n + 1);
+      return;
+    }
+    (async () => {
+      for (let i = 0; i < todo.length && live; i += 4) {
+        await Promise.all(todo.slice(i, i + 4).map(p => fetchRule(p, base)));
+        if (live) bump(n => n + 1);
+      }
+      if (live) saveRuleCache();
+    })();
+    return () => {
+      live = false;
+    };
+  }, [want, base]);
+  return ruleText;
+}
+const PROFILE_ROW = ["M", "WS", "BS", "S", "T", "W", "I", "A", "Ld"];
+const TROOP_TYPES = {
+  RI: "Regular Infantry",
+  HI: "Heavy Infantry",
+  LI: "Light Infantry",
+  MI: "Monstrous Infantry",
+  RC: "Regular Cavalry",
+  HC: "Heavy Cavalry",
+  LC: "Light Cavalry",
+  MC: "Monstrous Cavalry",
+  RCa: "Regular Cavalry",
+  HCa: "Heavy Cavalry",
+  LCa: "Light Cavalry",
+  MCa: "Monstrous Cavalry",
+  MB: "Monstrous Beast",
+  MCr: "Monstrous Creature",
+  BE: "Behemoth",
+  SC: "Swarm",
+  WM: "War Machine",
+  Ch: "Chariot",
+  HCh: "Heavy Chariot",
+  LCh: "Light Chariot"
+};
+
+/* One statline. Nine columns is too many for a phone, so it is drawn
+   as a strip of labelled figures rather than a table. */
+function Profile({
+  stats,
+  col
+}) {
+  const rows = Array.isArray(stats) ? stats : [];
+  if (!rows.length) return null;
+  return _jsx("div", {
+    style: {
+      marginTop: 4
+    },
+    children: rows.map((r, i) => _jsxs("div", {
+      className: "flex flex-wrap items-baseline",
+      style: {
+        gap: "0 10px",
+        padding: "1px 0"
+      },
+      children: [rows.length > 1 && r.Name && _jsx("span", {
+        style: {
+          fontSize: "0.76rem",
+          color: col.faint,
+          flexBasis: "100%"
+        },
+        children: r.Name
+      }), PROFILE_ROW.filter(k => r[k]).map(k => _jsxs("span", {
+        className: "tnum",
+        style: {
+          fontSize: "0.82rem",
+          color: col.ink
+        },
+        children: [_jsxs("span", {
+          style: {
+            fontSize: "0.66rem",
+            color: col.faint
+          },
+          children: [k, " "]
+        }), r[k]]
+      }, k))]
+    }, i))
+  });
+}
+
+/* A rule, with its wording underneath once the index has answered. */
+function RuleLine({
+  name,
+  url,
+  page,
+  text,
+  base,
+  col
+}) {
+  return _jsxs("div", {
+    style: {
+      padding: "5px 0",
+      borderTop: `1px solid ${col.rule}`
+    },
+    children: [_jsxs("div", {
+      className: "flex items-baseline gap-2",
+      children: [url ? _jsx("a", {
+        href: `${base}${url}`,
+        target: "_blank",
+        rel: "noreferrer",
+        style: {
+          ...serif,
+          fontSize: "0.9rem",
+          color: col.ink,
+          flex: 1,
+          minWidth: 0
+        },
+        children: name
+      }) : _jsx("span", {
+        style: {
+          ...serif,
+          fontSize: "0.9rem",
+          color: col.ink,
+          flex: 1,
+          minWidth: 0
+        },
+        children: name
+      }), page && _jsx("span", {
+        style: {
+          fontSize: "0.7rem",
+          color: col.faint,
+          whiteSpace: "nowrap"
+        },
+        children: page
+      })]
+    }), text === undefined ? _jsx("div", {
+      style: {
+        fontSize: "0.76rem",
+        color: col.faint,
+        marginTop: 2
+      },
+      children: "reading the index…"
+    }) : text ? text.split("\n\n").map((para, i) => _jsx("p", {
+      style: {
+        fontSize: "0.82rem",
+        color: col.ink,
+        margin: "3px 0 0",
+        lineHeight: 1.5
+      },
+      children: para
+    }, i)) : _jsx("div", {
+      style: {
+        fontSize: "0.76rem",
+        color: col.faint,
+        marginTop: 2
+      },
+      children: page ? `Look it up — ${page}.` : "Not in the index; look it up in the book."
+    })]
+  });
+}
+
+/* Everything a general's army is, with nothing to press. One card a
+   unit: its profile, what it carries, what it rides, what magic it
+   holds, and every rule that applies, spelled out. */
+function ArmyCards({
+  general,
+  roster,
+  catalogue,
+  items,
+  lores,
+  base = RULES_BASE,
+  credit
+}) {
+  const look = name => catalogue.find(x => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
+  const itemOf = name => items.find(x => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
+  const col = {
+    ink: "#2e2a24",
+    faint: "#6b6050",
+    rule: "#cdbf9f",
+    accent: "#6b5a3a"
+  };
+
+  /* What this army actually needs the wording for. */
+  const rows = (roster.units || []).filter(u => u && u.name);
+  const wanted = [];
+  for (const u of rows) {
+    const e = look(u.name) || {};
+    for (const r of e.rules || u.rules || []) if (r.url) wanted.push(r.url);
+    const picked = Object.values(u.picks || {}).flat().filter(Boolean);
+    for (const p of picked) {
+      const it = itemOf(p.name);
+      if (it && it.url) wanted.push(it.url);
+    }
+    (u.options || []).forEach((o, i) => {
+      if (o.section !== "mount" || !(u.opts || {})[i]) return;
+      const m = (e.mounts || []).find(x => x.name === o.label);
+      if (m && m.url) wanted.push(m.url);
+    });
+    for (const key of u.lores || []) {
+      const lore = (lores || {})[key];
+      for (const sp of lore && lore.spells || []) if (sp.url) wanted.push(sp.url);
+    }
+  }
+  const text = useRuleText(wanted, base);
+  if (!rows.length) {
+    return _jsxs("p", {
+      style: {
+        fontSize: "0.9rem",
+        color: col.faint
+      },
+      children: [general.name, " has nothing mustered yet."]
+    });
+  }
+  const total = rows.reduce((n, u) => n + unitPts(u), 0);
+  return _jsxs("div", {
+    children: [_jsxs("div", {
+      className: "flex items-baseline justify-between gap-3",
+      style: {
+        borderBottom: `2px solid ${col.ink}`,
+        paddingBottom: 4,
+        marginBottom: 10
+      },
+      children: [_jsxs("span", {
+        style: {
+          ...serif,
+          fontSize: "1.15rem",
+          color: col.ink
+        },
+        children: [general.name, general.faction && _jsx("span", {
+          className: "ml-2",
+          style: {
+            fontSize: "0.8rem",
+            color: col.faint
+          },
+          children: general.faction
+        })]
+      }), _jsxs("span", {
+        className: "tnum",
+        style: {
+          ...serif,
+          fontSize: "1.05rem",
+          color: col.ink
+        },
+        children: [total, " pts"]
+      })]
+    }), rows.length > 2 && _jsx("div", {
+      className: "no-print flex flex-wrap",
+      style: {
+        gap: 4,
+        marginBottom: 10
+      },
+      children: rows.map(u => _jsxs("button", {
+        onClick: () => {
+          const el = document.getElementById(`card-${u.id}`);
+          if (el) el.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+          });
+        },
+        className: "rounded px-2 py-1",
+        style: {
+          ...serif,
+          fontSize: "0.78rem",
+          color: col.ink,
+          background: "transparent",
+          border: `1px solid ${col.rule}`,
+          cursor: "pointer"
+        },
+        children: [unitN(u) > 1 ? `${unitN(u)} × ` : "", u.name]
+      }, u.id))
+    }), UNIT_CATS.map(c => {
+      const mine = rows.filter(u => u.cat === c.key || c.key === "core" && !UNIT_CATS.some(x => x.key === u.cat));
+      if (!mine.length) return null;
+      return _jsxs("div", {
+        children: [_jsx("div", {
+          style: {
+            ...caps,
+            fontSize: "0.74rem",
+            color: col.faint,
+            margin: "12px 0 4px"
+          },
+          children: c.name
+        }), mine.map(u => {
+          const e = look(u.name) || {};
+          const n = unitN(u);
+          const on = i => !!(u.opts || {})[i];
+          const taken = sec => (u.options || []).map((o, i) => ({
+            o,
+            i
+          })).filter(x => (x.o.section || "options") === sec && x.o.kind !== "budget" && on(x.i));
+          const gear = [...taken("equipment"), ...taken("options")];
+          const command = taken("command");
+          const mountPick = taken("mount")[0];
+          const mount = mountPick && (e.mounts || []).find(x => x.name === mountPick.o.label);
+          const magic = Object.entries(u.picks || {}).flatMap(([i, ps]) => (Array.isArray(ps) ? ps : []).map(p => ({
+            p,
+            o: (u.options || [])[i]
+          }))).filter(x => x.p && x.p.name);
+          const rules = e.rules || u.rules || [];
+          const myLores = (u.lores || []).map(k => (lores || {})[k]).filter(Boolean);
+          const Field = ({
+            label,
+            children
+          }) => _jsxs("div", {
+            className: "flex items-baseline gap-2",
+            style: {
+              padding: "2px 0"
+            },
+            children: [_jsx("span", {
+              style: {
+                ...caps,
+                fontSize: "0.68rem",
+                color: col.faint,
+                width: 62,
+                flexShrink: 0
+              },
+              children: label
+            }), _jsx("span", {
+              style: {
+                fontSize: "0.86rem",
+                color: col.ink,
+                flex: 1,
+                minWidth: 0
+              },
+              children: children
+            })]
+          });
+          return _jsxs("div", {
+            id: `card-${u.id}`,
+            style: {
+              border: `1px solid ${col.rule}`,
+              borderRadius: 2,
+              padding: "9px 10px",
+              marginBottom: 8,
+              background: "#fffdf6",
+              breakInside: "avoid",
+              scrollMarginTop: 8
+            },
+            children: [_jsxs("div", {
+              className: "flex items-baseline justify-between gap-2",
+              children: [_jsxs("span", {
+                style: {
+                  ...serif,
+                  fontSize: "1.02rem",
+                  color: col.ink
+                },
+                children: [n > 1 && _jsxs("span", {
+                  className: "tnum",
+                  style: {
+                    color: col.faint
+                  },
+                  children: [n, " × "]
+                }), u.name]
+              }), _jsx("span", {
+                className: "tnum",
+                style: {
+                  ...serif,
+                  fontSize: "0.95rem",
+                  color: col.ink
+                },
+                children: unitPts(u)
+              })]
+            }), _jsx("div", {
+              style: {
+                fontSize: "0.72rem",
+                color: col.faint
+              },
+              children: [TROOP_TYPES[e.troop] || e.troop, e.page].filter(Boolean).join(" · ")
+            }), _jsx(Profile, {
+              stats: e.stats,
+              col: col
+            }), _jsxs("div", {
+              style: {
+                marginTop: 6
+              },
+              children: [gear.length > 0 && _jsx(Field, {
+                label: "Carries",
+                children: gear.map(x => x.o.label).join(", ")
+              }), command.length > 0 && _jsx(Field, {
+                label: "Command",
+                children: command.map(x => x.o.label).join(", ")
+              }), mountPick && _jsxs(Field, {
+                label: "Rides",
+                children: [mountPick.o.label, mount && mount.troop && _jsxs("span", {
+                  style: {
+                    color: col.faint
+                  },
+                  children: [" · ", TROOP_TYPES[mount.troop] || mount.troop]
+                }), mount && _jsx(Profile, {
+                  stats: mount.stats,
+                  col: col
+                })]
+              }), magic.length > 0 && _jsx(Field, {
+                label: "Magic",
+                children: magic.map((x, i) => _jsxs("span", {
+                  children: [i > 0 ? ", " : "", x.p.name, _jsxs("span", {
+                    className: "tnum",
+                    style: {
+                      color: col.faint
+                    },
+                    children: [" ", num(x.p.pts)]
+                  })]
+                }, i))
+              })]
+            }), magic.length > 0 && _jsx("div", {
+              style: {
+                marginTop: 6
+              },
+              children: magic.map((x, i) => {
+                const it = itemOf(x.p.name) || {};
+                return _jsx(RuleLine, {
+                  name: x.p.name,
+                  url: it.url,
+                  page: it.page,
+                  text: it.url ? text.get(it.url) : null,
+                  base: base,
+                  col: col
+                }, `i${i}`);
+              })
+            }), mount && mount.url && text.get(mount.url) && _jsx("div", {
+              style: {
+                marginTop: 2
+              },
+              children: _jsx(RuleLine, {
+                name: mount.name,
+                url: mount.url,
+                page: mount.page,
+                text: text.get(mount.url),
+                base: base,
+                col: col
+              })
+            }), rules.length > 0 && _jsxs("div", {
+              style: {
+                marginTop: 6
+              },
+              children: [_jsx("div", {
+                style: {
+                  ...caps,
+                  fontSize: "0.68rem",
+                  color: col.faint
+                },
+                children: "Special rules"
+              }), rules.map((r, i) => _jsx(RuleLine, {
+                name: r.name,
+                url: r.url,
+                page: r.page,
+                text: r.url ? text.get(r.url) : null,
+                base: base,
+                col: col
+              }, i))]
+            }), myLores.length > 0 && _jsxs("div", {
+              style: {
+                marginTop: 6
+              },
+              children: [_jsx("div", {
+                style: {
+                  ...caps,
+                  fontSize: "0.68rem",
+                  color: col.faint
+                },
+                children: "Magic"
+              }), myLores.map((lore, li) => _jsxs("div", {
+                style: {
+                  marginTop: 3
+                },
+                children: [_jsx("div", {
+                  style: {
+                    ...serif,
+                    fontSize: "0.9rem",
+                    color: col.ink
+                  },
+                  children: lore.name
+                }), (lore.spells || []).map((sp, si) => _jsx(RuleLine, {
+                  name: `${sp.index === "signature" ? "Signature" : sp.index} · ${sp.name}`,
+                  url: sp.url,
+                  page: sp.page,
+                  text: sp.url ? text.get(sp.url) : null,
+                  base: base,
+                  col: col
+                }, si))]
+              }, li))]
+            })]
+          }, u.id);
+        })]
+      }, c.key);
+    }), _jsxs("p", {
+      style: {
+        fontSize: "0.68rem",
+        color: col.faint,
+        marginTop: 10,
+        lineHeight: 1.5
+      },
+      children: ["Rule wording is read from the Warhammer: The Old World Online Rules Index at", " ", _jsx("a", {
+        href: base,
+        target: "_blank",
+        rel: "noreferrer",
+        style: {
+          color: col.accent
+        },
+        children: "tow.whfb.app"
+      }), " ", "as each card is opened, and kept only in this browser.", credit ? ` ${credit}` : ""]
+    })]
+  });
+}
+
 /* The rules of the campaign, as a player needs them. Kept in the app
    rather than in a message somewhere, so there is one copy and it is
    the one everybody is looking at. */
@@ -4845,6 +5401,7 @@ function OldWorldCampaignMap() {
   const [godsAt, setGodsAt] = useState(null); // whose champion is answering the gods
   const [briefAt, setBriefAt] = useState(null); // which battle is open at the table
   const [briefTab, setBriefTab] = useState("scenario");
+  const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
   const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
   const [godsLog, setGodsLog] = useState(null); // what the gods just said
   const [victors, setVictors] = useState([]);
@@ -6659,6 +7216,29 @@ function OldWorldCampaignMap() {
       } : {})
     };
   };
+
+  /* Where a thing's rule is written down, and - for a unit or a mount -
+     its profile. The wording itself is not carried: that is fetched
+     from the rules index when a card is opened. */
+  const PROFILE_COLS = ["Name", "M", "WS", "BS", "S", "T", "W", "I", "A", "Ld"];
+  const cleanRef = x => ({
+    ...(x.url ? {
+      url: String(x.url).slice(0, 160)
+    } : {}),
+    ...(x.page ? {
+      page: String(x.page).slice(0, 40)
+    } : {}),
+    ...(x.troop ? {
+      troop: String(x.troop).slice(0, 12)
+    } : {}),
+    ...(Array.isArray(x.stats) ? {
+      stats: x.stats.slice(0, 6).map(row => {
+        const out = {};
+        for (const k of PROFILE_COLS) if (row[k]) out[k] = String(row[k]).slice(0, 8);
+        return out;
+      }).filter(row => Object.keys(row).length > 1)
+    } : {})
+  });
   const cleanItem = i => {
     if (!i || typeof i !== "object") return null;
     const name = String(i.name || "").trim().slice(0, 80);
@@ -6671,7 +7251,8 @@ function OldWorldCampaignMap() {
       type: String(i.type || kind).slice(0, 32),
       ...(i.onePerArmy ? {
         onePerArmy: true
-      } : {})
+      } : {}),
+      ...cleanRef(i)
     };
   };
   const cleanUnit = u => {
@@ -6692,15 +7273,21 @@ function OldWorldCampaignMap() {
       type: String(u.type || "").trim().slice(0, 40),
       equip: String(u.equip || "").trim().slice(0, 120),
       options: opts,
-      ...(Array.isArray(u.rules) ? {
-        rules: u.rules.slice(0, 30).map(r => ({
-          name: String(r.name || "").slice(0, 80),
-          ...(r.url ? {
-            url: String(r.url).slice(0, 120)
+      ...cleanRef(u),
+      ...(Array.isArray(u.mounts) ? {
+        mounts: u.mounts.slice(0, 20).map(m => ({
+          name: String(m.name || "").slice(0, 80),
+          pts: num(m.pts),
+          ...(m.default ? {
+            default: true
           } : {}),
-          ...(r.page ? {
-            page: String(r.page).slice(0, 40)
-          } : {})
+          ...cleanRef(m)
+        })).filter(m => m.name)
+      } : {}),
+      ...(Array.isArray(u.rules) ? {
+        rules: u.rules.slice(0, 40).map(r => ({
+          name: String(r.name || "").slice(0, 80),
+          ...cleanRef(r)
         })).filter(r => r.name)
       } : {}),
       ...(Array.isArray(u.lores) ? {
@@ -6755,7 +7342,8 @@ function OldWorldCampaignMap() {
           name: String(v.name).slice(0, 60),
           spells: (Array.isArray(v.spells) ? v.spells : []).slice(0, 20).map(sp => ({
             name: String(sp.name || "").slice(0, 60),
-            index: String(sp.index || "").slice(0, 12)
+            index: String(sp.index || "").slice(0, 12),
+            ...cleanRef(sp)
           })).filter(sp => sp.name)
         };
       }
@@ -11279,12 +11867,58 @@ function OldWorldCampaignMap() {
                     id: "lists",
                     children: "Lists"
                   }), _jsx(Tab, {
+                    id: "army",
+                    children: "Army"
+                  }), _jsx(Tab, {
                     id: "scenario",
                     children: "Scenario"
                   }), _jsx(Tab, {
                     id: "game",
                     children: "The game"
                   })]
+                }), briefTab === "army" && _jsxs("div", {
+                  className: "sheet",
+                  style: {
+                    backgroundColor: PAPER,
+                    color: INKD,
+                    padding: "16px 14px 22px",
+                    borderRadius: "0 0 2px 2px"
+                  },
+                  children: [_jsx("div", {
+                    className: "no-print flex flex-wrap items-center",
+                    style: {
+                      gap: 4,
+                      marginBottom: 8
+                    },
+                    children: b.generals.map(gid => {
+                      const gg = campaign.generals.find(x => x.id === gid);
+                      if (!gg) return null;
+                      const live = (armyCardsFor || b.generals[0]) === gid;
+                      return _jsx("button", {
+                        onClick: () => setArmyCardsFor(gid),
+                        className: "rounded px-3 py-1 text-sm",
+                        style: {
+                          border: `1px solid ${RULE}`,
+                          cursor: "pointer",
+                          color: live ? PAPER : INKD,
+                          backgroundColor: live ? gg.color || INKD : "transparent"
+                        },
+                        children: gg.name
+                      }, gid);
+                    })
+                  }), (() => {
+                    const gid = b.generals.includes(armyCardsFor) ? armyCardsFor : b.generals[0];
+                    const gg = campaign.generals.find(x => x.id === gid);
+                    if (!gg) return null;
+                    return _jsx(ArmyCards, {
+                      general: gg,
+                      roster: rosterOf(campaign, gid),
+                      catalogue: catalogueOf(campaign, gg.faction || ""),
+                      items: itemsOf(campaign, gg.faction || ""),
+                      lores: campaign.lores || {},
+                      credit: campaign.catalogueCredit || ""
+                    });
+                  })()]
                 }), briefTab === "lists" && _jsxs("div", {
                   className: "sheet",
                   style: {
@@ -11345,6 +11979,19 @@ function OldWorldCampaignMap() {
                     }), _jsxs("div", {
                       className: "flex gap-1",
                       children: [_jsx("button", {
+                        onClick: () => {
+                          setArmyCardsFor(me && b.generals.includes(me) ? me : b.generals[0]);
+                          setBriefTab("army");
+                        },
+                        className: "rounded px-3 py-2 text-sm",
+                        style: {
+                          backgroundColor: "transparent",
+                          border: `1px solid ${RULE}`,
+                          color: INKD,
+                          cursor: "pointer"
+                        },
+                        children: "View army"
+                      }), _jsx("button", {
                         onClick: () => liveRound(briefAt, lv.round - 1),
                         disabled: lv.round <= 1,
                         className: "rounded px-3 py-2 text-sm",

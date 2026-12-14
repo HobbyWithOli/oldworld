@@ -32,13 +32,54 @@ def allowed(o, slug):
     if isinstance(ac, dict): return slug in ac
     return True
 
+# ---------------------------------------------------------------- index
+# The rules index keys everything - units, mounts, magic items, spells,
+# special rules - by a flattened name. Matching against it gives each
+# one a page reference, a link, and for a unit its profile. The text
+# itself is NOT taken: the app fetches that at view time.
+def idxkey(s):
+    s = (s or "").strip().lower()
+    s = re.sub(r"\*+$", "", s)
+    s = s.replace("{", " ").replace("}", " ")        # {warriors of chaos}
+    s = re.sub(r"\(([^)]*)\)", r" \1 ", s)            # (if mounted)
+    s = re.sub(r"[^a-z0-9 ]+", " ", s)               # commas, apostrophes
+    return re.sub(r"\s+", " ", s).strip()
+
+IDX = {idxkey(k): v for k, v in rules_index.items()}
+IDX_KEYS = sorted(IDX)
+
+def look(name):
+    k = idxkey(name)
+    if not k: return None
+    # "Regeneration (5+)" and "Fly (10)" are one rule with a value on
+    # it, so the value comes off before the name is looked up.
+    bare = idxkey(re.sub(r"\s*\([^)]*\)", "", (name or "").replace("{", " ").replace("}", " ")))
+    for c in (k, bare, re.sub(r"ies$", "y", k), re.sub(r"s$", "", k), "the " + k,
+              re.sub(r"^the ", "", k), re.sub(r"s$", "", bare)):
+        if c and c in IDX: return IDX[c]
+    # "Orion" -> "orion the king in the woods", but only when one entry fits
+    pre = [x for x in IDX_KEYS if x.startswith(k + " ")]
+    return IDX[pre[0]] if len(pre) == 1 else None
+
+def ref(name):
+    """What the app needs to show a thing and link to its rule."""
+    hit = look(name)
+    if not hit: return {}
+    out = {}
+    if hit.get("url"): out["url"] = hit["url"]
+    if hit.get("page"): out["page"] = hit["page"]
+    if hit.get("troopType"): out["troop"] = hit["troopType"]
+    if hit.get("stats"):
+        out["stats"] = [{k: v for k, v in row.items() if v not in ("", None)}
+                        for row in hit["stats"]]
+    return out
+
 def rules_for(u):
     out = []
     for name in re.split(r",\s*", en(u.get("specialRules"), "")):
         n = name.strip()
         if not n: continue
-        hit = rules_index.get(n.lower())
-        out.append({"name": n, **({"url": hit["url"], "page": hit.get("page", "")} if hit else {})})
+        out.append({"name": n, **ref(n)})
     return out
 
 def opts_for(u, slug):
@@ -100,12 +141,14 @@ def units_for(fac, slug):
                 "min": max(1, int(u.get("minimum") or 1)),
                 "options": opts_for(u, slug),
                 "rules": rules_for(u),
+                **ref(en(u)),
             }
             if u.get("maximum"): rec["max"] = int(u["maximum"])
             mounts = [m for m in (u.get("mounts") or []) if allowed(m, slug)]
             if mounts:
                 rec["mounts"] = [{"name": en(m), "pts": int(m.get("points") or 0),
-                                  **({"default": True} if m.get("active") else {})} for m in mounts]
+                                  **({"default": True} if m.get("active") else {}),
+                                  **ref(en(m))} for m in mounts]
             buckets = [b for b in (u.get("items") or []) if allowed(b, slug)]
             if buckets:
                 rec["allowances"] = [{"name": en(b), "types": b.get("types") or [],
@@ -132,7 +175,8 @@ def items_for(slug):
         for it in items_raw.get(g, []) or []:
             pool[en(it).lower()] = {"name": en(it), "pts": int(it.get("points") or 0),
                                     "type": it.get("type") or "enchanted-item",
-                                    **({"onePerArmy": True} if it.get("onePerArmy") else {})}
+                                    **({"onePerArmy": True} if it.get("onePerArmy") else {}),
+                                    **ref(en(it))}
     return sorted(pool.values(), key=lambda r: (r["type"], r["pts"], r["name"]))
 
 out = {}
@@ -142,8 +186,12 @@ for fac, slug in SLUG.items():
 out["_lores"] = {k: {"name": i18n.get(f"magic.lore.{k}", k),
                      "spells": [{"name": i18n.get("magic.spell." + re.sub(r"[^a-z0-9]+", "-",
                                  s.lower().replace("&", "and")).strip("-"), s.title()),
-                                 "index": v.get("index", "")} for s, v in sp.items()]}
+                                 "index": v.get("index", ""),
+                                 **ref(i18n.get("magic.spell." + re.sub(r"[^a-z0-9]+", "-",
+                                   s.lower().replace("&", "and")).strip("-"), s.title()))}
+                                for s, v in sp.items()]}
                  for k, sp in lores_raw.items()}
+out["_rulesBase"] = "https://tow.whfb.app/"
 out["_credit"] = ("Unit, item and spell data from Old World Builder "
                   "(old-world-builder.com), CC BY 4.0. Rules links to tow.whfb.app.")
 json.dump(out, open("old-world-catalogue.json", "w"), indent=1)
