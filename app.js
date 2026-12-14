@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "ba3ef3a72b";
+const BUILD = "77a15da468";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -3622,6 +3622,7 @@ function MusterList({
   onOpen,
   tone = "dark"
 }) {
+  const phone = usePhone();
   const [draft, setDraft] = useState({
     name: "",
     cat: "core",
@@ -3764,21 +3765,24 @@ function MusterList({
           })]
         }), rows.map(u => _jsxs("div", {
           children: [_jsxs("div", {
-            className: "flex items-baseline gap-2",
+            className: "flex items-baseline gap-2 flex-wrap",
             style: {
               padding: "1px 0"
             },
             children: [onOpen ? _jsxs("button", {
               onClick: () => onOpen(u.id),
               "aria-label": `Open ${u.name}`,
-              className: "flex-1 min-w-0 truncate text-left",
+              className: phone ? "min-w-0 text-left" : "flex-1 min-w-0 truncate text-left",
               style: {
                 ...serif,
                 fontSize: "0.95rem",
                 color: col.ink,
                 background: "transparent",
                 border: "none",
-                cursor: "pointer"
+                cursor: "pointer",
+                ...(phone ? {
+                  flexBasis: "100%"
+                } : {})
               },
               children: [u.name, (u.options || []).length > 0 && _jsx("span", {
                 style: {
@@ -14375,12 +14379,13 @@ function OldWorldCampaignMap() {
           style: {
             zIndex: 72,
             backgroundColor: INK.night,
-            padding: "12px 10px 40px"
+            padding: phone ? "10px 0 40px" : "12px 10px 40px"
           },
           children: _jsxs("div", {
             className: "mx-auto",
             style: {
-              maxWidth: 720
+              maxWidth: 720,
+              padding: phone ? "0 8px" : 0
             },
             children: [_jsxs("div", {
               className: "flex items-center gap-2 mb-3 flex-wrap",
@@ -14443,7 +14448,7 @@ function OldWorldCampaignMap() {
               style: {
                 backgroundColor: "#f4ecd8",
                 color: "#2e2a24",
-                padding: "16px 14px 22px",
+                padding: phone ? "14px 9px 20px" : "16px 14px 22px",
                 borderRadius: 2
               },
               children: _jsx(ArmyCards, {
@@ -14459,7 +14464,7 @@ function OldWorldCampaignMap() {
               style: {
                 backgroundColor: INK.panel,
                 border: `1px solid ${INK.rule}`,
-                padding: 14
+                padding: phone ? "12px 8px" : 14
               },
               children: (() => {
                 const roster = rosterOf(campaign, g.id);

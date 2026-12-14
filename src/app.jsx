@@ -2659,6 +2659,7 @@ function UnitOptions({ u, col, editable, onSet }) {
 }
 
 function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet, onDrop, onOpen, tone = "dark" }) {
+  const phone = usePhone();
   const [draft, setDraft] = useState({ name: "", cat: "core", per: "", n: "", options: [], rules: [], lores: [] });
   const blank = { name: "", cat: "core", per: "", n: "", options: [], rules: [], lores: [] };
   const [open, setOpen] = useState({});
@@ -2738,13 +2739,18 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
             </div>
             {rows.map((u) => (
               <div key={u.id}>
-              <div className="flex items-baseline gap-2" style={{ padding: "1px 0" }}>
+              {/* Mounted Knights of the Realm does not fit beside a
+                  model count, a price and a total on a phone, and
+                  shortening it to "Mounted Knights of the..." helps
+                  nobody. It gets the line to itself. */}
+              <div className="flex items-baseline gap-2 flex-wrap" style={{ padding: "1px 0" }}>
                 {onOpen ? (
                   <button
                     onClick={() => onOpen(u.id)}
                     aria-label={`Open ${u.name}`}
-                    className="flex-1 min-w-0 truncate text-left"
-                    style={{ ...serif, fontSize: "0.95rem", color: col.ink, background: "transparent", border: "none", cursor: "pointer" }}
+                    className={phone ? "min-w-0 text-left" : "flex-1 min-w-0 truncate text-left"}
+                    style={{ ...serif, fontSize: "0.95rem", color: col.ink, background: "transparent",
+                             border: "none", cursor: "pointer", ...(phone ? { flexBasis: "100%" } : {}) }}
                   >
                     {u.name}
                     {(u.options || []).length > 0 && <span style={{ color: col.accent }}> ›</span>}
@@ -10064,8 +10070,9 @@ export default function OldWorldCampaignMap() {
           const others = campaign.generals.filter((x) => x.id !== builderFor);
           return createPortal((
             <div className="fixed inset-0 overflow-y-auto"
-                 style={{ zIndex: 72, backgroundColor: INK.night, padding: "12px 10px 40px" }}>
-              <div className="mx-auto" style={{ maxWidth: 720 }}>
+                 style={{ zIndex: 72, backgroundColor: INK.night,
+                          padding: phone ? "10px 0 40px" : "12px 10px 40px" }}>
+              <div className="mx-auto" style={{ maxWidth: 720, padding: phone ? "0 8px" : 0 }}>
                 <div className="flex items-center gap-2 mb-3 flex-wrap">
                   <span style={{ ...display, fontSize: "1.5rem", color: INK.paper }}>List builder</span>
                   <span className="flex-1" />
@@ -10107,7 +10114,8 @@ export default function OldWorldCampaignMap() {
                     paper, because that is what it is. */}
                 {previewing ? (
                   <div className="sheet" style={{ backgroundColor: "#f4ecd8", color: "#2e2a24",
-                                                  padding: "16px 14px 22px", borderRadius: 2 }}>
+                                                  padding: phone ? "14px 9px 20px" : "16px 14px 22px",
+                                                  borderRadius: 2 }}>
                     <ArmyCards
                       general={g}
                       roster={rosterOf(campaign, g.id)}
@@ -10118,7 +10126,8 @@ export default function OldWorldCampaignMap() {
                     />
                   </div>
                 ) : (
-                <div className="rounded" style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}`, padding: 14 }}>
+                <div className="rounded" style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}`,
+                                                  padding: phone ? "12px 8px" : 14 }}>
                   {(() => {
                     const roster = rosterOf(campaign, g.id);
                     const unit = roster.units.find((x) => x.id === editUnit);
