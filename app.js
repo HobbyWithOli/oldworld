@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "7cfae29e13";
+const BUILD = "ba3ef3a72b";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4314,6 +4314,23 @@ function useRuleText(paths, base) {
   }, [want, base]);
   return ruleText;
 }
+
+/* Phone or tablet: a finger, or a screen narrow enough to need the
+   same treatment. The same test the stylesheet uses, so the two never
+   disagree about what a phone is. */
+const PHONE_Q = "(max-width: 900px), (pointer: coarse)";
+function usePhone() {
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(PHONE_Q).matches);
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const m = window.matchMedia(PHONE_Q);
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener ? m.addEventListener("change", on) : m.addListener(on);
+    return () => m.removeEventListener ? m.removeEventListener("change", on) : m.removeListener(on);
+  }, []);
+  return phone;
+}
 const PROFILE_ROW = ["M", "WS", "BS", "S", "T", "W", "I", "A", "Ld"];
 const TROOP_TYPES = {
   RI: "Regular Infantry",
@@ -5866,6 +5883,7 @@ function OldWorldCampaignMap() {
   const [godsAt, setGodsAt] = useState(null); // whose champion is answering the gods
   const [briefAt, setBriefAt] = useState(null); // which battle is open at the table
   const [briefTab, setBriefTab] = useState("scenario");
+  const phone = usePhone(); // a finger, not a pointer
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
   const [browsing, setBrowsing] = useState(false); // the army list, not the roster
   const [previewing, setPreviewing] = useState(false); // the muster as cards, read only
@@ -11713,7 +11731,31 @@ function OldWorldCampaignMap() {
           }), !editing && !routing && _jsxs("div", {
             className: "absolute rounded",
             style: {
-              ...sheet({
+              ...sheet(phone && showCampaign ? {
+                /* On a phone there is no room to float a box
+                   over the map and no second column to share
+                   an edge with, so it takes the screen while
+                   it is open. Folded shut it is a bar across
+                   the top, or there would be no way back to
+                   the map. */
+                position: "fixed",
+                zIndex: 40,
+                inset: 0,
+                width: "auto",
+                maxWidth: "none",
+                maxHeight: "none",
+                borderRadius: 0,
+                overflowY: "auto"
+              } : phone ? {
+                position: "fixed",
+                zIndex: 40,
+                top: 0,
+                left: 0,
+                right: 0,
+                width: "auto",
+                maxWidth: "none",
+                borderRadius: 0
+              } : {
                 position: "absolute",
                 zIndex: 6,
                 right: 14,
@@ -14489,12 +14531,15 @@ function OldWorldCampaignMap() {
       }), _jsxs("div", {
         className: panelOpen && isHost ? "fixed" : "hidden",
         style: {
+          /* A drawer with a sliver of map beside it wastes the only
+             width a phone has. */
           zIndex: 45,
           top: 0,
           right: 0,
           bottom: 0,
-          width: 380,
-          maxWidth: "92vw",
+          width: phone ? "100%" : 380,
+          maxWidth: phone ? "none" : "92vw",
+          left: phone ? 0 : undefined,
           overflowY: "auto",
           overflowX: "hidden",
           backgroundColor: INK.night,

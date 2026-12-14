@@ -3151,6 +3151,25 @@ function useRuleText(paths, base) {
   return ruleText;
 }
 
+/* Phone or tablet: a finger, or a screen narrow enough to need the
+   same treatment. The same test the stylesheet uses, so the two never
+   disagree about what a phone is. */
+const PHONE_Q = "(max-width: 900px), (pointer: coarse)";
+function usePhone() {
+  const [phone, setPhone] = useState(
+    () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(PHONE_Q).matches
+  );
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const m = window.matchMedia(PHONE_Q);
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener ? m.addEventListener("change", on) : m.addListener(on);
+    return () => (m.removeEventListener ? m.removeEventListener("change", on) : m.removeListener(on));
+  }, []);
+  return phone;
+}
+
 const PROFILE_ROW = ["M", "WS", "BS", "S", "T", "W", "I", "A", "Ld"];
 const TROOP_TYPES = {
   RI: "Regular Infantry", HI: "Heavy Infantry", LI: "Light Infantry", MI: "Monstrous Infantry",
@@ -3942,6 +3961,7 @@ export default function OldWorldCampaignMap() {
   const [godsAt, setGodsAt] = useState(null); // whose champion is answering the gods
   const [briefAt, setBriefAt] = useState(null); // which battle is open at the table
   const [briefTab, setBriefTab] = useState("scenario");
+  const phone = usePhone();                               // a finger, not a pointer
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
   const [browsing, setBrowsing] = useState(false);        // the army list, not the roster
   const [previewing, setPreviewing] = useState(false);    // the muster as cards, read only
@@ -8330,7 +8350,29 @@ export default function OldWorldCampaignMap() {
                 className="absolute rounded"
                 style={{
                   ...sheet(
-                    {
+                    phone && showCampaign
+                      ? {
+                          /* On a phone there is no room to float a box
+                             over the map and no second column to share
+                             an edge with, so it takes the screen while
+                             it is open. Folded shut it is a bar across
+                             the top, or there would be no way back to
+                             the map. */
+                          position: "fixed",
+                          zIndex: 40,
+                          inset: 0,
+                          width: "auto",
+                          maxWidth: "none",
+                          maxHeight: "none",
+                          borderRadius: 0,
+                          overflowY: "auto",
+                        }
+                      : phone
+                      ? {
+                          position: "fixed", zIndex: 40, top: 0, left: 0, right: 0,
+                          width: "auto", maxWidth: "none", borderRadius: 0,
+                        }
+                      : {
                       position: "absolute",
                       zIndex: 6,
                       right: 14,
@@ -10148,7 +10190,11 @@ export default function OldWorldCampaignMap() {
         <div
           className={panelOpen && isHost ? "fixed" : "hidden"}
           style={{
-            zIndex: 45, top: 0, right: 0, bottom: 0, width: 380, maxWidth: "92vw",
+            /* A drawer with a sliver of map beside it wastes the only
+               width a phone has. */
+            zIndex: 45, top: 0, right: 0, bottom: 0,
+            width: phone ? "100%" : 380, maxWidth: phone ? "none" : "92vw",
+            left: phone ? 0 : undefined,
             overflowY: "auto", overflowX: "hidden",
             backgroundColor: INK.night,
             borderLeft: `1px solid ${INK.rule}`,
