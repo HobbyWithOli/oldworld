@@ -958,6 +958,16 @@ const musterCheck = (units, muster) => {
         notes.push({ bad: true, text: `${c.name} at ${p} points, under the ${pc(lim.min)}% floor (${Math.ceil(lim.min * muster)}).` });
     }
 
+    /* A unit fielded below its minimum size, or above its maximum.
+       The catalogue carries both, so there is nothing to look up. */
+    for (const u of rows) {
+      const n = unitN(u);
+      if (num(u.min) > 1 && n < num(u.min))
+        notes.push({ bad: true, text: `${u.name} is ${n} models, below the ${num(u.min)} the unit may not go under.` });
+      if (num(u.max) > 0 && n > num(u.max))
+        notes.push({ bad: true, text: `${u.name} is ${n} models, above the ${num(u.max)} the unit may not exceed.` });
+    }
+
     /* An allowance spent past its limit. */
     for (const u of rows)
       for (const x of overspends(u))
@@ -2426,16 +2436,28 @@ function UnitEditor({ u, items, lores, col, editable, onSet, onBack }) {
         <span className="flex-1" />
         <span className="tnum" style={{ ...serif, fontSize: "1.05rem", color: col.ink }}>{unitPts(u)} pts</span>
       </div>
-      <div className="flex items-baseline gap-2" style={row}>
-        <span style={{ fontSize: "0.95rem", color: col.faint, flex: 1 }}>Models</span>
-        {editable ? (
-          <input value={u.n === undefined ? 1 : u.n} onChange={(ev) => onSet(u.id, { n: ev.target.value })}
-                 inputMode="numeric" aria-label={`How many ${u.name}`} className="tnum text-right"
-                 style={{ ...serif, fontSize: "0.95rem", width: 46, color: col.ink, background: "transparent",
-                          border: "none", borderBottom: `1px dashed ${col.rule}` }} />
-        ) : <span className="tnum">{n}</span>}
-        <span className="tnum text-sm" style={{ color: col.faint }}>× {unitPer(u)} = {unitPer(u) * n}</span>
-      </div>
+      {/* A character is one model; only a unit has a size to set. */}
+      {u.cat !== "character" && (
+        <div className="flex items-baseline gap-2" style={row}>
+          <span style={{ fontSize: "0.95rem", color: col.faint, flex: 1 }}>
+            Models
+            {(num(u.min) > 1 || num(u.max) > 0) && (
+              <span className="tnum ml-2" style={{ fontSize: "0.78rem" }}>
+                {num(u.max) > 0
+                  ? `${num(u.min) > 1 ? num(u.min) : 1}–${num(u.max)}`
+                  : `${num(u.min)}+`}
+              </span>
+            )}
+          </span>
+          {editable ? (
+            <input value={u.n === undefined ? 1 : u.n} onChange={(ev) => onSet(u.id, { n: ev.target.value })}
+                   inputMode="numeric" aria-label={`How many ${u.name}`} className="tnum text-right"
+                   style={{ ...serif, fontSize: "0.95rem", width: 46, color: col.ink, background: "transparent",
+                            border: "none", borderBottom: `1px dashed ${col.rule}` }} />
+          ) : <span className="tnum">{n}</span>}
+          <span className="tnum text-sm" style={{ color: col.faint }}>× {unitPer(u)} = {unitPer(u) * n}</span>
+        </div>
+      )}
       {secs.map((sec) => {
         const locked = sectionLocked(u, sec);
         return (
@@ -2560,6 +2582,7 @@ function UnitOptions({ u, col, editable, onSet }) {
 
 function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet, onDrop, onOpen, tone = "dark" }) {
   const [draft, setDraft] = useState({ name: "", cat: "core", per: "", n: "", options: [], rules: [], lores: [] });
+  const blank = { name: "", cat: "core", per: "", n: "", options: [], rules: [], lores: [] };
   const [open, setOpen] = useState({});
   const paper = tone === "paper";
   const col = {
@@ -2572,23 +2595,29 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
   const chk = musterCheck(roster.units, muster);
   const listId = `cat-${general.id}`;
 
-  /* Picking a catalogue entry fills in the rest of the row. Typing a
-     name nobody has used yet leaves the other two to the player, and
-     adding it files it for next time. */
+  /* The catalogue already knows what kind of unit this is and what it
+     costs, so naming it settles both. Only a name the catalogue has
+     never heard of leaves anything for the player to fill in. */
+  const lookup = (name) => catalogue.find((x) => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
+  const hit = lookup(draft.name);
+  const unknown = draft.name.trim() !== "" && !hit;
   const pickName = (name) => {
-    const hit = catalogue.find((x) => (x.name || "").toLowerCase() === name.trim().toLowerCase());
-    setDraft(hit
-      ? { name, cat: hit.cat || "core", per: String(num(hit.per)), n: String(Math.max(1, num(hit.min) || 1)),
-          options: Array.isArray(hit.options) ? hit.options : [],
-          rules: Array.isArray(hit.rules) ? hit.rules : [],
-          lores: Array.isArray(hit.lores) ? hit.lores : [] }
-      : { ...draft, name, options: [], rules: [], lores: [] });
+    const h = lookup(name);
+    setDraft(h
+      ? { name, cat: h.cat || "core", per: String(num(h.per)), n: String(Math.max(1, num(h.min) || 1)),
+          min: num(h.min) || 0, max: num(h.max) || 0,
+          options: Array.isArray(h.options) ? h.options : [],
+          rules: Array.isArray(h.rules) ? h.rules : [],
+          lores: Array.isArray(h.lores) ? h.lores : [] }
+      : { ...draft, name, min: 0, max: 0, options: [], rules: [], lores: [] });
   };
   const submit = () => {
     if (!draft.name.trim()) return;
-    onAdd({ name: draft.name, cat: draft.cat, per: draft.per, n: draft.n,
+    onAdd({ name: draft.name, cat: draft.cat, per: draft.per,
+            n: draft.cat === "character" ? 1 : draft.n,
+            min: draft.min, max: draft.max,
             options: draft.options, rules: draft.rules, lores: draft.lores });
-    setDraft({ name: "", cat: draft.cat, per: "", n: "", options: [], rules: [], lores: [] });
+    setDraft(blank);
   };
 
   const field = {
@@ -2655,23 +2684,38 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                 )}
                 {editable ? (
                   <>
-                    <input
-                      value={u.n === undefined ? 1 : u.n}
-                      onChange={(e) => onSet(u.id, { n: e.target.value })}
-                      inputMode="numeric"
-                      aria-label={`How many ${u.name || "of this unit"}`}
-                      className="tnum text-right"
-                      style={{ ...field, width: 34, borderBottom: "none", color: col.faint }}
-                    />
-                    <span style={{ color: col.faint, fontSize: "0.8rem" }}>×</span>
-                    <input
-                      value={u.per === undefined ? u.pts : u.per}
-                      onChange={(e) => onSet(u.id, { per: e.target.value })}
-                      inputMode="numeric"
-                      aria-label={`Points each for ${u.name || "this unit"}`}
-                      className="tnum text-right"
-                      style={{ ...field, width: 40, borderBottom: "none", color: col.faint }}
-                    />
+                    {u.cat !== "character" && (
+                      <>
+                        <input
+                          value={u.n === undefined ? 1 : u.n}
+                          onChange={(e) => onSet(u.id, { n: e.target.value })}
+                          inputMode="numeric"
+                          aria-label={`How many ${u.name || "of this unit"}`}
+                          className="tnum text-right"
+                          style={{ ...field, width: 34, borderBottom: "none", color: col.faint }}
+                        />
+                        <span style={{ color: col.faint, fontSize: "0.8rem" }}>×</span>
+                      </>
+                    )}
+                    {/* The cost of a catalogued unit is not the player's
+                        to type - a wrong figure here would quietly pass
+                        the composition check. */}
+                    {lookup(u.name) ? (
+                      /* For a character the cost and the total are the
+                         same number, so only the total is shown. */
+                      u.cat !== "character" && (
+                        <span className="tnum text-right" style={{ color: col.faint, fontSize: "0.8rem", width: 40 }}>{unitPer(u)}</span>
+                      )
+                    ) : (
+                      <input
+                        value={u.per === undefined ? u.pts : u.per}
+                        onChange={(e) => onSet(u.id, { per: e.target.value })}
+                        inputMode="numeric"
+                        aria-label={`Points each for ${u.name || "this unit"}`}
+                        className="tnum text-right"
+                        style={{ ...field, width: 40, borderBottom: "none", color: col.faint }}
+                      />
+                    )}
                   </>
                 ) : (
                   unitN(u) > 1 && <span className="tnum" style={{ color: col.faint, fontSize: "0.8rem" }}>{unitN(u)} × {unitPer(u)}</span>
@@ -2720,37 +2764,46 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
             aria-label="Unit to add"
             style={{ ...field, flex: "1 1 100%", minWidth: 120 }}
           />
-          <select
-            value={draft.cat}
-            onChange={(e) => setDraft({ ...draft, cat: e.target.value })}
-            aria-label="Category"
-            style={{ ...field, color: col.ink }}
-          >
-            {UNIT_CATS.map((c) => (
-              <option key={c.key} value={c.key} style={{ color: "#2e2a24" }}>{c.one.replace(/ unit$/, "")}</option>
-            ))}
-          </select>
-          <input
-            value={draft.n}
-            onChange={(e) => setDraft({ ...draft, n: e.target.value })}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
-            inputMode="numeric"
-            placeholder="no."
-            aria-label="How many models"
-            className="tnum text-right"
-            style={{ ...field, width: 44 }}
-          />
-          <span style={{ color: col.faint, fontSize: "0.8rem" }}>×</span>
-          <input
-            value={draft.per}
-            onChange={(e) => setDraft({ ...draft, per: e.target.value })}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
-            inputMode="numeric"
-            placeholder="each"
-            aria-label="Points each for the new unit"
-            className="tnum text-right"
-            style={{ ...field, width: 52 }}
-          />
+          {/* A character is one model, so there is nothing to count. */}
+          {draft.cat !== "character" && (
+            <input
+              value={draft.n}
+              onChange={(e) => setDraft({ ...draft, n: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && submit()}
+              inputMode="numeric"
+              placeholder="no."
+              aria-label="How many models"
+              className="tnum text-right"
+              style={{ ...field, width: 44 }}
+            />
+          )}
+          {/* The cost is only asked for when the catalogue has no
+              answer; otherwise the line beneath states what it read. */}
+          {unknown && (
+            <>
+              <span style={{ color: col.faint, fontSize: "0.8rem" }}>×</span>
+              <select
+                value={draft.cat}
+                onChange={(e) => setDraft({ ...draft, cat: e.target.value })}
+                aria-label="Category"
+                style={{ ...field, color: col.ink }}
+              >
+                {UNIT_CATS.map((c) => (
+                  <option key={c.key} value={c.key} style={{ color: "#2e2a24" }}>{c.one.replace(/ unit$/, "")}</option>
+                ))}
+              </select>
+              <input
+                value={draft.per}
+                onChange={(e) => setDraft({ ...draft, per: e.target.value })}
+                onKeyDown={(e) => e.key === "Enter" && submit()}
+                inputMode="numeric"
+                placeholder="each"
+                aria-label="Points each for the new unit"
+                className="tnum text-right"
+                style={{ ...field, width: 52 }}
+              />
+            </>
+          )}
           <button
             onClick={submit}
             disabled={!draft.name.trim()}
@@ -2764,6 +2817,22 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
           >
             Muster
           </button>
+          {/* What the catalogue settled, so the player can see it was
+              read correctly before the unit joins the list. */}
+          {(hit || unknown) && (
+            <span style={{ flexBasis: "100%", fontSize: "0.78rem", color: unknown ? col.warn : col.faint, lineHeight: 1.45 }}>
+              {hit ? (
+                <>
+                  {(CAT_ONE[hit.cat] || "Core unit").replace(/^./, (ch) => ch.toUpperCase())} · {num(hit.per)} pts
+                  {hit.cat === "character" ? "" : " each"}
+                  {num(hit.min) > 1 && `, ${num(hit.min)} models or more`}
+                  {num(hit.max) > 0 && ` and up to ${num(hit.max)}`}
+                </>
+              ) : (
+                "Not in the catalogue — set its kind and cost, and it will be filed for next time."
+              )}
+            </span>
+          )}
         </div>
       )}
 
@@ -4624,7 +4693,7 @@ export default function OldWorldCampaignMap() {
     const name = (u.name || "").trim();
     if (!name) return;
     const per = num(u.per);
-    const n = Math.max(1, num(u.n) || 1);
+    const n = u.cat === "character" ? 1 : Math.max(1, num(u.n) || 1);
     const opts = Array.isArray(u.options) ? u.options : [];
     /* What comes as standard, and the default mount, are on from the
        start - otherwise a freshly mustered unit shows as unarmed. */
@@ -4632,6 +4701,8 @@ export default function OldWorldCampaignMap() {
     opts.forEach((o, i) => { if (o.locked || o.default) on[i] = true; });
     const row = { id: `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
                   name, cat: u.cat || "core", per, n, options: opts, opts: on,
+                  ...(num(u.min) > 1 ? { min: num(u.min) } : {}),
+                  ...(num(u.max) > 0 ? { max: num(u.max) } : {}),
                   ...(Array.isArray(u.rules) ? { rules: u.rules } : {}),
                   ...(Array.isArray(u.lores) ? { lores: u.lores } : {}) };
     const faction = factionKey((campaign.generals.find((x) => x.id === gid) || {}).faction);
@@ -4718,6 +4789,7 @@ export default function OldWorldCampaignMap() {
       cat: UNIT_CATS.some((c) => c.key === u.cat) ? u.cat : "core",
       per,
       min: Math.max(1, num(u.min !== undefined ? u.min : String(u.size || "").replace(/\D+/g, "")) || 1),
+      ...(num(u.max) > 0 ? { max: num(u.max) } : {}),
       size: String(u.size || "").trim().slice(0, 24),
       type: String(u.type || "").trim().slice(0, 40),
       equip: String(u.equip || "").trim().slice(0, 120),

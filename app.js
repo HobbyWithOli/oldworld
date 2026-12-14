@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "34ff3bf90e";
+const BUILD = "ef9b07dd62";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1095,6 +1095,20 @@ const musterCheck = (units, muster) => {
       if (lim.min !== undefined && p < lim.min * muster) notes.push({
         bad: true,
         text: `${c.name} at ${p} points, under the ${pc(lim.min)}% floor (${Math.ceil(lim.min * muster)}).`
+      });
+    }
+
+    /* A unit fielded below its minimum size, or above its maximum.
+       The catalogue carries both, so there is nothing to look up. */
+    for (const u of rows) {
+      const n = unitN(u);
+      if (num(u.min) > 1 && n < num(u.min)) notes.push({
+        bad: true,
+        text: `${u.name} is ${n} models, below the ${num(u.min)} the unit may not go under.`
+      });
+      if (num(u.max) > 0 && n > num(u.max)) notes.push({
+        bad: true,
+        text: `${u.name} is ${n} models, above the ${num(u.max)} the unit may not exceed.`
       });
     }
 
@@ -3216,16 +3230,22 @@ function UnitEditor({
         },
         children: [unitPts(u), " pts"]
       })]
-    }), _jsxs("div", {
+    }), u.cat !== "character" && _jsxs("div", {
       className: "flex items-baseline gap-2",
       style: row,
-      children: [_jsx("span", {
+      children: [_jsxs("span", {
         style: {
           fontSize: "0.95rem",
           color: col.faint,
           flex: 1
         },
-        children: "Models"
+        children: ["Models", (num(u.min) > 1 || num(u.max) > 0) && _jsx("span", {
+          className: "tnum ml-2",
+          style: {
+            fontSize: "0.78rem"
+          },
+          children: num(u.max) > 0 ? `${num(u.min) > 1 ? num(u.min) : 1}–${num(u.max)}` : `${num(u.min)}+`
+        })]
       }), editable ? _jsx("input", {
         value: u.n === undefined ? 1 : u.n,
         onChange: ev => onSet(u.id, {
@@ -3474,6 +3494,15 @@ function MusterList({
     rules: [],
     lores: []
   });
+  const blank = {
+    name: "",
+    cat: "core",
+    per: "",
+    n: "",
+    options: [],
+    rules: [],
+    lores: []
+  };
   const [open, setOpen] = useState({});
   const paper = tone === "paper";
   const col = {
@@ -3486,22 +3515,29 @@ function MusterList({
   const chk = musterCheck(roster.units, muster);
   const listId = `cat-${general.id}`;
 
-  /* Picking a catalogue entry fills in the rest of the row. Typing a
-     name nobody has used yet leaves the other two to the player, and
-     adding it files it for next time. */
+  /* The catalogue already knows what kind of unit this is and what it
+     costs, so naming it settles both. Only a name the catalogue has
+     never heard of leaves anything for the player to fill in. */
+  const lookup = name => catalogue.find(x => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
+  const hit = lookup(draft.name);
+  const unknown = draft.name.trim() !== "" && !hit;
   const pickName = name => {
-    const hit = catalogue.find(x => (x.name || "").toLowerCase() === name.trim().toLowerCase());
-    setDraft(hit ? {
+    const h = lookup(name);
+    setDraft(h ? {
       name,
-      cat: hit.cat || "core",
-      per: String(num(hit.per)),
-      n: String(Math.max(1, num(hit.min) || 1)),
-      options: Array.isArray(hit.options) ? hit.options : [],
-      rules: Array.isArray(hit.rules) ? hit.rules : [],
-      lores: Array.isArray(hit.lores) ? hit.lores : []
+      cat: h.cat || "core",
+      per: String(num(h.per)),
+      n: String(Math.max(1, num(h.min) || 1)),
+      min: num(h.min) || 0,
+      max: num(h.max) || 0,
+      options: Array.isArray(h.options) ? h.options : [],
+      rules: Array.isArray(h.rules) ? h.rules : [],
+      lores: Array.isArray(h.lores) ? h.lores : []
     } : {
       ...draft,
       name,
+      min: 0,
+      max: 0,
       options: [],
       rules: [],
       lores: []
@@ -3513,20 +3549,14 @@ function MusterList({
       name: draft.name,
       cat: draft.cat,
       per: draft.per,
-      n: draft.n,
+      n: draft.cat === "character" ? 1 : draft.n,
+      min: draft.min,
+      max: draft.max,
       options: draft.options,
       rules: draft.rules,
       lores: draft.lores
     });
-    setDraft({
-      name: "",
-      cat: draft.cat,
-      per: "",
-      n: "",
-      options: [],
-      rules: [],
-      lores: []
-    });
+    setDraft(blank);
   };
   const field = {
     ...serif,
@@ -3640,27 +3670,40 @@ function MusterList({
               },
               children: u.name
             }), editable ? _jsxs(_Fragment, {
-              children: [_jsx("input", {
-                value: u.n === undefined ? 1 : u.n,
-                onChange: e => onSet(u.id, {
-                  n: e.target.value
-                }),
-                inputMode: "numeric",
-                "aria-label": `How many ${u.name || "of this unit"}`,
+              children: [u.cat !== "character" && _jsxs(_Fragment, {
+                children: [_jsx("input", {
+                  value: u.n === undefined ? 1 : u.n,
+                  onChange: e => onSet(u.id, {
+                    n: e.target.value
+                  }),
+                  inputMode: "numeric",
+                  "aria-label": `How many ${u.name || "of this unit"}`,
+                  className: "tnum text-right",
+                  style: {
+                    ...field,
+                    width: 34,
+                    borderBottom: "none",
+                    color: col.faint
+                  }
+                }), _jsx("span", {
+                  style: {
+                    color: col.faint,
+                    fontSize: "0.8rem"
+                  },
+                  children: "×"
+                })]
+              }), lookup(u.name) ? (
+              /* For a character the cost and the total are the
+                 same number, so only the total is shown. */
+              u.cat !== "character" && _jsx("span", {
                 className: "tnum text-right",
                 style: {
-                  ...field,
-                  width: 34,
-                  borderBottom: "none",
-                  color: col.faint
-                }
-              }), _jsx("span", {
-                style: {
                   color: col.faint,
-                  fontSize: "0.8rem"
+                  fontSize: "0.8rem",
+                  width: 40
                 },
-                children: "×"
-              }), _jsx("input", {
+                children: unitPer(u)
+              })) : _jsx("input", {
                 value: u.per === undefined ? u.pts : u.per,
                 onChange: e => onSet(u.id, {
                   per: e.target.value
@@ -3750,25 +3793,7 @@ function MusterList({
           flex: "1 1 100%",
           minWidth: 120
         }
-      }), _jsx("select", {
-        value: draft.cat,
-        onChange: e => setDraft({
-          ...draft,
-          cat: e.target.value
-        }),
-        "aria-label": "Category",
-        style: {
-          ...field,
-          color: col.ink
-        },
-        children: UNIT_CATS.map(c => _jsx("option", {
-          value: c.key,
-          style: {
-            color: "#2e2a24"
-          },
-          children: c.one.replace(/ unit$/, "")
-        }, c.key))
-      }), _jsx("input", {
+      }), draft.cat !== "character" && _jsx("input", {
         value: draft.n,
         onChange: e => setDraft({
           ...draft,
@@ -3783,27 +3808,47 @@ function MusterList({
           ...field,
           width: 44
         }
-      }), _jsx("span", {
-        style: {
-          color: col.faint,
-          fontSize: "0.8rem"
-        },
-        children: "×"
-      }), _jsx("input", {
-        value: draft.per,
-        onChange: e => setDraft({
-          ...draft,
-          per: e.target.value
-        }),
-        onKeyDown: e => e.key === "Enter" && submit(),
-        inputMode: "numeric",
-        placeholder: "each",
-        "aria-label": "Points each for the new unit",
-        className: "tnum text-right",
-        style: {
-          ...field,
-          width: 52
-        }
+      }), unknown && _jsxs(_Fragment, {
+        children: [_jsx("span", {
+          style: {
+            color: col.faint,
+            fontSize: "0.8rem"
+          },
+          children: "×"
+        }), _jsx("select", {
+          value: draft.cat,
+          onChange: e => setDraft({
+            ...draft,
+            cat: e.target.value
+          }),
+          "aria-label": "Category",
+          style: {
+            ...field,
+            color: col.ink
+          },
+          children: UNIT_CATS.map(c => _jsx("option", {
+            value: c.key,
+            style: {
+              color: "#2e2a24"
+            },
+            children: c.one.replace(/ unit$/, "")
+          }, c.key))
+        }), _jsx("input", {
+          value: draft.per,
+          onChange: e => setDraft({
+            ...draft,
+            per: e.target.value
+          }),
+          onKeyDown: e => e.key === "Enter" && submit(),
+          inputMode: "numeric",
+          placeholder: "each",
+          "aria-label": "Points each for the new unit",
+          className: "tnum text-right",
+          style: {
+            ...field,
+            width: 52
+          }
+        })]
       }), _jsx("button", {
         onClick: submit,
         disabled: !draft.name.trim(),
@@ -3815,6 +3860,16 @@ function MusterList({
           padding: "3px 10px"
         },
         children: "Muster"
+      }), (hit || unknown) && _jsx("span", {
+        style: {
+          flexBasis: "100%",
+          fontSize: "0.78rem",
+          color: unknown ? col.warn : col.faint,
+          lineHeight: 1.45
+        },
+        children: hit ? _jsxs(_Fragment, {
+          children: [(CAT_ONE[hit.cat] || "Core unit").replace(/^./, ch => ch.toUpperCase()), " · ", num(hit.per), " pts", hit.cat === "character" ? "" : " each", num(hit.min) > 1 && `, ${num(hit.min)} models or more`, num(hit.max) > 0 && ` and up to ${num(hit.max)}`]
+        }) : "Not in the catalogue — set its kind and cost, and it will be filed for next time."
       })]
     }), _jsxs("p", {
       style: {
@@ -6483,7 +6538,7 @@ function OldWorldCampaignMap() {
     const name = (u.name || "").trim();
     if (!name) return;
     const per = num(u.per);
-    const n = Math.max(1, num(u.n) || 1);
+    const n = u.cat === "character" ? 1 : Math.max(1, num(u.n) || 1);
     const opts = Array.isArray(u.options) ? u.options : [];
     /* What comes as standard, and the default mount, are on from the
        start - otherwise a freshly mustered unit shows as unarmed. */
@@ -6499,6 +6554,12 @@ function OldWorldCampaignMap() {
       n,
       options: opts,
       opts: on,
+      ...(num(u.min) > 1 ? {
+        min: num(u.min)
+      } : {}),
+      ...(num(u.max) > 0 ? {
+        max: num(u.max)
+      } : {}),
       ...(Array.isArray(u.rules) ? {
         rules: u.rules
       } : {}),
@@ -6624,6 +6685,9 @@ function OldWorldCampaignMap() {
       cat: UNIT_CATS.some(c => c.key === u.cat) ? u.cat : "core",
       per,
       min: Math.max(1, num(u.min !== undefined ? u.min : String(u.size || "").replace(/\D+/g, "")) || 1),
+      ...(num(u.max) > 0 ? {
+        max: num(u.max)
+      } : {}),
       size: String(u.size || "").trim().slice(0, 24),
       type: String(u.type || "").trim().slice(0, 40),
       equip: String(u.equip || "").trim().slice(0, 120),
