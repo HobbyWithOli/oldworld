@@ -36,15 +36,22 @@
   .text-sm  { font-size: 0.92rem !important; line-height: 1.45 !important; }
   /* On a phone the whole scale goes up. Nearly every size in the app
      is in rem, and rem keys off html rather than body, so one rule
-     lifts the lot: labels, tallies, rule text, the lot. */
-  @media (max-width: 520px) {
-    html { font-size: 19px; }
-    body { font-size: 19px; }
+     lifts the lot: labels, tallies, rule text, the lot.
+
+     Two triggers, not one. A width alone misses a large phone, and it
+     misses a phone whose browser has been told to request the desktop
+     site - which reports a viewport of a thousand points or more and
+     scales the whole page down to the glass. A coarse pointer means a
+     finger whatever the width says, and the size follows the viewport
+     so it holds up at either. */
+  @media (max-width: 900px), (pointer: coarse) {
+    html { font-size: clamp(19px, 5.1vw, 34px); }
+    body { font-size: inherit; }
     .text-xs { font-size: 0.86rem !important; }
     .text-sm { font-size: 0.97rem !important; }
     /* A finger is not a mouse pointer. */
-    button, select, input:not([type=checkbox]):not([type=radio]) { min-height: 34px; }
-    input[type=checkbox], input[type=radio] { width: 22px; height: 22px; min-height: 22px; }
+    button, select, input:not([type=checkbox]):not([type=radio]) { min-height: 1.9rem; }
+    input[type=checkbox], input[type=radio] { width: 1.2rem; height: 1.2rem; min-height: 1.2rem; }
   }
 
   /* Numbers in tables and tallies should line up in columns. */
