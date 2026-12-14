@@ -10072,7 +10072,11 @@ export default function OldWorldCampaignMap() {
             <div className="fixed inset-0 overflow-y-auto"
                  style={{ zIndex: 72, backgroundColor: INK.night,
                           padding: phone ? "10px 0 40px" : "12px 10px 40px" }}>
-              <div className="mx-auto" style={{ maxWidth: 720, padding: 0 }}>
+              {/* A column 720 wide is right on a desktop and wrong on a
+                  phone that reports a wide viewport - which a phone in
+                  desktop-site mode does, and then centres the column
+                  with a third of the screen wasted either side. */}
+              <div className="mx-auto" style={{ maxWidth: phone ? "none" : 720, padding: 0 }}>
                 <div className="flex items-center gap-2 mb-3 flex-wrap" style={{ padding: phone ? "0 10px" : 0 }}>
                   <span style={{ ...display, fontSize: "1.5rem", color: INK.paper }}>List builder</span>
                   <span className="flex-1" />

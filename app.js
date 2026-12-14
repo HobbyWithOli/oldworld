@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "80789837d6";
+const BUILD = "9ae5092b29";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -14384,7 +14384,7 @@ function OldWorldCampaignMap() {
           children: _jsxs("div", {
             className: "mx-auto",
             style: {
-              maxWidth: 720,
+              maxWidth: phone ? "none" : 720,
               padding: 0
             },
             children: [_jsxs("div", {
