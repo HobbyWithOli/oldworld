@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "30cff3d64c";
+const BUILD = "ec8a68e8f4";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4133,13 +4133,18 @@ const readRule = doc => {
         continue;
       }
       if (tag === "p") {
-        push("text", el.textContent);
+        /* The index marks a rule's flavour with section-intro, and the
+           books set that in italic. */
+        push(el.closest(".section-intro") ? "flavour" : "text", el.textContent);
         continue;
       }
       walk(el);
     }
   };
   walk(root);
+  /* A lore page opens with its flavour unmarked, and every page that
+     opens with prose opens with flavour. */
+  if (out.length && out[0].kind === "text") out[0].kind = "flavour";
   return out.length ? out : null;
 };
 const fetchRule = async (path, base) => {
@@ -4298,7 +4303,16 @@ function RuleLine({
         marginTop: 2
       },
       children: "reading the index…"
-    }) : Array.isArray(text) && text.length ? text.map((b, i) => b.kind === "head" ? _jsx("div", {
+    }) : Array.isArray(text) && text.length ? text.map((b, i) => b.kind === "flavour" ? _jsx("p", {
+      style: {
+        fontSize: "0.82rem",
+        color: col.faint,
+        margin: "3px 0 0",
+        lineHeight: 1.5,
+        fontStyle: "italic"
+      },
+      children: b.text
+    }, i) : b.kind === "head" ? _jsx("div", {
       style: {
         ...serif,
         fontSize: "0.86rem",

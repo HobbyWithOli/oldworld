@@ -3020,11 +3020,19 @@ const readRule = (doc) => {
         push("head", el.textContent);
         continue;
       }
-      if (tag === "p") { push("text", el.textContent); continue; }
+      if (tag === "p") {
+        /* The index marks a rule's flavour with section-intro, and the
+           books set that in italic. */
+        push(el.closest(".section-intro") ? "flavour" : "text", el.textContent);
+        continue;
+      }
       walk(el);
     }
   };
   walk(root);
+  /* A lore page opens with its flavour unmarked, and every page that
+     opens with prose opens with flavour. */
+  if (out.length && out[0].kind === "text") out[0].kind = "flavour";
   return out.length ? out : null;
 };
 
@@ -3110,7 +3118,10 @@ function RuleLine({ name, url, page, text, base, col }) {
         <div style={{ fontSize: "0.76rem", color: col.faint, marginTop: 2 }}>reading the index…</div>
       ) : Array.isArray(text) && text.length ? (
         text.map((b, i) =>
-          b.kind === "head" ? (
+          b.kind === "flavour" ? (
+            <p key={i} style={{ fontSize: "0.82rem", color: col.faint, margin: "3px 0 0",
+                                lineHeight: 1.5, fontStyle: "italic" }}>{b.text}</p>
+          ) : b.kind === "head" ? (
             <div key={i} style={{ ...serif, fontSize: "0.86rem", color: col.ink, margin: "7px 0 0" }}>{b.text}</div>
           ) : b.kind === "stat" ? (
             <div key={i} className="tnum" style={{ fontSize: "0.78rem", color: col.faint, margin: "1px 0 0" }}>{b.text}</div>
