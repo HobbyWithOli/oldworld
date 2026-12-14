@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "bc332ec187";
+const BUILD = "57a1d97329";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -991,8 +991,16 @@ const rosterOf = (c, gid) => {
    campaign's own, built by the people playing it. */
 const catalogueOf = (c, faction) => {
   const all = c && c.catalogue || {};
-  const list = all[factionKey(faction)];
-  return Array.isArray(list) ? list : [];
+  const e = all[factionKey(faction)];
+  if (Array.isArray(e)) return e; // the first catalogue format
+  return e && Array.isArray(e.units) ? e.units : [];
+};
+
+/* The magic items, virtues and vows a faction may buy. Separate from
+   the units because any character can reach the same list. */
+const itemsOf = (c, faction) => {
+  const e = (c && c.catalogue || {})[factionKey(faction)];
+  return e && Array.isArray(e.items) ? e.items : [];
 };
 
 /* Points in the army lists are per model, so a row is a cost each and
@@ -1021,11 +1029,27 @@ const optionCost = u => {
   for (const [k, v] of Object.entries(taken)) {
     const o = list[Number(k)];
     if (!o || !v) continue;
-    if (o.kind === "budget") n += Math.min(num(v), num(o.pts));else n += o.per === "unit" ? num(o.pts) : num(o.pts) * unitN(u);
+    if (o.kind === "budget") continue; // budgets are priced from their picks
+    n += o.per === "unit" ? num(o.pts) : num(o.pts) * unitN(u);
   }
+  /* What has been chosen against each allowance. Overspending is not
+     silently clipped: it is counted, and the muster check says so, or
+     a slip would quietly vanish instead of being put right. */
+  for (const picks of Object.values(u && u.picks || {})) for (const it of Array.isArray(picks) ? picks : []) n += num(it && it.pts);
   return n;
 };
 const unitPts = u => unitPer(u) * unitN(u) + optionCost(u);
+const spentOn = (u, i) => {
+  const picks = (u && u.picks || {})[i];
+  return (Array.isArray(picks) ? picks : []).reduce((n, it) => n + num(it && it.pts), 0);
+};
+
+/* Every allowance on a row that has been overspent. */
+const overspends = u => (u && u.options || []).map((o, i) => ({
+  o,
+  i,
+  spent: spentOn(u, i)
+})).filter(x => x.o.kind === "budget" && x.spent > num(x.o.pts));
 
 /* Totals, and every limit the muster puts on them. Nothing here
    blocks a list — a warning is a warning, and six friends at a table
@@ -1072,6 +1096,12 @@ const musterCheck = (units, muster) => {
         text: `${c.name} at ${p} points, under the ${pc(lim.min)}% floor (${Math.ceil(lim.min * muster)}).`
       });
     }
+
+    /* An allowance spent past its limit. */
+    for (const u of rows) for (const x of overspends(u)) notes.push({
+      bad: true,
+      text: `${u.name}: ${x.spent} points of ${x.o.label.replace(/\s*up to\s*$/i, "").toLowerCase()} against an allowance of ${num(x.o.pts)}.`
+    });
 
     /* And below 750, Battle March's extra ceiling on any one unit. */
     if (bm) {
@@ -2772,6 +2802,361 @@ function TerrainKey({
 
    Two surfaces: the dark campaign panel and the battle sheet's paper,
    hence `tone`. */
+/* How the books' flat list of options divides up on screen. The army
+   lists do not label these groups, but they are the divisions a player
+   already has in their head, and the same six cover every faction. */
+const SECTION_OF = o => {
+  const l = (o.label || "").toLowerCase();
+  if (o.kind === "budget") return /standard|banner/.test(l) ? "standards" : "items";
+  if (/\bvow\b/.test(l)) return "vow";
+  if (/\bvirtue\b/.test(l)) return "virtues";
+  if (/champion|standard bearer|musician|\bboss\b/.test(l)) return "command";
+  if (/mounted on|may ride|\bmount\b|warhorse|steed|pegasus|barded/.test(l)) return "mount";
+  return "equipment";
+};
+const SECTION_NAMES = {
+  equipment: "Equipment",
+  command: "Command",
+  mount: "Mount",
+  vow: "Vow",
+  virtues: "Virtues",
+  items: "Magic Items",
+  standards: "Magic Standards"
+};
+const SECTION_ORDER = ["equipment", "vow", "virtues", "command", "mount", "items", "standards"];
+
+/* A section's options, with what the player has done to them. */
+const sectionsFor = u => {
+  const list = u && u.options || [];
+  const by = {};
+  list.forEach((o, i) => by[SECTION_OF(o)] = [...(by[SECTION_OF(o)] || []), {
+    o,
+    i
+  }]);
+  return SECTION_ORDER.filter(k => by[k]).map(k => ({
+    key: k,
+    name: SECTION_NAMES[k],
+    entries: by[k]
+  }));
+};
+
+/* Magic standards go on a standard bearer, so that section is only
+   open once one has been bought. */
+const standardsUnlocked = u => (u && u.options || []).some((o, i) => /standard bearer/i.test(o.label || "") && (u.opts || {})[i]);
+
+/* One unit, as its own screen: its sections down the page, each
+   showing what is taken against what is allowed, and each opening a
+   list of choices. The shape is New Recruit's, because it is the
+   right one for a unit with thirty options and a points allowance. */
+function UnitEditor({
+  u,
+  items,
+  col,
+  editable,
+  onSet,
+  onBack
+}) {
+  const [section, setSection] = useState(null);
+  const list = u.options || [];
+  const taken = u.opts || {};
+  const picks = u.picks || {};
+  const n = unitN(u);
+  const secs = sectionsFor(u);
+  const setOpt = (i, v) => {
+    const o = list[i];
+    const next = {
+      ...taken
+    };
+    if (!v) delete next[i];else {
+      next[i] = v;
+      if (o && o.group !== null && o.group !== undefined) list.forEach((x, j) => {
+        if (j !== i && x.group === o.group) delete next[j];
+      });
+    }
+    onSet(u.id, {
+      opts: next
+    });
+  };
+  const togglePick = (i, item) => {
+    const cur = Array.isArray(picks[i]) ? picks[i] : [];
+    const on = cur.some(x => x.name === item.name);
+    const next = on ? cur.filter(x => x.name !== item.name) : [...cur, {
+      name: item.name,
+      pts: num(item.pts)
+    }];
+    onSet(u.id, {
+      picks: {
+        ...picks,
+        [i]: next
+      }
+    });
+  };
+  const lineCost = o => o.per === "unit" ? num(o.pts) : num(o.pts) * n;
+  const row = {
+    borderBottom: `1px solid ${col.rule}`,
+    padding: "9px 2px"
+  };
+
+  /* What a section is worth, and what it is allowed, for its heading. */
+  const tally = sec => {
+    if (sec.key === "items" || sec.key === "standards") {
+      const e = sec.entries[0];
+      return `${spentOn(u, e.i)}/${num(e.o.pts)}pts`;
+    }
+    const on = sec.entries.filter(e => taken[e.i]).length;
+    return `${on}/${sec.entries.length}`;
+  };
+  if (section) {
+    const sec = secs.find(x => x.key === section);
+    if (!sec) return null;
+    const budget = sec.key === "items" || sec.key === "standards";
+    const e = sec.entries[0];
+    const kinds = sec.key === "standards" ? ["standard"] : sec.key === "virtues" ? ["virtue"] : sec.key === "vow" ? ["vow"] : ["item"];
+    const choices = budget ? items.filter(it => kinds.includes(it.kind)) : [];
+    const chosen = Array.isArray(picks[e && e.i]) ? picks[e.i] : [];
+    return _jsxs("div", {
+      children: [_jsxs("div", {
+        className: "flex items-baseline gap-2",
+        style: {
+          borderBottom: `1px solid ${col.rule}`,
+          paddingBottom: 6,
+          marginBottom: 4
+        },
+        children: [_jsx("button", {
+          onClick: () => setSection(null),
+          "aria-label": "Back to the unit",
+          style: {
+            ...serif,
+            color: col.accent,
+            fontSize: "1rem"
+          },
+          children: "‹ back"
+        }), _jsx("span", {
+          style: {
+            ...serif,
+            fontSize: "1.05rem",
+            color: col.ink
+          },
+          children: sec.name
+        }), _jsx("span", {
+          className: "flex-1"
+        }), _jsx("span", {
+          className: "tnum text-sm",
+          style: {
+            color: col.faint
+          },
+          children: tally(sec)
+        })]
+      }), budget ? choices.length === 0 ? _jsx("p", {
+        className: "text-sm",
+        style: {
+          color: col.faint
+        },
+        children: "No items loaded for this army."
+      }) : choices.map(it => {
+        const on = chosen.some(x => x.name === it.name);
+        return _jsxs("label", {
+          className: "flex items-baseline gap-2",
+          style: {
+            ...row,
+            cursor: editable ? "pointer" : "default"
+          },
+          children: [editable && _jsx("input", {
+            type: "checkbox",
+            checked: on,
+            onChange: () => togglePick(e.i, it),
+            "aria-label": `${it.name} for ${u.name}`,
+            style: {
+              accentColor: col.accent
+            }
+          }), _jsx("span", {
+            style: {
+              fontSize: "0.95rem",
+              color: on ? col.ink : col.faint,
+              flex: 1
+            },
+            children: it.name
+          }), _jsx("span", {
+            className: "tnum text-sm",
+            style: {
+              color: col.faint
+            },
+            children: num(it.pts)
+          })]
+        }, it.name);
+      }) : sec.entries.map(({
+        o,
+        i
+      }) => {
+        const grouped = o.group !== null && o.group !== undefined;
+        const on = !!taken[i];
+        return _jsxs("label", {
+          className: "flex items-baseline gap-2",
+          style: {
+            ...row,
+            cursor: editable ? "pointer" : "default"
+          },
+          children: [editable && _jsx("input", {
+            type: grouped ? "radio" : "checkbox",
+            name: grouped ? `${u.id}-g${o.group}` : undefined,
+            checked: on,
+            onChange: ev => setOpt(i, grouped ? true : ev.target.checked),
+            "aria-label": `${o.label} for ${u.name}`,
+            style: {
+              accentColor: col.accent
+            }
+          }), _jsx("span", {
+            style: {
+              fontSize: "0.95rem",
+              color: on ? col.ink : col.faint,
+              flex: 1
+            },
+            children: o.label
+          }), _jsx("span", {
+            className: "tnum text-sm",
+            style: {
+              color: col.faint
+            },
+            children: o.per === "unit" ? num(o.pts) : `${num(o.pts)}×${n} = ${lineCost(o)}`
+          })]
+        }, i);
+      })]
+    });
+  }
+  return _jsxs("div", {
+    children: [_jsxs("div", {
+      className: "flex items-baseline gap-2",
+      style: {
+        borderBottom: `1px solid ${col.rule}`,
+        paddingBottom: 6,
+        marginBottom: 4
+      },
+      children: [_jsx("button", {
+        onClick: onBack,
+        "aria-label": "Back to the list",
+        style: {
+          ...serif,
+          color: col.accent,
+          fontSize: "1rem"
+        },
+        children: "‹ list"
+      }), _jsx("span", {
+        style: {
+          ...serif,
+          fontSize: "1.15rem",
+          color: col.ink
+        },
+        children: u.name
+      }), _jsx("span", {
+        className: "flex-1"
+      }), _jsxs("span", {
+        className: "tnum",
+        style: {
+          ...serif,
+          fontSize: "1.05rem",
+          color: col.ink
+        },
+        children: [unitPts(u), " pts"]
+      })]
+    }), _jsxs("div", {
+      className: "flex items-baseline gap-2",
+      style: {
+        ...row
+      },
+      children: [_jsx("span", {
+        style: {
+          fontSize: "0.95rem",
+          color: col.faint,
+          flex: 1
+        },
+        children: "Models"
+      }), editable ? _jsx("input", {
+        value: u.n === undefined ? 1 : u.n,
+        onChange: ev => onSet(u.id, {
+          n: ev.target.value
+        }),
+        inputMode: "numeric",
+        "aria-label": `How many ${u.name}`,
+        className: "tnum text-right",
+        style: {
+          ...serif,
+          fontSize: "0.95rem",
+          width: 46,
+          color: col.ink,
+          background: "transparent",
+          border: "none",
+          borderBottom: `1px dashed ${col.rule}`
+        }
+      }) : _jsx("span", {
+        className: "tnum",
+        children: n
+      }), _jsxs("span", {
+        className: "tnum text-sm",
+        style: {
+          color: col.faint
+        },
+        children: ["× ", unitPer(u), " = ", unitPer(u) * n]
+      })]
+    }), secs.map(sec => {
+      const locked = sec.key === "standards" && !standardsUnlocked(u);
+      return _jsxs("button", {
+        onClick: () => !locked && setSection(sec.key),
+        disabled: locked,
+        className: "flex items-baseline gap-2 w-full text-left",
+        style: {
+          ...row,
+          background: "transparent",
+          border: "none",
+          borderBottom: `1px solid ${col.rule}`,
+          cursor: locked ? "default" : "pointer"
+        },
+        children: [_jsxs("span", {
+          style: {
+            fontSize: "0.95rem",
+            color: locked ? col.faint : col.ink,
+            flex: 1
+          },
+          children: [sec.name, locked && _jsx("span", {
+            style: {
+              color: col.faint
+            },
+            children: " · needs a standard bearer"
+          })]
+        }), _jsx("span", {
+          className: "tnum text-sm",
+          style: {
+            color: col.faint
+          },
+          children: tally(sec)
+        }), !locked && _jsx("span", {
+          style: {
+            color: col.accent
+          },
+          children: "›"
+        })]
+      }, sec.key);
+    }), optionCost(u) > 0 && _jsxs("div", {
+      className: "flex items-baseline justify-between",
+      style: {
+        paddingTop: 7
+      },
+      children: [_jsx("span", {
+        style: {
+          fontSize: "0.85rem",
+          color: col.faint
+        },
+        children: "Upgrades"
+      }), _jsx("span", {
+        className: "tnum",
+        style: {
+          color: col.ink
+        },
+        children: optionCost(u)
+      })]
+    })]
+  });
+}
+
 /* The upgrades on one row. Options the book makes a pick-one choice
    share a group number and behave like radio buttons: taking one lets
    the others go. Everything else is independent. A magic item
@@ -2921,6 +3306,7 @@ function MusterList({
   onAdd,
   onSet,
   onDrop,
+  onOpen,
   tone = "dark"
 }) {
   const [draft, setDraft] = useState({
@@ -3049,7 +3435,25 @@ function MusterList({
             style: {
               padding: "1px 0"
             },
-            children: [editable ? _jsx("input", {
+            children: [onOpen ? _jsxs("button", {
+              onClick: () => onOpen(u.id),
+              "aria-label": `Open ${u.name}`,
+              className: "flex-1 min-w-0 truncate text-left",
+              style: {
+                ...serif,
+                fontSize: "0.95rem",
+                color: col.ink,
+                background: "transparent",
+                border: "none",
+                cursor: "pointer"
+              },
+              children: [u.name, (u.options || []).length > 0 && _jsx("span", {
+                style: {
+                  color: col.accent
+                },
+                children: " ›"
+              })]
+            }) : editable ? _jsx("input", {
               value: u.name,
               onChange: e => onSet(u.id, {
                 name: e.target.value
@@ -3121,7 +3525,7 @@ function MusterList({
                 width: 52
               },
               children: unitPts(u)
-            }), (u.options || []).length > 0 && _jsx("button", {
+            }), !onOpen && (u.options || []).length > 0 && _jsx("button", {
               onClick: () => setOpen(o => ({
                 ...o,
                 [u.id]: !o[u.id]
@@ -4109,6 +4513,7 @@ function OldWorldCampaignMap() {
   const [showArmies, setShowArmies] = useState(true);
   const [catalogueNote, setCatalogueNote] = useState(null);
   const [builderFor, setBuilderFor] = useState(null);
+  const [editUnit, setEditUnit] = useState(null);
   const [heraldryNote, setHeraldryNote] = useState("");
   const [armySel, setArmySel] = useState(null); // general id whose army is selected
   const [march, setMarch] = useState(null); // { generalId, to, kind, peril }
@@ -5970,7 +6375,7 @@ function OldWorldCampaignMap() {
      option is rebuilt field by field, anything misshapen is dropped,
      and a file that yields no units at all is refused rather than
      wiping what is already there. */
-  const catalogueCount = () => Object.values(campaign.catalogue || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0);
+  const catalogueCount = () => Object.values(campaign.catalogue || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : v && Array.isArray(v.units) ? v.units.length : 0), 0);
   const cleanOption = o => {
     if (!o || typeof o !== "object") return null;
     const label = String(o.label || "").trim().slice(0, 120);
@@ -5985,6 +6390,17 @@ function OldWorldCampaignMap() {
          catalogue ends up in group 0 together. */
       group: o.group === null || o.group === undefined || o.group === "" || !Number.isFinite(Number(o.group)) ? null : Number(o.group),
       kind: o.kind === "budget" ? "budget" : "option"
+    };
+  };
+  const cleanItem = i => {
+    if (!i || typeof i !== "object") return null;
+    const name = String(i.name || "").trim().slice(0, 80);
+    if (!name) return null;
+    const kind = ["item", "standard", "virtue", "vow"].includes(i.kind) ? i.kind : "item";
+    return {
+      name,
+      pts: num(i.pts),
+      kind
     };
   };
   const cleanUnit = u => {
@@ -6013,19 +6429,35 @@ function OldWorldCampaignMap() {
       const next = {};
       let units = 0;
       let options = 0;
-      for (const [faction, list] of Object.entries(raw)) {
+      for (const [faction, entry] of Object.entries(raw)) {
         const key = factionKey(faction);
-        if (!key || !Array.isArray(list)) continue;
-        const clean = list.map(cleanUnit).filter(Boolean);
-        if (!clean.length) continue;
+        if (!key || !entry) continue;
+        /* A catalogue may be a bare list of units, or units with the
+           faction's magic items beside them. */
+        const list = Array.isArray(entry) ? entry : entry.units;
+        const itemList = Array.isArray(entry) ? [] : entry.items;
+        const clean = Array.isArray(list) ? list.map(cleanUnit).filter(Boolean) : [];
+        const cleanItems = (Array.isArray(itemList) ? itemList : []).map(cleanItem).filter(Boolean);
+        if (!clean.length && !cleanItems.length) continue;
+        const prev = next[key] || {
+          units: [],
+          items: []
+        };
         /* Two books can name the same army; merge rather than clobber. */
-        const byName = new Map((next[key] || []).map(u => [u.name.toLowerCase(), u]));
+        const byName = new Map(prev.units.map(u => [u.name.toLowerCase(), u]));
         for (const u of clean) byName.set(u.name.toLowerCase(), u);
-        next[key] = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+        const byItem = new Map(prev.items.map(i => [i.name.toLowerCase(), i]));
+        for (const i of cleanItems) byItem.set(i.name.toLowerCase(), i);
+        next[key] = {
+          units: [...byName.values()].sort((a, b) => a.name.localeCompare(b.name)),
+          items: [...byItem.values()].sort((a, b) => a.pts - b.pts || a.name.localeCompare(b.name))
+        };
       }
-      for (const list of Object.values(next)) {
-        units += list.length;
-        for (const u of list) options += u.options.length;
+      let itemCount = 0;
+      for (const e of Object.values(next)) {
+        units += e.units.length;
+        itemCount += e.items.length;
+        for (const u of e.units) options += u.options.length;
       }
       if (!units) throw new Error("no units in it that I could read");
       commit(c => ({
@@ -6039,7 +6471,7 @@ function OldWorldCampaignMap() {
         text: `Unit catalogue loaded — ${units} units`
       });
       setCatalogueNote({
-        text: `Loaded ${units} units and ${options} options: ${Object.entries(next).map(([k, v]) => `${k} ${v.length}`).join(", ")}.`
+        text: `Loaded ${units} units, ${options} options and ${itemCount} magic items: ${Object.entries(next).map(([k, v]) => `${k} ${v.units.length}`).join(", ")}.`
       });
     } catch (err) {
       setCatalogueNote({
@@ -12377,7 +12809,10 @@ function OldWorldCampaignMap() {
               }), _jsx("span", {
                 className: "flex-1"
               }), _jsx("button", {
-                onClick: () => setBuilderFor(null),
+                onClick: () => {
+                  setEditUnit(null);
+                  setBuilderFor(null);
+                },
                 className: "rounded py-1.5 px-3 text-sm",
                 style: ghost,
                 children: "Close"
@@ -12385,7 +12820,10 @@ function OldWorldCampaignMap() {
             }), _jsx("div", {
               className: "flex gap-1 mb-3 flex-wrap",
               children: [g, ...others].map(x => _jsx("button", {
-                onClick: () => setBuilderFor(x.id),
+                onClick: () => {
+                  setEditUnit(null);
+                  setBuilderFor(x.id);
+                },
                 className: "text-xs rounded px-2 py-1",
                 style: {
                   ...ghost,
@@ -12402,16 +12840,36 @@ function OldWorldCampaignMap() {
                 border: `1px solid ${INK.rule}`,
                 padding: 14
               },
-              children: _jsx(MusterList, {
-                general: g,
-                roster: rosterOf(campaign, g.id),
-                muster: musterOf(campaign),
-                catalogue: catalogueOf(campaign, g.faction || ""),
-                editable: canEditRoster(g.id),
-                onAdd: u => addUnit(g.id, u),
-                onSet: (rowId, patch) => setUnit(g.id, rowId, patch),
-                onDrop: rowId => dropUnit(g.id, rowId)
-              })
+              children: (() => {
+                const roster = rosterOf(campaign, g.id);
+                const unit = roster.units.find(x => x.id === editUnit);
+                const col = {
+                  ink: INK.paper,
+                  faint: INK.muted,
+                  rule: INK.rule,
+                  warn: "#c9683f",
+                  accent: INK.accent
+                };
+                if (unit) return _jsx(UnitEditor, {
+                  u: unit,
+                  items: itemsOf(campaign, g.faction || ""),
+                  col: col,
+                  editable: canEditRoster(g.id),
+                  onSet: (rowId, patch) => setUnit(g.id, rowId, patch),
+                  onBack: () => setEditUnit(null)
+                });
+                return _jsx(MusterList, {
+                  general: g,
+                  roster: roster,
+                  muster: musterOf(campaign),
+                  catalogue: catalogueOf(campaign, g.faction || ""),
+                  editable: canEditRoster(g.id),
+                  onAdd: u => addUnit(g.id, u),
+                  onSet: (rowId, patch) => setUnit(g.id, rowId, patch),
+                  onDrop: rowId => dropUnit(g.id, rowId),
+                  onOpen: rowId => setEditUnit(rowId)
+                });
+              })()
             }), catalogueOf(campaign, g.faction || "").length === 0 && _jsxs("p", {
               className: "text-sm mt-3",
               style: {
