@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "feb5c39c50";
+const BUILD = "1e7f19cd8f";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2937,7 +2937,7 @@ function UnitEditor({
     padding: "9px 2px"
   };
   const tally = sec => {
-    if (sec.key === "magic") return `${(u.lores || []).length}`;
+    if (sec.key === "magic") return u.lore ? "1" : `${(u.lores || []).length} to pick`;
     if (sec.key === "rules") return `${(u.rules || []).length}`;
     if (sec.budget) {
       const e = sec.entries[0];
@@ -3044,18 +3044,45 @@ function UnitEditor({
             color: col.faint
           },
           children: "No lores loaded."
+        }), mine.length > 1 && _jsx("p", {
+          className: "text-sm",
+          style: {
+            color: col.faint,
+            marginBottom: 4
+          },
+          children: "A wizard knows one lore. Pick the one this one studies."
         }), mine.map(l => _jsxs("div", {
           style: {
             padding: "7px 0",
-            borderBottom: `1px solid ${col.rule}`
+            borderBottom: `1px solid ${col.rule}`,
+            opacity: !u.lore || u.lore === l.key ? 1 : 0.45
           },
-          children: [_jsx("div", {
+          children: [_jsxs("label", {
+            className: "flex items-baseline gap-2",
             style: {
-              ...serif,
-              fontSize: "0.98rem",
-              color: col.ink
+              cursor: editable ? "pointer" : "default"
             },
-            children: l.name
+            children: [editable && _jsx("input", {
+              type: "radio",
+              name: `lore-${u.id}`,
+              checked: u.lore === l.key,
+              onChange: () => onSet(u.id, {
+                lore: u.lore === l.key ? "" : l.key
+              }),
+              onClick: () => {
+                if (u.lore === l.key) onSet(u.id, {
+                  lore: ""
+                });
+              },
+              "aria-label": `Study ${l.name}`
+            }), _jsx("span", {
+              style: {
+                ...serif,
+                fontSize: "0.98rem",
+                color: col.ink
+              },
+              children: l.name
+            })]
           }), (l.spells || []).map(sp => _jsxs("div", {
             className: "flex items-baseline gap-2",
             style: {
@@ -4302,7 +4329,7 @@ function ArmyCards({
       const m = (e.mounts || []).find(x => x.name === o.label);
       if (m && m.url) wanted.push(m.url);
     });
-    for (const key of u.lores || []) {
+    for (const key of u.lore ? [u.lore] : (u.lores || []).length === 1 ? u.lores : []) {
       const lore = (lores || {})[key];
       for (const sp of lore && lore.spells || []) if (sp.url) wanted.push(sp.url);
     }
@@ -4421,7 +4448,11 @@ function ArmyCards({
             o: (u.options || [])[i]
           }))).filter(x => x.p && x.p.name);
           const rules = e.rules || u.rules || [];
-          const myLores = (u.lores || []).map(k => (lores || {})[k]).filter(Boolean);
+          /* One lore, the one chosen. A wizard with a single lore
+             available has nothing to choose, so it is simply hers. */
+          const loreKeys = u.lore ? [u.lore] : (u.lores || []).length === 1 ? u.lores : [];
+          const myLores = loreKeys.map(k => (lores || {})[k]).filter(Boolean);
+          const loreUnset = !loreKeys.length && (u.lores || []).length > 1;
           const Field = ({
             label,
             children
@@ -4511,7 +4542,12 @@ function ArmyCards({
                 },
                 children: [TROOP_TYPES[e.troop] || e.troop, e.page].filter(Boolean).join(" · ")
               }), _jsx(Profile, {
-                stats: e.stats,
+                stats: [...(e.stats || []), ...(mount && mount.stats ? mount.stats.map(r => ({
+                  ...r,
+                  Name: `Mount · ${mount.name}`
+                })) : mountPick && mountPick.o.label !== "On foot" ? [{
+                  Name: `Mount · ${mountPick.o.label}`
+                }] : [])],
                 col: col
               })]
             }), _jsxs("div", {
@@ -4529,17 +4565,6 @@ function ArmyCards({
                 }), command.length > 0 && _jsx(Field, {
                   label: "Command",
                   children: command.map(x => x.o.label).join(", ")
-                }), mountPick && _jsxs(Field, {
-                  label: "Rides",
-                  children: [mountPick.o.label, mount && mount.troop && _jsxs("span", {
-                    style: {
-                      color: col.faint
-                    },
-                    children: [" · ", TROOP_TYPES[mount.troop] || mount.troop]
-                  }), mount && _jsx(Profile, {
-                    stats: mount.stats,
-                    col: col
-                  })]
                 }), magic.length > 0 && _jsx(Field, {
                   label: "Magic",
                   children: magic.map((x, i) => _jsxs("span", {
@@ -4598,6 +4623,13 @@ function ArmyCards({
                   base: base,
                   col: col
                 }, i))]
+              }), loreUnset && _jsx("p", {
+                style: {
+                  fontSize: "0.8rem",
+                  color: col.faint,
+                  marginTop: 6
+                },
+                children: "No lore chosen yet — pick one on the unit's Magic page."
               }), myLores.length > 0 && _jsxs("div", {
                 style: {
                   marginTop: 6
@@ -7433,7 +7465,7 @@ function OldWorldCampaignMap() {
     ...(Array.isArray(x.stats) ? {
       stats: x.stats.slice(0, 6).map(row => {
         const out = {};
-        for (const k of PROFILE_COLS) if (row[k]) out[k] = String(row[k]).slice(0, 8);
+        for (const k of PROFILE_COLS) if (row[k]) out[k] = String(row[k]).slice(0, k === "Name" ? 60 : 8);
         return out;
       }).filter(row => Object.keys(row).length > 1)
     } : {})

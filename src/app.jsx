@@ -2296,7 +2296,7 @@ function UnitEditor({ u, items, lores, col, editable, onSet, onBack }) {
   const row = { borderBottom: `1px solid ${col.rule}`, padding: "9px 2px" };
 
   const tally = (sec) => {
-    if (sec.key === "magic") return `${(u.lores || []).length}`;
+    if (sec.key === "magic") return u.lore ? "1" : `${(u.lores || []).length} to pick`;
     if (sec.key === "rules") return `${(u.rules || []).length}`;
     if (sec.budget) {
       const e = sec.entries[0];
@@ -2348,9 +2348,23 @@ function UnitEditor({ u, items, lores, col, editable, onSet, onBack }) {
         <div>
           <Head name="Magic" right={tally(sec)} onBackTo={() => setSection(null)} />
           {mine.length === 0 && <p className="text-sm" style={{ color: col.faint }}>No lores loaded.</p>}
+          {mine.length > 1 && (
+            <p className="text-sm" style={{ color: col.faint, marginBottom: 4 }}>
+              A wizard knows one lore. Pick the one this one studies.
+            </p>
+          )}
           {mine.map((l) => (
-            <div key={l.key} style={{ padding: "7px 0", borderBottom: `1px solid ${col.rule}` }}>
-              <div style={{ ...serif, fontSize: "0.98rem", color: col.ink }}>{l.name}</div>
+            <div key={l.key} style={{ padding: "7px 0", borderBottom: `1px solid ${col.rule}`,
+                                      opacity: !u.lore || u.lore === l.key ? 1 : 0.45 }}>
+              <label className="flex items-baseline gap-2" style={{ cursor: editable ? "pointer" : "default" }}>
+                {editable && (
+                  <input type="radio" name={`lore-${u.id}`} checked={u.lore === l.key}
+                         onChange={() => onSet(u.id, { lore: u.lore === l.key ? "" : l.key })}
+                         onClick={() => { if (u.lore === l.key) onSet(u.id, { lore: "" }); }}
+                         aria-label={`Study ${l.name}`} />
+                )}
+                <span style={{ ...serif, fontSize: "0.98rem", color: col.ink }}>{l.name}</span>
+              </label>
               {(l.spells || []).map((sp) => (
                 <div key={sp.name} className="flex items-baseline gap-2" style={{ padding: "1px 0" }}>
                   <span className="tnum text-sm" style={{ color: col.faint, width: 58 }}>
@@ -3102,7 +3116,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
       const m = (e.mounts || []).find((x) => x.name === o.label);
       if (m && m.url) wanted.push(m.url);
     });
-    for (const key of u.lores || []) {
+    for (const key of u.lore ? [u.lore] : (u.lores || []).length === 1 ? u.lores : []) {
       const lore = (lores || {})[key];
       for (const sp of (lore && lore.spells) || []) if (sp.url) wanted.push(sp.url);
     }
@@ -3174,7 +3188,11 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                 .flatMap(([i, ps]) => (Array.isArray(ps) ? ps : []).map((p) => ({ p, o: (u.options || [])[i] })))
                 .filter((x) => x.p && x.p.name);
               const rules = e.rules || u.rules || [];
-              const myLores = (u.lores || []).map((k) => (lores || {})[k]).filter(Boolean);
+              /* One lore, the one chosen. A wizard with a single lore
+                 available has nothing to choose, so it is simply hers. */
+              const loreKeys = u.lore ? [u.lore] : (u.lores || []).length === 1 ? u.lores : [];
+              const myLores = loreKeys.map((k) => (lores || {})[k]).filter(Boolean);
+              const loreUnset = !loreKeys.length && (u.lores || []).length > 1;
 
               const Field = ({ label, children }) => (
                 <div className="flex items-baseline gap-2" style={{ padding: "2px 0" }}>
@@ -3206,20 +3224,25 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                     <div style={{ fontSize: "0.72rem", color: col.faint }}>
                       {[TROOP_TYPES[e.troop] || e.troop, e.page].filter(Boolean).join(" · ")}
                     </div>
-                    <Profile stats={e.stats} col={col} />
+                    {/* A mounted model is two profiles and the books
+                        print them together, so the mount goes here
+                        rather than below what the rider carries. */}
+                    <Profile
+                      stats={[
+                        ...(e.stats || []),
+                        ...(mount && mount.stats
+                          ? mount.stats.map((r) => ({ ...r, Name: `Mount · ${mount.name}` }))
+                          : mountPick && mountPick.o.label !== "On foot"
+                            ? [{ Name: `Mount · ${mountPick.o.label}` }] : []),
+                      ]}
+                      col={col}
+                    />
                   </button>
 
                   <div className="card-body" style={{ display: open[u.id] ? "block" : "none" }}>
                   <div style={{ marginTop: 6 }}>
                     {gear.length > 0 && <Field label="Carries">{gear.map((x) => x.o.label).join(", ")}</Field>}
                     {command.length > 0 && <Field label="Command">{command.map((x) => x.o.label).join(", ")}</Field>}
-                    {mountPick && (
-                      <Field label="Rides">
-                        {mountPick.o.label}
-                        {mount && mount.troop && <span style={{ color: col.faint }}> · {TROOP_TYPES[mount.troop] || mount.troop}</span>}
-                        {mount && <Profile stats={mount.stats} col={col} />}
-                      </Field>
-                    )}
                     {magic.length > 0 && (
                       <Field label="Magic">
                         {magic.map((x, i) => (
@@ -3260,6 +3283,11 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                     </div>
                   )}
 
+                  {loreUnset && (
+                    <p style={{ fontSize: "0.8rem", color: col.faint, marginTop: 6 }}>
+                      No lore chosen yet — pick one on the unit's Magic page.
+                    </p>
+                  )}
                   {myLores.length > 0 && (
                     <div style={{ marginTop: 6 }}>
                       <div style={{ ...caps, fontSize: "0.68rem", color: col.faint }}>Magic</div>
@@ -5214,7 +5242,7 @@ export default function OldWorldCampaignMap() {
     ...(Array.isArray(x.stats)
       ? { stats: x.stats.slice(0, 6).map((row) => {
             const out = {};
-            for (const k of PROFILE_COLS) if (row[k]) out[k] = String(row[k]).slice(0, 8);
+            for (const k of PROFILE_COLS) if (row[k]) out[k] = String(row[k]).slice(0, k === "Name" ? 60 : 8);
             return out;
           }).filter((row) => Object.keys(row).length > 1) }
       : {}),
