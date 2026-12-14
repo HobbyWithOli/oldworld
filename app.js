@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "1e7f19cd8f";
+const BUILD = "13eaae987f";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4099,25 +4099,57 @@ const saveRuleCache = () => {
   } catch (err) {/* out of quota: the in-memory cache carries the session */}
 };
 
-/* The index's own minimal view of a page, reduced to its prose. */
+/* The index's own minimal view of a page, read in document order.
+   A spell's name is a heading and its Type, Casting Value and Range
+   live in a little table, so taking only the long paragraphs leaves a
+   wall of effects with nothing to say which spell is which. */
+const CHROME = /^(back|source:|last update|url copied|warhammer: the old world|previous\s*[-\u2013\u2014]|next\s*[-\u2013\u2014])/i;
+const readRule = doc => {
+  const root = doc.querySelector("main") || doc.body;
+  const out = [];
+  const push = (kind, text) => {
+    const t = (text || "").replace(/\s+/g, " ").trim();
+    if (t && !CHROME.test(t)) out.push({
+      kind,
+      text: t
+    });
+  };
+  const walk = node => {
+    for (const el of node.children) {
+      const tag = el.tagName.toLowerCase();
+      if (tag === "nav" || tag === "footer" || tag === "header" || tag === "svg" || tag === "h1") continue;
+      if (tag === "table") {
+        /* Label in the first cell, value in the second. */
+        const pairs = [...el.querySelectorAll("tr")].map(tr => {
+          const cells = [...tr.children].map(td => td.textContent.replace(/\s+/g, " ").trim());
+          return cells.filter(Boolean).join(" ");
+        }).filter(Boolean);
+        if (pairs.length) push("stat", pairs.join("  ·  "));
+        continue; // its cells are not prose
+      }
+      if (/^h[2-6]$/.test(tag) || el.classList.contains("spell__name")) {
+        push("head", el.textContent);
+        continue;
+      }
+      if (tag === "p") {
+        push("text", el.textContent);
+        continue;
+      }
+      walk(el);
+    }
+  };
+  walk(root);
+  return out.length ? out : null;
+};
 const fetchRule = async (path, base) => {
   if (ruleText.has(path)) return ruleText.get(path);
-  let text = null;
+  let blocks = null;
   try {
     const res = await fetch(`${base}${path}?minimal=true&utm_source=oldworld-campaign&utm_medium=referral`);
-    if (res.ok) {
-      const doc = new DOMParser().parseFromString(await res.text(), "text/html");
-      for (const sel of ["section.rule-description p", ".rule-description p", "article section p", "main article p", "article p"]) {
-        const ps = [...doc.querySelectorAll(sel)].filter(p => !p.closest("nav") && !p.closest("footer") && !p.closest(".metadata") && p.textContent.trim().length > 20 && !/^Source:/i.test(p.textContent.trim()));
-        if (ps.length) {
-          text = ps.map(p => p.textContent.trim()).join("\n\n");
-          break;
-        }
-      }
-    }
+    if (res.ok) blocks = readRule(new DOMParser().parseFromString(await res.text(), "text/html"));
   } catch (err) {/* offline, or the index moved: the page reference still shows */}
-  ruleText.set(path, text);
-  return text;
+  ruleText.set(path, blocks);
+  return blocks;
 };
 
 /* Fetches the wording for everything on screen, a few at a time so a
@@ -4265,14 +4297,30 @@ function RuleLine({
         marginTop: 2
       },
       children: "reading the index…"
-    }) : text ? text.split("\n\n").map((para, i) => _jsx("p", {
+    }) : text ? text.map((b, i) => b.kind === "head" ? _jsx("div", {
+      style: {
+        ...serif,
+        fontSize: "0.86rem",
+        color: col.ink,
+        margin: "7px 0 0"
+      },
+      children: b.text
+    }, i) : b.kind === "stat" ? _jsx("div", {
+      className: "tnum",
+      style: {
+        fontSize: "0.78rem",
+        color: col.faint,
+        margin: "1px 0 0"
+      },
+      children: b.text
+    }, i) : _jsx("p", {
       style: {
         fontSize: "0.82rem",
         color: col.ink,
         margin: "3px 0 0",
         lineHeight: 1.5
       },
-      children: para
+      children: b.text
     }, i)) : _jsx("div", {
       style: {
         fontSize: "0.76rem",
@@ -4439,7 +4487,10 @@ function ArmyCards({
             o,
             i
           })).filter(x => (x.o.section || "options") === sec && x.o.kind !== "budget" && on(x.i));
-          const gear = [...taken("equipment"), ...taken("options")];
+          /* What a model carries and what it is are different
+             things: a halberd is carried, a Wizard level is not. */
+          const gear = taken("equipment");
+          const extras = taken("options");
           const command = taken("command");
           const mountPick = taken("mount")[0];
           const mount = mountPick && (e.mounts || []).find(x => x.name === mountPick.o.label);
@@ -4562,6 +4613,9 @@ function ArmyCards({
                 children: [gear.length > 0 && _jsx(Field, {
                   label: "Carries",
                   children: gear.map(x => x.o.label).join(", ")
+                }), extras.length > 0 && _jsx(Field, {
+                  label: "Upgrades",
+                  children: extras.map(x => x.o.label).join(", ")
                 }), command.length > 0 && _jsx(Field, {
                   label: "Command",
                   children: command.map(x => x.o.label).join(", ")
@@ -4638,12 +4692,14 @@ function ArmyCards({
                   style: {
                     ...caps,
                     fontSize: "0.68rem",
-                    color: col.faint
+                    color: col.faint,
+                    fontStyle: "italic"
                   },
                   children: "Magic"
                 }), myLores.map((lore, li) => _jsxs("div", {
                   style: {
-                    marginTop: 3
+                    marginTop: 3,
+                    fontStyle: "italic"
                   },
                   children: [_jsx("div", {
                     style: {

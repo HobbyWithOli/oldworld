@@ -246,12 +246,25 @@ for fac, slug in SLUG.items():
               if o["kind"] == "budget" for t in (o.get("types") or [])}
     out[fac] = {"units": units, "items": items_for(slug, wanted)}
 
+def spell_slug(name):
+    """An apostrophe closes up rather than becoming a gap: the index
+       knows the-ladys-gift, not the-lady-s-gift."""
+    t = name.lower().replace("&", "and").replace("'", "").replace("\u2019", "")
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-")
+
+def titled(name):
+    """Title case that leaves 's alone and keeps the small words small."""
+    small = {"of", "the", "and", "a", "an", "to", "in", "on", "from", "with"}
+    out = []
+    for i, w in enumerate(name.split()):
+        out.append(w if (w.lower() in small and i) else
+                   re.sub(r"^([a-z])", lambda m: m.group(1).upper(), w))
+    return " ".join(out)
+
 out["_lores"] = {k: {"name": i18n.get(f"magic.lore.{k}", k),
-                     "spells": [{"name": i18n.get("magic.spell." + re.sub(r"[^a-z0-9]+", "-",
-                                 s.lower().replace("&", "and")).strip("-"), s.title()),
+                     "spells": [{"name": i18n.get("magic.spell." + spell_slug(s), titled(s)),
                                  "index": v.get("index", ""),
-                                 **ref(i18n.get("magic.spell." + re.sub(r"[^a-z0-9]+", "-",
-                                   s.lower().replace("&", "and")).strip("-"), s.title()))}
+                                 **ref(i18n.get("magic.spell." + spell_slug(s), titled(s)))}
                                 for s, v in sp.items()]}
                  for k, sp in lores_raw.items()}
 # Every reference has been resolved by now, so the display names can
