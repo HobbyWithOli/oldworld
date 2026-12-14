@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "34425987b8";
+const BUILD = "e6e914a9e2";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -965,6 +965,18 @@ const STD_CAT = {
     max: 0.2
   }
 };
+
+/* Which army book a general draws on. Both Chaos generals field
+   Warriors of Chaos and pick a different Mark off the same list, so
+   "Chaos (Khorne)" and "Chaos (Slaanesh)" share one catalogue rather
+   than each starting from nothing. Anything with a parenthetical
+   qualifier is reduced to the army it qualifies. */
+const factionKey = faction => {
+  const f = (faction || "").trim();
+  if (!f) return "";
+  if (/chaos|khorne|slaanesh|nurgle|tzeentch/i.test(f)) return "Chaos";
+  return f.replace(/\s*\([^)]*\)\s*$/, "").trim();
+};
 const rosterOf = (c, gid) => {
   const r = (c && c.rosters || {})[gid] || {};
   return {
@@ -979,7 +991,7 @@ const rosterOf = (c, gid) => {
    campaign's own, built by the people playing it. */
 const catalogueOf = (c, faction) => {
   const all = c && c.catalogue || {};
-  const list = all[faction];
+  const list = all[factionKey(faction)];
   return Array.isArray(list) ? list : [];
 };
 
@@ -992,7 +1004,28 @@ const num = v => {
 };
 const unitPer = u => u && u.per !== undefined && u.per !== "" ? num(u.per) : num(u && u.pts);
 const unitN = u => u && u.per !== undefined && u.per !== "" ? Math.max(1, num(u.n) || 1) : 1;
-const unitPts = u => unitPer(u) * unitN(u);
+
+/* What the upgrades on a row come to. An option priced per model is
+   bought for the whole unit, so it multiplies by the number of models;
+   one priced per unit is a flat cost however big the unit is. A budget
+   — the magic item allowance — is not a cost at all until the player
+   says how much of it they have spent, and it is capped at the
+   allowance so a slip of the keyboard cannot invent points.
+
+   `u.opts` maps an option's index in the catalogue entry to either
+   true (taken) or, for a budget, the points spent. */
+const optionCost = u => {
+  const taken = u && u.opts || {};
+  const list = u && u.options || [];
+  let n = 0;
+  for (const [k, v] of Object.entries(taken)) {
+    const o = list[Number(k)];
+    if (!o || !v) continue;
+    if (o.kind === "budget") n += Math.min(num(v), num(o.pts));else n += o.per === "unit" ? num(o.pts) : num(o.pts) * unitN(u);
+  }
+  return n;
+};
+const unitPts = u => unitPer(u) * unitN(u) + optionCost(u);
 
 /* Totals, and every limit the muster puts on them. Nothing here
    blocks a list — a warning is a warning, and six friends at a table
@@ -2739,6 +2772,146 @@ function TerrainKey({
 
    Two surfaces: the dark campaign panel and the battle sheet's paper,
    hence `tone`. */
+/* The upgrades on one row. Options the book makes a pick-one choice
+   share a group number and behave like radio buttons: taking one lets
+   the others go. Everything else is independent. A magic item
+   allowance is a number to spend up to, not a box to tick. */
+function UnitOptions({
+  u,
+  col,
+  editable,
+  onSet
+}) {
+  const list = u.options || [];
+  const taken = u.opts || {};
+  const n = unitN(u);
+  const set = (i, v) => {
+    const o = list[i];
+    const next = {
+      ...taken
+    };
+    if (!v) delete next[i];else {
+      next[i] = v;
+      /* One from the group, so clear its rivals. */
+      if (o && o.group !== null && o.group !== undefined) list.forEach((x, j) => {
+        if (j !== i && x.group === o.group) delete next[j];
+      });
+    }
+    onSet(u.id, {
+      opts: next
+    });
+  };
+  const lineCost = o => o.per === "unit" ? num(o.pts) : num(o.pts) * n;
+  return _jsxs("div", {
+    style: {
+      margin: "2px 0 7px 10px",
+      paddingLeft: 8,
+      borderLeft: `1px solid ${col.rule}`
+    },
+    children: [list.map((o, i) => {
+      const on = !!taken[i];
+      const grouped = o.group !== null && o.group !== undefined;
+      if (o.kind === "budget") {
+        return _jsxs("div", {
+          className: "flex items-baseline gap-2",
+          style: {
+            padding: "1px 0"
+          },
+          children: [_jsxs("span", {
+            style: {
+              fontSize: "0.82rem",
+              color: col.faint,
+              flex: 1
+            },
+            children: [o.label, " ", num(o.pts)]
+          }), editable ? _jsx("input", {
+            value: taken[i] || "",
+            onChange: e => set(i, e.target.value),
+            inputMode: "numeric",
+            placeholder: "0",
+            "aria-label": `Points spent on ${o.label} for ${u.name}`,
+            className: "tnum text-right",
+            style: {
+              ...serif,
+              fontSize: "0.82rem",
+              width: 44,
+              color: col.ink,
+              background: "transparent",
+              border: "none",
+              borderBottom: `1px dashed ${col.rule}`,
+              padding: "1px 0"
+            }
+          }) : _jsx("span", {
+            className: "tnum",
+            style: {
+              fontSize: "0.82rem",
+              color: col.ink
+            },
+            children: Math.min(num(taken[i]), num(o.pts))
+          })]
+        }, i);
+      }
+      if (!editable && !on) return null;
+      return _jsxs("label", {
+        className: "flex items-baseline gap-2",
+        style: {
+          padding: "1px 0",
+          cursor: editable ? "pointer" : "default"
+        },
+        children: [editable && _jsx("input", {
+          type: grouped ? "radio" : "checkbox",
+          name: grouped ? `${u.id}-g${o.group}` : undefined,
+          checked: on,
+          onChange: e => set(i, grouped ? true : e.target.checked),
+          "aria-label": `${o.label} for ${u.name}`,
+          style: {
+            accentColor: col.accent
+          }
+        }), _jsxs("span", {
+          style: {
+            fontSize: "0.82rem",
+            color: on ? col.ink : col.faint,
+            flex: 1
+          },
+          children: [o.label, grouped && _jsx("span", {
+            style: {
+              color: col.faint
+            },
+            children: " · one only"
+          })]
+        }), _jsx("span", {
+          className: "tnum",
+          style: {
+            fontSize: "0.82rem",
+            color: col.faint
+          },
+          children: o.per === "unit" ? `${num(o.pts)}` : `${num(o.pts)}×${n} = ${lineCost(o)}`
+        })]
+      }, i);
+    }), optionCost(u) > 0 && _jsxs("div", {
+      className: "flex items-baseline justify-between",
+      style: {
+        marginTop: 3,
+        borderTop: `1px solid ${col.rule}`,
+        paddingTop: 2
+      },
+      children: [_jsx("span", {
+        style: {
+          fontSize: "0.78rem",
+          color: col.faint
+        },
+        children: "Upgrades"
+      }), _jsx("span", {
+        className: "tnum",
+        style: {
+          fontSize: "0.82rem",
+          color: col.ink
+        },
+        children: optionCost(u)
+      })]
+    })]
+  });
+}
 function MusterList({
   general,
   roster,
@@ -2754,8 +2927,10 @@ function MusterList({
     name: "",
     cat: "core",
     per: "",
-    n: ""
+    n: "",
+    options: []
   });
+  const [open, setOpen] = useState({});
   const paper = tone === "paper";
   const col = {
     ink: paper ? "#2e2a24" : INK.paper,
@@ -2776,10 +2951,12 @@ function MusterList({
       name,
       cat: hit.cat || "core",
       per: String(num(hit.per)),
-      n: String(Math.max(1, num(hit.min) || 1))
+      n: String(Math.max(1, num(hit.min) || 1)),
+      options: Array.isArray(hit.options) ? hit.options : []
     } : {
       ...draft,
-      name
+      name,
+      options: []
     });
   };
   const submit = () => {
@@ -2788,13 +2965,15 @@ function MusterList({
       name: draft.name,
       cat: draft.cat,
       per: draft.per,
-      n: draft.n
+      n: draft.n,
+      options: draft.options
     });
     setDraft({
       name: "",
       cat: draft.cat,
       per: "",
-      n: ""
+      n: "",
+      options: []
     });
   };
   const field = {
@@ -2865,93 +3044,115 @@ function MusterList({
             children: ["(", Math.round(100 * chk.byCat[c.key] / muster), "%)"]
           })]
         }), rows.map(u => _jsxs("div", {
-          className: "flex items-baseline gap-2",
-          style: {
-            padding: "1px 0"
-          },
-          children: [editable ? _jsx("input", {
-            value: u.name,
-            onChange: e => onSet(u.id, {
-              name: e.target.value
-            }),
-            "aria-label": `Name of ${u.name || "this unit"}`,
-            className: "flex-1 min-w-0",
+          children: [_jsxs("div", {
+            className: "flex items-baseline gap-2",
             style: {
-              ...field,
-              fontSize: "0.95rem",
-              borderBottom: "none"
-            }
-          }) : _jsx("span", {
-            className: "flex-1 min-w-0 truncate",
-            style: {
-              ...serif,
-              fontSize: "0.95rem",
-              color: col.ink
+              padding: "1px 0"
             },
-            children: u.name
-          }), editable ? _jsxs(_Fragment, {
-            children: [_jsx("input", {
-              value: u.n === undefined ? 1 : u.n,
+            children: [editable ? _jsx("input", {
+              value: u.name,
               onChange: e => onSet(u.id, {
-                n: e.target.value
+                name: e.target.value
               }),
-              inputMode: "numeric",
-              "aria-label": `How many ${u.name || "of this unit"}`,
-              className: "tnum text-right",
+              "aria-label": `Name of ${u.name || "this unit"}`,
+              className: "flex-1 min-w-0",
               style: {
                 ...field,
-                width: 34,
-                borderBottom: "none",
-                color: col.faint
+                fontSize: "0.95rem",
+                borderBottom: "none"
               }
-            }), _jsx("span", {
+            }) : _jsx("span", {
+              className: "flex-1 min-w-0 truncate",
+              style: {
+                ...serif,
+                fontSize: "0.95rem",
+                color: col.ink
+              },
+              children: u.name
+            }), editable ? _jsxs(_Fragment, {
+              children: [_jsx("input", {
+                value: u.n === undefined ? 1 : u.n,
+                onChange: e => onSet(u.id, {
+                  n: e.target.value
+                }),
+                inputMode: "numeric",
+                "aria-label": `How many ${u.name || "of this unit"}`,
+                className: "tnum text-right",
+                style: {
+                  ...field,
+                  width: 34,
+                  borderBottom: "none",
+                  color: col.faint
+                }
+              }), _jsx("span", {
+                style: {
+                  color: col.faint,
+                  fontSize: "0.8rem"
+                },
+                children: "×"
+              }), _jsx("input", {
+                value: u.per === undefined ? u.pts : u.per,
+                onChange: e => onSet(u.id, {
+                  per: e.target.value
+                }),
+                inputMode: "numeric",
+                "aria-label": `Points each for ${u.name || "this unit"}`,
+                className: "tnum text-right",
+                style: {
+                  ...field,
+                  width: 40,
+                  borderBottom: "none",
+                  color: col.faint
+                }
+              })]
+            }) : unitN(u) > 1 && _jsxs("span", {
+              className: "tnum",
               style: {
                 color: col.faint,
                 fontSize: "0.8rem"
               },
-              children: "×"
-            }), _jsx("input", {
-              value: u.per === undefined ? u.pts : u.per,
-              onChange: e => onSet(u.id, {
-                per: e.target.value
-              }),
-              inputMode: "numeric",
-              "aria-label": `Points each for ${u.name || "this unit"}`,
+              children: [unitN(u), " × ", unitPer(u)]
+            }), _jsx("span", {
               className: "tnum text-right",
               style: {
-                ...field,
-                width: 40,
-                borderBottom: "none",
-                color: col.faint
-              }
+                ...serif,
+                fontSize: "0.95rem",
+                color: col.ink,
+                width: 52
+              },
+              children: unitPts(u)
+            }), (u.options || []).length > 0 && _jsx("button", {
+              onClick: () => setOpen(o => ({
+                ...o,
+                [u.id]: !o[u.id]
+              })),
+              "aria-label": `${open[u.id] ? "Hide" : "Show"} the options for ${u.name}`,
+              title: "Upgrades",
+              style: {
+                ...serif,
+                fontSize: "0.8rem",
+                color: optionCost(u) > 0 ? col.accent : col.faint,
+                lineHeight: 1,
+                padding: "0 3px"
+              },
+              children: open[u.id] ? "▾" : "▸"
+            }), editable && _jsx("button", {
+              onClick: () => onDrop(u.id),
+              "aria-label": `Remove ${u.name}`,
+              style: {
+                ...serif,
+                fontSize: "0.95rem",
+                color: col.faint,
+                lineHeight: 1,
+                padding: "0 2px"
+              },
+              children: "×"
             })]
-          }) : unitN(u) > 1 && _jsxs("span", {
-            className: "tnum",
-            style: {
-              color: col.faint,
-              fontSize: "0.8rem"
-            },
-            children: [unitN(u), " × ", unitPer(u)]
-          }), _jsx("span", {
-            className: "tnum text-right",
-            style: {
-              ...serif,
-              fontSize: "0.95rem",
-              color: col.ink,
-              width: 52
-            },
-            children: unitPts(u)
-          }), editable && _jsx("button", {
-            onClick: () => onDrop(u.id),
-            "aria-label": `Remove ${u.name}`,
-            style: {
-              ...serif,
-              fontSize: "0.95rem",
-              color: col.faint,
-              lineHeight: 1,
-              padding: "0 2px"
-            },
-            children: "×"
+          }), open[u.id] && _jsx(UnitOptions, {
+            u: u,
+            col: col,
+            editable: editable,
+            onSet: onSet
           })]
         }, u.id))]
       }, c.key);
@@ -3906,6 +4107,7 @@ function OldWorldCampaignMap() {
   const [bowDrag, setBowDrag] = useState(null); // { id, offset }
   const [heraldry, setHeraldry] = useState({}); // generalId -> data URL
   const [showArmies, setShowArmies] = useState(true);
+  const [catalogueNote, setCatalogueNote] = useState(null);
   const [heraldryNote, setHeraldryNote] = useState("");
   const [armySel, setArmySel] = useState(null); // general id whose army is selected
   const [march, setMarch] = useState(null); // { generalId, to, kind, peril }
@@ -5710,14 +5912,17 @@ function OldWorldCampaignMap() {
     if (!name) return;
     const per = num(u.per);
     const n = Math.max(1, num(u.n) || 1);
+    const opts = Array.isArray(u.options) ? u.options : [];
     const row = {
       id: `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
       name,
       cat: u.cat || "core",
       per,
-      n
+      n,
+      options: opts,
+      opts: {}
     };
-    const faction = (campaign.generals.find(x => x.id === gid) || {}).faction || "";
+    const faction = factionKey((campaign.generals.find(x => x.id === gid) || {}).faction);
     commit(c => {
       const cur = rosterOf(c, gid);
       const next = {
@@ -5748,7 +5953,8 @@ function OldWorldCampaignMap() {
             name,
             cat: row.cat,
             per,
-            min: n
+            min: n,
+            options: opts
           }].sort((a, b) => a.name.localeCompare(b.name))
         }
       };
@@ -5756,6 +5962,90 @@ function OldWorldCampaignMap() {
       kind: "roster",
       text: `${(campaign.generals.find(x => x.id === gid) || {}).name || "A general"} musters ${n > 1 ? `${n} ` : ""}${name}`
     });
+  };
+
+  /* Reading a catalogue file. It is other people's data arriving from
+     outside the app, so nothing is trusted: every faction, unit and
+     option is rebuilt field by field, anything misshapen is dropped,
+     and a file that yields no units at all is refused rather than
+     wiping what is already there. */
+  const catalogueCount = () => Object.values(campaign.catalogue || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0);
+  const cleanOption = o => {
+    if (!o || typeof o !== "object") return null;
+    const label = String(o.label || "").trim().slice(0, 120);
+    if (!label) return null;
+    return {
+      label,
+      pts: num(o.pts),
+      per: o.per === "unit" ? "unit" : "model",
+      /* null is a real value here - the option belongs to no pick-one
+         group - and Number(null) is 0, which is a valid group number.
+         Test for absence before converting, or every option in the
+         catalogue ends up in group 0 together. */
+      group: o.group === null || o.group === undefined || o.group === "" || !Number.isFinite(Number(o.group)) ? null : Number(o.group),
+      kind: o.kind === "budget" ? "budget" : "option"
+    };
+  };
+  const cleanUnit = u => {
+    if (!u || typeof u !== "object") return null;
+    const name = String(u.name || "").trim().slice(0, 80);
+    const per = num(u.per !== undefined ? u.per : u.pts);
+    if (!name || per <= 0) return null;
+    const opts = Array.isArray(u.options) ? u.options.map(cleanOption).filter(Boolean).slice(0, 40) : [];
+    return {
+      name,
+      cat: UNIT_CATS.some(c => c.key === u.cat) ? u.cat : "core",
+      per,
+      min: Math.max(1, num(u.min !== undefined ? u.min : String(u.size || "").replace(/\D+/g, "")) || 1),
+      size: String(u.size || "").trim().slice(0, 24),
+      type: String(u.type || "").trim().slice(0, 40),
+      equip: String(u.equip || "").trim().slice(0, 120),
+      options: opts
+    };
+  };
+  const loadCatalogue = async file => {
+    setCatalogueNote(null);
+    try {
+      if (file.size > 4 * 1024 * 1024) throw new Error("that file is larger than 4MB");
+      const raw = JSON.parse(await file.text());
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("expected one entry per army");
+      const next = {};
+      let units = 0;
+      let options = 0;
+      for (const [faction, list] of Object.entries(raw)) {
+        const key = factionKey(faction);
+        if (!key || !Array.isArray(list)) continue;
+        const clean = list.map(cleanUnit).filter(Boolean);
+        if (!clean.length) continue;
+        /* Two books can name the same army; merge rather than clobber. */
+        const byName = new Map((next[key] || []).map(u => [u.name.toLowerCase(), u]));
+        for (const u of clean) byName.set(u.name.toLowerCase(), u);
+        next[key] = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+      }
+      for (const list of Object.values(next)) {
+        units += list.length;
+        for (const u of list) options += u.options.length;
+      }
+      if (!units) throw new Error("no units in it that I could read");
+      commit(c => ({
+        ...c,
+        catalogue: {
+          ...(c.catalogue || {}),
+          ...next
+        }
+      }), {
+        kind: "catalogue",
+        text: `Unit catalogue loaded — ${units} units`
+      });
+      setCatalogueNote({
+        text: `Loaded ${units} units and ${options} options: ${Object.entries(next).map(([k, v]) => `${k} ${v.length}`).join(", ")}.`
+      });
+    } catch (err) {
+      setCatalogueNote({
+        bad: true,
+        text: `Could not read that file — ${err.message || err}.`
+      });
+    }
   };
   const setUnit = (gid, rowId, patch) => {
     commit(c => {
@@ -12331,6 +12621,50 @@ function OldWorldCampaignMap() {
               children: hostAuth ? "Remove the host passphrase" : "Set a host passphrase"
             })]
           })]
+        }), _jsx("div", {
+          className: "rounded mt-3",
+          style: {
+            backgroundColor: INK.panel,
+            border: `1px solid ${INK.rule}`
+          },
+          children: _jsxs("div", {
+            className: "px-4 py-3",
+            children: [_jsx("span", {
+              style: {
+                ...serif,
+                fontSize: "1.05rem"
+              },
+              children: "Unit catalogue"
+            }), _jsx("div", {
+              className: "text-sm mt-1",
+              style: {
+                color: INK.muted
+              },
+              children: catalogueCount() > 0 ? `${catalogueCount()} units across ${Object.keys(campaign.catalogue || {}).length} armies. Everyone picks from these when building a list.` : "Empty. Every unit has to be typed by hand until a catalogue is loaded."
+            }), catalogueNote && _jsx("div", {
+              className: "text-sm mt-2",
+              style: {
+                color: catalogueNote.bad ? "#c9683f" : INK.accent
+              },
+              children: catalogueNote.text
+            }), _jsxs("label", {
+              className: "rounded py-1 px-3 text-sm inline-block mt-2",
+              style: {
+                ...ghost,
+                cursor: "pointer"
+              },
+              children: [catalogueCount() > 0 ? "Load a newer catalogue" : "Load a catalogue", _jsx("input", {
+                type: "file",
+                accept: "application/json,.json",
+                className: "hidden",
+                onChange: e => {
+                  const f = e.target.files && e.target.files[0];
+                  e.target.value = "";
+                  if (f) loadCatalogue(f);
+                }
+              })]
+            })]
+          })
         }), _jsxs("div", {
           className: "rounded mt-3",
           style: {

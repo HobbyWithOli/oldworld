@@ -837,6 +837,18 @@ const STD_CAT = {
   mercenary: { max: 0.2 },
 };
 
+/* Which army book a general draws on. Both Chaos generals field
+   Warriors of Chaos and pick a different Mark off the same list, so
+   "Chaos (Khorne)" and "Chaos (Slaanesh)" share one catalogue rather
+   than each starting from nothing. Anything with a parenthetical
+   qualifier is reduced to the army it qualifies. */
+const factionKey = (faction) => {
+  const f = (faction || "").trim();
+  if (!f) return "";
+  if (/chaos|khorne|slaanesh|nurgle|tzeentch/i.test(f)) return "Chaos";
+  return f.replace(/\s*\([^)]*\)\s*$/, "").trim();
+};
+
 const rosterOf = (c, gid) => {
   const r = ((c && c.rosters) || {})[gid] || {};
   return { units: Array.isArray(r.units) ? r.units : [], notes: r.notes || "", updatedAt: r.updatedAt || 0 };
@@ -847,7 +859,7 @@ const rosterOf = (c, gid) => {
    campaign's own, built by the people playing it. */
 const catalogueOf = (c, faction) => {
   const all = (c && c.catalogue) || {};
-  const list = all[faction];
+  const list = all[factionKey(faction)];
   return Array.isArray(list) ? list : [];
 };
 
@@ -860,7 +872,29 @@ const num = (v) => {
 };
 const unitPer = (u) => (u && u.per !== undefined && u.per !== "" ? num(u.per) : num(u && u.pts));
 const unitN = (u) => (u && u.per !== undefined && u.per !== "" ? Math.max(1, num(u.n) || 1) : 1);
-const unitPts = (u) => unitPer(u) * unitN(u);
+
+/* What the upgrades on a row come to. An option priced per model is
+   bought for the whole unit, so it multiplies by the number of models;
+   one priced per unit is a flat cost however big the unit is. A budget
+   — the magic item allowance — is not a cost at all until the player
+   says how much of it they have spent, and it is capped at the
+   allowance so a slip of the keyboard cannot invent points.
+
+   `u.opts` maps an option's index in the catalogue entry to either
+   true (taken) or, for a budget, the points spent. */
+const optionCost = (u) => {
+  const taken = (u && u.opts) || {};
+  const list = (u && u.options) || [];
+  let n = 0;
+  for (const [k, v] of Object.entries(taken)) {
+    const o = list[Number(k)];
+    if (!o || !v) continue;
+    if (o.kind === "budget") n += Math.min(num(v), num(o.pts));
+    else n += o.per === "unit" ? num(o.pts) : num(o.pts) * unitN(u);
+  }
+  return n;
+};
+const unitPts = (u) => unitPer(u) * unitN(u) + optionCost(u);
 
 /* Totals, and every limit the muster puts on them. Nothing here
    blocks a list — a warning is a warning, and six friends at a table
@@ -2142,8 +2176,105 @@ function TerrainKey({ regionId, biome, deployKey, objective }) {
 
    Two surfaces: the dark campaign panel and the battle sheet's paper,
    hence `tone`. */
+/* The upgrades on one row. Options the book makes a pick-one choice
+   share a group number and behave like radio buttons: taking one lets
+   the others go. Everything else is independent. A magic item
+   allowance is a number to spend up to, not a box to tick. */
+function UnitOptions({ u, col, editable, onSet }) {
+  const list = u.options || [];
+  const taken = u.opts || {};
+  const n = unitN(u);
+
+  const set = (i, v) => {
+    const o = list[i];
+    const next = { ...taken };
+    if (!v) delete next[i];
+    else {
+      next[i] = v;
+      /* One from the group, so clear its rivals. */
+      if (o && o.group !== null && o.group !== undefined)
+        list.forEach((x, j) => {
+          if (j !== i && x.group === o.group) delete next[j];
+        });
+    }
+    onSet(u.id, { opts: next });
+  };
+
+  const lineCost = (o) => (o.per === "unit" ? num(o.pts) : num(o.pts) * n);
+
+  return (
+    <div style={{ margin: "2px 0 7px 10px", paddingLeft: 8, borderLeft: `1px solid ${col.rule}` }}>
+      {list.map((o, i) => {
+        const on = !!taken[i];
+        const grouped = o.group !== null && o.group !== undefined;
+        if (o.kind === "budget") {
+          return (
+            <div key={i} className="flex items-baseline gap-2" style={{ padding: "1px 0" }}>
+              <span style={{ fontSize: "0.82rem", color: col.faint, flex: 1 }}>
+                {o.label} {num(o.pts)}
+              </span>
+              {editable ? (
+                <input
+                  value={taken[i] || ""}
+                  onChange={(e) => set(i, e.target.value)}
+                  inputMode="numeric"
+                  placeholder="0"
+                  aria-label={`Points spent on ${o.label} for ${u.name}`}
+                  className="tnum text-right"
+                  style={{
+                    ...serif, fontSize: "0.82rem", width: 44, color: col.ink,
+                    background: "transparent", border: "none",
+                    borderBottom: `1px dashed ${col.rule}`, padding: "1px 0",
+                  }}
+                />
+              ) : (
+                <span className="tnum" style={{ fontSize: "0.82rem", color: col.ink }}>
+                  {Math.min(num(taken[i]), num(o.pts))}
+                </span>
+              )}
+            </div>
+          );
+        }
+        if (!editable && !on) return null;
+        return (
+          <label
+            key={i}
+            className="flex items-baseline gap-2"
+            style={{ padding: "1px 0", cursor: editable ? "pointer" : "default" }}
+          >
+            {editable && (
+              <input
+                type={grouped ? "radio" : "checkbox"}
+                name={grouped ? `${u.id}-g${o.group}` : undefined}
+                checked={on}
+                onChange={(e) => set(i, grouped ? true : e.target.checked)}
+                aria-label={`${o.label} for ${u.name}`}
+                style={{ accentColor: col.accent }}
+              />
+            )}
+            <span style={{ fontSize: "0.82rem", color: on ? col.ink : col.faint, flex: 1 }}>
+              {o.label}
+              {grouped && <span style={{ color: col.faint }}> · one only</span>}
+            </span>
+            <span className="tnum" style={{ fontSize: "0.82rem", color: col.faint }}>
+              {o.per === "unit" ? `${num(o.pts)}` : `${num(o.pts)}×${n} = ${lineCost(o)}`}
+            </span>
+          </label>
+        );
+      })}
+      {optionCost(u) > 0 && (
+        <div className="flex items-baseline justify-between" style={{ marginTop: 3, borderTop: `1px solid ${col.rule}`, paddingTop: 2 }}>
+          <span style={{ fontSize: "0.78rem", color: col.faint }}>Upgrades</span>
+          <span className="tnum" style={{ fontSize: "0.82rem", color: col.ink }}>{optionCost(u)}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet, onDrop, tone = "dark" }) {
-  const [draft, setDraft] = useState({ name: "", cat: "core", per: "", n: "" });
+  const [draft, setDraft] = useState({ name: "", cat: "core", per: "", n: "", options: [] });
+  const [open, setOpen] = useState({});
   const paper = tone === "paper";
   const col = {
     ink: paper ? "#2e2a24" : INK.paper,
@@ -2161,13 +2292,14 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
   const pickName = (name) => {
     const hit = catalogue.find((x) => (x.name || "").toLowerCase() === name.trim().toLowerCase());
     setDraft(hit
-      ? { name, cat: hit.cat || "core", per: String(num(hit.per)), n: String(Math.max(1, num(hit.min) || 1)) }
-      : { ...draft, name });
+      ? { name, cat: hit.cat || "core", per: String(num(hit.per)), n: String(Math.max(1, num(hit.min) || 1)),
+          options: Array.isArray(hit.options) ? hit.options : [] }
+      : { ...draft, name, options: [] });
   };
   const submit = () => {
     if (!draft.name.trim()) return;
-    onAdd({ name: draft.name, cat: draft.cat, per: draft.per, n: draft.n });
-    setDraft({ name: "", cat: draft.cat, per: "", n: "" });
+    onAdd({ name: draft.name, cat: draft.cat, per: draft.per, n: draft.n, options: draft.options });
+    setDraft({ name: "", cat: draft.cat, per: "", n: "", options: [] });
   };
 
   const field = {
@@ -2209,7 +2341,8 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
               {muster > 0 && <span className="ml-1">({Math.round((100 * chk.byCat[c.key]) / muster)}%)</span>}
             </div>
             {rows.map((u) => (
-              <div key={u.id} className="flex items-baseline gap-2" style={{ padding: "1px 0" }}>
+              <div key={u.id}>
+              <div className="flex items-baseline gap-2" style={{ padding: "1px 0" }}>
                 {editable ? (
                   <input
                     value={u.name}
@@ -2245,6 +2378,16 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                   unitN(u) > 1 && <span className="tnum" style={{ color: col.faint, fontSize: "0.8rem" }}>{unitN(u)} × {unitPer(u)}</span>
                 )}
                 <span className="tnum text-right" style={{ ...serif, fontSize: "0.95rem", color: col.ink, width: 52 }}>{unitPts(u)}</span>
+                {(u.options || []).length > 0 && (
+                  <button
+                    onClick={() => setOpen((o) => ({ ...o, [u.id]: !o[u.id] }))}
+                    aria-label={`${open[u.id] ? "Hide" : "Show"} the options for ${u.name}`}
+                    title="Upgrades"
+                    style={{ ...serif, fontSize: "0.8rem", color: optionCost(u) > 0 ? col.accent : col.faint, lineHeight: 1, padding: "0 3px" }}
+                  >
+                    {open[u.id] ? "▾" : "▸"}
+                  </button>
+                )}
                 {editable && (
                   <button
                     onClick={() => onDrop(u.id)}
@@ -2254,6 +2397,8 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                     ×
                   </button>
                 )}
+              </div>
+              {open[u.id] && <UnitOptions u={u} col={col} editable={editable} onSet={onSet} />}
               </div>
             ))}
           </div>
@@ -2702,6 +2847,7 @@ export default function OldWorldCampaignMap() {
   const [bowDrag, setBowDrag] = useState(null); // { id, offset }
   const [heraldry, setHeraldry] = useState({}); // generalId -> data URL
   const [showArmies, setShowArmies] = useState(true);
+  const [catalogueNote, setCatalogueNote] = useState(null);
   const [heraldryNote, setHeraldryNote] = useState("");
   const [armySel, setArmySel] = useState(null); // general id whose army is selected
   const [march, setMarch] = useState(null); // { generalId, to, kind, peril }
@@ -4178,8 +4324,9 @@ export default function OldWorldCampaignMap() {
     if (!name) return;
     const per = num(u.per);
     const n = Math.max(1, num(u.n) || 1);
-    const row = { id: `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, name, cat: u.cat || "core", per, n };
-    const faction = (campaign.generals.find((x) => x.id === gid) || {}).faction || "";
+    const opts = Array.isArray(u.options) ? u.options : [];
+    const row = { id: `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, name, cat: u.cat || "core", per, n, options: opts, opts: {} };
+    const faction = factionKey((campaign.generals.find((x) => x.id === gid) || {}).faction);
     commit((c) => {
       const cur = rosterOf(c, gid);
       const next = { ...c, rosters: { ...(c.rosters || {}), [gid]: { ...cur, units: [...cur.units, row], updatedAt: Date.now() } } };
@@ -4196,10 +4343,93 @@ export default function OldWorldCampaignMap() {
         ...next,
         catalogue: {
           ...(c.catalogue || {}),
-          [faction]: [...list.filter((x) => !same(x)), { name, cat: row.cat, per, min: n }].sort((a, b) => a.name.localeCompare(b.name)),
+          [faction]: [...list.filter((x) => !same(x)), { name, cat: row.cat, per, min: n, options: opts }].sort((a, b) => a.name.localeCompare(b.name)),
         },
       };
     }, { kind: "roster", text: `${(campaign.generals.find((x) => x.id === gid) || {}).name || "A general"} musters ${n > 1 ? `${n} ` : ""}${name}` });
+  };
+
+  /* Reading a catalogue file. It is other people's data arriving from
+     outside the app, so nothing is trusted: every faction, unit and
+     option is rebuilt field by field, anything misshapen is dropped,
+     and a file that yields no units at all is refused rather than
+     wiping what is already there. */
+  const catalogueCount = () =>
+    Object.values(campaign.catalogue || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0);
+
+  const cleanOption = (o) => {
+    if (!o || typeof o !== "object") return null;
+    const label = String(o.label || "").trim().slice(0, 120);
+    if (!label) return null;
+    return {
+      label,
+      pts: num(o.pts),
+      per: o.per === "unit" ? "unit" : "model",
+      /* null is a real value here - the option belongs to no pick-one
+         group - and Number(null) is 0, which is a valid group number.
+         Test for absence before converting, or every option in the
+         catalogue ends up in group 0 together. */
+      group: o.group === null || o.group === undefined || o.group === "" || !Number.isFinite(Number(o.group))
+        ? null
+        : Number(o.group),
+      kind: o.kind === "budget" ? "budget" : "option",
+    };
+  };
+
+  const cleanUnit = (u) => {
+    if (!u || typeof u !== "object") return null;
+    const name = String(u.name || "").trim().slice(0, 80);
+    const per = num(u.per !== undefined ? u.per : u.pts);
+    if (!name || per <= 0) return null;
+    const opts = Array.isArray(u.options) ? u.options.map(cleanOption).filter(Boolean).slice(0, 40) : [];
+    return {
+      name,
+      cat: UNIT_CATS.some((c) => c.key === u.cat) ? u.cat : "core",
+      per,
+      min: Math.max(1, num(u.min !== undefined ? u.min : String(u.size || "").replace(/\D+/g, "")) || 1),
+      size: String(u.size || "").trim().slice(0, 24),
+      type: String(u.type || "").trim().slice(0, 40),
+      equip: String(u.equip || "").trim().slice(0, 120),
+      options: opts,
+    };
+  };
+
+  const loadCatalogue = async (file) => {
+    setCatalogueNote(null);
+    try {
+      if (file.size > 4 * 1024 * 1024) throw new Error("that file is larger than 4MB");
+      const raw = JSON.parse(await file.text());
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("expected one entry per army");
+      const next = {};
+      let units = 0;
+      let options = 0;
+      for (const [faction, list] of Object.entries(raw)) {
+        const key = factionKey(faction);
+        if (!key || !Array.isArray(list)) continue;
+        const clean = list.map(cleanUnit).filter(Boolean);
+        if (!clean.length) continue;
+        /* Two books can name the same army; merge rather than clobber. */
+        const byName = new Map((next[key] || []).map((u) => [u.name.toLowerCase(), u]));
+        for (const u of clean) byName.set(u.name.toLowerCase(), u);
+        next[key] = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+      }
+      for (const list of Object.values(next)) {
+        units += list.length;
+        for (const u of list) options += u.options.length;
+      }
+      if (!units) throw new Error("no units in it that I could read");
+      commit((c) => ({ ...c, catalogue: { ...(c.catalogue || {}), ...next } }), {
+        kind: "catalogue",
+        text: `Unit catalogue loaded — ${units} units`,
+      });
+      setCatalogueNote({
+        text: `Loaded ${units} units and ${options} options: ${Object.entries(next)
+          .map(([k, v]) => `${k} ${v.length}`)
+          .join(", ")}.`,
+      });
+    } catch (err) {
+      setCatalogueNote({ bad: true, text: `Could not read that file — ${err.message || err}.` });
+    }
   };
 
   const setUnit = (gid, rowId, patch) => {
@@ -8712,6 +8942,39 @@ export default function OldWorldCampaignMap() {
                 >
                   {hostAuth ? "Remove the host passphrase" : "Set a host passphrase"}
                 </button>
+            </div>
+          </div>
+
+          {/* --- the unit catalogue ---
+              Loaded from a file rather than shipped with the app: the
+              points and options are Games Workshop's, and this site is
+              public. It lives in the campaign instead. */}
+          <div className="rounded mt-3" style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}` }}>
+            <div className="px-4 py-3">
+              <span style={{ ...serif, fontSize: "1.05rem" }}>Unit catalogue</span>
+              <div className="text-sm mt-1" style={{ color: INK.muted }}>
+                {catalogueCount() > 0
+                  ? `${catalogueCount()} units across ${Object.keys(campaign.catalogue || {}).length} armies. Everyone picks from these when building a list.`
+                  : "Empty. Every unit has to be typed by hand until a catalogue is loaded."}
+              </div>
+              {catalogueNote && (
+                <div className="text-sm mt-2" style={{ color: catalogueNote.bad ? "#c9683f" : INK.accent }}>
+                  {catalogueNote.text}
+                </div>
+              )}
+              <label className="rounded py-1 px-3 text-sm inline-block mt-2" style={{ ...ghost, cursor: "pointer" }}>
+                {catalogueCount() > 0 ? "Load a newer catalogue" : "Load a catalogue"}
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files && e.target.files[0];
+                    e.target.value = "";
+                    if (f) loadCatalogue(f);
+                  }}
+                />
+              </label>
             </div>
           </div>
 
