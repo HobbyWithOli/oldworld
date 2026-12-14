@@ -2862,6 +2862,90 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
   );
 }
 
+/* What a faction may field, all of it, so that mustering does not
+   depend on remembering what the book contains. */
+const plural = (n, word) => (n ? `${n} ${word}${n === 1 ? "" : "s"}` : null);
+
+function CataloguePicker({ faction, catalogue, col, editable, onAdd, onClose }) {
+  const [q, setQ] = useState("");
+  const hunt = q.trim().toLowerCase();
+  const shown = catalogue.filter((u) => !hunt || (u.name || "").toLowerCase().includes(hunt));
+
+  const rowFor = (u) => ({
+    name: u.name, cat: u.cat || "core", per: num(u.per),
+    n: u.cat === "character" ? 1 : Math.max(1, num(u.min) || 1),
+    min: num(u.min) || 0, max: num(u.max) || 0,
+    options: Array.isArray(u.options) ? u.options : [],
+    rules: Array.isArray(u.rules) ? u.rules : [],
+    lores: Array.isArray(u.lores) ? u.lores : [],
+  });
+
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-2 flex-wrap">
+        <button onClick={onClose} style={{ ...serif, fontSize: "0.9rem", color: col.faint, background: "transparent", border: "none", cursor: "pointer", padding: 0 }}>
+          ‹ list
+        </button>
+        <span className="flex-1" />
+        <span style={{ fontSize: "0.78rem", color: col.faint }}>{catalogue.length} units</span>
+      </div>
+      <div style={{ ...display, fontSize: "1.1rem", color: col.ink, marginBottom: 2 }}>{faction || "Army list"}</div>
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Find a unit"
+        aria-label="Find a unit"
+        style={{ width: "100%", background: "transparent", color: col.ink, border: "none",
+                 borderBottom: `1px dashed ${col.rule}`, padding: "4px 0", fontSize: "0.9rem", marginBottom: 6 }}
+      />
+
+      {UNIT_CATS.map((c) => {
+        const mine = shown.filter((u) => (u.cat || "core") === c.key);
+        if (!mine.length) return null;
+        return (
+          <div key={c.key}>
+            <div style={{ ...caps, fontSize: "0.72rem", color: col.faint, margin: "10px 0 2px" }}>{c.name}</div>
+            {mine.slice().sort((a, b) => num(b.per) - num(a.per)).map((u) => (
+              <div key={`${u.name}-${u.per}`} className="flex items-baseline gap-2"
+                   style={{ padding: "5px 0", borderTop: `1px solid ${col.rule}` }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ ...serif, fontSize: "0.95rem", color: col.ink }}>{u.name}</div>
+                  <div style={{ fontSize: "0.7rem", color: col.faint }}>
+                    {[
+                      u.cat === "character" ? null
+                        : num(u.max) > 0 ? `${Math.max(1, num(u.min) || 1)}–${num(u.max)} models`
+                        : num(u.min) > 1 ? `${num(u.min)}+ models` : null,
+                      TROOP_TYPES[u.troop] || u.troop,
+                      plural((u.mounts || []).filter((m) => m.name !== "On foot").length, "mount"),
+                      plural((u.rules || []).length, "rule"),
+                      u.page,
+                    ].filter(Boolean).join(" · ")}
+                  </div>
+                </div>
+                <span className="tnum" style={{ ...serif, fontSize: "0.95rem", color: col.ink, whiteSpace: "nowrap" }}>
+                  {num(u.per)}{u.cat === "character" ? "" : " ea"}
+                </span>
+                {editable && (
+                  <button onClick={() => onAdd(rowFor(u))} aria-label={`Muster ${u.name}`}
+                          className="rounded px-2 py-1" style={{ fontSize: "0.78rem", color: col.ink,
+                                   background: "transparent", border: `1px solid ${col.rule}`, cursor: "pointer" }}>
+                    Muster
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      {!shown.length && (
+        <p style={{ fontSize: "0.85rem", color: col.faint, marginTop: 10 }}>
+          {catalogue.length ? `Nothing matching “${q}”.` : "No units loaded for this army yet."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------
    The army, as it is at the table.
 
@@ -3645,6 +3729,7 @@ export default function OldWorldCampaignMap() {
   const [briefAt, setBriefAt] = useState(null); // which battle is open at the table
   const [briefTab, setBriefTab] = useState("scenario");
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
+  const [browsing, setBrowsing] = useState(false);        // the army list, not the roster
   const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
   const [godsLog, setGodsLog] = useState(null); // what the gods just said
   const [victors, setVictors] = useState([]);
@@ -9665,7 +9750,11 @@ export default function OldWorldCampaignMap() {
                 <div className="flex items-center gap-2 mb-3 flex-wrap">
                   <span style={{ ...display, fontSize: "1.5rem", color: INK.paper }}>List builder</span>
                   <span className="flex-1" />
-                  <button onClick={() => { setEditUnit(null); setBuilderFor(null); }} className="rounded py-1.5 px-3 text-sm" style={ghost}>
+                  <button onClick={() => { setEditUnit(null); setBrowsing((b) => !b); }}
+                          className="rounded py-1.5 px-3 text-sm" style={ghost}>
+                    {browsing ? "This list" : "Army list"}
+                  </button>
+                  <button onClick={() => { setEditUnit(null); setBrowsing(false); setBuilderFor(null); }} className="rounded py-1.5 px-3 text-sm" style={ghost}>
                     Close
                   </button>
                 </div>
@@ -9695,6 +9784,17 @@ export default function OldWorldCampaignMap() {
                     const roster = rosterOf(campaign, g.id);
                     const unit = roster.units.find((x) => x.id === editUnit);
                     const col = { ink: INK.paper, faint: INK.muted, rule: INK.rule, warn: "#c9683f", accent: INK.accent };
+                    if (browsing)
+                      return (
+                        <CataloguePicker
+                          faction={g.faction || ""}
+                          catalogue={catalogueOf(campaign, g.faction || "")}
+                          col={col}
+                          editable={canEditRoster(g.id)}
+                          onAdd={(row) => { addUnit(g.id, row); setBrowsing(false); }}
+                          onClose={() => setBrowsing(false)}
+                        />
+                      );
                     if (unit)
                       return (
                         <UnitEditor

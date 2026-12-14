@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "cdb34d5ce7";
+const BUILD = "8da4360cbc";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -3901,6 +3901,150 @@ function MusterList({
   });
 }
 
+/* What a faction may field, all of it, so that mustering does not
+   depend on remembering what the book contains. */
+const plural = (n, word) => n ? `${n} ${word}${n === 1 ? "" : "s"}` : null;
+function CataloguePicker({
+  faction,
+  catalogue,
+  col,
+  editable,
+  onAdd,
+  onClose
+}) {
+  const [q, setQ] = useState("");
+  const hunt = q.trim().toLowerCase();
+  const shown = catalogue.filter(u => !hunt || (u.name || "").toLowerCase().includes(hunt));
+  const rowFor = u => ({
+    name: u.name,
+    cat: u.cat || "core",
+    per: num(u.per),
+    n: u.cat === "character" ? 1 : Math.max(1, num(u.min) || 1),
+    min: num(u.min) || 0,
+    max: num(u.max) || 0,
+    options: Array.isArray(u.options) ? u.options : [],
+    rules: Array.isArray(u.rules) ? u.rules : [],
+    lores: Array.isArray(u.lores) ? u.lores : []
+  });
+  return _jsxs("div", {
+    children: [_jsxs("div", {
+      className: "flex items-center gap-2 mb-2 flex-wrap",
+      children: [_jsx("button", {
+        onClick: onClose,
+        style: {
+          ...serif,
+          fontSize: "0.9rem",
+          color: col.faint,
+          background: "transparent",
+          border: "none",
+          cursor: "pointer",
+          padding: 0
+        },
+        children: "‹ list"
+      }), _jsx("span", {
+        className: "flex-1"
+      }), _jsxs("span", {
+        style: {
+          fontSize: "0.78rem",
+          color: col.faint
+        },
+        children: [catalogue.length, " units"]
+      })]
+    }), _jsx("div", {
+      style: {
+        ...display,
+        fontSize: "1.1rem",
+        color: col.ink,
+        marginBottom: 2
+      },
+      children: faction || "Army list"
+    }), _jsx("input", {
+      value: q,
+      onChange: e => setQ(e.target.value),
+      placeholder: "Find a unit",
+      "aria-label": "Find a unit",
+      style: {
+        width: "100%",
+        background: "transparent",
+        color: col.ink,
+        border: "none",
+        borderBottom: `1px dashed ${col.rule}`,
+        padding: "4px 0",
+        fontSize: "0.9rem",
+        marginBottom: 6
+      }
+    }), UNIT_CATS.map(c => {
+      const mine = shown.filter(u => (u.cat || "core") === c.key);
+      if (!mine.length) return null;
+      return _jsxs("div", {
+        children: [_jsx("div", {
+          style: {
+            ...caps,
+            fontSize: "0.72rem",
+            color: col.faint,
+            margin: "10px 0 2px"
+          },
+          children: c.name
+        }), mine.slice().sort((a, b) => num(b.per) - num(a.per)).map(u => _jsxs("div", {
+          className: "flex items-baseline gap-2",
+          style: {
+            padding: "5px 0",
+            borderTop: `1px solid ${col.rule}`
+          },
+          children: [_jsxs("div", {
+            style: {
+              flex: 1,
+              minWidth: 0
+            },
+            children: [_jsx("div", {
+              style: {
+                ...serif,
+                fontSize: "0.95rem",
+                color: col.ink
+              },
+              children: u.name
+            }), _jsx("div", {
+              style: {
+                fontSize: "0.7rem",
+                color: col.faint
+              },
+              children: [u.cat === "character" ? null : num(u.max) > 0 ? `${Math.max(1, num(u.min) || 1)}–${num(u.max)} models` : num(u.min) > 1 ? `${num(u.min)}+ models` : null, TROOP_TYPES[u.troop] || u.troop, plural((u.mounts || []).filter(m => m.name !== "On foot").length, "mount"), plural((u.rules || []).length, "rule"), u.page].filter(Boolean).join(" · ")
+            })]
+          }), _jsxs("span", {
+            className: "tnum",
+            style: {
+              ...serif,
+              fontSize: "0.95rem",
+              color: col.ink,
+              whiteSpace: "nowrap"
+            },
+            children: [num(u.per), u.cat === "character" ? "" : " ea"]
+          }), editable && _jsx("button", {
+            onClick: () => onAdd(rowFor(u)),
+            "aria-label": `Muster ${u.name}`,
+            className: "rounded px-2 py-1",
+            style: {
+              fontSize: "0.78rem",
+              color: col.ink,
+              background: "transparent",
+              border: `1px solid ${col.rule}`,
+              cursor: "pointer"
+            },
+            children: "Muster"
+          })]
+        }, `${u.name}-${u.per}`))]
+      }, c.key);
+    }), !shown.length && _jsx("p", {
+      style: {
+        fontSize: "0.85rem",
+        color: col.faint,
+        marginTop: 10
+      },
+      children: catalogue.length ? `Nothing matching “${q}”.` : "No units loaded for this army yet."
+    })]
+  });
+}
+
 /* ------------------------------------------------------------------
    The army, as it is at the table.
 
@@ -5402,6 +5546,7 @@ function OldWorldCampaignMap() {
   const [briefAt, setBriefAt] = useState(null); // which battle is open at the table
   const [briefTab, setBriefTab] = useState("scenario");
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
+  const [browsing, setBrowsing] = useState(false); // the army list, not the roster
   const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
   const [godsLog, setGodsLog] = useState(null); // what the gods just said
   const [victors, setVictors] = useState([]);
@@ -13764,6 +13909,15 @@ function OldWorldCampaignMap() {
               }), _jsx("button", {
                 onClick: () => {
                   setEditUnit(null);
+                  setBrowsing(b => !b);
+                },
+                className: "rounded py-1.5 px-3 text-sm",
+                style: ghost,
+                children: browsing ? "This list" : "Army list"
+              }), _jsx("button", {
+                onClick: () => {
+                  setEditUnit(null);
+                  setBrowsing(false);
                   setBuilderFor(null);
                 },
                 className: "rounded py-1.5 px-3 text-sm",
@@ -13803,6 +13957,17 @@ function OldWorldCampaignMap() {
                   warn: "#c9683f",
                   accent: INK.accent
                 };
+                if (browsing) return _jsx(CataloguePicker, {
+                  faction: g.faction || "",
+                  catalogue: catalogueOf(campaign, g.faction || ""),
+                  col: col,
+                  editable: canEditRoster(g.id),
+                  onAdd: row => {
+                    addUnit(g.id, row);
+                    setBrowsing(false);
+                  },
+                  onClose: () => setBrowsing(false)
+                });
                 if (unit) return _jsx(UnitEditor, {
                   u: unit,
                   items: itemsOf(campaign, g.faction || ""),
