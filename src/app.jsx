@@ -10072,8 +10072,8 @@ export default function OldWorldCampaignMap() {
             <div className="fixed inset-0 overflow-y-auto"
                  style={{ zIndex: 72, backgroundColor: INK.night,
                           padding: phone ? "10px 0 40px" : "12px 10px 40px" }}>
-              <div className="mx-auto" style={{ maxWidth: 720, padding: phone ? "0 8px" : 0 }}>
-                <div className="flex items-center gap-2 mb-3 flex-wrap">
+              <div className="mx-auto" style={{ maxWidth: 720, padding: 0 }}>
+                <div className="flex items-center gap-2 mb-3 flex-wrap" style={{ padding: phone ? "0 10px" : 0 }}>
                   <span style={{ ...display, fontSize: "1.5rem", color: INK.paper }}>List builder</span>
                   <span className="flex-1" />
                   <button onClick={() => { setEditUnit(null); setBrowsing(false); setPreviewing((p) => !p); }}
@@ -10091,7 +10091,7 @@ export default function OldWorldCampaignMap() {
 
                 {/* Whose list. Everyone's is readable; only yours and,
                     for the Grand Duke, anyone's, can be edited. */}
-                <div className="flex gap-1 mb-3 flex-wrap">
+                <div className="flex gap-1 mb-3 flex-wrap" style={{ padding: phone ? "0 10px" : 0 }}>
                   {[g, ...others].map((x) => (
                     <button
                       key={x.id}
@@ -10114,8 +10114,8 @@ export default function OldWorldCampaignMap() {
                     paper, because that is what it is. */}
                 {previewing ? (
                   <div className="sheet" style={{ backgroundColor: "#f4ecd8", color: "#2e2a24",
-                                                  padding: phone ? "14px 9px 20px" : "16px 14px 22px",
-                                                  borderRadius: 2 }}>
+                                                  padding: phone ? "14px 10px 20px" : "16px 14px 22px",
+                                                  borderRadius: phone ? 0 : 2 }}>
                     <ArmyCards
                       general={g}
                       roster={rosterOf(campaign, g.id)}
@@ -10126,8 +10126,10 @@ export default function OldWorldCampaignMap() {
                     />
                   </div>
                 ) : (
-                <div className="rounded" style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}`,
-                                                  padding: phone ? "12px 8px" : 14 }}>
+                <div className={phone ? "" : "rounded"}
+                     style={{ backgroundColor: INK.panel, padding: phone ? "12px 10px" : 14,
+                              border: phone ? "none" : `1px solid ${INK.rule}`,
+                              borderTop: phone ? `1px solid ${INK.rule}` : undefined }}>
                   {(() => {
                     const roster = rosterOf(campaign, g.id);
                     const unit = roster.units.find((x) => x.id === editUnit);

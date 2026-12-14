@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "77a15da468";
+const BUILD = "80789837d6";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -14385,10 +14385,13 @@ function OldWorldCampaignMap() {
             className: "mx-auto",
             style: {
               maxWidth: 720,
-              padding: phone ? "0 8px" : 0
+              padding: 0
             },
             children: [_jsxs("div", {
               className: "flex items-center gap-2 mb-3 flex-wrap",
+              style: {
+                padding: phone ? "0 10px" : 0
+              },
               children: [_jsx("span", {
                 style: {
                   ...display,
@@ -14429,6 +14432,9 @@ function OldWorldCampaignMap() {
               })]
             }), _jsx("div", {
               className: "flex gap-1 mb-3 flex-wrap",
+              style: {
+                padding: phone ? "0 10px" : 0
+              },
               children: [g, ...others].map(x => _jsx("button", {
                 onClick: () => {
                   setEditUnit(null);
@@ -14448,8 +14454,8 @@ function OldWorldCampaignMap() {
               style: {
                 backgroundColor: "#f4ecd8",
                 color: "#2e2a24",
-                padding: phone ? "14px 9px 20px" : "16px 14px 22px",
-                borderRadius: 2
+                padding: phone ? "14px 10px 20px" : "16px 14px 22px",
+                borderRadius: phone ? 0 : 2
               },
               children: _jsx(ArmyCards, {
                 general: g,
@@ -14460,11 +14466,12 @@ function OldWorldCampaignMap() {
                 credit: campaign.catalogueCredit || ""
               })
             }) : _jsx("div", {
-              className: "rounded",
+              className: phone ? "" : "rounded",
               style: {
                 backgroundColor: INK.panel,
-                border: `1px solid ${INK.rule}`,
-                padding: phone ? "12px 8px" : 14
+                padding: phone ? "12px 10px" : 14,
+                border: phone ? "none" : `1px solid ${INK.rule}`,
+                borderTop: phone ? `1px solid ${INK.rule}` : undefined
               },
               children: (() => {
                 const roster = rosterOf(campaign, g.id);
