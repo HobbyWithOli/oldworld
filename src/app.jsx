@@ -2970,7 +2970,7 @@ function CataloguePicker({ faction, catalogue, col, editable, onAdd, onClose }) 
    holding the phone, and an errata there arrives here without anybody
    rebuilding anything. */
 const RULES_BASE = "https://tow.whfb.app/";
-const RULE_CACHE_KEY = "oldworld-rule-text-v1";
+const RULE_CACHE_KEY = "oldworld-rule-text-v2";   // v1 held plain strings
 const RULE_CACHE_MAX = 400;
 const ruleText = new Map();   // path -> string | null (null: looked, nothing there)
 let ruleCacheLoaded = false;
@@ -2979,7 +2979,9 @@ const loadRuleCache = () => {
   if (ruleCacheLoaded) return;
   ruleCacheLoaded = true;
   try {
-    for (const [k, v] of JSON.parse(localStorage.getItem(RULE_CACHE_KEY) || "[]")) ruleText.set(k, v);
+    for (const [k, v] of JSON.parse(localStorage.getItem(RULE_CACHE_KEY) || "[]"))
+      if (v === null || Array.isArray(v)) ruleText.set(k, v);   // never trust the shape
+    localStorage.removeItem("oldworld-rule-text-v1");
   } catch (err) { /* a browser with no storage still works, just slower */ }
 };
 const saveRuleCache = () => {
@@ -3106,7 +3108,7 @@ function RuleLine({ name, url, page, text, base, col }) {
       </div>
       {text === undefined ? (
         <div style={{ fontSize: "0.76rem", color: col.faint, marginTop: 2 }}>reading the index…</div>
-      ) : text ? (
+      ) : Array.isArray(text) && text.length ? (
         text.map((b, i) =>
           b.kind === "head" ? (
             <div key={i} style={{ ...serif, fontSize: "0.86rem", color: col.ink, margin: "7px 0 0" }}>{b.text}</div>
