@@ -1758,6 +1758,7 @@ const waaaghOf = (c, gid) => {
   return {
     size: Math.max(0, Math.min(WAAAGH_MAX, Number.isFinite(w.size) ? w.size : 0)),
     boss: w.boss || null,
+    unitId: w.unitId || null,
     restless: Number.isFinite(w.restless) ? w.restless : 0,
   };
 };
@@ -1907,10 +1908,44 @@ const ELF_HOUSES = [
 ];
 const elfName = () => `${pick(ELF_NAMES)} ${pick(ELF_HOUSES)}`;
 
+/* ------------------------------------------------------------------
+   Who the four faction tracks are about.
+
+   A Warboss, a champion of Chaos, a prince of Ulthuan and three
+   Bretonnian knights each used to be a name and nothing else, made up
+   on the spot and carried along beside the army. They are characters
+   in somebody's roster, so now they are the characters in somebody's
+   roster: the track holds the unit's id, the unit holds the name, and
+   renaming one renames the other. A track with nobody bound to it
+   still works on its own name, as it always did. */
+/* The tests are wrapped rather than named directly: three of the four
+   are declared further down, and a const object reads them the moment
+   this file loads. */
+const TRACK_ROLE = {
+  warboss:  { name: "Warboss",  of: (g) => isGreenskin(g),  one: true },
+  champion: { name: "champion", of: (g) => isChaos(g),      one: true },
+  prince:   { name: "prince",   of: (g) => isHighElf(g),    one: true },
+  knight:   { name: "knight",   of: (g) => isBretonnian(g), one: false },
+};
+const roleFor = (g) => {
+  for (const [key, r] of Object.entries(TRACK_ROLE)) if (r.of(g)) return { key, ...r };
+  return null;
+};
+const charactersOf = (c, gid) =>
+  (rosterOf(c, gid).units || []).filter((u) => u && u.cat === "character" && u.name);
+const titleOf = (u) => (u && String(u.title || "").trim()) || "";
+const callOf = (u) => titleOf(u) || (u && u.name) || "";
+/* The name a track shows: the bound character's, if there is one. */
+const boundName = (c, gid, unitId, fallback) => {
+  const u = unitId && charactersOf(c, gid).find((x) => x.id === unitId);
+  return u ? callOf(u) : fallback;
+};
+
 const rollOf = (c, gid) => {
   const r = ((c && c.roll) || {})[gid] || {};
   return {
     name: r.name || null,
+    unitId: r.unitId || null,
     inscribed: r.inscribed || [],
     broken: r.broken || [],
     declared: r.declared || null, // { deed, purpose: "inscribe" | "redeem" }
@@ -2054,6 +2089,7 @@ const gloryOf = (c, gid) => {
   const g = ((c && c.glory) || {})[gid] || {};
   return {
     champion: g.champion || null,
+    unitId: g.unitId || null,
     gifts: g.gifts || [],     // [{ note }]
     husks: g.husks || [],     // names of those the gods took
     pending: Math.max(0, g.pending || 0),
@@ -2262,7 +2298,7 @@ const sectionLocked = (u, sec) => {
    showing what is taken against what is allowed, and each opening a
    list of choices. The shape is New Recruit's, because it is the
    right one for a unit with thirty options and a points allowance. */
-function UnitEditor({ u, items, lores, col, editable, onSet, onBack }) {
+function UnitEditor({ u, items, lores, col, editable, onSet, onBack, role, bound, onBind }) {
   const [section, setSection] = useState(null);
   const list = u.options || [];
   const taken = u.opts || {};
@@ -2450,6 +2486,34 @@ function UnitEditor({ u, items, lores, col, editable, onSet, onBack }) {
         <span className="flex-1" />
         <span className="tnum" style={{ ...serif, fontSize: "1.05rem", color: col.ink }}>{unitPts(u)} pts</span>
       </div>
+      {/* A character has a name of their own, and it is the name the
+          campaign's own track shows once the two are bound. */}
+      {u.cat === "character" && (
+        <div className="flex items-baseline gap-2" style={row}>
+          <span style={{ fontSize: "0.95rem", color: col.faint, flex: 1 }}>Called</span>
+          {editable ? (
+            <input key={`t-${u.id}`} defaultValue={titleOf(u)}
+                   onBlur={(ev) => onSet(u.id, { title: ev.target.value.trim().slice(0, 60) })}
+                   placeholder={u.name} aria-label={`What this ${u.name} is called`}
+                   style={{ ...serif, fontSize: "0.95rem", width: "11em", textAlign: "right", color: col.ink,
+                            background: "transparent", border: "none", borderBottom: `1px dashed ${col.rule}` }} />
+          ) : <span style={{ ...serif }}>{callOf(u)}</span>}
+        </div>
+      )}
+
+      {/* The campaign's own track follows this character once the two
+          are bound: his honours, his gifts, his WAAAGH. */}
+      {u.cat === "character" && role && (
+        <label className="flex items-baseline gap-2" style={{ ...row, cursor: editable ? "pointer" : "default" }}>
+          <span style={{ fontSize: "0.95rem", color: col.faint, flex: 1 }}>
+            {role.one ? `My ${role.name}` : `One of my three ${role.name}s`}
+          </span>
+          <input type="checkbox" checked={!!bound} disabled={!editable}
+                 onChange={(ev) => onBind && onBind(u.id, ev.target.checked)}
+                 aria-label={`Make this the ${role.name}`} />
+        </label>
+      )}
+
       {/* A character is one model; only a unit has a size to set. */}
       {u.cat !== "character" && (
         <div className="flex items-baseline gap-2" style={row}>
@@ -5477,6 +5541,43 @@ export default function OldWorldCampaignMap() {
     });
   };
 
+  /* Binding a roster character to the faction's track. The track keeps
+     its own name for anyone who has not bound one, so nothing that
+     already exists has to change. */
+  const boundRole = (gid, unitId) => {
+    const g = campaign.generals.find((x) => x.id === gid);
+    const role = roleFor(g);
+    if (!role || !unitId) return false;
+    if (role.key === "warboss") return waaaghOf(campaign, gid).unitId === unitId;
+    if (role.key === "champion") return gloryOf(campaign, gid).unitId === unitId;
+    if (role.key === "prince") return rollOf(campaign, gid).unitId === unitId;
+    return ensureRetinue((campaign.retinue || {})[gid]).some((k) => k.unitId === unitId);
+  };
+
+  const bindRole = (gid, unitId, on) => {
+    const g = campaign.generals.find((x) => x.id === gid);
+    const role = roleFor(g);
+    if (!role || !unitId) return;
+    commit((c) => {
+      if (role.key === "warboss")
+        return { ...c, waaagh: { ...(c.waaagh || {}), [gid]: { ...waaaghOf(c, gid), unitId: on ? unitId : null } } };
+      if (role.key === "champion")
+        return { ...c, glory: { ...(c.glory || {}), [gid]: { ...gloryOf(c, gid), unitId: on ? unitId : null } } };
+      if (role.key === "prince")
+        return { ...c, roll: { ...(c.roll || {}), [gid]: { ...rollOf(c, gid), unitId: on ? unitId : null } } };
+      /* Three seats, and a character takes the first one free. */
+      const list = ensureRetinue((c.retinue || {})[gid]);
+      let next;
+      if (!on) next = list.map((k) => (k.unitId === unitId ? { ...k, unitId: null } : k));
+      else if (list.some((k) => k.unitId === unitId)) next = list;
+      else {
+        const at = Math.max(0, list.findIndex((k) => !k.unitId));
+        next = list.map((k, i) => (i === at ? { ...k, unitId } : k));
+      }
+      return { ...c, retinue: { ...(c.retinue || {}), [gid]: next } };
+    });
+  };
+
   const renameKnight = (gid, idx, name) => {
     setTilt((t) => {
       if (!t) return t;
@@ -7371,7 +7472,7 @@ export default function OldWorldCampaignMap() {
                             .filter((k) => (k.honours || []).length || (k.disgraces || []).length)
                             .map((k) => (
                               <span key={k.id} className="mr-2">
-                                {k.name}
+                                {boundName(campaign, g.id, k.unitId, k.name)}
                                 {(k.honours || []).length > 0 && <span style={{ color: "#d0a04a" }}> +{(k.honours || []).length}</span>}
                                 {(k.disgraces || []).length > 0 && <span style={{ color: "#c9683f" }}> &minus;{(k.disgraces || []).length}</span>}
                               </span>
@@ -7385,7 +7486,9 @@ export default function OldWorldCampaignMap() {
                         const p = patronOf(g);
                         return (
                           <div className="text-xs mt-0.5" style={{ color: INK.muted }}>
-                            {canOrderFor(g.id) ? (
+                            {gl.unitId ? (
+                              <span style={{ color: g.color }}>{boundName(campaign, g.id, gl.unitId, gl.champion)}</span>
+                            ) : canOrderFor(g.id) ? (
                               <input key={gl.champion} defaultValue={gl.champion}
                                      onBlur={(e) => renameChampion(g.id, e.target.value)}
                                      aria-label="This champion's name"
@@ -7405,7 +7508,9 @@ export default function OldWorldCampaignMap() {
                         const d = r.declared && DEEDS.find((x) => x.n === r.declared.deed);
                         return (
                           <div className="text-xs mt-0.5" style={{ color: INK.muted }}>
-                            {r.name && canOrderFor(g.id) ? (
+                            {r.unitId ? (
+                              <span style={{ color: "#6fb3c9" }}>{boundName(campaign, g.id, r.unitId, r.name)}</span>
+                            ) : r.name && canOrderFor(g.id) ? (
                               <input key={r.name} defaultValue={r.name}
                                      onBlur={(e) => renamePrince(g.id, e.target.value)}
                                      aria-label="This prince's name"
@@ -7426,7 +7531,9 @@ export default function OldWorldCampaignMap() {
                         const close = w.restless >= CHALLENGE_AFTER - 1 && w.size >= CHALLENGE_FROM_SIZE;
                         return (
                           <div className="text-xs mt-0.5" style={{ color: w.size >= 6 ? "#6f9c57" : INK.muted }}>
-                            {w.boss && canOrderFor(g.id) ? (
+                            {w.unitId ? (
+                              <span style={{ color: "#6f9c57" }}>{boundName(campaign, g.id, w.unitId, w.boss)}</span>
+                            ) : w.boss && canOrderFor(g.id) ? (
                               <input
                                 key={w.boss}
                                 defaultValue={w.boss}
@@ -9988,6 +10095,9 @@ export default function OldWorldCampaignMap() {
                           editable={canEditRoster(g.id)}
                           onSet={(rowId, patch) => setUnit(g.id, rowId, patch)}
                           onBack={() => setEditUnit(null)}
+                          role={roleFor(g)}
+                          bound={boundRole(g.id, unit.id)}
+                          onBind={(rowId, on) => bindRole(g.id, rowId, on)}
                         />
                       );
                     return (

@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "60137e345b";
+const BUILD = "aee8678156";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2198,6 +2198,7 @@ const waaaghOf = (c, gid) => {
   return {
     size: Math.max(0, Math.min(WAAAGH_MAX, Number.isFinite(w.size) ? w.size : 0)),
     boss: w.boss || null,
+    unitId: w.unitId || null,
     restless: Number.isFinite(w.restless) ? w.restless : 0
   };
 };
@@ -2337,10 +2338,62 @@ const BROKEN_CAP = 3;
 const ELF_NAMES = ["Aenarion", "Caradryel", "Eltharion", "Finubar", "Imrik", "Korhandir", "Lathain", "Mentheus", "Nyandir", "Seraphon", "Thyriol", "Yrtle", "Aislinn", "Belannaer"];
 const ELF_HOUSES = ["of Lothern", "of Chrace", "of Saphery", "of Eataine", "of Yvresse", "of Avelorn", "of Caledor", "of Tiranoc", "of Ellyrion", "of Cothique"];
 const elfName = () => `${pick(ELF_NAMES)} ${pick(ELF_HOUSES)}`;
+
+/* ------------------------------------------------------------------
+   Who the four faction tracks are about.
+
+   A Warboss, a champion of Chaos, a prince of Ulthuan and three
+   Bretonnian knights each used to be a name and nothing else, made up
+   on the spot and carried along beside the army. They are characters
+   in somebody's roster, so now they are the characters in somebody's
+   roster: the track holds the unit's id, the unit holds the name, and
+   renaming one renames the other. A track with nobody bound to it
+   still works on its own name, as it always did. */
+/* The tests are wrapped rather than named directly: three of the four
+   are declared further down, and a const object reads them the moment
+   this file loads. */
+const TRACK_ROLE = {
+  warboss: {
+    name: "Warboss",
+    of: g => isGreenskin(g),
+    one: true
+  },
+  champion: {
+    name: "champion",
+    of: g => isChaos(g),
+    one: true
+  },
+  prince: {
+    name: "prince",
+    of: g => isHighElf(g),
+    one: true
+  },
+  knight: {
+    name: "knight",
+    of: g => isBretonnian(g),
+    one: false
+  }
+};
+const roleFor = g => {
+  for (const [key, r] of Object.entries(TRACK_ROLE)) if (r.of(g)) return {
+    key,
+    ...r
+  };
+  return null;
+};
+const charactersOf = (c, gid) => (rosterOf(c, gid).units || []).filter(u => u && u.cat === "character" && u.name);
+const titleOf = u => u && String(u.title || "").trim() || "";
+const callOf = u => titleOf(u) || u && u.name || "";
+/* The name a track shows: the bound character's, if there is one. */
+const boundName = (c, gid, unitId, fallback) => {
+  const u = unitId && charactersOf(c, gid).find(x => x.id === unitId);
+  return u ? callOf(u) : fallback;
+};
 const rollOf = (c, gid) => {
   const r = (c && c.roll || {})[gid] || {};
   return {
     name: r.name || null,
+    unitId: r.unitId || null,
     inscribed: r.inscribed || [],
     broken: r.broken || [],
     declared: r.declared || null // { deed, purpose: "inscribe" | "redeem" }
@@ -2485,6 +2538,7 @@ const gloryOf = (c, gid) => {
   const g = (c && c.glory || {})[gid] || {};
   return {
     champion: g.champion || null,
+    unitId: g.unitId || null,
     gifts: g.gifts || [],
     // [{ note }]
     husks: g.husks || [],
@@ -2890,7 +2944,10 @@ function UnitEditor({
   col,
   editable,
   onSet,
-  onBack
+  onBack,
+  role,
+  bound,
+  onBind
 }) {
   const [section, setSection] = useState(null);
   const list = u.options || [];
@@ -3256,6 +3313,59 @@ function UnitEditor({
           color: col.ink
         },
         children: [unitPts(u), " pts"]
+      })]
+    }), u.cat === "character" && _jsxs("div", {
+      className: "flex items-baseline gap-2",
+      style: row,
+      children: [_jsx("span", {
+        style: {
+          fontSize: "0.95rem",
+          color: col.faint,
+          flex: 1
+        },
+        children: "Called"
+      }), editable ? _jsx("input", {
+        defaultValue: titleOf(u),
+        onBlur: ev => onSet(u.id, {
+          title: ev.target.value.trim().slice(0, 60)
+        }),
+        placeholder: u.name,
+        "aria-label": `What this ${u.name} is called`,
+        style: {
+          ...serif,
+          fontSize: "0.95rem",
+          width: "11em",
+          textAlign: "right",
+          color: col.ink,
+          background: "transparent",
+          border: "none",
+          borderBottom: `1px dashed ${col.rule}`
+        }
+      }, `t-${u.id}`) : _jsx("span", {
+        style: {
+          ...serif
+        },
+        children: callOf(u)
+      })]
+    }), u.cat === "character" && role && _jsxs("label", {
+      className: "flex items-baseline gap-2",
+      style: {
+        ...row,
+        cursor: editable ? "pointer" : "default"
+      },
+      children: [_jsx("span", {
+        style: {
+          fontSize: "0.95rem",
+          color: col.faint,
+          flex: 1
+        },
+        children: role.one ? `My ${role.name}` : `One of my three ${role.name}s`
+      }), _jsx("input", {
+        type: "checkbox",
+        checked: !!bound,
+        disabled: !editable,
+        onChange: ev => onBind && onBind(u.id, ev.target.checked),
+        "aria-label": `Make this the ${role.name}`
       })]
     }), u.cat !== "character" && _jsxs("div", {
       className: "flex items-baseline gap-2",
@@ -7785,6 +7895,76 @@ function OldWorldCampaignMap() {
       };
     });
   };
+
+  /* Binding a roster character to the faction's track. The track keeps
+     its own name for anyone who has not bound one, so nothing that
+     already exists has to change. */
+  const boundRole = (gid, unitId) => {
+    const g = campaign.generals.find(x => x.id === gid);
+    const role = roleFor(g);
+    if (!role || !unitId) return false;
+    if (role.key === "warboss") return waaaghOf(campaign, gid).unitId === unitId;
+    if (role.key === "champion") return gloryOf(campaign, gid).unitId === unitId;
+    if (role.key === "prince") return rollOf(campaign, gid).unitId === unitId;
+    return ensureRetinue((campaign.retinue || {})[gid]).some(k => k.unitId === unitId);
+  };
+  const bindRole = (gid, unitId, on) => {
+    const g = campaign.generals.find(x => x.id === gid);
+    const role = roleFor(g);
+    if (!role || !unitId) return;
+    commit(c => {
+      if (role.key === "warboss") return {
+        ...c,
+        waaagh: {
+          ...(c.waaagh || {}),
+          [gid]: {
+            ...waaaghOf(c, gid),
+            unitId: on ? unitId : null
+          }
+        }
+      };
+      if (role.key === "champion") return {
+        ...c,
+        glory: {
+          ...(c.glory || {}),
+          [gid]: {
+            ...gloryOf(c, gid),
+            unitId: on ? unitId : null
+          }
+        }
+      };
+      if (role.key === "prince") return {
+        ...c,
+        roll: {
+          ...(c.roll || {}),
+          [gid]: {
+            ...rollOf(c, gid),
+            unitId: on ? unitId : null
+          }
+        }
+      };
+      /* Three seats, and a character takes the first one free. */
+      const list = ensureRetinue((c.retinue || {})[gid]);
+      let next;
+      if (!on) next = list.map(k => k.unitId === unitId ? {
+        ...k,
+        unitId: null
+      } : k);else if (list.some(k => k.unitId === unitId)) next = list;else {
+        const at = Math.max(0, list.findIndex(k => !k.unitId));
+        next = list.map((k, i) => i === at ? {
+          ...k,
+          unitId
+        } : k);
+      }
+      return {
+        ...c,
+        retinue: {
+          ...(c.retinue || {}),
+          [gid]: next
+        }
+      };
+    });
+  };
   const renameKnight = (gid, idx, name) => {
     setTilt(t => {
       if (!t) return t;
@@ -10290,7 +10470,7 @@ function OldWorldCampaignMap() {
                       },
                       children: ((campaign.retinue || {})[g.id] || []).filter(k => (k.honours || []).length || (k.disgraces || []).length).map(k => _jsxs("span", {
                         className: "mr-2",
-                        children: [k.name, (k.honours || []).length > 0 && _jsxs("span", {
+                        children: [boundName(campaign, g.id, k.unitId, k.name), (k.honours || []).length > 0 && _jsxs("span", {
                           style: {
                             color: "#d0a04a"
                           },
@@ -10311,7 +10491,12 @@ function OldWorldCampaignMap() {
                         style: {
                           color: INK.muted
                         },
-                        children: [canOrderFor(g.id) ? _jsx("input", {
+                        children: [gl.unitId ? _jsx("span", {
+                          style: {
+                            color: g.color
+                          },
+                          children: boundName(campaign, g.id, gl.unitId, gl.champion)
+                        }) : canOrderFor(g.id) ? _jsx("input", {
                           defaultValue: gl.champion,
                           onBlur: e => renameChampion(g.id, e.target.value),
                           "aria-label": "This champion's name",
@@ -10348,7 +10533,12 @@ function OldWorldCampaignMap() {
                         style: {
                           color: INK.muted
                         },
-                        children: [r.name && canOrderFor(g.id) ? _jsx("input", {
+                        children: [r.unitId ? _jsx("span", {
+                          style: {
+                            color: "#6fb3c9"
+                          },
+                          children: boundName(campaign, g.id, r.unitId, r.name)
+                        }) : r.name && canOrderFor(g.id) ? _jsx("input", {
                           defaultValue: r.name,
                           onBlur: e => renamePrince(g.id, e.target.value),
                           "aria-label": "This prince's name",
@@ -10388,7 +10578,12 @@ function OldWorldCampaignMap() {
                         style: {
                           color: w.size >= 6 ? "#6f9c57" : INK.muted
                         },
-                        children: [w.boss && canOrderFor(g.id) ? _jsx("input", {
+                        children: [w.unitId ? _jsx("span", {
+                          style: {
+                            color: "#6f9c57"
+                          },
+                          children: boundName(campaign, g.id, w.unitId, w.boss)
+                        }) : w.boss && canOrderFor(g.id) ? _jsx("input", {
                           defaultValue: w.boss,
                           onBlur: e => renameBoss(g.id, e.target.value),
                           "aria-label": "The warboss's name",
@@ -14232,7 +14427,10 @@ function OldWorldCampaignMap() {
                   col: col,
                   editable: canEditRoster(g.id),
                   onSet: (rowId, patch) => setUnit(g.id, rowId, patch),
-                  onBack: () => setEditUnit(null)
+                  onBack: () => setEditUnit(null),
+                  role: roleFor(g),
+                  bound: boundRole(g.id, unit.id),
+                  onBind: (rowId, on) => bindRole(g.id, rowId, on)
                 });
                 return _jsx(MusterList, {
                   general: g,
