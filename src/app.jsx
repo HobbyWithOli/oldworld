@@ -3257,6 +3257,10 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
   /* The line of colour before each rule is the part you stop reading
      once you know the rule. Whether it shows is the reader's own
      business, so it is kept on their device rather than shared. */
+  const [sect, setSect] = useState({});
+  const shut = (id, key) => !sect[`${id}:${key}`];
+  const flip = (id, key) => setSect((o) => ({ ...o, [`${id}:${key}`]: !o[`${id}:${key}`] }));
+
   const [flavour, setFlavour] = useState(() => {
     try { return localStorage.getItem("oldworld-flavour") !== "off"; } catch (err) { return true; }
   });
@@ -3281,11 +3285,6 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
     });
     const picked = Object.values(u.picks || {}).flat().filter(Boolean);
     for (const p of picked) { const it = itemOf(p.name); if (it && it.url) wanted.push(it.url); }
-    (u.options || []).forEach((o, i) => {
-      if (o.section !== "mount" || !(u.opts || {})[i]) return;
-      const m = (e.mounts || []).find((x) => x.name === o.label);
-      if (m && m.url) wanted.push(m.url);
-    });
     for (const key of u.lore ? [u.lore] : (u.lores || []).length === 1 ? u.lores : []) {
       const lore = (lores || {})[key];
       for (const sp of (lore && lore.spells) || []) if (sp.url) wanted.push(sp.url);
@@ -3385,6 +3384,30 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
               const myLores = loreKeys.map((k) => (lores || {})[k]).filter(Boolean);
               const loreUnset = !loreKeys.length && (u.lores || []).length > 1;
 
+              /* Folded, a section still names what is in it: the rules
+                 a unit has are what you scan for, the wording is what
+                 you read once you have found the one you want. */
+              const Section = ({ name, keyName, count, names, italic, children }) => {
+                const isShut = shut(u.id, keyName);
+                return (
+                  <div style={{ marginTop: 6 }}>
+                    <button onClick={() => flip(u.id, keyName)}
+                            aria-expanded={!isShut}
+                            aria-label={`${isShut ? "Open" : "Fold up"} ${name} for ${u.name}`}
+                            style={{ ...caps, fontSize: "0.82rem", color: col.faint, background: "transparent",
+                                     border: "none", padding: 0, cursor: "pointer", width: "100%",
+                                     textAlign: "left", fontStyle: italic ? "italic" : undefined }}>
+                      <span className="no-print">{isShut ? "\u25b8 " : "\u25be "}</span>{name}
+                      <span className="tnum" style={{ opacity: 0.75 }}> {count}</span>
+                    </button>
+                    {isShut ? (
+                      <div className="no-print" style={{ fontSize: "0.83rem", color: col.ink, lineHeight: 1.5 }}>{names}</div>
+                    ) : null}
+                    <div className="card-body" style={{ display: isShut ? "none" : "block" }}>{children}</div>
+                  </div>
+                );
+              };
+
               const Field = ({ label, children }) => (
                 <div className="flex items-baseline gap-2" style={{ padding: "2px 0" }}>
                   <span style={{ ...caps, fontSize: "0.82rem", color: col.faint,
@@ -3457,33 +3480,24 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                     </div>
                   )}
 
-                  {/* A mount's page is usually its profile, which is
-                      already above. Only worth a line if it says more. */}
-                  {mount && mount.url && text.get(mount.url) && (
-                    <div style={{ marginTop: 2 }}>
-                      <RuleLine name={mount.name} url={mount.url} page={mount.page}
-                                text={text.get(mount.url)} base={base} col={col} flavour={flavour} />
-                    </div>
-                  )}
-
                   {kit.length > 0 && (
-                    <div style={{ marginTop: 6 }}>
-                      <div style={{ ...caps, fontSize: "0.82rem", color: col.faint }}>Weapons and armour</div>
+                    <Section name="Weapons and armour" keyName="kit" count={kit.length}
+                             names={kit.map((k) => k.name).join(", ")}>
                       {kit.map((k, i) => (
                         <RuleLine key={`k${i}`} name={k.name} url={k.url} page={k.page}
                                   text={text.get(k.url)} base={base} col={col} flavour={flavour} />
                       ))}
-                    </div>
+                    </Section>
                   )}
 
                   {rules.length > 0 && (
-                    <div style={{ marginTop: 6 }}>
-                      <div style={{ ...caps, fontSize: "0.82rem", color: col.faint }}>Special rules</div>
+                    <Section name="Special rules" keyName="rules" count={rules.length}
+                             names={rules.map((r) => r.name).join(", ")}>
                       {rules.map((r, i) => (
                         <RuleLine key={i} name={r.name} url={r.url} page={r.page}
                                   text={r.url ? text.get(r.url) : null} base={base} col={col} flavour={flavour} />
                       ))}
-                    </div>
+                    </Section>
                   )}
 
                   {loreUnset && (
@@ -3492,8 +3506,9 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                     </p>
                   )}
                   {myLores.length > 0 && (
-                    <div style={{ marginTop: 6 }}>
-                      <div style={{ ...caps, fontSize: "0.82rem", color: col.faint, fontStyle: "italic" }}>Magic</div>
+                    <Section name="Magic" keyName="magic" italic
+                             count={myLores.reduce((n, l) => n + (l.spells || []).length, 0)}
+                             names={myLores.map((l) => l.name).join(", ")}>
                       {myLores.map((lore, li) => (
                         <div key={li} style={{ marginTop: 3, fontStyle: "italic" }}>
                           <div style={{ ...serif, fontSize: "0.9rem", color: col.ink }}>{lore.name}</div>
@@ -3504,7 +3519,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                           ))}
                         </div>
                       ))}
-                    </div>
+                    </Section>
                   )}
                   </div>
                 </div>

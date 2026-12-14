@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "c66f1e0f94";
+const BUILD = "a390ceb897";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4522,6 +4522,12 @@ function ArmyCards({
   /* The line of colour before each rule is the part you stop reading
      once you know the rule. Whether it shows is the reader's own
      business, so it is kept on their device rather than shared. */
+  const [sect, setSect] = useState({});
+  const shut = (id, key) => !sect[`${id}:${key}`];
+  const flip = (id, key) => setSect(o => ({
+    ...o,
+    [`${id}:${key}`]: !o[`${id}:${key}`]
+  }));
   const [flavour, setFlavour] = useState(() => {
     try {
       return localStorage.getItem("oldworld-flavour") !== "off";
@@ -4560,11 +4566,6 @@ function ArmyCards({
       const it = itemOf(p.name);
       if (it && it.url) wanted.push(it.url);
     }
-    (u.options || []).forEach((o, i) => {
-      if (o.section !== "mount" || !(u.opts || {})[i]) return;
-      const m = (e.mounts || []).find(x => x.name === o.label);
-      if (m && m.url) wanted.push(m.url);
-    });
     for (const key of u.lore ? [u.lore] : (u.lores || []).length === 1 ? u.lores : []) {
       const lore = (lores || {})[key];
       for (const sp of lore && lore.spells || []) if (sp.url) wanted.push(sp.url);
@@ -4715,6 +4716,66 @@ function ArmyCards({
           const loreKeys = u.lore ? [u.lore] : (u.lores || []).length === 1 ? u.lores : [];
           const myLores = loreKeys.map(k => (lores || {})[k]).filter(Boolean);
           const loreUnset = !loreKeys.length && (u.lores || []).length > 1;
+
+          /* Folded, a section still names what is in it: the rules
+             a unit has are what you scan for, the wording is what
+             you read once you have found the one you want. */
+          const Section = ({
+            name,
+            keyName,
+            count,
+            names,
+            italic,
+            children
+          }) => {
+            const isShut = shut(u.id, keyName);
+            return _jsxs("div", {
+              style: {
+                marginTop: 6
+              },
+              children: [_jsxs("button", {
+                onClick: () => flip(u.id, keyName),
+                "aria-expanded": !isShut,
+                "aria-label": `${isShut ? "Open" : "Fold up"} ${name} for ${u.name}`,
+                style: {
+                  ...caps,
+                  fontSize: "0.82rem",
+                  color: col.faint,
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                  cursor: "pointer",
+                  width: "100%",
+                  textAlign: "left",
+                  fontStyle: italic ? "italic" : undefined
+                },
+                children: [_jsx("span", {
+                  className: "no-print",
+                  children: isShut ? "\u25b8 " : "\u25be "
+                }), name, _jsxs("span", {
+                  className: "tnum",
+                  style: {
+                    opacity: 0.75
+                  },
+                  children: [" ", count]
+                })]
+              }), isShut ? _jsx("div", {
+                className: "no-print",
+                style: {
+                  fontSize: "0.83rem",
+                  color: col.ink,
+                  lineHeight: 1.5
+                },
+                children: names
+              }) : null, _jsx("div", {
+                className: "card-body",
+                style: {
+                  display: isShut ? "none" : "block"
+                },
+                children: children
+              })]
+            });
+          };
           const Field = ({
             label,
             children
@@ -4859,31 +4920,12 @@ function ArmyCards({
                     flavour: flavour
                   }, `i${i}`);
                 })
-              }), mount && mount.url && text.get(mount.url) && _jsx("div", {
-                style: {
-                  marginTop: 2
-                },
-                children: _jsx(RuleLine, {
-                  name: mount.name,
-                  url: mount.url,
-                  page: mount.page,
-                  text: text.get(mount.url),
-                  base: base,
-                  col: col,
-                  flavour: flavour
-                })
-              }), kit.length > 0 && _jsxs("div", {
-                style: {
-                  marginTop: 6
-                },
-                children: [_jsx("div", {
-                  style: {
-                    ...caps,
-                    fontSize: "0.82rem",
-                    color: col.faint
-                  },
-                  children: "Weapons and armour"
-                }), kit.map((k, i) => _jsx(RuleLine, {
+              }), kit.length > 0 && _jsx(Section, {
+                name: "Weapons and armour",
+                keyName: "kit",
+                count: kit.length,
+                names: kit.map(k => k.name).join(", "),
+                children: kit.map((k, i) => _jsx(RuleLine, {
                   name: k.name,
                   url: k.url,
                   page: k.page,
@@ -4891,19 +4933,13 @@ function ArmyCards({
                   base: base,
                   col: col,
                   flavour: flavour
-                }, `k${i}`))]
-              }), rules.length > 0 && _jsxs("div", {
-                style: {
-                  marginTop: 6
-                },
-                children: [_jsx("div", {
-                  style: {
-                    ...caps,
-                    fontSize: "0.82rem",
-                    color: col.faint
-                  },
-                  children: "Special rules"
-                }), rules.map((r, i) => _jsx(RuleLine, {
+                }, `k${i}`))
+              }), rules.length > 0 && _jsx(Section, {
+                name: "Special rules",
+                keyName: "rules",
+                count: rules.length,
+                names: rules.map(r => r.name).join(", "),
+                children: rules.map((r, i) => _jsx(RuleLine, {
                   name: r.name,
                   url: r.url,
                   page: r.page,
@@ -4911,7 +4947,7 @@ function ArmyCards({
                   base: base,
                   col: col,
                   flavour: flavour
-                }, i))]
+                }, i))
               }), loreUnset && _jsx("p", {
                 style: {
                   fontSize: "0.8rem",
@@ -4919,19 +4955,13 @@ function ArmyCards({
                   marginTop: 6
                 },
                 children: "No lore chosen yet — pick one on the unit's Magic page."
-              }), myLores.length > 0 && _jsxs("div", {
-                style: {
-                  marginTop: 6
-                },
-                children: [_jsx("div", {
-                  style: {
-                    ...caps,
-                    fontSize: "0.82rem",
-                    color: col.faint,
-                    fontStyle: "italic"
-                  },
-                  children: "Magic"
-                }), myLores.map((lore, li) => _jsxs("div", {
+              }), myLores.length > 0 && _jsx(Section, {
+                name: "Magic",
+                keyName: "magic",
+                italic: true,
+                count: myLores.reduce((n, l) => n + (l.spells || []).length, 0),
+                names: myLores.map(l => l.name).join(", "),
+                children: myLores.map((lore, li) => _jsxs("div", {
                   style: {
                     marginTop: 3,
                     fontStyle: "italic"
@@ -4952,7 +4982,7 @@ function ArmyCards({
                     col: col,
                     flavour: flavour
                   }, si))]
-                }, li))]
+                }, li))
               })]
             })]
           }, u.id);
