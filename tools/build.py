@@ -64,18 +64,28 @@ def parse_page(txt):
         for k in range(i, min(i+26, len(lines))):
             if re.match(r'^\s*Options:\s*$', lines[k]): oi=k; break
         if oi is not None:
-            group=0; excl=False
+            group=0; excl=False; alt=0; bullet_from=0
             for k in range(oi+1, min(oi+40, len(lines))):
                 l2=lines[k]
-                if re.search(r'^\s*Special Rules:', l2): break
-                if re.match(r'^\s*Or:(\s|$)', l2): group+=1; excl=True; continue
-                if not LEAD.search(l2):
-                    head0=re.split(r'\s{6,}', l2.strip())[0]
-                    if re.match(r'^•', head0) and head0.endswith(":"):
-                        group+=1
-                        head=re.sub(r'^•\s*','',head0).rstrip(':')
-                        excl = bool(re.search(r'one of the following|either|one of these', head, re.I))
+                # the next unit entry begins; this one's options are done
+                if re.search(r'Special Rules:|Troop Type:|Base Size:', l2): break
+                if HDR.search(l2): break
+                # "Or:" makes what follows an alternative to what came before
+                # "Or:" makes everything after it an alternative to the
+                # items of the bullet so far: either set, not both
+                if re.match(r'^\s*Or:(\s|$)', l2):
+                    group+=1; excl=True; alt+=1
+                    for o in opts[bullet_from:]:
+                        o["alt"]=alt; o["altSide"]=0
                     continue
+                # a new top-level bullet always resets exclusivity: it only
+                # holds for the items under the bullet that declared it
+                head0=re.split(r'\s{6,}', l2.strip())[0]
+                if re.match(r'^•', head0):
+                    group+=1; bullet_from=len(opts); alt_open=False
+                    head=re.sub(r'^•\s*','',head0).rstrip(':')
+                    excl = bool(re.search(r'one of the following|either|one of these', head, re.I))
+                if not LEAD.search(l2): continue
                 label, rest = LEAD.split(l2, 1)
                 sub = bool(re.match(r'^\s*-', label))
                 label = re.sub(r'^\s*[•\-]\s*','', label).strip()
@@ -85,9 +95,12 @@ def parse_page(txt):
                 else:
                     pts=int(m.group(1))
                     per = m.group(2) or ("unit" if MAGIC.search(label) else "model")
-                opts.append({"label":label, "pts":pts, "per":per,
-                             "group": group if (sub and excl) else None,
-                             "kind": "budget" if MAGIC.search(label) else "option"})
+                rec={"label":label, "pts":pts, "per":per,
+                     "group": group if (sub and excl) else None,
+                     "kind": "budget" if MAGIC.search(label) else "option"}
+                if alt and any(o.get("alt")==alt for o in opts):
+                    rec["alt"]=alt; rec["altSide"]=1
+                opts.append(rec)
         if title and profiles:
             ent.append({"entry":title, "profiles":profiles, **meta, "options":opts})
     return ent

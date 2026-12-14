@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "57a1d97329";
+const BUILD = "2db3971879";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2869,8 +2869,14 @@ function UnitEditor({
     };
     if (!v) delete next[i];else {
       next[i] = v;
+      /* A pick-one group: taking one lets the others go. */
       if (o && o.group !== null && o.group !== undefined) list.forEach((x, j) => {
         if (j !== i && x.group === o.group) delete next[j];
+      });
+      /* An "Or:" in the book: two sets of options, either but not both.
+         Several may be taken on one side, so this is not a pick-one. */
+      if (o && o.alt) list.forEach((x, j) => {
+        if (j !== i && x.alt === o.alt && x.altSide !== o.altSide) delete next[j];
       });
     }
     onSet(u.id, {
@@ -6389,7 +6395,11 @@ function OldWorldCampaignMap() {
          Test for absence before converting, or every option in the
          catalogue ends up in group 0 together. */
       group: o.group === null || o.group === undefined || o.group === "" || !Number.isFinite(Number(o.group)) ? null : Number(o.group),
-      kind: o.kind === "budget" ? "budget" : "option"
+      kind: o.kind === "budget" ? "budget" : "option",
+      ...(Number.isFinite(Number(o.alt)) && Number(o.alt) > 0 ? {
+        alt: Number(o.alt),
+        altSide: Number(o.altSide) === 1 ? 1 : 0
+      } : {})
     };
   };
   const cleanItem = i => {

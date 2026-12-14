@@ -37,6 +37,13 @@ DROP={"Peasant crew","Tiranoc Charioteer (x2)","Lion Charioteer (x2)","Sea Guard
 # them as a choice, but a unit bears one Mark.
 PICK_ONE=[r'^Mark of ']
 
+def drop_lone_groups(opts):
+    import collections
+    c=collections.Counter(o["group"] for o in opts if o["group"] is not None)
+    for o in opts:
+        if o["group"] is not None and c[o["group"]] < 2: o["group"]=None
+    return opts
+
 def regroup(opts):
     """Put options matching a pick-one pattern into a group of their own."""
     import re as _re
@@ -46,7 +53,7 @@ def regroup(opts):
         if len(hits) > 1:
             for o in hits: o["group"]=nxt
             nxt+=1
-    return opts
+    return drop_lone_groups(opts)
 
 out={}; unplaced=[]
 for fac, units in U.items():
@@ -67,7 +74,9 @@ for fac, units in U.items():
                      "min":max(1,int(digits or 1)),"size":size,
                      "type":u["type"],"equip":u["equip"],
                      "options":regroup([{"label":o["label"],"pts":o["pts"],"per":o["per"],
-                                 "group":o["group"],"kind":o["kind"]} for o in u["options"]])})
+                                 "group":o["group"],"kind":o["kind"],
+                                 **({"alt":o["alt"],"altSide":o["altSide"]} if o.get("alt") else {})}
+                                for o in u["options"]])})
     out[fac]=sorted(rows, key=lambda r: r["name"])
 json.dump(out, open("old-world-catalogue.json","w"), indent=1)
 

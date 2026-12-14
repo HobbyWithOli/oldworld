@@ -2261,8 +2261,13 @@ function UnitEditor({ u, items, col, editable, onSet, onBack }) {
     if (!v) delete next[i];
     else {
       next[i] = v;
+      /* A pick-one group: taking one lets the others go. */
       if (o && o.group !== null && o.group !== undefined)
         list.forEach((x, j) => { if (j !== i && x.group === o.group) delete next[j]; });
+      /* An "Or:" in the book: two sets of options, either but not both.
+         Several may be taken on one side, so this is not a pick-one. */
+      if (o && o.alt)
+        list.forEach((x, j) => { if (j !== i && x.alt === o.alt && x.altSide !== o.altSide) delete next[j]; });
     }
     onSet(u.id, { opts: next });
   };
@@ -4600,6 +4605,9 @@ export default function OldWorldCampaignMap() {
         ? null
         : Number(o.group),
       kind: o.kind === "budget" ? "budget" : "option",
+      ...(Number.isFinite(Number(o.alt)) && Number(o.alt) > 0
+        ? { alt: Number(o.alt), altSide: Number(o.altSide) === 1 ? 1 : 0 }
+        : {}),
     };
   };
 
