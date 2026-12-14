@@ -82,6 +82,24 @@ def rules_for(u):
         out.append({"name": n, **ref(n)})
     return out
 
+# Old World Builder omits the per-model flag on these, so a unit-wide
+# upgrade prices once instead of once a model. Each was read back from
+# the books: "Any model in the unit may take ... +N points per model".
+# Keyed by unit and option label; add to it only with a page to hand.
+PER_MODEL_FIX = {
+    ("Border Princes Brigands", "Additional hand weapon"),
+    ("Border Princes Brigands", "Shields"),
+    ("Black Orc Mob", "Additional hand weapons"),
+    ("Black Orc Mob", "Great weapons"),
+    ("Black Orc Mob", "Shields"),
+    ("Dragon Ogre Shaggoth", "Additional hand weapon"),
+    ("Dragon Ogre Shaggoth", "Great weapon"),
+    ("Minotaur Herd", "Additional hand weapon"),
+    ("Minotaur Herd", "Great weapon"),
+    ("Minotaur Herd", "Shield"),
+    ("Wardancers", "Additional hand weapon"),
+}
+
 def opts_for(u, slug):
     """Everything buyable on a unit, each tagged with the section it
        belongs in. Tagging here rather than guessing from the label in
@@ -91,7 +109,7 @@ def opts_for(u, slug):
         for o in src or []:
             if not allowed(o, slug): continue
             rec = {"label": en(o), "pts": int(o.get("points") or 0),
-                   "per": "model" if o.get("perModel") else "unit",
+                   "per": "model" if (o.get("perModel") or (en(u), en(o)) in PER_MODEL_FIX) else "unit",
                    "section": section, "group": group, "kind": "option"}
             note = en(o.get("notes"), "")
             if note: rec["label"] += f" ({note})"
@@ -99,6 +117,23 @@ def opts_for(u, slug):
                 rec["locked"] = True
             if o.get("magic"):
                 rec["grants"] = en(o)
+            # An option can carry its own choice beneath it - a Wizard
+            # and the levels it may be bought up to. The parent is the
+            # label, the children are a pick-one of their own, and the
+            # points live on the children.
+            kids = [k for k in (o.get("options") or []) if allowed(k, slug)]
+            if kids:
+                gid = f"sub-{len(out)}"
+                rec["locked"] = True if o.get("alwaysActive") else rec.get("locked", False)
+                if not rec["locked"]: rec.pop("locked", None)
+                out.append(rec)
+                for k in kids:
+                    out.append({"label": en(k), "pts": int(k.get("points") or 0),
+                                "per": "model" if k.get("perModel") else "unit",
+                                "section": section, "group": gid, "kind": "option",
+                                **({"default": True} if k.get("active") else {}),
+                                **({"needs": rec["label"]} if not rec.get("locked") else {})})
+                continue
             out.append(rec)
     add(u.get("equipment"), "equipment", "equippedDefault")
     add(u.get("armor"), "equipment", "active")
