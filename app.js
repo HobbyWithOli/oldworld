@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "66c986372c";
+const BUILD = "c66f1e0f94";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4409,7 +4409,8 @@ function RuleLine({
   page,
   text,
   base,
-  col
+  col,
+  flavour = true
 }) {
   return _jsxs("div", {
     style: {
@@ -4454,7 +4455,7 @@ function RuleLine({
         marginTop: 2
       },
       children: "reading the index…"
-    }) : Array.isArray(text) && text.length ? text.map((b, i) => b.kind === "flavour" ? _jsx("p", {
+    }) : Array.isArray(text) && text.length ? text.filter(b => flavour || b.kind !== "flavour").map((b, i) => b.kind === "flavour" ? _jsx("p", {
       style: {
         fontSize: "0.82rem",
         color: col.faint,
@@ -4518,6 +4519,22 @@ function ArmyCards({
     ...o,
     [id]: !o[id]
   }));
+  /* The line of colour before each rule is the part you stop reading
+     once you know the rule. Whether it shows is the reader's own
+     business, so it is kept on their device rather than shared. */
+  const [flavour, setFlavour] = useState(() => {
+    try {
+      return localStorage.getItem("oldworld-flavour") !== "off";
+    } catch (err) {
+      return true;
+    }
+  });
+  const toggleFlavour = () => setFlavour(v => {
+    try {
+      localStorage.setItem("oldworld-flavour", v ? "off" : "on");
+    } catch (err) {/* no storage, no memory */}
+    return !v;
+  });
   const look = name => catalogue.find(x => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
   const itemOf = name => items.find(x => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
   const col = {
@@ -4595,13 +4612,13 @@ function ArmyCards({
         },
         children: [total, " pts"]
       })]
-    }), rows.length > 1 && _jsxs("div", {
+    }), _jsxs("div", {
       className: "no-print flex flex-wrap items-center",
       style: {
         gap: 4,
         marginBottom: 10
       },
-      children: [rows.map(u => _jsxs("button", {
+      children: [rows.length > 1 && rows.map(u => _jsxs("button", {
         onClick: () => {
           setOpen(o => ({
             ...o,
@@ -4623,7 +4640,7 @@ function ArmyCards({
           cursor: "pointer"
         },
         children: [unitN(u) > 1 ? `${unitN(u)} × ` : "", u.name]
-      }, u.id)), _jsx("button", {
+      }, u.id)), rows.length > 1 && _jsx("button", {
         onClick: () => {
           const anyShut = rows.some(u => !open[u.id]);
           setOpen(Object.fromEntries(rows.map(u => [u.id, anyShut])));
@@ -4637,6 +4654,18 @@ function ArmyCards({
           cursor: "pointer"
         },
         children: rows.some(u => !open[u.id]) ? "Open all" : "Close all"
+      }), _jsx("button", {
+        onClick: toggleFlavour,
+        "aria-label": flavour ? "Hide the flavour text" : "Show the flavour text",
+        className: "rounded px-2 py-1",
+        style: {
+          fontSize: "0.79rem",
+          color: col.faint,
+          background: "transparent",
+          border: `1px dashed ${col.rule}`,
+          cursor: "pointer"
+        },
+        children: flavour ? "Hide flavour" : "Show flavour"
       })]
     }), UNIT_CATS.map(c => {
       const mine = rows.filter(u => u.cat === c.key || c.key === "core" && !UNIT_CATS.some(x => x.key === u.cat));
@@ -4826,7 +4855,8 @@ function ArmyCards({
                     page: it.page,
                     text: it.url ? text.get(it.url) : null,
                     base: base,
-                    col: col
+                    col: col,
+                    flavour: flavour
                   }, `i${i}`);
                 })
               }), mount && mount.url && text.get(mount.url) && _jsx("div", {
@@ -4839,7 +4869,8 @@ function ArmyCards({
                   page: mount.page,
                   text: text.get(mount.url),
                   base: base,
-                  col: col
+                  col: col,
+                  flavour: flavour
                 })
               }), kit.length > 0 && _jsxs("div", {
                 style: {
@@ -4858,7 +4889,8 @@ function ArmyCards({
                   page: k.page,
                   text: text.get(k.url),
                   base: base,
-                  col: col
+                  col: col,
+                  flavour: flavour
                 }, `k${i}`))]
               }), rules.length > 0 && _jsxs("div", {
                 style: {
@@ -4877,7 +4909,8 @@ function ArmyCards({
                   page: r.page,
                   text: r.url ? text.get(r.url) : null,
                   base: base,
-                  col: col
+                  col: col,
+                  flavour: flavour
                 }, i))]
               }), loreUnset && _jsx("p", {
                 style: {
@@ -4916,7 +4949,8 @@ function ArmyCards({
                     page: sp.page,
                     text: sp.url ? text.get(sp.url) : null,
                     base: base,
-                    col: col
+                    col: col,
+                    flavour: flavour
                   }, si))]
                 }, li))]
               })]

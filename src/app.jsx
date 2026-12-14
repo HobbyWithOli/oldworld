@@ -3209,7 +3209,7 @@ function Profile({ stats, col }) {
 }
 
 /* A rule, with its wording underneath once the index has answered. */
-function RuleLine({ name, url, page, text, base, col }) {
+function RuleLine({ name, url, page, text, base, col, flavour = true }) {
   return (
     <div style={{ padding: "5px 0", borderTop: `1px solid ${col.rule}` }}>
       <div className="flex items-baseline gap-2">
@@ -3224,7 +3224,7 @@ function RuleLine({ name, url, page, text, base, col }) {
       {text === undefined ? (
         <div style={{ fontSize: "0.82rem", color: col.faint, marginTop: 2 }}>reading the index…</div>
       ) : Array.isArray(text) && text.length ? (
-        text.map((b, i) =>
+        text.filter((b) => flavour || b.kind !== "flavour").map((b, i) =>
           b.kind === "flavour" ? (
             <p key={i} style={{ fontSize: "0.82rem", color: col.faint, margin: "3px 0 0",
                                 lineHeight: 1.5, fontStyle: "italic" }}>{b.text}</p>
@@ -3254,6 +3254,16 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
      fighting with. Shut, a card still shows its profile. */
   const [open, setOpen] = useState({});
   const toggle = (id) => setOpen((o) => ({ ...o, [id]: !o[id] }));
+  /* The line of colour before each rule is the part you stop reading
+     once you know the rule. Whether it shows is the reader's own
+     business, so it is kept on their device rather than shared. */
+  const [flavour, setFlavour] = useState(() => {
+    try { return localStorage.getItem("oldworld-flavour") !== "off"; } catch (err) { return true; }
+  });
+  const toggleFlavour = () => setFlavour((v) => {
+    try { localStorage.setItem("oldworld-flavour", v ? "off" : "on"); } catch (err) { /* no storage, no memory */ }
+    return !v;
+  });
   const look = (name) => catalogue.find((x) => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
   const itemOf = (name) => items.find((x) => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
   const col = { ink: "#2e2a24", faint: "#6b6050", rule: "#cdbf9f", accent: "#6b5a3a" };
@@ -3302,9 +3312,8 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
 
       {/* Every rule written out makes a long page. This is how you get
           back to a unit without scrolling through three others. */}
-      {rows.length > 1 && (
-        <div className="no-print flex flex-wrap items-center" style={{ gap: 4, marginBottom: 10 }}>
-          {rows.map((u) => (
+      <div className="no-print flex flex-wrap items-center" style={{ gap: 4, marginBottom: 10 }}>
+        {rows.length > 1 && rows.map((u) => (
             <button key={u.id}
                     onClick={() => { setOpen((o) => ({ ...o, [u.id]: true }));
                                      const el = document.getElementById(`card-${u.id}`);
@@ -3315,6 +3324,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
               {unitN(u) > 1 ? `${unitN(u)} × ` : ""}{u.name}
             </button>
           ))}
+        {rows.length > 1 && (
           <button onClick={() => {
                     const anyShut = rows.some((u) => !open[u.id]);
                     setOpen(Object.fromEntries(rows.map((u) => [u.id, anyShut])));
@@ -3324,8 +3334,15 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                            border: `1px dashed ${col.rule}`, cursor: "pointer" }}>
             {rows.some((u) => !open[u.id]) ? "Open all" : "Close all"}
           </button>
-        </div>
-      )}
+        )}
+          <button onClick={toggleFlavour}
+                  aria-label={flavour ? "Hide the flavour text" : "Show the flavour text"}
+                  className="rounded px-2 py-1"
+                  style={{ fontSize: "0.79rem", color: col.faint, background: "transparent",
+                           border: `1px dashed ${col.rule}`, cursor: "pointer" }}>
+            {flavour ? "Hide flavour" : "Show flavour"}
+          </button>
+      </div>
 
       {UNIT_CATS.map((c) => {
         const mine = rows.filter((u) => (u.cat === c.key) || (c.key === "core" && !UNIT_CATS.some((x) => x.key === u.cat)));
@@ -3435,7 +3452,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                       {magic.map((x, i) => {
                         const it = itemOf(x.p.name) || {};
                         return <RuleLine key={`i${i}`} name={x.p.name} url={it.url} page={it.page}
-                                         text={it.url ? text.get(it.url) : null} base={base} col={col} />;
+                                         text={it.url ? text.get(it.url) : null} base={base} col={col} flavour={flavour} />;
                       })}
                     </div>
                   )}
@@ -3445,7 +3462,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                   {mount && mount.url && text.get(mount.url) && (
                     <div style={{ marginTop: 2 }}>
                       <RuleLine name={mount.name} url={mount.url} page={mount.page}
-                                text={text.get(mount.url)} base={base} col={col} />
+                                text={text.get(mount.url)} base={base} col={col} flavour={flavour} />
                     </div>
                   )}
 
@@ -3454,7 +3471,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                       <div style={{ ...caps, fontSize: "0.82rem", color: col.faint }}>Weapons and armour</div>
                       {kit.map((k, i) => (
                         <RuleLine key={`k${i}`} name={k.name} url={k.url} page={k.page}
-                                  text={text.get(k.url)} base={base} col={col} />
+                                  text={text.get(k.url)} base={base} col={col} flavour={flavour} />
                       ))}
                     </div>
                   )}
@@ -3464,7 +3481,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                       <div style={{ ...caps, fontSize: "0.82rem", color: col.faint }}>Special rules</div>
                       {rules.map((r, i) => (
                         <RuleLine key={i} name={r.name} url={r.url} page={r.page}
-                                  text={r.url ? text.get(r.url) : null} base={base} col={col} />
+                                  text={r.url ? text.get(r.url) : null} base={base} col={col} flavour={flavour} />
                       ))}
                     </div>
                   )}
@@ -3483,7 +3500,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                           {(lore.spells || []).map((sp, si) => (
                             <RuleLine key={si} name={`${sp.index === "signature" ? "Signature" : sp.index} · ${sp.name}`}
                                       url={sp.url} page={sp.page}
-                                      text={sp.url ? text.get(sp.url) : null} base={base} col={col} />
+                                      text={sp.url ? text.get(sp.url) : null} base={base} col={col} flavour={flavour} />
                           ))}
                         </div>
                       ))}
