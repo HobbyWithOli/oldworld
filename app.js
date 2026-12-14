@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "e6e914a9e2";
+const BUILD = "bc332ec187";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4108,6 +4108,7 @@ function OldWorldCampaignMap() {
   const [heraldry, setHeraldry] = useState({}); // generalId -> data URL
   const [showArmies, setShowArmies] = useState(true);
   const [catalogueNote, setCatalogueNote] = useState(null);
+  const [builderFor, setBuilderFor] = useState(null);
   const [heraldryNote, setHeraldryNote] = useState("");
   const [armySel, setArmySel] = useState(null); // general id whose army is selected
   const [march, setMarch] = useState(null); // { generalId, to, kind, peril }
@@ -7440,6 +7441,16 @@ function OldWorldCampaignMap() {
               fontSize: 14
             },
             children: "i"
+          }), !!me && _jsx("button", {
+            onClick: () => setBuilderFor(me),
+            "aria-label": "List builder",
+            title: "Write your muster list",
+            className: "text-xs rounded px-2 py-1 shrink-0",
+            style: {
+              ...ghost,
+              color: builderFor ? INK.accent : INK.muted
+            },
+            children: "▤ list builder"
           }), isHost && _jsx("button", {
             onClick: () => setPanelOpen(v => !v),
             "aria-label": "Generals and armies",
@@ -8967,23 +8978,39 @@ function OldWorldCampaignMap() {
                     style: {
                       borderTop: `1px solid ${INK.rule}`
                     },
-                    children: [_jsx("div", {
-                      style: {
-                        ...caps,
-                        fontSize: "0.78rem",
-                        color: INK.muted,
-                        marginBottom: 6
+                    children: [_jsxs("div", {
+                      className: "flex items-baseline justify-between gap-2",
+                      children: [_jsx("span", {
+                        style: {
+                          ...caps,
+                          fontSize: "0.78rem",
+                          color: INK.muted
+                        },
+                        children: "Muster list"
+                      }), _jsxs("span", {
+                        className: "tnum text-sm",
+                        style: {
+                          color: musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign)).total > musterOf(campaign) ? "#c9683f" : INK.paper
+                        },
+                        children: [musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign)).total, " / ", musterOf(campaign)]
+                      })]
+                    }), (() => {
+                      const chk = musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign));
+                      return _jsx("div", {
+                        className: "text-sm mt-1",
+                        style: {
+                          color: chk.notes.length ? "#c9683f" : INK.muted
+                        },
+                        children: chk.units === 0 ? "Nothing mustered yet." : chk.notes.length ? `${chk.units} units · ${chk.notes.length} thing${chk.notes.length === 1 ? "" : "s"} to look at` : `${chk.units} units · legal`
+                      });
+                    })(), _jsx("button", {
+                      onClick: () => {
+                        setArmySel(null);
+                        setBuilderFor(g.id);
                       },
-                      children: "Muster list"
-                    }), _jsx(MusterList, {
-                      general: g,
-                      roster: rosterOf(campaign, g.id),
-                      muster: musterOf(campaign),
-                      catalogue: catalogueOf(campaign, g.faction || ""),
-                      editable: canEditRoster(g.id),
-                      onAdd: u => addUnit(g.id, u),
-                      onSet: (rowId, patch) => setUnit(g.id, rowId, patch),
-                      onDrop: rowId => dropUnit(g.id, rowId)
+                      className: "rounded py-1 px-3 text-sm mt-2",
+                      style: ghost,
+                      children: canEditRoster(g.id) ? "Open the list builder" : "Read the list"
                     })]
                   })]
                 }), _jsxs("div", {
@@ -12322,7 +12349,79 @@ function OldWorldCampaignMap() {
           },
           children: footHint
         })]
-      }), panelOpen && isHost && _jsx("div", {
+      }), builderFor && (() => {
+        const g = campaign.generals.find(x => x.id === builderFor);
+        if (!g) return null;
+        const others = campaign.generals.filter(x => x.id !== builderFor);
+        return createPortal(_jsx("div", {
+          className: "fixed inset-0 overflow-y-auto",
+          style: {
+            zIndex: 72,
+            backgroundColor: INK.night,
+            padding: "12px 10px 40px"
+          },
+          children: _jsxs("div", {
+            className: "mx-auto",
+            style: {
+              maxWidth: 720
+            },
+            children: [_jsxs("div", {
+              className: "flex items-center gap-2 mb-3 flex-wrap",
+              children: [_jsx("span", {
+                style: {
+                  ...display,
+                  fontSize: "1.5rem",
+                  color: INK.paper
+                },
+                children: "List builder"
+              }), _jsx("span", {
+                className: "flex-1"
+              }), _jsx("button", {
+                onClick: () => setBuilderFor(null),
+                className: "rounded py-1.5 px-3 text-sm",
+                style: ghost,
+                children: "Close"
+              })]
+            }), _jsx("div", {
+              className: "flex gap-1 mb-3 flex-wrap",
+              children: [g, ...others].map(x => _jsx("button", {
+                onClick: () => setBuilderFor(x.id),
+                className: "text-xs rounded px-2 py-1",
+                style: {
+                  ...ghost,
+                  color: x.id === builderFor ? INK.night : x.color || INK.muted,
+                  backgroundColor: x.id === builderFor ? x.color || INK.accent : "transparent",
+                  borderColor: x.color || INK.rule
+                },
+                children: x.name
+              }, x.id))
+            }), _jsx("div", {
+              className: "rounded",
+              style: {
+                backgroundColor: INK.panel,
+                border: `1px solid ${INK.rule}`,
+                padding: 14
+              },
+              children: _jsx(MusterList, {
+                general: g,
+                roster: rosterOf(campaign, g.id),
+                muster: musterOf(campaign),
+                catalogue: catalogueOf(campaign, g.faction || ""),
+                editable: canEditRoster(g.id),
+                onAdd: u => addUnit(g.id, u),
+                onSet: (rowId, patch) => setUnit(g.id, rowId, patch),
+                onDrop: rowId => dropUnit(g.id, rowId)
+              })
+            }), catalogueOf(campaign, g.faction || "").length === 0 && _jsxs("p", {
+              className: "text-sm mt-3",
+              style: {
+                color: INK.muted
+              },
+              children: ["No units loaded for ", factionKey(g.faction) || "this army", " yet, so every unit has to be typed by hand. The Grand Duke can load a catalogue from the generals panel."]
+            })]
+          })
+        }), document.body);
+      })(), panelOpen && isHost && _jsx("div", {
         className: "fixed inset-0",
         style: {
           zIndex: 44,

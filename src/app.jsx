@@ -2848,6 +2848,7 @@ export default function OldWorldCampaignMap() {
   const [heraldry, setHeraldry] = useState({}); // generalId -> data URL
   const [showArmies, setShowArmies] = useState(true);
   const [catalogueNote, setCatalogueNote] = useState(null);
+  const [builderFor, setBuilderFor] = useState(null);
   const [heraldryNote, setHeraldryNote] = useState("");
   const [armySel, setArmySel] = useState(null); // general id whose army is selected
   const [march, setMarch] = useState(null); // { generalId, to, kind, peril }
@@ -5507,6 +5508,22 @@ export default function OldWorldCampaignMap() {
               i
             </button>
 
+            {/* The muster list is a page of its own. It was tucked into
+                the army card and the battle sheet, where there is no
+                room for a unit, its count, its cost and a dozen
+                upgrades at once. */}
+            {!!me && (
+              <button
+                onClick={() => setBuilderFor(me)}
+                aria-label="List builder"
+                title="Write your muster list"
+                className="text-xs rounded px-2 py-1 shrink-0"
+                style={{ ...ghost, color: builderFor ? INK.accent : INK.muted }}
+              >
+                ▤ list builder
+              </button>
+            )}
+
             {/* Generals, armies and admin are the host's controls. */}
             {isHost && (
               <button
@@ -6634,21 +6651,34 @@ export default function OldWorldCampaignMap() {
                     )}
                   </div>
 
-                  {/* The muster list, editable here between battles.
-                      Every list is open to everybody: sealed orders,
-                      not sealed armies. */}
+                  {/* A summary only. Writing a list needs room, so the
+                      work happens on the list builder's own page. */}
                   <div className="mt-4 pt-3" style={{ borderTop: `1px solid ${INK.rule}` }}>
-                    <div style={{ ...caps, fontSize: "0.78rem", color: INK.muted, marginBottom: 6 }}>Muster list</div>
-                    <MusterList
-                      general={g}
-                      roster={rosterOf(campaign, g.id)}
-                      muster={musterOf(campaign)}
-                      catalogue={catalogueOf(campaign, g.faction || "")}
-                      editable={canEditRoster(g.id)}
-                      onAdd={(u) => addUnit(g.id, u)}
-                      onSet={(rowId, patch) => setUnit(g.id, rowId, patch)}
-                      onDrop={(rowId) => dropUnit(g.id, rowId)}
-                    />
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span style={{ ...caps, fontSize: "0.78rem", color: INK.muted }}>Muster list</span>
+                      <span className="tnum text-sm" style={{ color: musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign)).total > musterOf(campaign) ? "#c9683f" : INK.paper }}>
+                        {musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign)).total} / {musterOf(campaign)}
+                      </span>
+                    </div>
+                    {(() => {
+                      const chk = musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign));
+                      return (
+                        <div className="text-sm mt-1" style={{ color: chk.notes.length ? "#c9683f" : INK.muted }}>
+                          {chk.units === 0
+                            ? "Nothing mustered yet."
+                            : chk.notes.length
+                              ? `${chk.units} units · ${chk.notes.length} thing${chk.notes.length === 1 ? "" : "s"} to look at`
+                              : `${chk.units} units · legal`}
+                        </div>
+                      );
+                    })()}
+                    <button
+                      onClick={() => { setArmySel(null); setBuilderFor(g.id); }}
+                      className="rounded py-1 px-3 text-sm mt-2"
+                      style={ghost}
+                    >
+                      {canEditRoster(g.id) ? "Open the list builder" : "Read the list"}
+                    </button>
                   </div>
 
                   </div>
@@ -8793,6 +8823,70 @@ export default function OldWorldCampaignMap() {
             A drawer over the map rather than a column beside it, so the
             map gets the whole width. On a phone it stays in the flow
             below the map, where a drawer would only be in the way. */}
+        {/* The list builder, as a page of its own. Portalled to the
+            body like the battle sheet so nothing on the map can clip
+            it, and wide enough that a unit's upgrades are readable
+            rather than squeezed into a card. */}
+        {builderFor && (() => {
+          const g = campaign.generals.find((x) => x.id === builderFor);
+          if (!g) return null;
+          const others = campaign.generals.filter((x) => x.id !== builderFor);
+          return createPortal((
+            <div className="fixed inset-0 overflow-y-auto"
+                 style={{ zIndex: 72, backgroundColor: INK.night, padding: "12px 10px 40px" }}>
+              <div className="mx-auto" style={{ maxWidth: 720 }}>
+                <div className="flex items-center gap-2 mb-3 flex-wrap">
+                  <span style={{ ...display, fontSize: "1.5rem", color: INK.paper }}>List builder</span>
+                  <span className="flex-1" />
+                  <button onClick={() => setBuilderFor(null)} className="rounded py-1.5 px-3 text-sm" style={ghost}>
+                    Close
+                  </button>
+                </div>
+
+                {/* Whose list. Everyone's is readable; only yours and,
+                    for the Grand Duke, anyone's, can be edited. */}
+                <div className="flex gap-1 mb-3 flex-wrap">
+                  {[g, ...others].map((x) => (
+                    <button
+                      key={x.id}
+                      onClick={() => setBuilderFor(x.id)}
+                      className="text-xs rounded px-2 py-1"
+                      style={{
+                        ...ghost,
+                        color: x.id === builderFor ? INK.night : x.color || INK.muted,
+                        backgroundColor: x.id === builderFor ? x.color || INK.accent : "transparent",
+                        borderColor: x.color || INK.rule,
+                      }}
+                    >
+                      {x.name}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="rounded" style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}`, padding: 14 }}>
+                  <MusterList
+                    general={g}
+                    roster={rosterOf(campaign, g.id)}
+                    muster={musterOf(campaign)}
+                    catalogue={catalogueOf(campaign, g.faction || "")}
+                    editable={canEditRoster(g.id)}
+                    onAdd={(u) => addUnit(g.id, u)}
+                    onSet={(rowId, patch) => setUnit(g.id, rowId, patch)}
+                    onDrop={(rowId) => dropUnit(g.id, rowId)}
+                  />
+                </div>
+
+                {catalogueOf(campaign, g.faction || "").length === 0 && (
+                  <p className="text-sm mt-3" style={{ color: INK.muted }}>
+                    No units loaded for {factionKey(g.faction) || "this army"} yet, so every unit has to be typed by
+                    hand. The Grand Duke can load a catalogue from the generals panel.
+                  </p>
+                )}
+              </div>
+            </div>
+          ), document.body);
+        })()}
+
         {panelOpen && isHost && (
           <div
             className="fixed inset-0"
