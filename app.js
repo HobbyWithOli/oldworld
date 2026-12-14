@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "a390ceb897";
+const BUILD = "b51c7c3f3b";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2547,6 +2547,94 @@ const gloryOf = (c, gid) => {
   };
 };
 
+/* What a model carries that its army list knows nothing about: the
+   marks of the lists, the gifts of the gods, what the Waaagh has made
+   of a boss, the deeds on a prince's name. Every one of these changes
+   a profile and every one is bound to a particular unit, so they
+   belong on that unit's card rather than only on the briefing — the
+   card is what is open on the table while the model is fighting.
+
+   Returned keyed by unit id and worked out from the campaign here,
+   so the card component goes on knowing nothing about tracks. */
+const borneBy = (c, gid) => {
+  const out = {};
+  const g = (c && c.generals || []).find(x => x.id === gid);
+  if (!g) return out;
+  /* The label is the track's own phrasing, the same words the battle
+     briefing uses, so the two read as one record rather than two. */
+  const add = (unitId, who, label, lines) => {
+    if (!unitId || !lines.length) return;
+    const slot = out[unitId] || (out[unitId] = {
+      who: who || null,
+      label: label || null,
+      lines: []
+    });
+    if (!slot.who) slot.who = who || null;
+    if (!slot.label) slot.label = label || null;
+    slot.lines.push(...lines);
+  };
+
+  /* The lists. A knight is bound to the character who rode as him,
+     and more than one may ride, so this runs over the retinue. */
+  if (isBretonnian(g)) {
+    for (const k of (c.retinue || {})[gid] || []) {
+      add(k.unitId, k.name, "in the lists", [...(k.honours || []).map(n => HONOURS[n - 1]).filter(Boolean).map(h => ({
+        name: h.name,
+        effect: h.effect,
+        kind: "gain"
+      })), ...(k.disgraces || []).map(n => DISGRACES[n - 1]).filter(Boolean).map(d => ({
+        name: d.name,
+        effect: d.effect,
+        kind: "loss"
+      }))]);
+    }
+  }
+
+  /* The Gaze of the Gods. What each gift did is the player's own
+     note, because the app never had that table. */
+  if (isChaos(g)) {
+    const gl = gloryOf(c, gid);
+    const p = patronOf(g);
+    add(gl.unitId, gl.champion, `${gl.gifts.length} ${p.gifts}`, gl.gifts.map(gf => ({
+      name: null,
+      effect: (gf.note || "").trim() || `${p.gift}, not yet written down`,
+      kind: "gain"
+    })));
+  }
+
+  /* Every tier the boss has grown through, not just the one he is
+     standing on: they stack, and the card is where you add them up. */
+  if (isGreenskin(g)) {
+    const w = waaaghOf(c, gid);
+    add(w.unitId, w.boss, WAAAGH_TIERS[tierIndex(w.size)].name, WAAAGH_TIERS.slice(1, tierIndex(w.size) + 1).map(t => ({
+      name: t.name,
+      effect: t.gain,
+      kind: "gain"
+    })));
+  }
+
+  /* The Roll of Honour: what he has made good on, what he has not,
+     and what he has promised for the game about to be played. */
+  if (isHighElf(g)) {
+    const r = rollOf(c, gid);
+    const d = r.declared && DEEDS.find(x => x.n === r.declared.deed);
+    add(r.unitId, r.name, "the Roll of Honour", [...r.inscribed.map(n => DEEDS.find(x => x.n === n)).filter(Boolean).map(x => ({
+      name: x.name,
+      effect: x.gain,
+      kind: "gain"
+    })), ...r.broken.map(n => BROKEN_WORDS[n - 1]).filter(Boolean).map(x => ({
+      name: x.name,
+      effect: x.effect,
+      kind: "loss"
+    })), ...(d ? [{
+      name: d.name,
+      effect: `Declared — ${d.needs}`,
+      kind: "vow"
+    }] : [])]);
+  }
+  return out;
+};
+
 /* Taking a gift is a roll against everything already won: a D6 that
    comes up at or under the number already carried and the gods take
    the champion instead. At nothing held it cannot fail; at three the
@@ -4509,7 +4597,8 @@ function ArmyCards({
   items,
   lores,
   base = RULES_BASE,
-  credit
+  credit,
+  borne = {}
 }) {
   /* Folded shut by default: an army's worth of rules is seven screens
      of scrolling, and at the table you want the one unit you are
@@ -4543,11 +4632,16 @@ function ArmyCards({
   });
   const look = name => catalogue.find(x => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
   const itemOf = name => items.find(x => (x.name || "").toLowerCase() === (name || "").trim().toLowerCase());
+  /* Gain and loss want to be told apart at a glance on cream, and to
+     survive a black-and-white print, so they differ in weight as well
+     as in hue. */
   const col = {
     ink: "#2e2a24",
     faint: "#6b6050",
     rule: "#cdbf9f",
-    accent: "#6b5a3a"
+    accent: "#6b5a3a",
+    gain: "#7a5a1e",
+    loss: "#8f3a1f"
   };
 
   /* What this army actually needs the wording for. */
@@ -4682,6 +4776,7 @@ function ArmyCards({
           children: c.name
         }), mine.map(u => {
           const e = look(u.name) || {};
+          const bear = borne[u.id] || null;
           const n = unitN(u);
           const on = i => !!(u.opts || {})[i];
           const taken = sec => (u.options || []).map((o, i) => ({
@@ -4873,6 +4968,39 @@ function ArmyCards({
                   Name: `Mount · ${mountPick.o.label}`
                 }] : [])],
                 col: col
+              }), bear && _jsxs("div", {
+                style: {
+                  marginTop: 5,
+                  paddingTop: 4,
+                  borderTop: `1px dotted ${col.rule}`
+                },
+                children: [_jsxs("div", {
+                  style: {
+                    ...serif,
+                    fontSize: "0.88rem",
+                    color: col.ink
+                  },
+                  children: [bear.who, bear.label && _jsxs("span", {
+                    style: {
+                      ...caps,
+                      fontSize: "0.74rem",
+                      color: col.faint
+                    },
+                    children: [" · ", bear.label]
+                  })]
+                }), bear.lines.map((l, i) => _jsxs("div", {
+                  style: {
+                    fontSize: "0.83rem",
+                    lineHeight: 1.45,
+                    color: l.kind === "loss" ? col.loss : l.kind === "vow" ? col.faint : col.gain
+                  },
+                  children: [l.name && _jsx("span", {
+                    style: {
+                      fontWeight: 600
+                    },
+                    children: l.name
+                  }), l.name && l.effect ? " · " : "", l.effect]
+                }, i))]
               })]
             }), _jsxs("div", {
               className: "card-body",
@@ -12617,6 +12745,7 @@ function OldWorldCampaignMap() {
                       catalogue: catalogueOf(campaign, gg.faction || ""),
                       items: itemsOf(campaign, gg.faction || ""),
                       lores: campaign.lores || {},
+                      borne: borneBy(campaign, gid),
                       credit: campaign.catalogueCredit || ""
                     });
                   })()]
@@ -14528,6 +14657,7 @@ function OldWorldCampaignMap() {
                 catalogue: catalogueOf(campaign, g.faction || ""),
                 items: itemsOf(campaign, g.faction || ""),
                 lores: campaign.lores || {},
+                borne: borneBy(campaign, g.id),
                 credit: campaign.catalogueCredit || ""
               })
             }) : _jsx("div", {
