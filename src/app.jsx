@@ -2970,7 +2970,13 @@ function CataloguePicker({ faction, catalogue, col, editable, onAdd, onClose }) 
    holding the phone, and an errata there arrives here without anybody
    rebuilding anything. */
 const RULES_BASE = "https://tow.whfb.app/";
-const RULE_CACHE_KEY = "oldworld-rule-text-v2";   // v1 held plain strings
+/* Bump this whenever readRule's output changes. Twice now a browser
+   has gone on serving what an older reader stored - first plain
+   strings, then blocks with no flavour marked - and a cache that
+   outlives its format is worse than no cache, because it looks fine. */
+const RULE_READER = 3;
+const RULE_CACHE_KEY = "oldworld-rule-text";
+const RULE_CACHE_OLD = ["oldworld-rule-text-v1", "oldworld-rule-text-v2"];
 const RULE_CACHE_MAX = 400;
 const ruleText = new Map();   // path -> string | null (null: looked, nothing there)
 let ruleCacheLoaded = false;
@@ -2979,14 +2985,17 @@ const loadRuleCache = () => {
   if (ruleCacheLoaded) return;
   ruleCacheLoaded = true;
   try {
-    for (const [k, v] of JSON.parse(localStorage.getItem(RULE_CACHE_KEY) || "[]"))
+    for (const k of RULE_CACHE_OLD) localStorage.removeItem(k);
+    const held = JSON.parse(localStorage.getItem(RULE_CACHE_KEY) || "null");
+    if (!held || held.v !== RULE_READER) { localStorage.removeItem(RULE_CACHE_KEY); return; }
+    for (const [k, v] of held.items || [])
       if (v === null || Array.isArray(v)) ruleText.set(k, v);   // never trust the shape
-    localStorage.removeItem("oldworld-rule-text-v1");
   } catch (err) { /* a browser with no storage still works, just slower */ }
 };
 const saveRuleCache = () => {
   try {
-    localStorage.setItem(RULE_CACHE_KEY, JSON.stringify([...ruleText].slice(-RULE_CACHE_MAX)));
+    localStorage.setItem(RULE_CACHE_KEY,
+      JSON.stringify({ v: RULE_READER, items: [...ruleText].slice(-RULE_CACHE_MAX) }));
   } catch (err) { /* out of quota: the in-memory cache carries the session */ }
 };
 
