@@ -46,3 +46,20 @@ Between them the two books give the five armies this campaign uses:
 Chaos, so they share one catalogue.
 
 Needs the book PDFs, which are likewise not in the repo.
+
+## Writing to a campaign from outside the app
+
+A client ignores anything it does not consider newer:
+
+```js
+if (remote && remote.updatedAt > stateRef.current.updatedAt) setCampaign(remote);
+```
+
+So a write that leaves `updatedAt` alone reaches the database and is
+invisible to every open browser. Worse, the next thing anyone does in
+one of those browsers writes its own whole copy of the campaign back
+and the change is gone, with nothing to say it ever happened.
+
+**Always set `updatedAt` to now when writing from a script**, even when
+the change is a single roster, and tell whoever has the app open to
+reload — their tab still holds the older copy until it does.
