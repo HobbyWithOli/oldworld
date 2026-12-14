@@ -209,14 +209,29 @@ def units_for(fac, slug):
             out.append(rec)
     return sorted(out, key=lambda r: r["name"])
 
-def items_for(slug):
+# Which item list holds each kind of thing - knightly-virtues holds the
+# virtues, elven-honours the honours - so that an allowance asking for a
+# type can be answered without naming its list by hand.
+POOL_OF_TYPE = {}
+for _g, _xs in items_raw.items():
+    for _it in (_xs or []):
+        if isinstance(_it, dict) and _it.get("type"):
+            POOL_OF_TYPE.setdefault(_it["type"], set()).add(_g)
+
+def items_for(slug, wanted_types=()):
+    """The general list, the faction's own, and whatever list answers an
+       allowance this faction's units offer - forest spites, elven
+       honours, gifts of chaos. Without this they offer an empty page."""
     pool = {}
     groups = ["general", slug] + [k for k in items_raw
                                   if k not in ("general",) and k.startswith(slug)]
-    # a faction's own virtue and pledge lists are keyed separately
-    if slug == "kingdom-of-bretonnia":
-        groups += ["knightly-virtues", "pledges-of-honour", "knightly-pledges-of-honour"]
-    for g in groups:
+    # Only reach outside for a type the base lists cannot answer: a
+    # common type like "weapon" appears in every faction's list, and
+    # pulling those in would offer a High Elf the Orcs' magic swords.
+    covered = {it.get("type") for g in groups for it in (items_raw.get(g) or [])}
+    for t in sorted(set(wanted_types) - covered):
+        groups += sorted(POOL_OF_TYPE.get(t, ()))
+    for g in dict.fromkeys(groups):
         for it in items_raw.get(g, []) or []:
             pool[en(it).lower()] = {"name": en(it), "pts": int(it.get("points") or 0),
                                     "type": it.get("type") or "enchanted-item",
@@ -226,7 +241,10 @@ def items_for(slug):
 
 out = {}
 for fac, slug in SLUG.items():
-    out[fac] = {"units": units_for(fac, slug), "items": items_for(slug)}
+    units = units_for(fac, slug)
+    wanted = {t for u in units for o in u["options"]
+              if o["kind"] == "budget" for t in (o.get("types") or [])}
+    out[fac] = {"units": units, "items": items_for(slug, wanted)}
 
 out["_lores"] = {k: {"name": i18n.get(f"magic.lore.{k}", k),
                      "spells": [{"name": i18n.get("magic.spell." + re.sub(r"[^a-z0-9]+", "-",
