@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "d63918c1f4";
+const BUILD = "dc53cf64f8";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4082,7 +4082,7 @@ function CataloguePicker({
         className: "flex-1"
       }), _jsxs("span", {
         style: {
-          fontSize: "0.78rem",
+          fontSize: "0.83rem",
           color: col.faint
         },
         children: [catalogue.length, " units"]
@@ -4117,7 +4117,7 @@ function CataloguePicker({
         children: [_jsx("div", {
           style: {
             ...caps,
-            fontSize: "0.72rem",
+            fontSize: "0.79rem",
             color: col.faint,
             margin: "10px 0 2px"
           },
@@ -4142,7 +4142,7 @@ function CataloguePicker({
               children: u.name
             }), _jsx("div", {
               style: {
-                fontSize: "0.7rem",
+                fontSize: "0.83rem",
                 color: col.faint
               },
               children: [u.cat === "character" ? null : num(u.max) > 0 ? `${Math.max(1, num(u.min) || 1)}–${num(u.max)} models` : num(u.min) > 1 ? `${num(u.min)}+ models` : null, TROOP_TYPES[u.troop] || u.troop, plural((u.mounts || []).filter(m => m.name !== "On foot").length, "mount"), plural((u.rules || []).length, "rule"), u.page].filter(Boolean).join(" · ")
@@ -4161,7 +4161,7 @@ function CataloguePicker({
             "aria-label": `Muster ${u.name}`,
             className: "rounded px-2 py-1",
             style: {
-              fontSize: "0.78rem",
+              fontSize: "0.83rem",
               color: col.ink,
               background: "transparent",
               border: `1px solid ${col.rule}`,
@@ -4358,7 +4358,7 @@ function Profile({
       },
       children: [rows.length > 1 && r.Name && _jsx("span", {
         style: {
-          fontSize: "0.76rem",
+          fontSize: "0.82rem",
           color: col.faint,
           flexBasis: "100%"
         },
@@ -4371,7 +4371,7 @@ function Profile({
         },
         children: [_jsxs("span", {
           style: {
-            fontSize: "0.66rem",
+            fontSize: "0.80rem",
             color: col.faint
           },
           children: [k, " "]
@@ -4420,7 +4420,7 @@ function RuleLine({
         children: name
       }), page && _jsx("span", {
         style: {
-          fontSize: "0.7rem",
+          fontSize: "0.83rem",
           color: col.faint,
           whiteSpace: "nowrap"
         },
@@ -4428,7 +4428,7 @@ function RuleLine({
       })]
     }), text === undefined ? _jsx("div", {
       style: {
-        fontSize: "0.76rem",
+        fontSize: "0.82rem",
         color: col.faint,
         marginTop: 2
       },
@@ -4453,7 +4453,7 @@ function RuleLine({
     }, i) : b.kind === "stat" ? _jsx("div", {
       className: "tnum",
       style: {
-        fontSize: "0.78rem",
+        fontSize: "0.83rem",
         color: col.faint,
         margin: "1px 0 0"
       },
@@ -4468,7 +4468,7 @@ function RuleLine({
       children: b.text
     }, i)) : _jsx("div", {
       style: {
-        fontSize: "0.76rem",
+        fontSize: "0.82rem",
         color: col.faint,
         marginTop: 2
       },
@@ -4595,7 +4595,7 @@ function ArmyCards({
         className: "rounded px-2 py-1",
         style: {
           ...serif,
-          fontSize: "0.78rem",
+          fontSize: "0.83rem",
           color: col.ink,
           background: "transparent",
           border: `1px solid ${col.rule}`,
@@ -4609,7 +4609,7 @@ function ArmyCards({
         },
         className: "rounded px-2 py-1",
         style: {
-          fontSize: "0.72rem",
+          fontSize: "0.79rem",
           color: col.faint,
           background: "transparent",
           border: `1px dashed ${col.rule}`,
@@ -4624,7 +4624,7 @@ function ArmyCards({
         children: [_jsx("div", {
           style: {
             ...caps,
-            fontSize: "0.74rem",
+            fontSize: "0.80rem",
             color: col.faint,
             margin: "12px 0 4px"
           },
@@ -4676,7 +4676,7 @@ function ArmyCards({
             children: [_jsx("span", {
               style: {
                 ...caps,
-                fontSize: "0.68rem",
+                fontSize: "0.82rem",
                 color: col.faint,
                 width: 62,
                 flexShrink: 0
@@ -4749,7 +4749,7 @@ function ArmyCards({
                 })]
               }), _jsx("div", {
                 style: {
-                  fontSize: "0.72rem",
+                  fontSize: "0.79rem",
                   color: col.faint
                 },
                 children: [TROOP_TYPES[e.troop] || e.troop, e.page].filter(Boolean).join(" · ")
@@ -4826,7 +4826,7 @@ function ArmyCards({
                 children: [_jsx("div", {
                   style: {
                     ...caps,
-                    fontSize: "0.68rem",
+                    fontSize: "0.82rem",
                     color: col.faint
                   },
                   children: "Weapons and armour"
@@ -4845,7 +4845,7 @@ function ArmyCards({
                 children: [_jsx("div", {
                   style: {
                     ...caps,
-                    fontSize: "0.68rem",
+                    fontSize: "0.82rem",
                     color: col.faint
                   },
                   children: "Special rules"
@@ -4871,7 +4871,7 @@ function ArmyCards({
                 children: [_jsx("div", {
                   style: {
                     ...caps,
-                    fontSize: "0.68rem",
+                    fontSize: "0.82rem",
                     color: col.faint,
                     fontStyle: "italic"
                   },
@@ -4904,7 +4904,7 @@ function ArmyCards({
       }, c.key);
     }), _jsxs("p", {
       style: {
-        fontSize: "0.68rem",
+        fontSize: "0.82rem",
         color: col.faint,
         marginTop: 10,
         lineHeight: 1.5

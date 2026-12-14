@@ -2965,7 +2965,7 @@ function CataloguePicker({ faction, catalogue, col, editable, onAdd, onClose }) 
           ‹ list
         </button>
         <span className="flex-1" />
-        <span style={{ fontSize: "0.78rem", color: col.faint }}>{catalogue.length} units</span>
+        <span style={{ fontSize: "0.83rem", color: col.faint }}>{catalogue.length} units</span>
       </div>
       <div style={{ ...display, fontSize: "1.1rem", color: col.ink, marginBottom: 2 }}>{faction || "Army list"}</div>
       <input
@@ -2982,13 +2982,13 @@ function CataloguePicker({ faction, catalogue, col, editable, onAdd, onClose }) 
         if (!mine.length) return null;
         return (
           <div key={c.key}>
-            <div style={{ ...caps, fontSize: "0.72rem", color: col.faint, margin: "10px 0 2px" }}>{c.name}</div>
+            <div style={{ ...caps, fontSize: "0.79rem", color: col.faint, margin: "10px 0 2px" }}>{c.name}</div>
             {mine.slice().sort((a, b) => num(b.per) - num(a.per)).map((u) => (
               <div key={`${u.name}-${u.per}`} className="flex items-baseline gap-2"
                    style={{ padding: "5px 0", borderTop: `1px solid ${col.rule}` }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ ...serif, fontSize: "0.95rem", color: col.ink }}>{u.name}</div>
-                  <div style={{ fontSize: "0.7rem", color: col.faint }}>
+                  <div style={{ fontSize: "0.83rem", color: col.faint }}>
                     {[
                       u.cat === "character" ? null
                         : num(u.max) > 0 ? `${Math.max(1, num(u.min) || 1)}–${num(u.max)} models`
@@ -3005,7 +3005,7 @@ function CataloguePicker({ faction, catalogue, col, editable, onAdd, onClose }) 
                 </span>
                 {editable && (
                   <button onClick={() => onAdd(rowFor(u))} aria-label={`Muster ${u.name}`}
-                          className="rounded px-2 py-1" style={{ fontSize: "0.78rem", color: col.ink,
+                          className="rounded px-2 py-1" style={{ fontSize: "0.83rem", color: col.ink,
                                    background: "transparent", border: `1px solid ${col.rule}`, cursor: "pointer" }}>
                     Muster
                   </button>
@@ -3170,11 +3170,11 @@ function Profile({ stats, col }) {
       {rows.map((r, i) => (
         <div key={i} className="flex flex-wrap items-baseline" style={{ gap: "0 10px", padding: "1px 0" }}>
           {rows.length > 1 && r.Name && (
-            <span style={{ fontSize: "0.76rem", color: col.faint, flexBasis: "100%" }}>{r.Name}</span>
+            <span style={{ fontSize: "0.82rem", color: col.faint, flexBasis: "100%" }}>{r.Name}</span>
           )}
           {PROFILE_ROW.filter((k) => r[k]).map((k) => (
             <span key={k} className="tnum" style={{ fontSize: "0.82rem", color: col.ink }}>
-              <span style={{ fontSize: "0.66rem", color: col.faint }}>{k} </span>{r[k]}
+              <span style={{ fontSize: "0.80rem", color: col.faint }}>{k} </span>{r[k]}
             </span>
           ))}
         </div>
@@ -3194,10 +3194,10 @@ function RuleLine({ name, url, page, text, base, col }) {
         ) : (
           <span style={{ ...serif, fontSize: "0.9rem", color: col.ink, flex: 1, minWidth: 0 }}>{name}</span>
         )}
-        {page && <span style={{ fontSize: "0.7rem", color: col.faint, whiteSpace: "nowrap" }}>{page}</span>}
+        {page && <span style={{ fontSize: "0.83rem", color: col.faint, whiteSpace: "nowrap" }}>{page}</span>}
       </div>
       {text === undefined ? (
-        <div style={{ fontSize: "0.76rem", color: col.faint, marginTop: 2 }}>reading the index…</div>
+        <div style={{ fontSize: "0.82rem", color: col.faint, marginTop: 2 }}>reading the index…</div>
       ) : Array.isArray(text) && text.length ? (
         text.map((b, i) =>
           b.kind === "flavour" ? (
@@ -3206,13 +3206,13 @@ function RuleLine({ name, url, page, text, base, col }) {
           ) : b.kind === "head" ? (
             <div key={i} style={{ ...serif, fontSize: "0.86rem", color: col.ink, margin: "7px 0 0" }}>{b.text}</div>
           ) : b.kind === "stat" ? (
-            <div key={i} className="tnum" style={{ fontSize: "0.78rem", color: col.faint, margin: "1px 0 0" }}>{b.text}</div>
+            <div key={i} className="tnum" style={{ fontSize: "0.83rem", color: col.faint, margin: "1px 0 0" }}>{b.text}</div>
           ) : (
             <p key={i} style={{ fontSize: "0.82rem", color: col.ink, margin: "3px 0 0", lineHeight: 1.5 }}>{b.text}</p>
           )
         )
       ) : (
-        <div style={{ fontSize: "0.76rem", color: col.faint, marginTop: 2 }}>
+        <div style={{ fontSize: "0.82rem", color: col.faint, marginTop: 2 }}>
           {page ? `Look it up — ${page}.` : "Not in the index; look it up in the book."}
         </div>
       )}
@@ -3285,7 +3285,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                                      const el = document.getElementById(`card-${u.id}`);
                                      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }}
                     className="rounded px-2 py-1"
-                    style={{ ...serif, fontSize: "0.78rem", color: col.ink, background: "transparent",
+                    style={{ ...serif, fontSize: "0.83rem", color: col.ink, background: "transparent",
                              border: `1px solid ${col.rule}`, cursor: "pointer" }}>
               {unitN(u) > 1 ? `${unitN(u)} × ` : ""}{u.name}
             </button>
@@ -3295,7 +3295,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                     setOpen(Object.fromEntries(rows.map((u) => [u.id, anyShut])));
                   }}
                   className="rounded px-2 py-1"
-                  style={{ fontSize: "0.72rem", color: col.faint, background: "transparent",
+                  style={{ fontSize: "0.79rem", color: col.faint, background: "transparent",
                            border: `1px dashed ${col.rule}`, cursor: "pointer" }}>
             {rows.some((u) => !open[u.id]) ? "Open all" : "Close all"}
           </button>
@@ -3307,7 +3307,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
         if (!mine.length) return null;
         return (
           <div key={c.key}>
-            <div style={{ ...caps, fontSize: "0.74rem", color: col.faint, margin: "12px 0 4px" }}>{c.name}</div>
+            <div style={{ ...caps, fontSize: "0.80rem", color: col.faint, margin: "12px 0 4px" }}>{c.name}</div>
             {mine.map((u) => {
               const e = look(u.name) || {};
               const n = unitN(u);
@@ -3345,7 +3345,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
 
               const Field = ({ label, children }) => (
                 <div className="flex items-baseline gap-2" style={{ padding: "2px 0" }}>
-                  <span style={{ ...caps, fontSize: "0.68rem", color: col.faint, width: 62, flexShrink: 0 }}>{label}</span>
+                  <span style={{ ...caps, fontSize: "0.82rem", color: col.faint, width: 62, flexShrink: 0 }}>{label}</span>
                   <span style={{ fontSize: "0.86rem", color: col.ink, flex: 1, minWidth: 0 }}>{children}</span>
                 </div>
               );
@@ -3370,7 +3370,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                       </span>
                       <span className="tnum" style={{ ...serif, fontSize: "0.95rem", color: col.ink }}>{unitPts(u)}</span>
                     </div>
-                    <div style={{ fontSize: "0.72rem", color: col.faint }}>
+                    <div style={{ fontSize: "0.79rem", color: col.faint }}>
                       {[TROOP_TYPES[e.troop] || e.troop, e.page].filter(Boolean).join(" · ")}
                     </div>
                     {/* A mounted model is two profiles and the books
@@ -3425,7 +3425,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
 
                   {kit.length > 0 && (
                     <div style={{ marginTop: 6 }}>
-                      <div style={{ ...caps, fontSize: "0.68rem", color: col.faint }}>Weapons and armour</div>
+                      <div style={{ ...caps, fontSize: "0.82rem", color: col.faint }}>Weapons and armour</div>
                       {kit.map((k, i) => (
                         <RuleLine key={`k${i}`} name={k.name} url={k.url} page={k.page}
                                   text={text.get(k.url)} base={base} col={col} />
@@ -3435,7 +3435,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
 
                   {rules.length > 0 && (
                     <div style={{ marginTop: 6 }}>
-                      <div style={{ ...caps, fontSize: "0.68rem", color: col.faint }}>Special rules</div>
+                      <div style={{ ...caps, fontSize: "0.82rem", color: col.faint }}>Special rules</div>
                       {rules.map((r, i) => (
                         <RuleLine key={i} name={r.name} url={r.url} page={r.page}
                                   text={r.url ? text.get(r.url) : null} base={base} col={col} />
@@ -3450,7 +3450,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                   )}
                   {myLores.length > 0 && (
                     <div style={{ marginTop: 6 }}>
-                      <div style={{ ...caps, fontSize: "0.68rem", color: col.faint, fontStyle: "italic" }}>Magic</div>
+                      <div style={{ ...caps, fontSize: "0.82rem", color: col.faint, fontStyle: "italic" }}>Magic</div>
                       {myLores.map((lore, li) => (
                         <div key={li} style={{ marginTop: 3, fontStyle: "italic" }}>
                           <div style={{ ...serif, fontSize: "0.9rem", color: col.ink }}>{lore.name}</div>
@@ -3471,7 +3471,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
         );
       })}
 
-      <p style={{ fontSize: "0.68rem", color: col.faint, marginTop: 10, lineHeight: 1.5 }}>
+      <p style={{ fontSize: "0.82rem", color: col.faint, marginTop: 10, lineHeight: 1.5 }}>
         Rule wording is read from the Warhammer: The Old World Online Rules Index at{" "}
         <a href={base} target="_blank" rel="noreferrer" style={{ color: col.accent }}>tow.whfb.app</a>{" "}
         as each card is opened, and kept only in this browser.
