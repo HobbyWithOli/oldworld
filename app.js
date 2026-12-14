@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "8da4360cbc";
+const BUILD = "3ab07dcf65";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5547,6 +5547,7 @@ function OldWorldCampaignMap() {
   const [briefTab, setBriefTab] = useState("scenario");
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
   const [browsing, setBrowsing] = useState(false); // the army list, not the roster
+  const [previewing, setPreviewing] = useState(false); // the muster as cards, read only
   const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
   const [godsLog, setGodsLog] = useState(null); // what the gods just said
   const [victors, setVictors] = useState([]);
@@ -13909,6 +13910,16 @@ function OldWorldCampaignMap() {
               }), _jsx("button", {
                 onClick: () => {
                   setEditUnit(null);
+                  setBrowsing(false);
+                  setPreviewing(p => !p);
+                },
+                className: "rounded py-1.5 px-3 text-sm",
+                style: ghost,
+                children: previewing ? "Edit" : "Preview"
+              }), _jsx("button", {
+                onClick: () => {
+                  setEditUnit(null);
+                  setPreviewing(false);
                   setBrowsing(b => !b);
                 },
                 className: "rounded py-1.5 px-3 text-sm",
@@ -13918,6 +13929,7 @@ function OldWorldCampaignMap() {
                 onClick: () => {
                   setEditUnit(null);
                   setBrowsing(false);
+                  setPreviewing(false);
                   setBuilderFor(null);
                 },
                 className: "rounded py-1.5 px-3 text-sm",
@@ -13940,7 +13952,23 @@ function OldWorldCampaignMap() {
                 },
                 children: x.name
               }, x.id))
-            }), _jsx("div", {
+            }), previewing ? _jsx("div", {
+              className: "sheet",
+              style: {
+                backgroundColor: "#f4ecd8",
+                color: "#2e2a24",
+                padding: "16px 14px 22px",
+                borderRadius: 2
+              },
+              children: _jsx(ArmyCards, {
+                general: g,
+                roster: rosterOf(campaign, g.id),
+                catalogue: catalogueOf(campaign, g.faction || ""),
+                items: itemsOf(campaign, g.faction || ""),
+                lores: campaign.lores || {},
+                credit: campaign.catalogueCredit || ""
+              })
+            }) : _jsx("div", {
               className: "rounded",
               style: {
                 backgroundColor: INK.panel,
@@ -13989,7 +14017,7 @@ function OldWorldCampaignMap() {
                   onOpen: rowId => setEditUnit(rowId)
                 });
               })()
-            }), campaign.catalogueCredit && _jsx("p", {
+            }), campaign.catalogueCredit && !previewing && _jsx("p", {
               className: "text-xs mt-3",
               style: {
                 color: INK.muted

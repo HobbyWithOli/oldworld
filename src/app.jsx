@@ -3730,6 +3730,7 @@ export default function OldWorldCampaignMap() {
   const [briefTab, setBriefTab] = useState("scenario");
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
   const [browsing, setBrowsing] = useState(false);        // the army list, not the roster
+  const [previewing, setPreviewing] = useState(false);    // the muster as cards, read only
   const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
   const [godsLog, setGodsLog] = useState(null); // what the gods just said
   const [victors, setVictors] = useState([]);
@@ -9750,11 +9751,15 @@ export default function OldWorldCampaignMap() {
                 <div className="flex items-center gap-2 mb-3 flex-wrap">
                   <span style={{ ...display, fontSize: "1.5rem", color: INK.paper }}>List builder</span>
                   <span className="flex-1" />
-                  <button onClick={() => { setEditUnit(null); setBrowsing((b) => !b); }}
+                  <button onClick={() => { setEditUnit(null); setBrowsing(false); setPreviewing((p) => !p); }}
+                          className="rounded py-1.5 px-3 text-sm" style={ghost}>
+                    {previewing ? "Edit" : "Preview"}
+                  </button>
+                  <button onClick={() => { setEditUnit(null); setPreviewing(false); setBrowsing((b) => !b); }}
                           className="rounded py-1.5 px-3 text-sm" style={ghost}>
                     {browsing ? "This list" : "Army list"}
                   </button>
-                  <button onClick={() => { setEditUnit(null); setBrowsing(false); setBuilderFor(null); }} className="rounded py-1.5 px-3 text-sm" style={ghost}>
+                  <button onClick={() => { setEditUnit(null); setBrowsing(false); setPreviewing(false); setBuilderFor(null); }} className="rounded py-1.5 px-3 text-sm" style={ghost}>
                     Close
                   </button>
                 </div>
@@ -9779,6 +9784,22 @@ export default function OldWorldCampaignMap() {
                   ))}
                 </div>
 
+                {/* The muster as it will be read at the table: profiles,
+                    rules and all, with nothing to press. Printed on
+                    paper, because that is what it is. */}
+                {previewing ? (
+                  <div className="sheet" style={{ backgroundColor: "#f4ecd8", color: "#2e2a24",
+                                                  padding: "16px 14px 22px", borderRadius: 2 }}>
+                    <ArmyCards
+                      general={g}
+                      roster={rosterOf(campaign, g.id)}
+                      catalogue={catalogueOf(campaign, g.faction || "")}
+                      items={itemsOf(campaign, g.faction || "")}
+                      lores={campaign.lores || {}}
+                      credit={campaign.catalogueCredit || ""}
+                    />
+                  </div>
+                ) : (
                 <div className="rounded" style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}`, padding: 14 }}>
                   {(() => {
                     const roster = rosterOf(campaign, g.id);
@@ -9822,8 +9843,9 @@ export default function OldWorldCampaignMap() {
                     );
                   })()}
                 </div>
+                )}
 
-                {campaign.catalogueCredit && (
+                {campaign.catalogueCredit && !previewing && (
                   <p className="text-xs mt-3" style={{ color: INK.muted }}>{campaign.catalogueCredit}</p>
                 )}
                 {catalogueOf(campaign, g.faction || "").length === 0 && (
