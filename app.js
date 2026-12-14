@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "bc9b74de0d";
+const BUILD = "60137e345b";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4086,7 +4086,7 @@ const RULES_BASE = "https://tow.whfb.app/";
    has gone on serving what an older reader stored - first plain
    strings, then blocks with no flavour marked - and a cache that
    outlives its format is worse than no cache, because it looks fine. */
-const RULE_READER = 3;
+const RULE_READER = 4;
 const RULE_CACHE_KEY = "oldworld-rule-text";
 const RULE_CACHE_OLD = ["oldworld-rule-text-v1", "oldworld-rule-text-v2"];
 const RULE_CACHE_MAX = 400;
@@ -4134,11 +4134,17 @@ const readRule = doc => {
       const tag = el.tagName.toLowerCase();
       if (tag === "nav" || tag === "footer" || tag === "header" || tag === "svg" || tag === "h1") continue;
       if (tag === "table") {
-        /* Label in the first cell, value in the second. */
-        const pairs = [...el.querySelectorAll("tr")].map(tr => {
-          const cells = [...tr.children].map(td => td.textContent.replace(/\s+/g, " ").trim());
-          return cells.filter(Boolean).join(" ");
-        }).filter(Boolean);
+        /* Two shapes here. A spell's table is label and value a row;
+           a weapon's profile is a row of headings and a row of
+           figures, which only reads if the two are zipped. */
+        const rows = [...el.querySelectorAll("tr")].map(tr => [...tr.children].map(td => td.textContent.replace(/\s+/g, " ").trim())).filter(cells => cells.some(Boolean));
+        let pairs = [];
+        if (rows.length >= 2 && rows[0].length > 2) {
+          for (const row of rows.slice(1)) pairs.push(rows[0].map((h, c) => [h, row[c]].filter(Boolean).join(" ")).filter(Boolean).join("  ·  "));
+        } else {
+          pairs = rows.map(cells => cells.filter(Boolean).join(" "));
+        }
+        pairs = pairs.filter(Boolean);
         if (pairs.length) push("stat", pairs.join("  ·  "));
         continue; // its cells are not prose
       }
@@ -4397,7 +4403,9 @@ function ArmyCards({
     const e = look(u.name) || {};
     for (const r of e.rules || u.rules || []) if (r.url) wanted.push(r.url);
     (u.options || []).forEach((o, i) => {
-      if (o.url && o.kind !== "budget" && (u.opts || {})[i]) wanted.push(o.url);
+      if (o.kind === "budget" || !(u.opts || {})[i]) return;
+      if (o.url) wanted.push(o.url);
+      for (const k of o.kit || []) if (k.url) wanted.push(k.url);
     });
     const picked = Object.values(u.picks || {}).flat().filter(Boolean);
     for (const p of picked) {
@@ -4540,6 +4548,7 @@ function ArmyCards({
             url: x.o.url,
             page: x.o.page
           }));
+          const kit = (u.options || []).filter((o, i) => on(i) && o.kind !== "budget" && Array.isArray(o.kit)).flatMap(o => o.kit).filter((k, i, all) => all.findIndex(x => x.url === k.url) === i);
           const rules = [...(e.rules || u.rules || []), ...chosen].filter((r, i, all) => all.findIndex(x => (x.url || x.name) === (r.url || r.name)) === i);
           /* One lore, the one chosen. A wizard with a single lore
              available has nothing to choose, so it is simply hers. */
@@ -4700,6 +4709,25 @@ function ArmyCards({
                   base: base,
                   col: col
                 })
+              }), kit.length > 0 && _jsxs("div", {
+                style: {
+                  marginTop: 6
+                },
+                children: [_jsx("div", {
+                  style: {
+                    ...caps,
+                    fontSize: "0.68rem",
+                    color: col.faint
+                  },
+                  children: "Weapons and armour"
+                }), kit.map((k, i) => _jsx(RuleLine, {
+                  name: k.name,
+                  url: k.url,
+                  page: k.page,
+                  text: text.get(k.url),
+                  base: base,
+                  col: col
+                }, `k${i}`))]
               }), rules.length > 0 && _jsxs("div", {
                 style: {
                   marginTop: 6
@@ -7528,6 +7556,16 @@ function OldWorldCampaignMap() {
       } : {}),
       ...(o.page ? {
         page: String(o.page).slice(0, 40)
+      } : {}),
+      /* The weapons and armour the label names, each with its page. */
+      ...(Array.isArray(o.kit) ? {
+        kit: o.kit.slice(0, 6).map(k => ({
+          name: String(k.name || "").slice(0, 60),
+          url: String(k.url || "").slice(0, 160),
+          ...(k.page ? {
+            page: String(k.page).slice(0, 40)
+          } : {})
+        })).filter(k => k.name && k.url)
       } : {}),
       ...(Number.isFinite(Number(o.alt)) && Number(o.alt) > 0 ? {
         alt: Number(o.alt),

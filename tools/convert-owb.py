@@ -79,6 +79,22 @@ def look(name, slug=None):
         if len(pre) == 1: return IDX[pre[0]]
     return None
 
+def kit_for(label, slug=None):
+    """A piece of equipment is a rule too - what a shield is worth, when
+       a lance counts. One label often lists several: "Hand weapons,
+       Shields" or "Heavy armour, Barding", so each part is looked up on
+       its own against the rulebook's weapons and armour."""
+    out, seen = [], set()
+    for part in re.split(r"\s*,\s*", re.sub(r"\s*\([^)]*\)", "", label or "")):
+        part = part.strip()
+        if not part: continue
+        hit = look(part, slug)
+        url = str((hit or {}).get("url", ""))
+        if url.startswith("weapons-of-war/") and url not in seen:
+            seen.add(url)
+            out.append({"name": part, "url": url, "page": hit.get("page", "")})
+    return out
+
 def ref(name, slug=None):
     """What the app needs to show a thing and link to its rule."""
     hit = look(name, slug)
@@ -142,6 +158,9 @@ def opts_for(u, slug):
             r = ref(en(o), slug)
             if str(r.get("url", "")).startswith("special-rules/"):
                 rec["url"], rec["page"] = r["url"], r.get("page", "")
+            if section in ("equipment", "options"):
+                k = kit_for(rec["label"], slug)
+                if k: rec["kit"] = k
             # An option can carry its own choice beneath it - a Wizard
             # and the levels it may be bought up to. The parent is the
             # label, the children are a pick-one of their own, and the

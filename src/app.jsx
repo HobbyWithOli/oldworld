@@ -2974,7 +2974,7 @@ const RULES_BASE = "https://tow.whfb.app/";
    has gone on serving what an older reader stored - first plain
    strings, then blocks with no flavour marked - and a cache that
    outlives its format is worse than no cache, because it looks fine. */
-const RULE_READER = 3;
+const RULE_READER = 4;
 const RULE_CACHE_KEY = "oldworld-rule-text";
 const RULE_CACHE_OLD = ["oldworld-rule-text-v1", "oldworld-rule-text-v2"];
 const RULE_CACHE_MAX = 400;
@@ -3017,11 +3017,20 @@ const readRule = (doc) => {
       const tag = el.tagName.toLowerCase();
       if (tag === "nav" || tag === "footer" || tag === "header" || tag === "svg" || tag === "h1") continue;
       if (tag === "table") {
-        /* Label in the first cell, value in the second. */
-        const pairs = [...el.querySelectorAll("tr")].map((tr) => {
-          const cells = [...tr.children].map((td) => td.textContent.replace(/\s+/g, " ").trim());
-          return cells.filter(Boolean).join(" ");
-        }).filter(Boolean);
+        /* Two shapes here. A spell's table is label and value a row;
+           a weapon's profile is a row of headings and a row of
+           figures, which only reads if the two are zipped. */
+        const rows = [...el.querySelectorAll("tr")]
+          .map((tr) => [...tr.children].map((td) => td.textContent.replace(/\s+/g, " ").trim()))
+          .filter((cells) => cells.some(Boolean));
+        let pairs = [];
+        if (rows.length >= 2 && rows[0].length > 2) {
+          for (const row of rows.slice(1))
+            pairs.push(rows[0].map((h, c) => [h, row[c]].filter(Boolean).join(" ")).filter(Boolean).join("  ·  "));
+        } else {
+          pairs = rows.map((cells) => cells.filter(Boolean).join(" "));
+        }
+        pairs = pairs.filter(Boolean);
         if (pairs.length) push("stat", pairs.join("  ·  "));
         continue;                                  // its cells are not prose
       }
@@ -3167,7 +3176,9 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
     const e = look(u.name) || {};
     for (const r of e.rules || u.rules || []) if (r.url) wanted.push(r.url);
     (u.options || []).forEach((o, i) => {
-      if (o.url && o.kind !== "budget" && (u.opts || {})[i]) wanted.push(o.url);
+      if (o.kind === "budget" || !(u.opts || {})[i]) return;
+      if (o.url) wanted.push(o.url);
+      for (const k of o.kit || []) if (k.url) wanted.push(k.url);
     });
     const picked = Object.values(u.picks || {}).flat().filter(Boolean);
     for (const p of picked) { const it = itemOf(p.name); if (it && it.url) wanted.push(it.url); }
@@ -3256,6 +3267,10 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                 .map((o, i) => ({ o, i }))
                 .filter((x) => on(x.i) && x.o.url && x.o.kind !== "budget")
                 .map((x) => ({ name: x.o.label, url: x.o.url, page: x.o.page }));
+              const kit = (u.options || [])
+                .filter((o, i) => on(i) && o.kind !== "budget" && Array.isArray(o.kit))
+                .flatMap((o) => o.kit)
+                .filter((k, i, all) => all.findIndex((x) => x.url === k.url) === i);
               const rules = [...(e.rules || u.rules || []), ...chosen]
                 .filter((r, i, all) => all.findIndex((x) => (x.url || x.name) === (r.url || r.name)) === i);
               /* One lore, the one chosen. A wizard with a single lore
@@ -3341,6 +3356,16 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                     <div style={{ marginTop: 2 }}>
                       <RuleLine name={mount.name} url={mount.url} page={mount.page}
                                 text={text.get(mount.url)} base={base} col={col} />
+                    </div>
+                  )}
+
+                  {kit.length > 0 && (
+                    <div style={{ marginTop: 6 }}>
+                      <div style={{ ...caps, fontSize: "0.68rem", color: col.faint }}>Weapons and armour</div>
+                      {kit.map((k, i) => (
+                        <RuleLine key={`k${i}`} name={k.name} url={k.url} page={k.page}
+                                  text={text.get(k.url)} base={base} col={col} />
+                      ))}
                     </div>
                   )}
 
@@ -5294,6 +5319,14 @@ export default function OldWorldCampaignMap() {
          Khorne brings Khorne's rule and not the default's. */
       ...(o.url ? { url: String(o.url).slice(0, 160) } : {}),
       ...(o.page ? { page: String(o.page).slice(0, 40) } : {}),
+      /* The weapons and armour the label names, each with its page. */
+      ...(Array.isArray(o.kit)
+        ? { kit: o.kit.slice(0, 6).map((k) => ({
+              name: String(k.name || "").slice(0, 60),
+              url: String(k.url || "").slice(0, 160),
+              ...(k.page ? { page: String(k.page).slice(0, 40) } : {}),
+            })).filter((k) => k.name && k.url) }
+        : {}),
       ...(Number.isFinite(Number(o.alt)) && Number(o.alt) > 0
         ? { alt: Number(o.alt), altSide: Number(o.altSide) === 1 ? 1 : 0 }
         : {}),
