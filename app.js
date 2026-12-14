@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "9ae5092b29";
+const BUILD = "66c986372c";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4699,8 +4699,9 @@ function ArmyCards({
                 ...caps,
                 fontSize: "0.82rem",
                 color: col.faint,
-                width: 62,
-                flexShrink: 0
+                minWidth: "6.4em",
+                flexShrink: 0,
+                whiteSpace: "nowrap"
               },
               children: label
             }), _jsx("span", {

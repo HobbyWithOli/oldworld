@@ -3370,7 +3370,8 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
 
               const Field = ({ label, children }) => (
                 <div className="flex items-baseline gap-2" style={{ padding: "2px 0" }}>
-                  <span style={{ ...caps, fontSize: "0.82rem", color: col.faint, width: 62, flexShrink: 0 }}>{label}</span>
+                  <span style={{ ...caps, fontSize: "0.82rem", color: col.faint,
+                                 minWidth: "6.4em", flexShrink: 0, whiteSpace: "nowrap" }}>{label}</span>
                   <span style={{ fontSize: "0.86rem", color: col.ink, flex: 1, minWidth: 0 }}>{children}</span>
                 </div>
               );
