@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, Fragment } from "react";
 import { createPortal } from "react-dom";
 import sfx from "./sound.js";
 import {
@@ -9121,6 +9121,36 @@ export default function OldWorldCampaignMap() {
               const leader = [...b.generals].sort((x, y) => tot[y].vp - tot[x].vp);
               const drawn = tot[leader[0]].vp === tot[leader[1] || leader[0]].vp;
 
+              /* The game is over when the last round has been played
+                 out. Past that it is only still going because somebody
+                 called Drawn-out Conflict, which the rules allow and
+                 which has no fixed length — so the rounds keep their
+                 numbers and the recap simply grows. */
+              const over = lv.round > sc.rounds;
+              const lastRound = Math.max(sc.rounds, lv.round - 1);
+              /* What each side scored in each round, and what they had
+                 after it. Read off the events, which carry the round
+                 they were scored in, so nothing extra is stored. */
+              const byRound = [];
+              const running = Object.fromEntries(b.generals.map((gid) => [gid, 0]));
+              for (let r = 1; r <= lastRound; r++) {
+                const got = {}, sum = {};
+                for (const gid of b.generals) {
+                  got[gid] = lv.events
+                    .filter((e) => e.gid === gid && (e.round || 1) === r)
+                    .reduce((n, e) => n + (e.vp || 0), 0);
+                  running[gid] += got[gid];
+                  sum[gid] = running[gid];
+                }
+                const best = Math.max(...b.generals.map((gid) => sum[gid]));
+                const tied = b.generals.filter((gid) => sum[gid] === best).length > 1;
+                byRound.push({ round: r, got, sum, ahead: tied ? null : b.generals.find((gid) => sum[gid] === best) });
+              }
+              /* Who is ahead right now, said in words rather than left
+                 to be worked out from two numbers. */
+              const aheadNow = drawn ? null : leader[0];
+              const margin = drawn ? 0 : tot[leader[0]].vp - tot[leader[1] || leader[0]].vp;
+
               const Tab = ({ id, children }) => (
                 <button onClick={() => setBriefTab(id)}
                         className="flex-1 py-2 text-sm"
@@ -9230,7 +9260,22 @@ export default function OldWorldCampaignMap() {
                       <div className="sheet" style={{ backgroundColor: PAPER, color: INKD, padding: "18px 16px 22px", borderRadius: "0 0 2px 2px" }}>
                         <div className="flex items-baseline justify-between flex-wrap" style={{ gap: 8 }}>
                           <div>
-                            <div style={{ ...serif, fontSize: "1.5rem" }}>Round {lv.round} of {sc.rounds}</div>
+                            <div style={{ ...serif, fontSize: "1.5rem" }}>
+                              {over ? `After ${sc.rounds} rounds` : `Round ${lv.round} of ${sc.rounds}`}
+                              {over && lv.round > sc.rounds + 1 && ` and ${lv.round - sc.rounds - 1} more`}
+                            </div>
+                            {/* Who is winning, in words. Two numbers in
+                                two corners of the screen is a thing you
+                                work out; this is a thing you read. */}
+                            <div style={{ ...serif, fontSize: "1.05rem", marginTop: 2,
+                                          color: aheadNow ? (campaign.generals.find((x) => x.id === aheadNow) || {}).color || INKD : INKD }}>
+                              {aheadNow
+                                ? `${(campaign.generals.find((x) => x.id === aheadNow) || {}).name} leads by ${margin}`
+                                : `Level on ${tot[leader[0]].vp}`}
+                              <span style={{ color: FAINT, fontSize: "0.82rem" }}>
+                                {" · "}{gens.map((g) => `${g.name} ${tot[g.id].vp}`).join(" · ")}
+                              </span>
+                            </div>
                             <div style={{ fontSize: "0.78rem", color: FAINT }}>
                               Put points in as they are scored. The battle is filed from this, so there is no tally at the end.
                             </div>
@@ -9249,17 +9294,24 @@ export default function OldWorldCampaignMap() {
                                              color: lv.round <= 1 ? "#bbb096" : INKD, cursor: lv.round <= 1 ? "default" : "pointer" }}>
                               Back
                             </button>
+                            {/* Past the limit the game is over unless
+                                somebody keeps it going, so the button
+                                stops being the obvious next thing and
+                                says what pressing it would mean. */}
                             <button onClick={() => liveRound(briefAt, lv.round + 1)}
                                     className="rounded px-3 py-2 text-sm"
-                                    style={{ backgroundColor: INKD, color: PAPER, border: "none", cursor: "pointer" }}>
-                              Next round
+                                    style={over
+                                      ? { backgroundColor: "transparent", border: `1px solid ${RULE}`, color: INKD, cursor: "pointer" }
+                                      : { backgroundColor: INKD, color: PAPER, border: "none", cursor: "pointer" }}>
+                              {over ? "Another round" : "Next round"}
                             </button>
                           </div>
                         </div>
 
-                        {lv.round > sc.rounds && (
+                        {over && (
                           <p style={{ fontSize: "0.86rem", color: "#9c2b2f", margin: "8px 0 0" }}>
-                            That is the {sc.rounds} rounds gone. Settle it below, unless Drawn-out Conflict came up.
+                            That is the {sc.rounds} rounds gone. Settle it below — or play on if Drawn-out
+                            Conflict came up, and the recap will keep counting.
                           </p>
                         )}
 
@@ -9353,7 +9405,65 @@ export default function OldWorldCampaignMap() {
                           );
                         })}
 
+                        {/* Only once the rounds are gone. Mid-game it
+                            was a button to press by accident, and it
+                            asked who held the field before the field
+                            had been held. */}
+                        {over && (
                         <div style={{ marginTop: 16, borderTop: `2px solid ${INKD}`, paddingTop: 10 }}>
+                          <H>How it went</H>
+                          <div style={{ overflowX: "auto" }}>
+                            <table className="tnum" style={{ borderCollapse: "collapse", width: "100%", fontSize: "0.86rem" }}>
+                              <thead>
+                                <tr>
+                                  <th style={{ textAlign: "left", padding: "3px 6px", color: FAINT, fontWeight: "normal" }}>Round</th>
+                                  {gens.map((g) => (
+                                    <th key={g.id} colSpan={2}
+                                        style={{ textAlign: "right", padding: "3px 6px", color: g.color, ...serif }}>
+                                      {g.name}
+                                    </th>
+                                  ))}
+                                </tr>
+                                <tr>
+                                  <th />
+                                  {gens.map((g) => (
+                                    <Fragment key={g.id}>
+                                      <th style={{ textAlign: "right", padding: "0 6px 4px", color: FAINT, fontWeight: "normal", fontSize: "0.74rem" }}>scored</th>
+                                      <th style={{ textAlign: "right", padding: "0 6px 4px", color: FAINT, fontWeight: "normal", fontSize: "0.74rem" }}>after</th>
+                                    </Fragment>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {byRound.map((r) => (
+                                  <tr key={r.round} style={{ borderTop: `1px solid ${RULE}` }}>
+                                    <td style={{ padding: "4px 6px", color: r.round > sc.rounds ? "#9c2b2f" : INKD }}>
+                                      {r.round}{r.round > sc.rounds ? " ·" : ""}
+                                    </td>
+                                    {gens.map((g) => (
+                                      <Fragment key={g.id}>
+                                        <td style={{ textAlign: "right", padding: "4px 6px", color: r.got[g.id] ? INKD : "#bbb096" }}>
+                                          {r.got[g.id] ? `+${r.got[g.id]}` : "—"}
+                                        </td>
+                                        {/* Bold is who was ahead at the
+                                            end of that round, so you can
+                                            see the lead change hands. */}
+                                        <td style={{ textAlign: "right", padding: "4px 6px",
+                                                     fontWeight: r.ahead === g.id ? 700 : 400,
+                                                     color: r.ahead === g.id ? g.color : INKD }}>
+                                          {r.sum[g.id]}
+                                        </td>
+                                      </Fragment>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                          {byRound.some((r) => r.round > sc.rounds) && (
+                            <P muted>Rounds marked · were played past the limit.</P>
+                          )}
+
                           <H>Settle it</H>
                           <P muted>
                             Remember the end-of-game points before you do:
@@ -9383,6 +9493,7 @@ export default function OldWorldCampaignMap() {
                             </button>
                           </div>
                         </div>
+                        )}
                       </div>
                     )}
 
@@ -9473,12 +9584,21 @@ export default function OldWorldCampaignMap() {
 
                         <div style={{ height: 10 }} />
                         <H>Victory points</H>
-                        <P>
-                          <strong>The King is Dead</strong> +50 if the enemy General is slain, fled or fleeing at the end.{" "}
-                          <strong>Trophies of War</strong> +25 a standard claimed, and +25 if their Battle Standard Bearer is
-                          slain, fled or fleeing. <strong>Treasure troves</strong> +10 each at the end of each of your turns.{" "}
-                          <strong>Strategic landmark</strong> +25 at the end of each of your turns.
-                        </P>
+                        {/* One to a line. Run together they were a
+                            paragraph to be read; apart they are a list
+                            to be checked off at the end of a turn,
+                            which is what they are for. The trove and
+                            the landmark are worth more under Lost
+                            Riches, so the numbers come from the same
+                            place the scoring buttons take them. */}
+                        {[
+                          ["The King is Dead", "+50 if the enemy General is slain, fled or fleeing at the end."],
+                          ["Trophies of War", "+25 a standard claimed, and +25 if their Battle Standard Bearer is slain, fled or fleeing."],
+                          ["Treasure troves", `+${troveVP} each at the end of each of your turns.`],
+                          ["Strategic landmark", `+${markVP} at the end of each of your turns.`],
+                        ].map(([what, award]) => (
+                          <P key={what}><strong>{what}</strong> {award}</P>
+                        ))}
                         <P muted>Generals Companion p27.</P>
                       </div>
                     </div>
@@ -9735,21 +9855,31 @@ export default function OldWorldCampaignMap() {
                 });
               return (
                 <div
-                  className="fixed inset-0 flex items-center justify-center px-4 py-5"
+                  className={`fixed inset-0 flex items-center justify-center ${phone ? "" : "px-4 py-5"}`}
                   style={{ zIndex: 60, backgroundColor: "rgba(6,10,13,0.92)" }}
                   onClick={(e) => { if (e.target === e.currentTarget) close(); }}
                 >
+                  {/* The body between them scrolls, so the head and the
+                      foot have to keep their own height: a four-line
+                      title at phone type size would otherwise be given
+                      the whole dialog and the scrolling part none. */}
                   <div
                     className="rounded w-full flex flex-col"
                     style={{
                       backgroundColor: INK.panel, border: `1px solid #9c2b2f`,
                       boxShadow: "0 16px 44px rgba(0,0,0,0.65)",
-                      maxWidth: 940, maxHeight: "94vh",
+                      maxWidth: 940, maxHeight: phone ? "100%" : "94vh",
+                      height: phone ? "100%" : undefined, minHeight: 0,
+                      borderRadius: phone ? 0 : undefined,
                     }}
                   >
-                    <div className="flex items-start gap-3 px-5 pt-4 pb-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                    <div className="flex items-start gap-3 px-5 pt-4 pb-3 shrink-0" style={{ borderBottom: `1px solid ${INK.rule}` }}>
                       <div className="min-w-0 flex-1">
-                        <div style={{ ...serif, fontSize: "1.6rem", color: INK.paper }}>
+                        {/* A road battle's name is two province names
+                            and a preposition. At phone type size that
+                            ran to six lines and took the dialog, so it
+                            is set smaller where the screen is small. */}
+                        <div style={{ ...serif, fontSize: phone ? "1.15rem" : "1.6rem", color: INK.paper }}>
                           Battle at {battleLabel(b)}
                         </div>
                         <div className="text-sm mt-1" style={{ color: INK.muted }}>
@@ -9759,232 +9889,6 @@ export default function OldWorldCampaignMap() {
                               ? "They met head-on. Choose who holds the field — the victor finishes the march, the beaten turn back."
                               : "Choose who holds the field. The rest fall back the way they came."}
                         </div>
-                        {/* The whole scenario in one block, so nobody
-                            has to look anything up before they start:
-                            why it is being fought, what the table looks
-                            like, how the armies go down, who moves
-                            first, and what else is loose on the field. */}
-                        {!tallyStep && scenarioOf(b) && (() => {
-                          const sc = scenarioOf(b);
-                          const names = (ids) =>
-                            (ids || []).map((id) => campaign.generals.find((g) => g.id === id)?.name).filter(Boolean).join(" and ");
-                          const Row = ({ label, children }) => (
-                            <div className="mt-2">
-                              <div className="text-sm" style={{ ...caps, color: INK.muted }}>{label}</div>
-                              <p className="text-sm leading-snug" style={{ color: INK.paper, opacity: 0.88 }}>{children}</p>
-                            </div>
-                          );
-                          return (
-                            <div className="mt-3 rounded px-3 py-2" style={{ backgroundColor: INK.panelHi, border: `1px solid #9c2b2f` }}>
-                              <div className="flex items-baseline gap-2 flex-wrap">
-                                <span style={{ ...serif, fontSize: "1.15rem", color: "#d0a04a" }}>{sc.motive.name}</span>
-                                <span className="text-sm" style={{ color: INK.muted }}>
-                                  {sc.points} pts · {sc.rounds} rounds · {sc.table}
-                                </span>
-                                <button onClick={() => setBriefAt(battleKey(b))}
-                                        className="ml-auto rounded px-2 py-1 text-xs bg-transparent"
-                                        style={{ border: "1px solid #d0a04a", color: "#d0a04a", cursor: "pointer" }}>
-                                  Open at the table
-                                </button>
-                              </div>
-                              {whyOf(b) && (
-                                <p className="text-sm leading-snug mt-1" style={{ color: INK.paper, opacity: 0.8 }}>{whyOf(b)}</p>
-                              )}
-
-                              <Row label="Victory">{sc.motive.table}</Row>
-
-                              {b.region && biomeOf(b.region) && (
-                                <Row label={`Set-up · ${biomeOf(b.region).name}${landClass(b.region) ? ` · ${landClass(b.region)}` : ""}`}>
-                                  {biomeOf(b.region).setup}
-                                  {TERRAIN_NOTES[b.region] && (
-                                    <span style={{ color: "#d0a04a" }}> {TERRAIN_NOTES[b.region]}</span>
-                                  )}
-                                </Row>
-                              )}
-
-                              <Row label={`Deployment · ${sc.deployment.name}`}>
-                                {sc.deployment.note}
-                                <span style={{ color: INK.muted }}> Generals Companion p{sc.deployment.page}.</span>
-                              </Row>
-
-                              <Row label="First turn">
-                                {sc.first
-                                  ? `${names(sc.first)} — ${sc.firstWhy}.`
-                                  : `Roll off for it — ${sc.firstWhy}.`}
-                                {b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && (
-                                  <span style={{ color: INK.muted }}>
-                                    {" "}{names(b.motive.defenders)} defends.
-                                  </span>
-                                )}
-                                {b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && (
-                                  <span style={{ color: "#c9683f" }}>
-                                    {" "}{names(b.motive.cornered)} is the one with nowhere to go.
-                                  </span>
-                                )}
-                              </Row>
-
-                              <Row label={`In play · ${sc.happening.name}`}>
-                                {sc.happening.when}
-                                <span style={{ color: INK.muted }}> The six results are on the briefing, and in the
-                                Generals Companion on p{sc.happening.page}.</span>
-                              </Row>
-
-                              {/* Whatever Athel Loren has made of its
-                                  elves lately, said where both players
-                                  can see it before they muster. */}
-                              {/* What the characters won or lost in the
-                                  lists, so nobody writes a list without
-                                  it in front of them. */}
-                              {b.generals
-                                .map((gid) => campaign.generals.find((g) => g.id === gid))
-                                .filter((g) => g && ((campaign.retinue || {})[g.id] || []).some((k) => (k.honours || []).length || (k.disgraces || []).length))
-                                .map((g) => (
-                                  <Row key={`ret-${g.id}`} label={`${g.name} · the lists`}>
-                                    {((campaign.retinue || {})[g.id] || [])
-                                      .filter((k) => (k.honours || []).length || (k.disgraces || []).length)
-                                      .map((k) => (
-                                        <span key={k.id} className="block">
-                                          <span style={{ color: INK.paper }}>{k.name}</span>
-                                          {(k.honours || []).map((h, i) => (
-                                            <span key={`h${i}`} style={{ color: "#d0a04a" }}> · {HONOURS[h - 1].name}: {HONOURS[h - 1].effect}</span>
-                                          ))}
-                                          {(k.disgraces || []).map((d, i) => (
-                                            <span key={`d${i}`} style={{ color: "#c9683f" }}> · {DISGRACES[d - 1].name}: {DISGRACES[d - 1].effect}</span>
-                                          ))}
-                                        </span>
-                                      ))}
-                                  </Row>
-                                ))}
-
-                              {b.generals
-                                .map((gid) => campaign.generals.find((g) => g.id === gid))
-                                .filter((g) => isChaos(g) && gloryOf(campaign, g.id).gifts.length > 0)
-                                .map((g) => {
-                                  const gl = gloryOf(campaign, g.id);
-                                  const p = patronOf(g);
-                                  return (
-                                    <Row key={`gl-${g.id}`} label={`${gl.champion} · ${gl.gifts.length} ${p.gifts}`}>
-                                      <span style={{ color: g.color }}>
-                                        {gl.gifts.map((gf) => gf.note).filter(Boolean).join(" · ") ||
-                                          `Borne from the Gaze of the Gods, and kept.`}
-                                      </span>
-                                    </Row>
-                                  );
-                                })}
-
-                              {/* Said out loud before the lines are
-                                  drawn, so the other side knows what
-                                  to deny him. */}
-                              {b.generals
-                                .map((gid) => campaign.generals.find((g) => g.id === gid))
-                                .filter(isHighElf)
-                                .map((g) => {
-                                  const r = rollOf(campaign, g.id);
-                                  const can = me === g.id || isHost;
-                                  const d = r.declared && DEEDS.find((x) => x.n === r.declared.deed);
-                                  const open = deedsOpen(r);
-                                  return (
-                                    <div key={`roll-${g.id}`} className="mt-2">
-                                      <div className="text-sm" style={{ ...caps, color: INK.muted }}>
-                                        {r.name || g.name} · the Roll of Honour
-                                      </div>
-                                      {d ? (
-                                        <p className="text-sm leading-snug" style={{ color: "#6fb3c9" }}>
-                                          {d.name} — &ldquo;{d.says}&rdquo;{" "}
-                                          <span style={{ color: INK.paper, opacity: 0.85 }}>{d.needs}</span>{" "}
-                                          <span style={{ color: INK.muted }}>
-                                            {r.declared.purpose === "redeem"
-                                              ? `Declared as penance for ${BROKEN_WORDS[r.broken[r.broken.length - 1] - 1]?.name}.`
-                                              : `Declared for a Glorious Honour: ${d.gain}`}
-                                          </span>{" "}
-                                          {can && (
-                                            <button onClick={() => declareDeed(g.id, null)}
-                                                    className="ml-2 bg-transparent border-none p-0 text-xs"
-                                                    style={{ color: INK.muted, cursor: "pointer", textDecoration: "underline" }}>
-                                              take it back
-                                            </button>
-                                          )}
-                                        </p>
-                                      ) : can ? (
-                                        <>
-                                          <p className="text-sm leading-snug" style={{ color: INK.paper, opacity: 0.85 }}>
-                                            Name a deed, and the Roll will hold you to it. Fail and it costs you a Mark of Shame;
-                                            there is no shame in promising nothing.
-                                          </p>
-                                          {open.map((dd) => (
-                                            <div key={dd.n} className="flex gap-1 flex-wrap mt-1">
-                                              <button onClick={() => declareDeed(g.id, dd.n, "inscribe")}
-                                                      className="flex-1 text-left rounded px-2 py-1 bg-transparent"
-                                                      style={{ border: `1px solid ${INK.rule}`, cursor: "pointer", minWidth: 220 }}>
-                                                <span className="block text-sm" style={{ color: INK.paper }}>{dd.name}</span>
-                                                <span className="block text-xs" style={{ color: INK.muted }}>{dd.needs} {dd.gain}</span>
-                                              </button>
-                                              {r.broken.length > 0 && (
-                                                <button onClick={() => declareDeed(g.id, dd.n, "redeem")}
-                                                        className="rounded px-2 py-1 bg-transparent text-xs"
-                                                        style={{ border: `1px solid ${INK.rule}`, color: "#6fb3c9", cursor: "pointer" }}
-                                                        title="Make good on this deed to strike your most recent Mark of Shame instead of gaining a Glorious Honour">
-                                                  as penance
-                                                </button>
-                                              )}
-                                            </div>
-                                          ))}
-                                          {open.length === 0 && (
-                                            <p className="text-sm" style={{ color: INK.muted }}>
-                                              Every deed on the Roll is already written down in your name.
-                                            </p>
-                                          )}
-                                        </>
-                                      ) : (
-                                        <p className="text-sm" style={{ color: INK.muted }}>No deed declared.</p>
-                                      )}
-                                      {(r.inscribed.length > 0 || r.broken.length > 0) && (
-                                        <p className="text-sm leading-snug mt-1">
-                                          {r.inscribed.map((n) => (
-                                            <span key={`i${n}`} style={{ color: "#6fb3c9" }}>
-                                              {DEEDS[n - 1].name}: {DEEDS[n - 1].gain}{" "}
-                                            </span>
-                                          ))}
-                                          {r.broken.map((n, i) => (
-                                            <span key={`b${i}`} style={{ color: "#c9683f" }}>
-                                              {BROKEN_WORDS[n - 1].name}: {BROKEN_WORDS[n - 1].effect}{" "}
-                                            </span>
-                                          ))}
-                                        </p>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-
-                              {b.generals
-                                .map((gid) => campaign.generals.find((g) => g.id === gid))
-                                .filter((g) => isGreenskin(g) && waaaghOf(campaign, g.id).size >= WAAAGH_TIERS[1].at)
-                                .map((g) => {
-                                  const w = waaaghOf(campaign, g.id);
-                                  const gained = WAAAGH_TIERS.slice(1, tierIndex(w.size) + 1);
-                                  return (
-                                    <Row key={`w-${g.id}`} label={`${w.boss || g.name} · ${WAAAGH_TIERS[tierIndex(w.size)].name}`}>
-                                      <span style={{ color: "#6f9c57" }}>{gained.map((t) => t.gain).join(" ")}</span>
-                                    </Row>
-                                  );
-                                })}
-
-                              {b.generals
-                                .map((gid) => campaign.generals.find((g) => g.id === gid))
-                                .filter(isWoodElf)
-                                .map((g) => {
-                                  const st = favourStep(favourOf(campaign, g.id));
-                                  return (
-                                    <Row key={g.id} label={`${g.name} · ${st.name}`}>
-                                      <span style={{ color: st.n > 0 ? "#6f9c57" : st.n < 0 ? "#c9683f" : INK.paper }}>
-                                        {st.table}
-                                      </span>
-                                    </Row>
-                                  );
-                                })}
-                            </div>
-                          );
-                        })()}
                       </div>
                       <button onClick={close} aria-label="Close" className="shrink-0 bg-transparent border-none text-2xl leading-none px-2"
                               style={{ color: INK.muted, cursor: "pointer" }}>
@@ -9993,7 +9897,233 @@ export default function OldWorldCampaignMap() {
                     </div>
 
                     {!tallyStep && (
-                      <div className="px-4 py-3 overflow-y-auto" style={{ flex: "1 1 auto" }}>
+                      <div className="px-4 py-3 overflow-y-auto" style={{ flex: "1 1 auto", minHeight: 0 }}>
+                          {/* The whole scenario in one block, so nobody
+                              has to look anything up before they start:
+                              why it is being fought, what the table looks
+                              like, how the armies go down, who moves
+                              first, and what else is loose on the field. */}
+                          {!tallyStep && scenarioOf(b) && (() => {
+                            const sc = scenarioOf(b);
+                            const names = (ids) =>
+                              (ids || []).map((id) => campaign.generals.find((g) => g.id === id)?.name).filter(Boolean).join(" and ");
+                            const Row = ({ label, children }) => (
+                              <div className="mt-2">
+                                <div className="text-sm" style={{ ...caps, color: INK.muted }}>{label}</div>
+                                <p className="text-sm leading-snug" style={{ color: INK.paper, opacity: 0.88 }}>{children}</p>
+                              </div>
+                            );
+                            return (
+                              <div className="mt-3 rounded px-3 py-2" style={{ backgroundColor: INK.panelHi, border: `1px solid #9c2b2f` }}>
+                                <div className="flex items-baseline gap-2 flex-wrap">
+                                  <span style={{ ...serif, fontSize: "1.15rem", color: "#d0a04a" }}>{sc.motive.name}</span>
+                                  <span className="text-sm" style={{ color: INK.muted }}>
+                                    {sc.points} pts · {sc.rounds} rounds · {sc.table}
+                                  </span>
+                                  <button onClick={() => setBriefAt(battleKey(b))}
+                                          className="ml-auto rounded px-2 py-1 text-xs bg-transparent"
+                                          style={{ border: "1px solid #d0a04a", color: "#d0a04a", cursor: "pointer" }}>
+                                    Open at the table
+                                  </button>
+                                </div>
+                                {whyOf(b) && (
+                                  <p className="text-sm leading-snug mt-1" style={{ color: INK.paper, opacity: 0.8 }}>{whyOf(b)}</p>
+                                )}
+
+                                <Row label="Victory">{sc.motive.table}</Row>
+
+                                {b.region && biomeOf(b.region) && (
+                                  <Row label={`Set-up · ${biomeOf(b.region).name}${landClass(b.region) ? ` · ${landClass(b.region)}` : ""}`}>
+                                    {biomeOf(b.region).setup}
+                                    {TERRAIN_NOTES[b.region] && (
+                                      <span style={{ color: "#d0a04a" }}> {TERRAIN_NOTES[b.region]}</span>
+                                    )}
+                                  </Row>
+                                )}
+
+                                <Row label={`Deployment · ${sc.deployment.name}`}>
+                                  {sc.deployment.note}
+                                  <span style={{ color: INK.muted }}> Generals Companion p{sc.deployment.page}.</span>
+                                </Row>
+
+                                <Row label="First turn">
+                                  {sc.first
+                                    ? `${names(sc.first)} — ${sc.firstWhy}.`
+                                    : `Roll off for it — ${sc.firstWhy}.`}
+                                  {b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && (
+                                    <span style={{ color: INK.muted }}>
+                                      {" "}{names(b.motive.defenders)} defends.
+                                    </span>
+                                  )}
+                                  {b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && (
+                                    <span style={{ color: "#c9683f" }}>
+                                      {" "}{names(b.motive.cornered)} is the one with nowhere to go.
+                                    </span>
+                                  )}
+                                </Row>
+
+                                <Row label={`In play · ${sc.happening.name}`}>
+                                  {sc.happening.when}
+                                  <span style={{ color: INK.muted }}> The six results are on the briefing, and in the
+                                  Generals Companion on p{sc.happening.page}.</span>
+                                </Row>
+
+                                {/* Whatever Athel Loren has made of its
+                                    elves lately, said where both players
+                                    can see it before they muster. */}
+                                {/* What the characters won or lost in the
+                                    lists, so nobody writes a list without
+                                    it in front of them. */}
+                                {b.generals
+                                  .map((gid) => campaign.generals.find((g) => g.id === gid))
+                                  .filter((g) => g && ((campaign.retinue || {})[g.id] || []).some((k) => (k.honours || []).length || (k.disgraces || []).length))
+                                  .map((g) => (
+                                    <Row key={`ret-${g.id}`} label={`${g.name} · the lists`}>
+                                      {((campaign.retinue || {})[g.id] || [])
+                                        .filter((k) => (k.honours || []).length || (k.disgraces || []).length)
+                                        .map((k) => (
+                                          <span key={k.id} className="block">
+                                            <span style={{ color: INK.paper }}>{k.name}</span>
+                                            {(k.honours || []).map((h, i) => (
+                                              <span key={`h${i}`} style={{ color: "#d0a04a" }}> · {HONOURS[h - 1].name}: {HONOURS[h - 1].effect}</span>
+                                            ))}
+                                            {(k.disgraces || []).map((d, i) => (
+                                              <span key={`d${i}`} style={{ color: "#c9683f" }}> · {DISGRACES[d - 1].name}: {DISGRACES[d - 1].effect}</span>
+                                            ))}
+                                          </span>
+                                        ))}
+                                    </Row>
+                                  ))}
+
+                                {b.generals
+                                  .map((gid) => campaign.generals.find((g) => g.id === gid))
+                                  .filter((g) => isChaos(g) && gloryOf(campaign, g.id).gifts.length > 0)
+                                  .map((g) => {
+                                    const gl = gloryOf(campaign, g.id);
+                                    const p = patronOf(g);
+                                    return (
+                                      <Row key={`gl-${g.id}`} label={`${gl.champion} · ${gl.gifts.length} ${p.gifts}`}>
+                                        <span style={{ color: g.color }}>
+                                          {gl.gifts.map((gf) => gf.note).filter(Boolean).join(" · ") ||
+                                            `Borne from the Gaze of the Gods, and kept.`}
+                                        </span>
+                                      </Row>
+                                    );
+                                  })}
+
+                                {/* Said out loud before the lines are
+                                    drawn, so the other side knows what
+                                    to deny him. */}
+                                {b.generals
+                                  .map((gid) => campaign.generals.find((g) => g.id === gid))
+                                  .filter(isHighElf)
+                                  .map((g) => {
+                                    const r = rollOf(campaign, g.id);
+                                    const can = me === g.id || isHost;
+                                    const d = r.declared && DEEDS.find((x) => x.n === r.declared.deed);
+                                    const open = deedsOpen(r);
+                                    return (
+                                      <div key={`roll-${g.id}`} className="mt-2">
+                                        <div className="text-sm" style={{ ...caps, color: INK.muted }}>
+                                          {r.name || g.name} · the Roll of Honour
+                                        </div>
+                                        {d ? (
+                                          <p className="text-sm leading-snug" style={{ color: "#6fb3c9" }}>
+                                            {d.name} — &ldquo;{d.says}&rdquo;{" "}
+                                            <span style={{ color: INK.paper, opacity: 0.85 }}>{d.needs}</span>{" "}
+                                            <span style={{ color: INK.muted }}>
+                                              {r.declared.purpose === "redeem"
+                                                ? `Declared as penance for ${BROKEN_WORDS[r.broken[r.broken.length - 1] - 1]?.name}.`
+                                                : `Declared for a Glorious Honour: ${d.gain}`}
+                                            </span>{" "}
+                                            {can && (
+                                              <button onClick={() => declareDeed(g.id, null)}
+                                                      className="ml-2 bg-transparent border-none p-0 text-xs"
+                                                      style={{ color: INK.muted, cursor: "pointer", textDecoration: "underline" }}>
+                                                take it back
+                                              </button>
+                                            )}
+                                          </p>
+                                        ) : can ? (
+                                          <>
+                                            <p className="text-sm leading-snug" style={{ color: INK.paper, opacity: 0.85 }}>
+                                              Name a deed, and the Roll will hold you to it. Fail and it costs you a Mark of Shame;
+                                              there is no shame in promising nothing.
+                                            </p>
+                                            {open.map((dd) => (
+                                              <div key={dd.n} className="flex gap-1 flex-wrap mt-1">
+                                                <button onClick={() => declareDeed(g.id, dd.n, "inscribe")}
+                                                        className="flex-1 text-left rounded px-2 py-1 bg-transparent"
+                                                        style={{ border: `1px solid ${INK.rule}`, cursor: "pointer", minWidth: 220 }}>
+                                                  <span className="block text-sm" style={{ color: INK.paper }}>{dd.name}</span>
+                                                  <span className="block text-xs" style={{ color: INK.muted }}>{dd.needs} {dd.gain}</span>
+                                                </button>
+                                                {r.broken.length > 0 && (
+                                                  <button onClick={() => declareDeed(g.id, dd.n, "redeem")}
+                                                          className="rounded px-2 py-1 bg-transparent text-xs"
+                                                          style={{ border: `1px solid ${INK.rule}`, color: "#6fb3c9", cursor: "pointer" }}
+                                                          title="Make good on this deed to strike your most recent Mark of Shame instead of gaining a Glorious Honour">
+                                                    as penance
+                                                  </button>
+                                                )}
+                                              </div>
+                                            ))}
+                                            {open.length === 0 && (
+                                              <p className="text-sm" style={{ color: INK.muted }}>
+                                                Every deed on the Roll is already written down in your name.
+                                              </p>
+                                            )}
+                                          </>
+                                        ) : (
+                                          <p className="text-sm" style={{ color: INK.muted }}>No deed declared.</p>
+                                        )}
+                                        {(r.inscribed.length > 0 || r.broken.length > 0) && (
+                                          <p className="text-sm leading-snug mt-1">
+                                            {r.inscribed.map((n) => (
+                                              <span key={`i${n}`} style={{ color: "#6fb3c9" }}>
+                                                {DEEDS[n - 1].name}: {DEEDS[n - 1].gain}{" "}
+                                              </span>
+                                            ))}
+                                            {r.broken.map((n, i) => (
+                                              <span key={`b${i}`} style={{ color: "#c9683f" }}>
+                                                {BROKEN_WORDS[n - 1].name}: {BROKEN_WORDS[n - 1].effect}{" "}
+                                              </span>
+                                            ))}
+                                          </p>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+
+                                {b.generals
+                                  .map((gid) => campaign.generals.find((g) => g.id === gid))
+                                  .filter((g) => isGreenskin(g) && waaaghOf(campaign, g.id).size >= WAAAGH_TIERS[1].at)
+                                  .map((g) => {
+                                    const w = waaaghOf(campaign, g.id);
+                                    const gained = WAAAGH_TIERS.slice(1, tierIndex(w.size) + 1);
+                                    return (
+                                      <Row key={`w-${g.id}`} label={`${w.boss || g.name} · ${WAAAGH_TIERS[tierIndex(w.size)].name}`}>
+                                        <span style={{ color: "#6f9c57" }}>{gained.map((t) => t.gain).join(" ")}</span>
+                                      </Row>
+                                    );
+                                  })}
+
+                                {b.generals
+                                  .map((gid) => campaign.generals.find((g) => g.id === gid))
+                                  .filter(isWoodElf)
+                                  .map((g) => {
+                                    const st = favourStep(favourOf(campaign, g.id));
+                                    return (
+                                      <Row key={g.id} label={`${g.name} · ${st.name}`}>
+                                        <span style={{ color: st.n > 0 ? "#6f9c57" : st.n < 0 ? "#c9683f" : INK.paper }}>
+                                          {st.table}
+                                        </span>
+                                      </Row>
+                                    );
+                                  })}
+                              </div>
+                            );
+                          })()}
                         {b.generals.map((gid) => {
                           const g = campaign.generals.find((x) => x.id === gid);
                           if (!g) return null;
@@ -10078,7 +10208,7 @@ export default function OldWorldCampaignMap() {
                     )}
 
                     {tallyStep && (
-                      <div className="px-4 py-3 overflow-y-auto" style={{ flex: "1 1 auto" }}>
+                      <div className="px-4 py-3 overflow-y-auto" style={{ flex: "1 1 auto", minHeight: 0 }}>
                         {b.generals.map((gid) => {
                           const g = campaign.generals.find((x) => x.id === gid);
                           if (!g) return null;
@@ -10158,7 +10288,7 @@ export default function OldWorldCampaignMap() {
                         Units slain and units lost are needed for every army before this can be settled.
                       </p>
                     )}
-                    <div className="p-3 flex gap-2" style={{ borderTop: `1px solid ${INK.rule}` }}>
+                    <div className="p-3 flex gap-2 shrink-0 flex-wrap" style={{ borderTop: `1px solid ${INK.rule}` }}>
                       {!tallyStep ? (
                         <button
                           onClick={() => setTallyStep(true)}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from "https://esm.sh/react@18.3.1";
+import { useState, useEffect, useRef, useMemo, useCallback, Fragment } from "https://esm.sh/react@18.3.1";
 import { createPortal } from "https://esm.sh/react-dom@18.3.1";
 import sfx from "./src/sound.js";
 import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild, hashPassphrase, newSalt, readHostKey, writeHostKey, reloadForBuild, tidyReloadMarker } from "./src/net.js";
@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "ca5a1e3190";
+const BUILD = "a8d3d9a325";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -12719,6 +12719,40 @@ function OldWorldCampaignMap() {
             const markVP = rich ? 50 : 25;
             const leader = [...b.generals].sort((x, y) => tot[y].vp - tot[x].vp);
             const drawn = tot[leader[0]].vp === tot[leader[1] || leader[0]].vp;
+
+            /* The game is over when the last round has been played
+               out. Past that it is only still going because somebody
+               called Drawn-out Conflict, which the rules allow and
+               which has no fixed length — so the rounds keep their
+               numbers and the recap simply grows. */
+            const over = lv.round > sc.rounds;
+            const lastRound = Math.max(sc.rounds, lv.round - 1);
+            /* What each side scored in each round, and what they had
+               after it. Read off the events, which carry the round
+               they were scored in, so nothing extra is stored. */
+            const byRound = [];
+            const running = Object.fromEntries(b.generals.map(gid => [gid, 0]));
+            for (let r = 1; r <= lastRound; r++) {
+              const got = {},
+                sum = {};
+              for (const gid of b.generals) {
+                got[gid] = lv.events.filter(e => e.gid === gid && (e.round || 1) === r).reduce((n, e) => n + (e.vp || 0), 0);
+                running[gid] += got[gid];
+                sum[gid] = running[gid];
+              }
+              const best = Math.max(...b.generals.map(gid => sum[gid]));
+              const tied = b.generals.filter(gid => sum[gid] === best).length > 1;
+              byRound.push({
+                round: r,
+                got,
+                sum,
+                ahead: tied ? null : b.generals.find(gid => sum[gid] === best)
+              });
+            }
+            /* Who is ahead right now, said in words rather than left
+               to be worked out from two numbers. */
+            const aheadNow = drawn ? null : leader[0];
+            const margin = drawn ? 0 : tot[leader[0]].vp - tot[leader[1] || leader[0]].vp;
             const Tab = ({
               id,
               children
@@ -12882,7 +12916,21 @@ function OldWorldCampaignMap() {
                           ...serif,
                           fontSize: "1.5rem"
                         },
-                        children: ["Round ", lv.round, " of ", sc.rounds]
+                        children: [over ? `After ${sc.rounds} rounds` : `Round ${lv.round} of ${sc.rounds}`, over && lv.round > sc.rounds + 1 && ` and ${lv.round - sc.rounds - 1} more`]
+                      }), _jsxs("div", {
+                        style: {
+                          ...serif,
+                          fontSize: "1.05rem",
+                          marginTop: 2,
+                          color: aheadNow ? (campaign.generals.find(x => x.id === aheadNow) || {}).color || INKD : INKD
+                        },
+                        children: [aheadNow ? `${(campaign.generals.find(x => x.id === aheadNow) || {}).name} leads by ${margin}` : `Level on ${tot[leader[0]].vp}`, _jsxs("span", {
+                          style: {
+                            color: FAINT,
+                            fontSize: "0.82rem"
+                          },
+                          children: [" · ", gens.map(g => `${g.name} ${tot[g.id].vp}`).join(" · ")]
+                        })]
                       }), _jsx("div", {
                         style: {
                           fontSize: "0.78rem",
@@ -12919,22 +12967,27 @@ function OldWorldCampaignMap() {
                       }), _jsx("button", {
                         onClick: () => liveRound(briefAt, lv.round + 1),
                         className: "rounded px-3 py-2 text-sm",
-                        style: {
+                        style: over ? {
+                          backgroundColor: "transparent",
+                          border: `1px solid ${RULE}`,
+                          color: INKD,
+                          cursor: "pointer"
+                        } : {
                           backgroundColor: INKD,
                           color: PAPER,
                           border: "none",
                           cursor: "pointer"
                         },
-                        children: "Next round"
+                        children: over ? "Another round" : "Next round"
                       })]
                     })]
-                  }), lv.round > sc.rounds && _jsxs("p", {
+                  }), over && _jsxs("p", {
                     style: {
                       fontSize: "0.86rem",
                       color: "#9c2b2f",
                       margin: "8px 0 0"
                     },
-                    children: ["That is the ", sc.rounds, " rounds gone. Settle it below, unless Drawn-out Conflict came up."]
+                    children: ["That is the ", sc.rounds, " rounds gone. Settle it below — or play on if Drawn-out Conflict came up, and the recap will keep counting."]
                   }), gens.map(g => {
                     const t = tot[g.id];
                     const mineRound = lv.events.filter(e => e.gid === g.id && e.round === lv.round);
@@ -13128,13 +13181,104 @@ function OldWorldCampaignMap() {
                         }, e.id))
                       })]
                     }, g.id);
-                  }), _jsxs("div", {
+                  }), over && _jsxs("div", {
                     style: {
                       marginTop: 16,
                       borderTop: `2px solid ${INKD}`,
                       paddingTop: 10
                     },
                     children: [_jsx(H, {
+                      children: "How it went"
+                    }), _jsx("div", {
+                      style: {
+                        overflowX: "auto"
+                      },
+                      children: _jsxs("table", {
+                        className: "tnum",
+                        style: {
+                          borderCollapse: "collapse",
+                          width: "100%",
+                          fontSize: "0.86rem"
+                        },
+                        children: [_jsxs("thead", {
+                          children: [_jsxs("tr", {
+                            children: [_jsx("th", {
+                              style: {
+                                textAlign: "left",
+                                padding: "3px 6px",
+                                color: FAINT,
+                                fontWeight: "normal"
+                              },
+                              children: "Round"
+                            }), gens.map(g => _jsx("th", {
+                              colSpan: 2,
+                              style: {
+                                textAlign: "right",
+                                padding: "3px 6px",
+                                color: g.color,
+                                ...serif
+                              },
+                              children: g.name
+                            }, g.id))]
+                          }), _jsxs("tr", {
+                            children: [_jsx("th", {}), gens.map(g => _jsxs(Fragment, {
+                              children: [_jsx("th", {
+                                style: {
+                                  textAlign: "right",
+                                  padding: "0 6px 4px",
+                                  color: FAINT,
+                                  fontWeight: "normal",
+                                  fontSize: "0.74rem"
+                                },
+                                children: "scored"
+                              }), _jsx("th", {
+                                style: {
+                                  textAlign: "right",
+                                  padding: "0 6px 4px",
+                                  color: FAINT,
+                                  fontWeight: "normal",
+                                  fontSize: "0.74rem"
+                                },
+                                children: "after"
+                              })]
+                            }, g.id))]
+                          })]
+                        }), _jsx("tbody", {
+                          children: byRound.map(r => _jsxs("tr", {
+                            style: {
+                              borderTop: `1px solid ${RULE}`
+                            },
+                            children: [_jsxs("td", {
+                              style: {
+                                padding: "4px 6px",
+                                color: r.round > sc.rounds ? "#9c2b2f" : INKD
+                              },
+                              children: [r.round, r.round > sc.rounds ? " ·" : ""]
+                            }), gens.map(g => _jsxs(Fragment, {
+                              children: [_jsx("td", {
+                                style: {
+                                  textAlign: "right",
+                                  padding: "4px 6px",
+                                  color: r.got[g.id] ? INKD : "#bbb096"
+                                },
+                                children: r.got[g.id] ? `+${r.got[g.id]}` : "—"
+                              }), _jsx("td", {
+                                style: {
+                                  textAlign: "right",
+                                  padding: "4px 6px",
+                                  fontWeight: r.ahead === g.id ? 700 : 400,
+                                  color: r.ahead === g.id ? g.color : INKD
+                                },
+                                children: r.sum[g.id]
+                              })]
+                            }, g.id))]
+                          }, r.round))
+                        })]
+                      })
+                    }), byRound.some(r => r.round > sc.rounds) && _jsx(P, {
+                      muted: true,
+                      children: "Rounds marked · were played past the limit."
+                    }), _jsx(H, {
                       children: "Settle it"
                     }), _jsxs(P, {
                       muted: true,
@@ -13360,17 +13504,11 @@ function OldWorldCampaignMap() {
                           }
                         }), _jsx(H, {
                           children: "Victory points"
-                        }), _jsxs(P, {
+                        }), [["The King is Dead", "+50 if the enemy General is slain, fled or fleeing at the end."], ["Trophies of War", "+25 a standard claimed, and +25 if their Battle Standard Bearer is slain, fled or fleeing."], ["Treasure troves", `+${troveVP} each at the end of each of your turns.`], ["Strategic landmark", `+${markVP} at the end of each of your turns.`]].map(([what, award]) => _jsxs(P, {
                           children: [_jsx("strong", {
-                            children: "The King is Dead"
-                          }), " +50 if the enemy General is slain, fled or fleeing at the end.", " ", _jsx("strong", {
-                            children: "Trophies of War"
-                          }), " +25 a standard claimed, and +25 if their Battle Standard Bearer is slain, fled or fleeing. ", _jsx("strong", {
-                            children: "Treasure troves"
-                          }), " +10 each at the end of each of your turns.", " ", _jsx("strong", {
-                            children: "Strategic landmark"
-                          }), " +25 at the end of each of your turns."]
-                        }), _jsx(P, {
+                            children: what
+                          }), " ", award]
+                        }, what)), _jsx(P, {
                           muted: true,
                           children: "Generals Companion p27."
                         })]
@@ -13833,7 +13971,7 @@ function OldWorldCampaignMap() {
               return next;
             });
             return _jsx("div", {
-              className: "fixed inset-0 flex items-center justify-center px-4 py-5",
+              className: `fixed inset-0 flex items-center justify-center ${phone ? "" : "px-4 py-5"}`,
               style: {
                 zIndex: 60,
                 backgroundColor: "rgba(6,10,13,0.92)"
@@ -13848,10 +13986,13 @@ function OldWorldCampaignMap() {
                   border: `1px solid #9c2b2f`,
                   boxShadow: "0 16px 44px rgba(0,0,0,0.65)",
                   maxWidth: 940,
-                  maxHeight: "94vh"
+                  maxHeight: phone ? "100%" : "94vh",
+                  height: phone ? "100%" : undefined,
+                  minHeight: 0,
+                  borderRadius: phone ? 0 : undefined
                 },
                 children: [_jsxs("div", {
-                  className: "flex items-start gap-3 px-5 pt-4 pb-3",
+                  className: "flex items-start gap-3 px-5 pt-4 pb-3 shrink-0",
                   style: {
                     borderBottom: `1px solid ${INK.rule}`
                   },
@@ -13860,7 +14001,7 @@ function OldWorldCampaignMap() {
                     children: [_jsxs("div", {
                       style: {
                         ...serif,
-                        fontSize: "1.6rem",
+                        fontSize: phone ? "1.15rem" : "1.6rem",
                         color: INK.paper
                       },
                       children: ["Battle at ", battleLabel(b)]
@@ -13870,277 +14011,7 @@ function OldWorldCampaignMap() {
                         color: INK.muted
                       },
                       children: tallyStep ? "Write down how the game actually went. Slain and lost are needed; the rest if you tracked them." : !b.region ? "They met head-on. Choose who holds the field — the victor finishes the march, the beaten turn back." : "Choose who holds the field. The rest fall back the way they came."
-                    }), !tallyStep && scenarioOf(b) && (() => {
-                      const sc = scenarioOf(b);
-                      const names = ids => (ids || []).map(id => campaign.generals.find(g => g.id === id)?.name).filter(Boolean).join(" and ");
-                      const Row = ({
-                        label,
-                        children
-                      }) => _jsxs("div", {
-                        className: "mt-2",
-                        children: [_jsx("div", {
-                          className: "text-sm",
-                          style: {
-                            ...caps,
-                            color: INK.muted
-                          },
-                          children: label
-                        }), _jsx("p", {
-                          className: "text-sm leading-snug",
-                          style: {
-                            color: INK.paper,
-                            opacity: 0.88
-                          },
-                          children: children
-                        })]
-                      });
-                      return _jsxs("div", {
-                        className: "mt-3 rounded px-3 py-2",
-                        style: {
-                          backgroundColor: INK.panelHi,
-                          border: `1px solid #9c2b2f`
-                        },
-                        children: [_jsxs("div", {
-                          className: "flex items-baseline gap-2 flex-wrap",
-                          children: [_jsx("span", {
-                            style: {
-                              ...serif,
-                              fontSize: "1.15rem",
-                              color: "#d0a04a"
-                            },
-                            children: sc.motive.name
-                          }), _jsxs("span", {
-                            className: "text-sm",
-                            style: {
-                              color: INK.muted
-                            },
-                            children: [sc.points, " pts · ", sc.rounds, " rounds · ", sc.table]
-                          }), _jsx("button", {
-                            onClick: () => setBriefAt(battleKey(b)),
-                            className: "ml-auto rounded px-2 py-1 text-xs bg-transparent",
-                            style: {
-                              border: "1px solid #d0a04a",
-                              color: "#d0a04a",
-                              cursor: "pointer"
-                            },
-                            children: "Open at the table"
-                          })]
-                        }), whyOf(b) && _jsx("p", {
-                          className: "text-sm leading-snug mt-1",
-                          style: {
-                            color: INK.paper,
-                            opacity: 0.8
-                          },
-                          children: whyOf(b)
-                        }), _jsx(Row, {
-                          label: "Victory",
-                          children: sc.motive.table
-                        }), b.region && biomeOf(b.region) && _jsxs(Row, {
-                          label: `Set-up · ${biomeOf(b.region).name}${landClass(b.region) ? ` · ${landClass(b.region)}` : ""}`,
-                          children: [biomeOf(b.region).setup, TERRAIN_NOTES[b.region] && _jsxs("span", {
-                            style: {
-                              color: "#d0a04a"
-                            },
-                            children: [" ", TERRAIN_NOTES[b.region]]
-                          })]
-                        }), _jsxs(Row, {
-                          label: `Deployment · ${sc.deployment.name}`,
-                          children: [sc.deployment.note, _jsxs("span", {
-                            style: {
-                              color: INK.muted
-                            },
-                            children: [" Generals Companion p", sc.deployment.page, "."]
-                          })]
-                        }), _jsxs(Row, {
-                          label: "First turn",
-                          children: [sc.first ? `${names(sc.first)} — ${sc.firstWhy}.` : `Roll off for it — ${sc.firstWhy}.`, b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && _jsxs("span", {
-                            style: {
-                              color: INK.muted
-                            },
-                            children: [" ", names(b.motive.defenders), " defends."]
-                          }), b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && _jsxs("span", {
-                            style: {
-                              color: "#c9683f"
-                            },
-                            children: [" ", names(b.motive.cornered), " is the one with nowhere to go."]
-                          })]
-                        }), _jsxs(Row, {
-                          label: `In play · ${sc.happening.name}`,
-                          children: [sc.happening.when, _jsxs("span", {
-                            style: {
-                              color: INK.muted
-                            },
-                            children: [" The six results are on the briefing, and in the Generals Companion on p", sc.happening.page, "."]
-                          })]
-                        }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => g && ((campaign.retinue || {})[g.id] || []).some(k => (k.honours || []).length || (k.disgraces || []).length)).map(g => _jsx(Row, {
-                          label: `${g.name} · the lists`,
-                          children: ((campaign.retinue || {})[g.id] || []).filter(k => (k.honours || []).length || (k.disgraces || []).length).map(k => _jsxs("span", {
-                            className: "block",
-                            children: [_jsx("span", {
-                              style: {
-                                color: INK.paper
-                              },
-                              children: k.name
-                            }), (k.honours || []).map((h, i) => _jsxs("span", {
-                              style: {
-                                color: "#d0a04a"
-                              },
-                              children: [" · ", HONOURS[h - 1].name, ": ", HONOURS[h - 1].effect]
-                            }, `h${i}`)), (k.disgraces || []).map((d, i) => _jsxs("span", {
-                              style: {
-                                color: "#c9683f"
-                              },
-                              children: [" · ", DISGRACES[d - 1].name, ": ", DISGRACES[d - 1].effect]
-                            }, `d${i}`))]
-                          }, k.id))
-                        }, `ret-${g.id}`)), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => isChaos(g) && gloryOf(campaign, g.id).gifts.length > 0).map(g => {
-                          const gl = gloryOf(campaign, g.id);
-                          const p = patronOf(g);
-                          return _jsx(Row, {
-                            label: `${gl.champion} · ${gl.gifts.length} ${p.gifts}`,
-                            children: _jsx("span", {
-                              style: {
-                                color: g.color
-                              },
-                              children: gl.gifts.map(gf => gf.note).filter(Boolean).join(" · ") || `Borne from the Gaze of the Gods, and kept.`
-                            })
-                          }, `gl-${g.id}`);
-                        }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isHighElf).map(g => {
-                          const r = rollOf(campaign, g.id);
-                          const can = me === g.id || isHost;
-                          const d = r.declared && DEEDS.find(x => x.n === r.declared.deed);
-                          const open = deedsOpen(r);
-                          return _jsxs("div", {
-                            className: "mt-2",
-                            children: [_jsxs("div", {
-                              className: "text-sm",
-                              style: {
-                                ...caps,
-                                color: INK.muted
-                              },
-                              children: [r.name || g.name, " · the Roll of Honour"]
-                            }), d ? _jsxs("p", {
-                              className: "text-sm leading-snug",
-                              style: {
-                                color: "#6fb3c9"
-                              },
-                              children: [d.name, " — “", d.says, "”", " ", _jsx("span", {
-                                style: {
-                                  color: INK.paper,
-                                  opacity: 0.85
-                                },
-                                children: d.needs
-                              }), " ", _jsx("span", {
-                                style: {
-                                  color: INK.muted
-                                },
-                                children: r.declared.purpose === "redeem" ? `Declared as penance for ${BROKEN_WORDS[r.broken[r.broken.length - 1] - 1]?.name}.` : `Declared for a Glorious Honour: ${d.gain}`
-                              }), " ", can && _jsx("button", {
-                                onClick: () => declareDeed(g.id, null),
-                                className: "ml-2 bg-transparent border-none p-0 text-xs",
-                                style: {
-                                  color: INK.muted,
-                                  cursor: "pointer",
-                                  textDecoration: "underline"
-                                },
-                                children: "take it back"
-                              })]
-                            }) : can ? _jsxs(_Fragment, {
-                              children: [_jsx("p", {
-                                className: "text-sm leading-snug",
-                                style: {
-                                  color: INK.paper,
-                                  opacity: 0.85
-                                },
-                                children: "Name a deed, and the Roll will hold you to it. Fail and it costs you a Mark of Shame; there is no shame in promising nothing."
-                              }), open.map(dd => _jsxs("div", {
-                                className: "flex gap-1 flex-wrap mt-1",
-                                children: [_jsxs("button", {
-                                  onClick: () => declareDeed(g.id, dd.n, "inscribe"),
-                                  className: "flex-1 text-left rounded px-2 py-1 bg-transparent",
-                                  style: {
-                                    border: `1px solid ${INK.rule}`,
-                                    cursor: "pointer",
-                                    minWidth: 220
-                                  },
-                                  children: [_jsx("span", {
-                                    className: "block text-sm",
-                                    style: {
-                                      color: INK.paper
-                                    },
-                                    children: dd.name
-                                  }), _jsxs("span", {
-                                    className: "block text-xs",
-                                    style: {
-                                      color: INK.muted
-                                    },
-                                    children: [dd.needs, " ", dd.gain]
-                                  })]
-                                }), r.broken.length > 0 && _jsx("button", {
-                                  onClick: () => declareDeed(g.id, dd.n, "redeem"),
-                                  className: "rounded px-2 py-1 bg-transparent text-xs",
-                                  style: {
-                                    border: `1px solid ${INK.rule}`,
-                                    color: "#6fb3c9",
-                                    cursor: "pointer"
-                                  },
-                                  title: "Make good on this deed to strike your most recent Mark of Shame instead of gaining a Glorious Honour",
-                                  children: "as penance"
-                                })]
-                              }, dd.n)), open.length === 0 && _jsx("p", {
-                                className: "text-sm",
-                                style: {
-                                  color: INK.muted
-                                },
-                                children: "Every deed on the Roll is already written down in your name."
-                              })]
-                            }) : _jsx("p", {
-                              className: "text-sm",
-                              style: {
-                                color: INK.muted
-                              },
-                              children: "No deed declared."
-                            }), (r.inscribed.length > 0 || r.broken.length > 0) && _jsxs("p", {
-                              className: "text-sm leading-snug mt-1",
-                              children: [r.inscribed.map(n => _jsxs("span", {
-                                style: {
-                                  color: "#6fb3c9"
-                                },
-                                children: [DEEDS[n - 1].name, ": ", DEEDS[n - 1].gain, " "]
-                              }, `i${n}`)), r.broken.map((n, i) => _jsxs("span", {
-                                style: {
-                                  color: "#c9683f"
-                                },
-                                children: [BROKEN_WORDS[n - 1].name, ": ", BROKEN_WORDS[n - 1].effect, " "]
-                              }, `b${i}`))]
-                            })]
-                          }, `roll-${g.id}`);
-                        }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => isGreenskin(g) && waaaghOf(campaign, g.id).size >= WAAAGH_TIERS[1].at).map(g => {
-                          const w = waaaghOf(campaign, g.id);
-                          const gained = WAAAGH_TIERS.slice(1, tierIndex(w.size) + 1);
-                          return _jsx(Row, {
-                            label: `${w.boss || g.name} · ${WAAAGH_TIERS[tierIndex(w.size)].name}`,
-                            children: _jsx("span", {
-                              style: {
-                                color: "#6f9c57"
-                              },
-                              children: gained.map(t => t.gain).join(" ")
-                            })
-                          }, `w-${g.id}`);
-                        }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isWoodElf).map(g => {
-                          const st = favourStep(favourOf(campaign, g.id));
-                          return _jsx(Row, {
-                            label: `${g.name} · ${st.name}`,
-                            children: _jsx("span", {
-                              style: {
-                                color: st.n > 0 ? "#6f9c57" : st.n < 0 ? "#c9683f" : INK.paper
-                              },
-                              children: st.table
-                            })
-                          }, g.id);
-                        })]
-                      });
-                    })()]
+                    })]
                   }), _jsx("button", {
                     onClick: close,
                     "aria-label": "Close",
@@ -14154,9 +14025,280 @@ function OldWorldCampaignMap() {
                 }), !tallyStep && _jsxs("div", {
                   className: "px-4 py-3 overflow-y-auto",
                   style: {
-                    flex: "1 1 auto"
+                    flex: "1 1 auto",
+                    minHeight: 0
                   },
-                  children: [b.generals.map(gid => {
+                  children: [!tallyStep && scenarioOf(b) && (() => {
+                    const sc = scenarioOf(b);
+                    const names = ids => (ids || []).map(id => campaign.generals.find(g => g.id === id)?.name).filter(Boolean).join(" and ");
+                    const Row = ({
+                      label,
+                      children
+                    }) => _jsxs("div", {
+                      className: "mt-2",
+                      children: [_jsx("div", {
+                        className: "text-sm",
+                        style: {
+                          ...caps,
+                          color: INK.muted
+                        },
+                        children: label
+                      }), _jsx("p", {
+                        className: "text-sm leading-snug",
+                        style: {
+                          color: INK.paper,
+                          opacity: 0.88
+                        },
+                        children: children
+                      })]
+                    });
+                    return _jsxs("div", {
+                      className: "mt-3 rounded px-3 py-2",
+                      style: {
+                        backgroundColor: INK.panelHi,
+                        border: `1px solid #9c2b2f`
+                      },
+                      children: [_jsxs("div", {
+                        className: "flex items-baseline gap-2 flex-wrap",
+                        children: [_jsx("span", {
+                          style: {
+                            ...serif,
+                            fontSize: "1.15rem",
+                            color: "#d0a04a"
+                          },
+                          children: sc.motive.name
+                        }), _jsxs("span", {
+                          className: "text-sm",
+                          style: {
+                            color: INK.muted
+                          },
+                          children: [sc.points, " pts · ", sc.rounds, " rounds · ", sc.table]
+                        }), _jsx("button", {
+                          onClick: () => setBriefAt(battleKey(b)),
+                          className: "ml-auto rounded px-2 py-1 text-xs bg-transparent",
+                          style: {
+                            border: "1px solid #d0a04a",
+                            color: "#d0a04a",
+                            cursor: "pointer"
+                          },
+                          children: "Open at the table"
+                        })]
+                      }), whyOf(b) && _jsx("p", {
+                        className: "text-sm leading-snug mt-1",
+                        style: {
+                          color: INK.paper,
+                          opacity: 0.8
+                        },
+                        children: whyOf(b)
+                      }), _jsx(Row, {
+                        label: "Victory",
+                        children: sc.motive.table
+                      }), b.region && biomeOf(b.region) && _jsxs(Row, {
+                        label: `Set-up · ${biomeOf(b.region).name}${landClass(b.region) ? ` · ${landClass(b.region)}` : ""}`,
+                        children: [biomeOf(b.region).setup, TERRAIN_NOTES[b.region] && _jsxs("span", {
+                          style: {
+                            color: "#d0a04a"
+                          },
+                          children: [" ", TERRAIN_NOTES[b.region]]
+                        })]
+                      }), _jsxs(Row, {
+                        label: `Deployment · ${sc.deployment.name}`,
+                        children: [sc.deployment.note, _jsxs("span", {
+                          style: {
+                            color: INK.muted
+                          },
+                          children: [" Generals Companion p", sc.deployment.page, "."]
+                        })]
+                      }), _jsxs(Row, {
+                        label: "First turn",
+                        children: [sc.first ? `${names(sc.first)} — ${sc.firstWhy}.` : `Roll off for it — ${sc.firstWhy}.`, b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && _jsxs("span", {
+                          style: {
+                            color: INK.muted
+                          },
+                          children: [" ", names(b.motive.defenders), " defends."]
+                        }), b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && _jsxs("span", {
+                          style: {
+                            color: "#c9683f"
+                          },
+                          children: [" ", names(b.motive.cornered), " is the one with nowhere to go."]
+                        })]
+                      }), _jsxs(Row, {
+                        label: `In play · ${sc.happening.name}`,
+                        children: [sc.happening.when, _jsxs("span", {
+                          style: {
+                            color: INK.muted
+                          },
+                          children: [" The six results are on the briefing, and in the Generals Companion on p", sc.happening.page, "."]
+                        })]
+                      }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => g && ((campaign.retinue || {})[g.id] || []).some(k => (k.honours || []).length || (k.disgraces || []).length)).map(g => _jsx(Row, {
+                        label: `${g.name} · the lists`,
+                        children: ((campaign.retinue || {})[g.id] || []).filter(k => (k.honours || []).length || (k.disgraces || []).length).map(k => _jsxs("span", {
+                          className: "block",
+                          children: [_jsx("span", {
+                            style: {
+                              color: INK.paper
+                            },
+                            children: k.name
+                          }), (k.honours || []).map((h, i) => _jsxs("span", {
+                            style: {
+                              color: "#d0a04a"
+                            },
+                            children: [" · ", HONOURS[h - 1].name, ": ", HONOURS[h - 1].effect]
+                          }, `h${i}`)), (k.disgraces || []).map((d, i) => _jsxs("span", {
+                            style: {
+                              color: "#c9683f"
+                            },
+                            children: [" · ", DISGRACES[d - 1].name, ": ", DISGRACES[d - 1].effect]
+                          }, `d${i}`))]
+                        }, k.id))
+                      }, `ret-${g.id}`)), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => isChaos(g) && gloryOf(campaign, g.id).gifts.length > 0).map(g => {
+                        const gl = gloryOf(campaign, g.id);
+                        const p = patronOf(g);
+                        return _jsx(Row, {
+                          label: `${gl.champion} · ${gl.gifts.length} ${p.gifts}`,
+                          children: _jsx("span", {
+                            style: {
+                              color: g.color
+                            },
+                            children: gl.gifts.map(gf => gf.note).filter(Boolean).join(" · ") || `Borne from the Gaze of the Gods, and kept.`
+                          })
+                        }, `gl-${g.id}`);
+                      }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isHighElf).map(g => {
+                        const r = rollOf(campaign, g.id);
+                        const can = me === g.id || isHost;
+                        const d = r.declared && DEEDS.find(x => x.n === r.declared.deed);
+                        const open = deedsOpen(r);
+                        return _jsxs("div", {
+                          className: "mt-2",
+                          children: [_jsxs("div", {
+                            className: "text-sm",
+                            style: {
+                              ...caps,
+                              color: INK.muted
+                            },
+                            children: [r.name || g.name, " · the Roll of Honour"]
+                          }), d ? _jsxs("p", {
+                            className: "text-sm leading-snug",
+                            style: {
+                              color: "#6fb3c9"
+                            },
+                            children: [d.name, " — “", d.says, "”", " ", _jsx("span", {
+                              style: {
+                                color: INK.paper,
+                                opacity: 0.85
+                              },
+                              children: d.needs
+                            }), " ", _jsx("span", {
+                              style: {
+                                color: INK.muted
+                              },
+                              children: r.declared.purpose === "redeem" ? `Declared as penance for ${BROKEN_WORDS[r.broken[r.broken.length - 1] - 1]?.name}.` : `Declared for a Glorious Honour: ${d.gain}`
+                            }), " ", can && _jsx("button", {
+                              onClick: () => declareDeed(g.id, null),
+                              className: "ml-2 bg-transparent border-none p-0 text-xs",
+                              style: {
+                                color: INK.muted,
+                                cursor: "pointer",
+                                textDecoration: "underline"
+                              },
+                              children: "take it back"
+                            })]
+                          }) : can ? _jsxs(_Fragment, {
+                            children: [_jsx("p", {
+                              className: "text-sm leading-snug",
+                              style: {
+                                color: INK.paper,
+                                opacity: 0.85
+                              },
+                              children: "Name a deed, and the Roll will hold you to it. Fail and it costs you a Mark of Shame; there is no shame in promising nothing."
+                            }), open.map(dd => _jsxs("div", {
+                              className: "flex gap-1 flex-wrap mt-1",
+                              children: [_jsxs("button", {
+                                onClick: () => declareDeed(g.id, dd.n, "inscribe"),
+                                className: "flex-1 text-left rounded px-2 py-1 bg-transparent",
+                                style: {
+                                  border: `1px solid ${INK.rule}`,
+                                  cursor: "pointer",
+                                  minWidth: 220
+                                },
+                                children: [_jsx("span", {
+                                  className: "block text-sm",
+                                  style: {
+                                    color: INK.paper
+                                  },
+                                  children: dd.name
+                                }), _jsxs("span", {
+                                  className: "block text-xs",
+                                  style: {
+                                    color: INK.muted
+                                  },
+                                  children: [dd.needs, " ", dd.gain]
+                                })]
+                              }), r.broken.length > 0 && _jsx("button", {
+                                onClick: () => declareDeed(g.id, dd.n, "redeem"),
+                                className: "rounded px-2 py-1 bg-transparent text-xs",
+                                style: {
+                                  border: `1px solid ${INK.rule}`,
+                                  color: "#6fb3c9",
+                                  cursor: "pointer"
+                                },
+                                title: "Make good on this deed to strike your most recent Mark of Shame instead of gaining a Glorious Honour",
+                                children: "as penance"
+                              })]
+                            }, dd.n)), open.length === 0 && _jsx("p", {
+                              className: "text-sm",
+                              style: {
+                                color: INK.muted
+                              },
+                              children: "Every deed on the Roll is already written down in your name."
+                            })]
+                          }) : _jsx("p", {
+                            className: "text-sm",
+                            style: {
+                              color: INK.muted
+                            },
+                            children: "No deed declared."
+                          }), (r.inscribed.length > 0 || r.broken.length > 0) && _jsxs("p", {
+                            className: "text-sm leading-snug mt-1",
+                            children: [r.inscribed.map(n => _jsxs("span", {
+                              style: {
+                                color: "#6fb3c9"
+                              },
+                              children: [DEEDS[n - 1].name, ": ", DEEDS[n - 1].gain, " "]
+                            }, `i${n}`)), r.broken.map((n, i) => _jsxs("span", {
+                              style: {
+                                color: "#c9683f"
+                              },
+                              children: [BROKEN_WORDS[n - 1].name, ": ", BROKEN_WORDS[n - 1].effect, " "]
+                            }, `b${i}`))]
+                          })]
+                        }, `roll-${g.id}`);
+                      }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => isGreenskin(g) && waaaghOf(campaign, g.id).size >= WAAAGH_TIERS[1].at).map(g => {
+                        const w = waaaghOf(campaign, g.id);
+                        const gained = WAAAGH_TIERS.slice(1, tierIndex(w.size) + 1);
+                        return _jsx(Row, {
+                          label: `${w.boss || g.name} · ${WAAAGH_TIERS[tierIndex(w.size)].name}`,
+                          children: _jsx("span", {
+                            style: {
+                              color: "#6f9c57"
+                            },
+                            children: gained.map(t => t.gain).join(" ")
+                          })
+                        }, `w-${g.id}`);
+                      }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isWoodElf).map(g => {
+                        const st = favourStep(favourOf(campaign, g.id));
+                        return _jsx(Row, {
+                          label: `${g.name} · ${st.name}`,
+                          children: _jsx("span", {
+                            style: {
+                              color: st.n > 0 ? "#6f9c57" : st.n < 0 ? "#c9683f" : INK.paper
+                            },
+                            children: st.table
+                          })
+                        }, g.id);
+                      })]
+                    });
+                  })(), b.generals.map(gid => {
                     const g = campaign.generals.find(x => x.id === gid);
                     if (!g) return null;
                     const fx = (campaign.effects || {})[gid];
@@ -14281,7 +14423,8 @@ function OldWorldCampaignMap() {
                 }), tallyStep && _jsxs("div", {
                   className: "px-4 py-3 overflow-y-auto",
                   style: {
-                    flex: "1 1 auto"
+                    flex: "1 1 auto",
+                    minHeight: 0
                   },
                   children: [b.generals.map(gid => {
                     const g = campaign.generals.find(x => x.id === gid);
@@ -14446,7 +14589,7 @@ function OldWorldCampaignMap() {
                   },
                   children: "Units slain and units lost are needed for every army before this can be settled."
                 }), _jsxs("div", {
-                  className: "p-3 flex gap-2",
+                  className: "p-3 flex gap-2 shrink-0 flex-wrap",
                   style: {
                     borderTop: `1px solid ${INK.rule}`
                   },
