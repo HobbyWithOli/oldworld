@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "b51c7c3f3b";
+const BUILD = "ec69e18ea6";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2547,6 +2547,64 @@ const gloryOf = (c, gid) => {
   };
 };
 
+/* The nine columns, under every name the campaign's own tables and
+   the players use for them. The tables say "Wound" and "Attack"
+   where the books say "Wounds" and "Attacks", so both are here. */
+const STAT_WORDS = {
+  m: "M",
+  movement: "M",
+  ws: "WS",
+  "weapon skill": "WS",
+  bs: "BS",
+  "ballistic skill": "BS",
+  s: "S",
+  strength: "S",
+  t: "T",
+  toughness: "T",
+  w: "W",
+  wound: "W",
+  wounds: "W",
+  i: "I",
+  initiative: "I",
+  a: "A",
+  attack: "A",
+  attacks: "A",
+  ld: "Ld",
+  leadership: "Ld"
+};
+
+/* A modifier moves the profile only where a clause says that and
+   nothing else. "+1 Strength" moves the column; "+1 Strength on any
+   turn this character charges" does not, because a number that is
+   only sometimes true is worse on a card than no number at all; and
+   "enemies in base contact take -1 Leadership" must not, because it
+   is not about this model. Both are left as wording to read.
+
+   Clauses are cut on the punctuation people actually write with, so
+   a gift noted as "Serpentine limbs — +1 Attack" still lands, and
+   "+1 to armour value" does not, there being no such column. */
+const STAT_CLAUSE = /^([+-]\s*\d+)\s+(?:to\s+)?([a-z ]+)$/i;
+const statDelta = text => {
+  const out = {};
+  for (const clause of String(text || "").split(/[.;,()–—·]|\s-\s/)) {
+    const m = clause.trim().replace(/\s+/g, " ").match(STAT_CLAUSE);
+    if (!m) continue;
+    const key = STAT_WORDS[m[2].trim().toLowerCase()];
+    if (!key) continue;
+    out[key] = (out[key] || 0) + Number(m[1].replace(/\s+/g, ""));
+  }
+  return out;
+};
+
+/* A stat the books print as something other than a plain number —
+   "-", "*", "4+", "2D6" — has no arithmetic to do to it, and is
+   left exactly as the book has it. */
+const shiftStat = (v, d) => {
+  const s = String(v == null ? "" : v).trim();
+  if (!/^\d+$/.test(s)) return null;
+  return String(Math.max(0, Number(s) + d));
+};
+
 /* What a model carries that its army list knows nothing about: the
    marks of the lists, the gifts of the gods, what the Waaagh has made
    of a boss, the deeds on a prince's name. Every one of these changes
@@ -2631,6 +2689,23 @@ const borneBy = (c, gid) => {
       effect: `Declared — ${d.needs}`,
       kind: "vow"
     }] : [])]);
+  }
+
+  /* What all of it comes to on the profile. A vow is skipped whatever
+     it reads like: it is a thing promised, not a thing carried. */
+  for (const slot of Object.values(out)) {
+    const delta = {};
+    for (const l of slot.lines) {
+      if (l.kind === "vow") continue;
+      const d = statDelta(l.effect);
+      l.moves = Object.keys(d).length > 0;
+      for (const [k, v] of Object.entries(d)) delta[k] = (delta[k] || 0) + v;
+    }
+    /* A deed kept and the same word broken leave the column where it
+       started, and a column that has not moved is not struck through
+       and reprinted at the number it already was. */
+    for (const k of Object.keys(delta)) if (!delta[k]) delete delta[k];
+    slot.delta = Object.keys(delta).length ? delta : null;
   }
   return out;
 };
@@ -4451,10 +4526,16 @@ const TROOP_TYPES = {
    as a strip of labelled figures rather than a table. */
 function Profile({
   stats,
-  col
+  col,
+  delta = null
 }) {
   const rows = Array.isArray(stats) ? stats : [];
   if (!rows.length) return null;
+  const buff = col.buff || "#2f6b35";
+  const debuff = col.debuff || "#9c2b2f";
+  /* Marks belong to the model, never to what it is riding, so they
+     land on the first profile that is not a mount's. */
+  const marked = delta ? rows.findIndex(r => !/^Mount\b/.test(String(r.Name || ""))) : -1;
   return _jsx("div", {
     style: {
       marginTop: 4
@@ -4472,20 +4553,43 @@ function Profile({
           flexBasis: "100%"
         },
         children: r.Name
-      }), PROFILE_ROW.filter(k => r[k]).map(k => _jsxs("span", {
-        className: "tnum",
-        style: {
-          fontSize: "0.82rem",
-          color: col.ink
-        },
-        children: [_jsxs("span", {
+      }), PROFILE_ROW.filter(k => r[k]).map(k => {
+        const d = i === marked && delta && delta[k] || 0;
+        const now = d ? shiftStat(r[k], d) : null;
+        return _jsxs("span", {
+          className: "tnum",
           style: {
-            fontSize: "0.80rem",
-            color: col.faint
+            fontSize: "0.82rem",
+            color: col.ink
           },
-          children: [k, " "]
-        }), r[k]]
-      }, k))]
+          children: [_jsxs("span", {
+            style: {
+              fontSize: "0.80rem",
+              color: col.faint
+            },
+            children: [k, " "]
+          }), now ? _jsxs(_Fragment, {
+            children: [_jsx("span", {
+              style: {
+                color: col.faint
+              },
+              children: r[k]
+            }), _jsx("span", {
+              style: {
+                color: col.faint,
+                fontSize: "0.72rem"
+              },
+              children: "→"
+            }), _jsx("span", {
+              style: {
+                color: d > 0 ? buff : debuff,
+                fontWeight: 600
+              },
+              children: now
+            })]
+          }) : r[k]]
+        }, k);
+      })]
     }, i))
   });
 }
@@ -4641,7 +4745,9 @@ function ArmyCards({
     rule: "#cdbf9f",
     accent: "#6b5a3a",
     gain: "#7a5a1e",
-    loss: "#8f3a1f"
+    loss: "#8f3a1f",
+    buff: "#2f6b35",
+    debuff: "#9c2b2f"
   };
 
   /* What this army actually needs the wording for. */
@@ -4967,7 +5073,8 @@ function ArmyCards({
                 })) : mountPick && mountPick.o.label !== "On foot" ? [{
                   Name: `Mount · ${mountPick.o.label}`
                 }] : [])],
-                col: col
+                col: col,
+                delta: bear ? bear.delta : null
               }), bear && _jsxs("div", {
                 style: {
                   marginTop: 5,
