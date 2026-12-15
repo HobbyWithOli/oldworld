@@ -789,7 +789,13 @@ const musterOf = (c) =>
 /* One size for every game, whatever the muster: the deployment maps
    are held as proportions of the table, so they fit it either way and
    nobody has to own two boards. */
-const tableFor = () => "6′ × 4′";
+/* Battle March is not played on a six by four. The Companion gives a
+   range — no less than 30 by 44 inches and no more than 36 by 48 —
+   with the smaller end meant for 400 to 600 points and the larger for
+   anything above that (p24). Past the Battle March ceiling it is an
+   ordinary game again, and an ordinary game wants an ordinary table. */
+const tableFor = (pts) =>
+  pts > 750 ? "6′ × 4′" : pts <= 600 ? "30″ × 44″" : "36″ × 48″";
 const formatFor = (pts) => (pts <= 750 ? "Battle March" : "Standard game");
 
 /* ---- Muster lists ------------------------------------------------
@@ -1157,7 +1163,15 @@ const HAPPENINGS = {
   weather: {
     name: "Disruptive Weather",
     page: 39,
-    when: "Roll a D6 before deployment. Whatever comes up stays for the whole game.",
+    /* The only one of the three rolled once, before anything else
+       happens, and then fixed for the game — so the app can roll it
+       and hand both players the answer. The other two are rolled at
+       the table as play throws them up: the Chaos of War from the
+       second turn onwards and only when the D6 beats the turn number,
+       Wilderness Terrain whenever a unit ends its move in a feature.
+       Neither can be settled in advance, so both keep their table. */
+    once: true,
+    when: "Rolled before deployment. Whatever comes up stays for the whole game.",
     rolls: [
       ["Heavy Downpour", "Every unit is -1 Movement, to a minimum of 1, and Swiftstride cannot be used. Fly does not get you out of it."],
       ["Fierce Gale", "Missile weapons of Strength 5 or less lose 6\" of range, to a minimum of 3\"."],
@@ -1189,7 +1203,7 @@ const HAPPENINGS = {
       ["Misplaced Resources", "A lost baggage cart arrives: scatter from the centre of the table to the edge. Roll off — the winner owns it and must get it away, the loser must destroy it."],
       ["Dwindling Ammunition", "Missile weapons can only be fired every other turn. Shoot on your first turn and that weapon is silent until your third."],
       ["Treasures of the Backcountry", "For the rest of the game treasure troves are worth 20 victory points and strategic landmarks 50."],
-      ["Drawn-out Conflict", "The game runs six rounds instead of five."],
+      ["Drawn-out Conflict", "A prolonged battle of attrition: the game runs six rounds rather than the usual five — unless one side concedes first, or you reach the time limit you agreed."],
       ["Wandering Mercenaries", "Ten Wandering Mercenaries offer their services. Roll off; the winner gains the unit, arriving from any table edge outside a deployment zone. On a tie both players get one. Worth 50 points for victory points."],
     ],
   },
@@ -1218,9 +1232,12 @@ const FIRST_TURN = {
   "lost-riches": { who: "roll", why: "neither of you expected the other" },
 };
 
-/* Five rounds is the Battle March standard. Taking a seat of power and
-   then holding it needs one more. */
-const roundsFor = (key) => (key === "property-damage" ? 6 : 5);
+/* "All games of Battle March last for five rounds, until one side
+   concedes, or until the agreed time limit is reached" — Companion
+   p27. Every game, whatever is being fought over. Six rounds happens
+   only when Drawn-out Conflict comes up on the Chaos of War table. */
+const BATTLE_MARCH_ROUNDS = 5;
+const roundsFor = () => BATTLE_MARCH_ROUNDS;
 
 /* What is actually being fought over. The book rolls a D6 for this
    before deployment; we take it from the region instead, so a place
@@ -1243,6 +1260,17 @@ const objectiveFor = (regionId) => {
   if (r < 4) return { kind: "troves", n: 3, name: "Three treasure troves", note: "Worth 10 victory points each, to whoever holds them at the end of their turn." };
   const prop = LANDMARK_PROPS[Math.floor(h / 6) % 3];
   return { kind: "landmark", n: 1, name: "One strategic landmark", prop, note: "Worth 25 victory points at the end of each turn to whoever holds it." };
+};
+
+/* A table the book rolls once before the battle, rolled here instead.
+   The seed is the battle itself, so every player's screen and every
+   reload show the same weather — the alternative is two people
+   reading different rules off the same briefing. */
+const rolledOnce = (table, seed) => {
+  if (!table || !table.once) return null;
+  const n = (hashOf(`weather:${seed}`) % 6) + 1;
+  const [name, effect] = table.rolls[n - 1];
+  return { n, name, effect };
 };
 
 const scenarioFor = (b, muster) => {
@@ -1269,9 +1297,10 @@ const scenarioFor = (b, muster) => {
     objective: objectiveFor(b.region),
     deployment: DEPLOYMENTS[dep],
     happening: HAPPENINGS[hap],
-    rounds: roundsFor(m.key),
+    rolled: rolledOnce(HAPPENINGS[hap], b.region || `road:${b.road}`),
+    rounds: roundsFor(),
     points: muster,
-    table: tableFor(),
+    table: tableFor(muster),
     format: formatFor(muster),
     first: decisive ? first : null,  // null means roll for it
     firstWhy: decisive ? ft.why : ft.who === "roll" ? ft.why : "neither of you came on the other unawares",
@@ -8341,7 +8370,7 @@ export default function OldWorldCampaignMap() {
                                     `${sc.rounds} rounds`,
                                     bio ? bio.name : null,
                                     same ? null : sc.deployment.name,
-                                    sc.happening.name,
+                                    sc.rolled ? `${sc.happening.name}: ${sc.rolled.name}` : sc.happening.name,
                                   ].filter(Boolean).join(" · ")}
                                 </p>
                               );
@@ -9557,14 +9586,28 @@ export default function OldWorldCampaignMap() {
                         <div style={{ height: 10 }} />
                         <H>In play · {sc.happening.name}</H>
                         <P muted>{sc.happening.when}</P>
-                        <ol style={{ margin: "3px 0 0", paddingLeft: "1.5em", fontSize: "0.82rem", lineHeight: 1.38,
-                                     listStyle: "decimal outside" }}>
-                          {sc.happening.rolls.map(([t, d], i) => (
-                            <li key={i} style={{ marginBottom: 2 }}>
-                              <strong>{t}.</strong> {d}
-                            </li>
-                          ))}
-                        </ol>
+                        {/* Rolled before the battle: the answer, not
+                            the table. Rolled as play throws it up: the
+                            table, because the answer is not knowable
+                            until somebody is standing in the wood. */}
+                        {sc.rolled ? (
+                          <>
+                            <P>
+                              <strong>{sc.rolled.name}</strong>
+                              <span style={{ color: FAINT }}> · rolled a {sc.rolled.n}</span>
+                            </P>
+                            <P>{sc.rolled.effect}</P>
+                          </>
+                        ) : (
+                          <ol style={{ margin: "3px 0 0", paddingLeft: "1.5em", fontSize: "0.82rem", lineHeight: 1.38,
+                                       listStyle: "decimal outside" }}>
+                            {sc.happening.rolls.map(([t, d], i) => (
+                              <li key={i} style={{ marginBottom: 2 }}>
+                                <strong>{t}.</strong> {d}
+                              </li>
+                            ))}
+                          </ol>
+                        )}
                         <P muted>Generals Companion p{sc.happening.page}.</P>
                       </div>
 
@@ -9963,9 +10006,19 @@ export default function OldWorldCampaignMap() {
                                 </Row>
 
                                 <Row label={`In play · ${sc.happening.name}`}>
-                                  {sc.happening.when}
-                                  <span style={{ color: INK.muted }}> The six results are on the briefing, and in the
-                                  Generals Companion on p{sc.happening.page}.</span>
+                                  {sc.rolled ? (
+                                    <>
+                                      <span style={{ color: "#d0a04a" }}>{sc.rolled.name}</span> — {sc.rolled.effect}
+                                      <span style={{ color: INK.muted }}> Rolled for this battle; it stands for the
+                                      whole game. Generals Companion p{sc.happening.page}.</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      {sc.happening.when}
+                                      <span style={{ color: INK.muted }}> The six results are on the briefing, and in the
+                                      Generals Companion on p{sc.happening.page}.</span>
+                                    </>
+                                  )}
                                 </Row>
 
                                 {/* Whatever Athel Loren has made of its
@@ -10605,7 +10658,7 @@ export default function OldWorldCampaignMap() {
               <span className="min-w-0">
                 <span style={{ ...serif, fontSize: "1.05rem" }}>{musterOf(campaign)} points</span>
                 <span className="block text-xs" style={{ color: INK.muted }}>
-                  The muster every army is built to · {formatFor(musterOf(campaign)).toLowerCase()} on {tableFor()}
+                  The muster every army is built to · {formatFor(musterOf(campaign)).toLowerCase()} on {tableFor(musterOf(campaign))}
                 </span>
               </span>
               <div className="flex gap-1 shrink-0">

@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "a8d3d9a325";
+const BUILD = "992ecd1a67";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -888,7 +888,12 @@ const musterOf = c => MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT
 /* One size for every game, whatever the muster: the deployment maps
    are held as proportions of the table, so they fit it either way and
    nobody has to own two boards. */
-const tableFor = () => "6′ × 4′";
+/* Battle March is not played on a six by four. The Companion gives a
+   range — no less than 30 by 44 inches and no more than 36 by 48 —
+   with the smaller end meant for 400 to 600 points and the larger for
+   anything above that (p24). Past the Battle March ceiling it is an
+   ordinary game again, and an ordinary game wants an ordinary table. */
+const tableFor = pts => pts > 750 ? "6′ × 4′" : pts <= 600 ? "30″ × 44″" : "36″ × 48″";
 const formatFor = pts => pts <= 750 ? "Battle March" : "Standard game";
 
 /* ---- Muster lists ------------------------------------------------
@@ -1409,7 +1414,15 @@ const HAPPENINGS = {
   weather: {
     name: "Disruptive Weather",
     page: 39,
-    when: "Roll a D6 before deployment. Whatever comes up stays for the whole game.",
+    /* The only one of the three rolled once, before anything else
+       happens, and then fixed for the game — so the app can roll it
+       and hand both players the answer. The other two are rolled at
+       the table as play throws them up: the Chaos of War from the
+       second turn onwards and only when the D6 beats the turn number,
+       Wilderness Terrain whenever a unit ends its move in a feature.
+       Neither can be settled in advance, so both keep their table. */
+    once: true,
+    when: "Rolled before deployment. Whatever comes up stays for the whole game.",
     rolls: [["Heavy Downpour", "Every unit is -1 Movement, to a minimum of 1, and Swiftstride cannot be used. Fly does not get you out of it."], ["Fierce Gale", "Missile weapons of Strength 5 or less lose 6\" of range, to a minimum of 3\"."], ["Scorching Heat", "At the start of each of your turns roll a D6 for each of your units. On a 1, D3 of its models must pass a Toughness test or lose a Wound — on a 1 or 2 if they wear heavy armour, full plate or barding."], ["Lightning Strikes", "At the start of each of your turns roll a D6. On a 1 or 2 one of your units, chosen at random, takes D6 Strength 4 hits at AP -1."], ["Dust Devil", "A 3\" blast in the centre of the table scatters D6\" every Start of Turn. Anything it moves over or that moves through it is at -1 Weapon Skill and Ballistic Skill, minimum 1, until the next Start of Turn."], ["Freezing Winds", "At the start of each of your turns roll a D6 for each of your units. On a 1 it must pass a Leadership test or do nothing that turn but compulsory moves."]]
   },
   wilderness: {
@@ -1422,7 +1435,7 @@ const HAPPENINGS = {
     name: "The Chaos of War",
     page: 41,
     when: "From their second turn, whoever took the first turn rolls a D6 at the start of each of their turns. If it is equal to or under the turn number, their opponent rolls on the table — re-rolling anything that has come up already.",
-    rolls: [["Aetheric Instability", "Any natural double 1, 2 or 3 on a Casting roll is a miscast; any natural double 4, 5 or 6 is a perfect invocation."], ["Misplaced Resources", "A lost baggage cart arrives: scatter from the centre of the table to the edge. Roll off — the winner owns it and must get it away, the loser must destroy it."], ["Dwindling Ammunition", "Missile weapons can only be fired every other turn. Shoot on your first turn and that weapon is silent until your third."], ["Treasures of the Backcountry", "For the rest of the game treasure troves are worth 20 victory points and strategic landmarks 50."], ["Drawn-out Conflict", "The game runs six rounds instead of five."], ["Wandering Mercenaries", "Ten Wandering Mercenaries offer their services. Roll off; the winner gains the unit, arriving from any table edge outside a deployment zone. On a tie both players get one. Worth 50 points for victory points."]]
+    rolls: [["Aetheric Instability", "Any natural double 1, 2 or 3 on a Casting roll is a miscast; any natural double 4, 5 or 6 is a perfect invocation."], ["Misplaced Resources", "A lost baggage cart arrives: scatter from the centre of the table to the edge. Roll off — the winner owns it and must get it away, the loser must destroy it."], ["Dwindling Ammunition", "Missile weapons can only be fired every other turn. Shoot on your first turn and that weapon is silent until your third."], ["Treasures of the Backcountry", "For the rest of the game treasure troves are worth 20 victory points and strategic landmarks 50."], ["Drawn-out Conflict", "A prolonged battle of attrition: the game runs six rounds rather than the usual five — unless one side concedes first, or you reach the time limit you agreed."], ["Wandering Mercenaries", "Ten Wandering Mercenaries offer their services. Roll off; the winner gains the unit, arriving from any table edge outside a deployment zone. On a tie both players get one. Worth 50 points for victory points."]]
   }
 };
 const HAPPENING_OF_BIOME = {
@@ -1466,9 +1479,12 @@ const FIRST_TURN = {
   }
 };
 
-/* Five rounds is the Battle March standard. Taking a seat of power and
-   then holding it needs one more. */
-const roundsFor = key => key === "property-damage" ? 6 : 5;
+/* "All games of Battle March last for five rounds, until one side
+   concedes, or until the agreed time limit is reached" — Companion
+   p27. Every game, whatever is being fought over. Six rounds happens
+   only when Drawn-out Conflict comes up on the Chaos of War table. */
+const BATTLE_MARCH_ROUNDS = 5;
+const roundsFor = () => BATTLE_MARCH_ROUNDS;
 
 /* What is actually being fought over. The book rolls a D6 for this
    before deployment; we take it from the region instead, so a place
@@ -1516,6 +1532,21 @@ const objectiveFor = regionId => {
     note: "Worth 25 victory points at the end of each turn to whoever holds it."
   };
 };
+
+/* A table the book rolls once before the battle, rolled here instead.
+   The seed is the battle itself, so every player's screen and every
+   reload show the same weather — the alternative is two people
+   reading different rules off the same briefing. */
+const rolledOnce = (table, seed) => {
+  if (!table || !table.once) return null;
+  const n = hashOf(`weather:${seed}`) % 6 + 1;
+  const [name, effect] = table.rolls[n - 1];
+  return {
+    n,
+    name,
+    effect
+  };
+};
 const scenarioFor = (b, muster) => {
   if (!b || !b.motive || !MOTIVES[b.motive.key]) return null;
   const m = b.motive;
@@ -1536,9 +1567,10 @@ const scenarioFor = (b, muster) => {
     objective: objectiveFor(b.region),
     deployment: DEPLOYMENTS[dep],
     happening: HAPPENINGS[hap],
-    rounds: roundsFor(m.key),
+    rolled: rolledOnce(HAPPENINGS[hap], b.region || `road:${b.road}`),
+    rounds: roundsFor(),
     points: muster,
-    table: tableFor(),
+    table: tableFor(muster),
     format: formatFor(muster),
     first: decisive ? first : null,
     // null means roll for it
@@ -11657,7 +11689,7 @@ function OldWorldCampaignMap() {
                           style: {
                             color: INK.muted
                           },
-                          children: [`${sc.points} pts`, `${sc.rounds} rounds`, bio ? bio.name : null, same ? null : sc.deployment.name, sc.happening.name].filter(Boolean).join(" · ")
+                          children: [`${sc.points} pts`, `${sc.rounds} rounds`, bio ? bio.name : null, same ? null : sc.deployment.name, sc.rolled ? `${sc.happening.name}: ${sc.rolled.name}` : sc.happening.name].filter(Boolean).join(" · ")
                         });
                       })()]
                     }), _jsx("div", {
@@ -13449,7 +13481,20 @@ function OldWorldCampaignMap() {
                         }), _jsx(P, {
                           muted: true,
                           children: sc.happening.when
-                        }), _jsx("ol", {
+                        }), sc.rolled ? _jsxs(_Fragment, {
+                          children: [_jsxs(P, {
+                            children: [_jsx("strong", {
+                              children: sc.rolled.name
+                            }), _jsxs("span", {
+                              style: {
+                                color: FAINT
+                              },
+                              children: [" · rolled a ", sc.rolled.n]
+                            })]
+                          }), _jsx(P, {
+                            children: sc.rolled.effect
+                          })]
+                        }) : _jsx("ol", {
                           style: {
                             margin: "3px 0 0",
                             paddingLeft: "1.5em",
@@ -14122,14 +14167,28 @@ function OldWorldCampaignMap() {
                           },
                           children: [" ", names(b.motive.cornered), " is the one with nowhere to go."]
                         })]
-                      }), _jsxs(Row, {
+                      }), _jsx(Row, {
                         label: `In play · ${sc.happening.name}`,
-                        children: [sc.happening.when, _jsxs("span", {
-                          style: {
-                            color: INK.muted
-                          },
-                          children: [" The six results are on the briefing, and in the Generals Companion on p", sc.happening.page, "."]
-                        })]
+                        children: sc.rolled ? _jsxs(_Fragment, {
+                          children: [_jsx("span", {
+                            style: {
+                              color: "#d0a04a"
+                            },
+                            children: sc.rolled.name
+                          }), " — ", sc.rolled.effect, _jsxs("span", {
+                            style: {
+                              color: INK.muted
+                            },
+                            children: [" Rolled for this battle; it stands for the whole game. Generals Companion p", sc.happening.page, "."]
+                          })]
+                        }) : _jsxs(_Fragment, {
+                          children: [sc.happening.when, _jsxs("span", {
+                            style: {
+                              color: INK.muted
+                            },
+                            children: [" The six results are on the briefing, and in the Generals Companion on p", sc.happening.page, "."]
+                          })]
+                        })
                       }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => g && ((campaign.retinue || {})[g.id] || []).some(k => (k.honours || []).length || (k.disgraces || []).length)).map(g => _jsx(Row, {
                         label: `${g.name} · the lists`,
                         children: ((campaign.retinue || {})[g.id] || []).filter(k => (k.honours || []).length || (k.disgraces || []).length).map(k => _jsxs("span", {
@@ -15042,7 +15101,7 @@ function OldWorldCampaignMap() {
                 style: {
                   color: INK.muted
                 },
-                children: ["The muster every army is built to · ", formatFor(musterOf(campaign)).toLowerCase(), " on ", tableFor()]
+                children: ["The muster every army is built to · ", formatFor(musterOf(campaign)).toLowerCase(), " on ", tableFor(musterOf(campaign))]
               })]
             }), _jsxs("div", {
               className: "flex gap-1 shrink-0",
