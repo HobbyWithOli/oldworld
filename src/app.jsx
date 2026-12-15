@@ -7704,16 +7704,20 @@ export default function OldWorldCampaignMap() {
                       <Shield uid={`card-${g.id}`} x={23} y={28} w={44} color={g.color}
                               heraldry={heraldry[g.id]} initial={g.name.trim().charAt(0).toUpperCase()} />
                     </svg>
+                    {/* One line each where there is width for one, but
+                        a phone has none to spare and a clamped line
+                        there loses the end of the words: "World's Edge
+                        Mountains (…". */}
                     <div className="min-w-0 flex-1">
-                      <div className="truncate" style={{ ...serif, fontSize: "1.5rem", color: INK.paper }}>{g.name}</div>
-                      <div className="text-sm truncate" style={{ color: INK.muted }}>
+                      <div className={phone ? "" : "truncate"} style={{ ...serif, fontSize: "1.5rem", color: INK.paper }}>{g.name}</div>
+                      <div className={`text-sm${phone ? "" : " truncate"}`} style={{ color: INK.muted }}>
                         {at ? territoryName(at) : "Not deployed"}
                         {actingForOther(g.id) && (
                           <span style={{ color: "#d0a04a" }}> · you are ordering this army for {g.name}</span>
                         )}
                       </div>
                       {at && biomeOf(at) && (
-                        <div className="text-xs truncate mt-0.5" style={{ color: INK.muted }}>
+                        <div className={`text-xs mt-0.5${phone ? "" : " truncate"}`} style={{ color: INK.muted }}>
                           {biomeOf(at).name}
                           {landClass(at) && ` · ${landClass(at)}`}
                         </div>
@@ -7794,8 +7798,13 @@ export default function OldWorldCampaignMap() {
                                 className="bg-transparent"
                                 style={{ color: "#6f9c57", border: "none", borderBottom: `1px dashed ${INK.rule}`, padding: 0, width: "11em" }}
                               />
-                            ) : w.boss ? `${w.boss} — ` : ""}
-                            {w.boss && canOrderFor(g.id) ? " — " : ""}{t.name}
+                            ) : w.boss ? w.boss : null}
+                            {/* The separator belongs to the tier, not
+                                to one of the three ways the name above
+                                can be drawn: bound to a unit and not
+                                your army to rename, it was coming out
+                                as "Black Orc BigbossDead 'Ard". */}
+                            {(w.unitId || w.boss) ? " — " : ""}{t.name}
                             <span style={{ color: close ? "#c9683f" : INK.muted }}>
                               {" · "}
                               {w.restless === 0
@@ -7833,8 +7842,12 @@ export default function OldWorldCampaignMap() {
                         const line = supplyLine(at, g.id);
                         const cap = (campaign.capitals || {})[g.id];
                         const sat = (campaign.idle || {})[g.id] || 0;
+                        /* Clamped to one line where there is width for
+                           one line. On a phone the clamp ate half the
+                           sentence — "Supplied from Lyonesse thro…" —
+                           so there it wraps instead. */
                         return (
-                          <div className="text-xs truncate mt-0.5">
+                          <div className={`text-xs mt-0.5${phone ? "" : " truncate"}`}>
                             <span style={{ color: line.connected ? g.color : "#c9683f" }}>
                               {line.connected
                                 ? `Supplied from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${
@@ -7869,10 +7882,12 @@ export default function OldWorldCampaignMap() {
                   </div>
 
                   {/* Close-up beside the choices on a wide screen, so
-                      neither has to be squeezed into a strip. */}
+                      neither has to be squeezed into a strip. On a
+                      phone there is no width to put them side by side
+                      with: the map goes above and both get the screen. */}
                   <div
                     className="flex min-h-0"
-                    style={{ flexDirection: "row", flex: "1 1 auto" }}
+                    style={{ flexDirection: phone ? "column" : "row", flex: "1 1 auto" }}
                   >
 
                   {/* --- the roads out, close up ---
@@ -7894,10 +7909,14 @@ export default function OldWorldCampaignMap() {
                     return (
                       <div
                         className="flex items-center justify-center shrink-0"
-                        style={{ borderRight: `1px solid ${INK.rule}`, width: "44%", padding: 8 }}
+                        style={{
+                          width: phone ? "100%" : "44%",
+                          padding: 8,
+                          [phone ? "borderBottom" : "borderRight"]: `1px solid ${INK.rule}`,
+                        }}
                       >
                         <svg viewBox={`${x0} ${y0} ${w} ${h}`}
-                             style={{ width: "100%", display: "block", maxHeight: "68vh" }}>
+                             style={{ width: "100%", display: "block", maxHeight: phone ? "34vh" : "68vh" }}>
                           <rect x={x0} y={y0} width={w} height={h} fill={INK.night} />
                           {backdrop && (
                             <image href={backdrop.src} x={backdrop.x} y={backdrop.y}
@@ -7985,7 +8004,11 @@ export default function OldWorldCampaignMap() {
                         <div
                           style={{
                             display: "grid",
-                            gridTemplateColumns: destinations.length < 5 ? "1fr" : "1fr 1fr",
+                            /* Two across needs the width of two. A
+                               phone has the width of one, and a road
+                               whose name runs off the edge is worse
+                               than a road you have to scroll to. */
+                            gridTemplateColumns: phone || destinations.length < 5 ? "1fr" : "1fr 1fr",
                             gap: 8,
                           }}
                         >
@@ -8039,35 +8062,11 @@ export default function OldWorldCampaignMap() {
                     )}
                   </div>
 
-                  {/* A summary only. Writing a list needs room, so the
-                      work happens on the list builder's own page. */}
-                  <div className="mt-4 pt-3" style={{ borderTop: `1px solid ${INK.rule}` }}>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span style={{ ...caps, fontSize: "0.78rem", color: INK.muted }}>Muster list</span>
-                      <span className="tnum text-sm" style={{ color: musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign)).total > musterOf(campaign) ? "#c9683f" : INK.paper }}>
-                        {musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign)).total} / {musterOf(campaign)}
-                      </span>
-                    </div>
-                    {(() => {
-                      const chk = musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign));
-                      return (
-                        <div className="text-sm mt-1" style={{ color: chk.notes.length ? "#c9683f" : INK.muted }}>
-                          {chk.units === 0
-                            ? "Nothing mustered yet."
-                            : chk.notes.length
-                              ? `${chk.units} units · ${chk.notes.length} thing${chk.notes.length === 1 ? "" : "s"} to look at`
-                              : `${chk.units} units · legal`}
-                        </div>
-                      );
-                    })()}
-                    <button
-                      onClick={() => { setArmySel(null); setBuilderFor(g.id); }}
-                      className="rounded py-1 px-3 text-sm mt-2"
-                      style={ghost}
-                    >
-                      {canEditRoster(g.id) ? "Open the list builder" : "Read the list"}
-                    </button>
-                  </div>
+                  {/* The muster used to be summarised here with a way
+                      through to the list builder. It is its own screen,
+                      reached from the top bar, and squeezing a second
+                      doorway to it in beside the roads out cost this
+                      panel more room than it was worth. */}
 
                   </div>
 

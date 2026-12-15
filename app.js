@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "8954236524";
+const BUILD = "ca5a1e3190";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -10778,7 +10778,7 @@ function OldWorldCampaignMap() {
                   }), _jsxs("div", {
                     className: "min-w-0 flex-1",
                     children: [_jsx("div", {
-                      className: "truncate",
+                      className: phone ? "" : "truncate",
                       style: {
                         ...serif,
                         fontSize: "1.5rem",
@@ -10786,7 +10786,7 @@ function OldWorldCampaignMap() {
                       },
                       children: g.name
                     }), _jsxs("div", {
-                      className: "text-sm truncate",
+                      className: `text-sm${phone ? "" : " truncate"}`,
                       style: {
                         color: INK.muted
                       },
@@ -10797,7 +10797,7 @@ function OldWorldCampaignMap() {
                         children: [" · you are ordering this army for ", g.name]
                       })]
                     }), at && biomeOf(at) && _jsxs("div", {
-                      className: "text-xs truncate mt-0.5",
+                      className: `text-xs mt-0.5${phone ? "" : " truncate"}`,
                       style: {
                         color: INK.muted
                       },
@@ -10934,7 +10934,7 @@ function OldWorldCampaignMap() {
                             padding: 0,
                             width: "11em"
                           }
-                        }, w.boss) : w.boss ? `${w.boss} — ` : "", w.boss && canOrderFor(g.id) ? " — " : "", t.name, _jsxs("span", {
+                        }, w.boss) : w.boss ? w.boss : null, w.unitId || w.boss ? " — " : "", t.name, _jsxs("span", {
                           style: {
                             color: close ? "#c9683f" : INK.muted
                           },
@@ -10960,8 +10960,12 @@ function OldWorldCampaignMap() {
                       const line = supplyLine(at, g.id);
                       const cap = (campaign.capitals || {})[g.id];
                       const sat = (campaign.idle || {})[g.id] || 0;
+                      /* Clamped to one line where there is width for
+                         one line. On a phone the clamp ate half the
+                         sentence — "Supplied from Lyonesse thro…" —
+                         so there it wraps instead. */
                       return _jsxs("div", {
-                        className: "text-xs truncate mt-0.5",
+                        className: `text-xs mt-0.5${phone ? "" : " truncate"}`,
                         children: [_jsx("span", {
                           style: {
                             color: line.connected ? g.color : "#c9683f"
@@ -10991,7 +10995,7 @@ function OldWorldCampaignMap() {
                 }), _jsxs("div", {
                   className: "flex min-h-0",
                   style: {
-                    flexDirection: "row",
+                    flexDirection: phone ? "column" : "row",
                     flex: "1 1 auto"
                   },
                   children: [at && destinations.length > 0 && (() => {
@@ -11013,16 +11017,16 @@ function OldWorldCampaignMap() {
                     return _jsx("div", {
                       className: "flex items-center justify-center shrink-0",
                       style: {
-                        borderRight: `1px solid ${INK.rule}`,
-                        width: "44%",
-                        padding: 8
+                        width: phone ? "100%" : "44%",
+                        padding: 8,
+                        [phone ? "borderBottom" : "borderRight"]: `1px solid ${INK.rule}`
                       },
                       children: _jsxs("svg", {
                         viewBox: `${x0} ${y0} ${w} ${h}`,
                         style: {
                           width: "100%",
                           display: "block",
-                          maxHeight: "68vh"
+                          maxHeight: phone ? "34vh" : "68vh"
                         },
                         children: [_jsx("rect", {
                           x: x0,
@@ -11145,7 +11149,11 @@ function OldWorldCampaignMap() {
                       }), _jsx("div", {
                         style: {
                           display: "grid",
-                          gridTemplateColumns: destinations.length < 5 ? "1fr" : "1fr 1fr",
+                          /* Two across needs the width of two. A
+                             phone has the width of one, and a road
+                             whose name runs off the edge is worse
+                             than a road you have to scroll to. */
+                          gridTemplateColumns: phone || destinations.length < 5 ? "1fr" : "1fr 1fr",
                           gap: 8
                         },
                         children: destinations.map(d => {
@@ -11207,45 +11215,6 @@ function OldWorldCampaignMap() {
                         color: INK.muted
                       },
                       children: turn.running && currentGeneral && currentGeneral.id !== g.id ? `Viewing only, it is ${currentGeneral.name}'s turn` : "Not your army — you can look, but not move it."
-                    })]
-                  }), _jsxs("div", {
-                    className: "mt-4 pt-3",
-                    style: {
-                      borderTop: `1px solid ${INK.rule}`
-                    },
-                    children: [_jsxs("div", {
-                      className: "flex items-baseline justify-between gap-2",
-                      children: [_jsx("span", {
-                        style: {
-                          ...caps,
-                          fontSize: "0.78rem",
-                          color: INK.muted
-                        },
-                        children: "Muster list"
-                      }), _jsxs("span", {
-                        className: "tnum text-sm",
-                        style: {
-                          color: musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign)).total > musterOf(campaign) ? "#c9683f" : INK.paper
-                        },
-                        children: [musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign)).total, " / ", musterOf(campaign)]
-                      })]
-                    }), (() => {
-                      const chk = musterCheck(rosterOf(campaign, g.id).units, musterOf(campaign));
-                      return _jsx("div", {
-                        className: "text-sm mt-1",
-                        style: {
-                          color: chk.notes.length ? "#c9683f" : INK.muted
-                        },
-                        children: chk.units === 0 ? "Nothing mustered yet." : chk.notes.length ? `${chk.units} units · ${chk.notes.length} thing${chk.notes.length === 1 ? "" : "s"} to look at` : `${chk.units} units · legal`
-                      });
-                    })(), _jsx("button", {
-                      onClick: () => {
-                        setArmySel(null);
-                        setBuilderFor(g.id);
-                      },
-                      className: "rounded py-1 px-3 text-sm mt-2",
-                      style: ghost,
-                      children: canEditRoster(g.id) ? "Open the list builder" : "Read the list"
                     })]
                   })]
                 }), _jsxs("div", {
