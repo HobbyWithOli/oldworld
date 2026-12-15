@@ -9155,42 +9155,52 @@ export default function OldWorldCampaignMap() {
 
                     {/* The army as it stands, with nothing to press and
                         every rule written out. What you read mid-game. */}
-                    {briefTab === "army" && (
+                    {briefTab === "army" && (() => {
+                      /* Your own army, when you are one of the two
+                         fighting: at the table the cards you reach for
+                         are your own, and tapping across every time you
+                         open the tab is a tax on the obvious case. A
+                         choice made by hand still wins — but only while
+                         it names somebody in this fight, since it can
+                         be left over from a battle you looked at
+                         earlier. Worked out once, so the lit button and
+                         the cards below it cannot disagree. */
+                      const shown = b.generals.includes(armyCardsFor) ? armyCardsFor
+                                  : b.generals.includes(me) ? me
+                                  : b.generals[0];
+                      const gg = campaign.generals.find((x) => x.id === shown);
+                      return (
                       <div className="sheet" style={{ backgroundColor: PAPER, color: INKD, padding: "16px 14px 22px", borderRadius: "0 0 2px 2px" }}>
                         <div className="no-print flex flex-wrap items-center" style={{ gap: 4, marginBottom: 8 }}>
                           {b.generals.map((gid) => {
-                            const gg = campaign.generals.find((x) => x.id === gid);
-                            if (!gg) return null;
-                            const live = (armyCardsFor || b.generals[0]) === gid;
+                            const other = campaign.generals.find((x) => x.id === gid);
+                            if (!other) return null;
+                            const live = shown === gid;
                             return (
                               <button key={gid} onClick={() => setArmyCardsFor(gid)}
                                       className="rounded px-3 py-1 text-sm"
                                       style={{ border: `1px solid ${RULE}`, cursor: "pointer",
                                                color: live ? PAPER : INKD,
-                                               backgroundColor: live ? (gg.color || INKD) : "transparent" }}>
-                                {gg.name}
+                                               backgroundColor: live ? (other.color || INKD) : "transparent" }}>
+                                {other.name}
                               </button>
                             );
                           })}
                         </div>
-                        {(() => {
-                          const gid = b.generals.includes(armyCardsFor) ? armyCardsFor : b.generals[0];
-                          const gg = campaign.generals.find((x) => x.id === gid);
-                          if (!gg) return null;
-                          return (
-                            <ArmyCards
-                              general={gg}
-                              roster={rosterOf(campaign, gid)}
-                              catalogue={catalogueOf(campaign, gg.faction || "")}
-                              items={itemsOf(campaign, gg.faction || "")}
-                              lores={campaign.lores || {}}
-                              borne={borneBy(campaign, gid)}
-                              credit={campaign.catalogueCredit || ""}
-                            />
-                          );
-                        })()}
+                        {gg && (
+                          <ArmyCards
+                            general={gg}
+                            roster={rosterOf(campaign, shown)}
+                            catalogue={catalogueOf(campaign, gg.faction || "")}
+                            items={itemsOf(campaign, gg.faction || "")}
+                            lores={campaign.lores || {}}
+                            borne={borneBy(campaign, shown)}
+                            credit={campaign.catalogueCredit || ""}
+                          />
+                        )}
                       </div>
-                    )}
+                      );
+                    })()}
 
                     {briefTab === "lists" && (
                       <div className="sheet" style={{ backgroundColor: PAPER, color: INKD, padding: "22px 20px 26px", borderRadius: "0 0 2px 2px" }}>

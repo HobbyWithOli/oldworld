@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "ec69e18ea6";
+const BUILD = "8954236524";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -12812,51 +12812,59 @@ function OldWorldCampaignMap() {
                     id: "game",
                     children: "The game"
                   })]
-                }), briefTab === "army" && _jsxs("div", {
-                  className: "sheet",
-                  style: {
-                    backgroundColor: PAPER,
-                    color: INKD,
-                    padding: "16px 14px 22px",
-                    borderRadius: "0 0 2px 2px"
-                  },
-                  children: [_jsx("div", {
-                    className: "no-print flex flex-wrap items-center",
+                }), briefTab === "army" && (() => {
+                  /* Your own army, when you are one of the two
+                     fighting: at the table the cards you reach for
+                     are your own, and tapping across every time you
+                     open the tab is a tax on the obvious case. A
+                     choice made by hand still wins — but only while
+                     it names somebody in this fight, since it can
+                     be left over from a battle you looked at
+                     earlier. Worked out once, so the lit button and
+                     the cards below it cannot disagree. */
+                  const shown = b.generals.includes(armyCardsFor) ? armyCardsFor : b.generals.includes(me) ? me : b.generals[0];
+                  const gg = campaign.generals.find(x => x.id === shown);
+                  return _jsxs("div", {
+                    className: "sheet",
                     style: {
-                      gap: 4,
-                      marginBottom: 8
+                      backgroundColor: PAPER,
+                      color: INKD,
+                      padding: "16px 14px 22px",
+                      borderRadius: "0 0 2px 2px"
                     },
-                    children: b.generals.map(gid => {
-                      const gg = campaign.generals.find(x => x.id === gid);
-                      if (!gg) return null;
-                      const live = (armyCardsFor || b.generals[0]) === gid;
-                      return _jsx("button", {
-                        onClick: () => setArmyCardsFor(gid),
-                        className: "rounded px-3 py-1 text-sm",
-                        style: {
-                          border: `1px solid ${RULE}`,
-                          cursor: "pointer",
-                          color: live ? PAPER : INKD,
-                          backgroundColor: live ? gg.color || INKD : "transparent"
-                        },
-                        children: gg.name
-                      }, gid);
-                    })
-                  }), (() => {
-                    const gid = b.generals.includes(armyCardsFor) ? armyCardsFor : b.generals[0];
-                    const gg = campaign.generals.find(x => x.id === gid);
-                    if (!gg) return null;
-                    return _jsx(ArmyCards, {
+                    children: [_jsx("div", {
+                      className: "no-print flex flex-wrap items-center",
+                      style: {
+                        gap: 4,
+                        marginBottom: 8
+                      },
+                      children: b.generals.map(gid => {
+                        const other = campaign.generals.find(x => x.id === gid);
+                        if (!other) return null;
+                        const live = shown === gid;
+                        return _jsx("button", {
+                          onClick: () => setArmyCardsFor(gid),
+                          className: "rounded px-3 py-1 text-sm",
+                          style: {
+                            border: `1px solid ${RULE}`,
+                            cursor: "pointer",
+                            color: live ? PAPER : INKD,
+                            backgroundColor: live ? other.color || INKD : "transparent"
+                          },
+                          children: other.name
+                        }, gid);
+                      })
+                    }), gg && _jsx(ArmyCards, {
                       general: gg,
-                      roster: rosterOf(campaign, gid),
+                      roster: rosterOf(campaign, shown),
                       catalogue: catalogueOf(campaign, gg.faction || ""),
                       items: itemsOf(campaign, gg.faction || ""),
                       lores: campaign.lores || {},
-                      borne: borneBy(campaign, gid),
+                      borne: borneBy(campaign, shown),
                       credit: campaign.catalogueCredit || ""
-                    });
-                  })()]
-                }), briefTab === "lists" && _jsxs("div", {
+                    })]
+                  });
+                })(), briefTab === "lists" && _jsxs("div", {
                   className: "sheet",
                   style: {
                     backgroundColor: PAPER,
