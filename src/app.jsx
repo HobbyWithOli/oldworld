@@ -350,9 +350,9 @@ const D100 = [
   [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."],
   [3, "Powder Soaked Through", "Black powder weapons misfire on a 1 or a 2 for the first two turns."],
   [4, "The Guide Was Paid Twice", "Your opponent chooses which table edge you deploy from."],
-  [5, "Sleepless Nights", "-1 Leadership for every unit in the first battle round."],
+  [5, "Sleepless Nights", "−1 Leadership for every unit in the first battle round."],
   [6, "A Mired Column", "Your army may not march in its first turn."],
-  [7, "Bowstrings Slack with Damp", "-1 to hit with all missile fire in your first turn."],
+  [7, "Bowstrings Slack with Damp", "−1 to hit with all missile fire in your first turn."],
   [8, "The Ford Ran High", "One unit of your opponent's choice begins the battle disordered."],
   [9, "Bad Water", "Your General is −1 Leadership for the battle."],
   [10, "The Scouts Never Returned", "You may make no scouting or vanguard deployments this battle."],
@@ -362,7 +362,7 @@ const D100 = [
   [14, "Quarrelling Officers", "Your battle standard grants no re-roll in the first battle round."],
   [15, "A Toll Too High", "You begin the first magic phase with one fewer power dice."],
   [16, "Ravens Followed the Column", "One unit of your choice takes a panic test at the start of the battle."],
-  [17, "Provisions Spoiled", "-1 to every Leadership test you take in your first turn."],
+  [17, "Provisions Spoiled", "−1 to every Leadership test you take in your first turn."],
   [18, "The Wrong Valley", "Deploy one unit of your opponent's choosing after all other units."],
   [19, "Blistered Feet", "Infantry are −1 to charge distance in the first turn."],
   [20, "Whispers of Desertion", "Your army's first panic test is taken at −1 Leadership."],
@@ -371,15 +371,15 @@ const D100 = [
   [23, "A Fog That Would Not Lift", "An extra −1 to hit at long range for the first two turns."],
   [24, "Restless Beasts", "Monsters and chariots may not charge in your first turn."],
   [25, "Bandits Took the Standard", "One unit begins the battle without its standard."],
-  [26, "Sour Omens", "Your wizards suffer −1 on their first casting attempt."],
+  [26, "Sour Omens", "Your Wizards suffer −1 on their first casting attempt."],
   [27, "Rain-Rotted Fletchings", "Bows and crossbows are −1 Strength for the first turn."],
   [28, "A Missed Muster", "One unit arrives late, entering from your table edge at the start of turn two."],
   [29, "Broken Wheel Ruts", "War machines may not fire in your first turn."],
-  [30, "Grumbling in the Ranks", "Your General's inspiring presence has half its usual range in the first turn."],
-  [31, "Nightmares of the Pass", "-1 to your first break test."],
+  [30, "Grumbling in the Ranks", "Your General's Inspiring Presence has half its usual range in the first turn."],
+  [31, "Nightmares of the Pass", "−1 to your first break test."],
   [32, "Thin Rations", "Units of yours that flee add +1\" to their flee distance."],
   [33, "The Sergeant Never Woke", "One unit counts one rank fewer in the first round of combat."],
-  [34, "Salt-Stiffened Rope", "War machines take −1 on their first to-hit or artillery roll."],
+  [34, "Salt-Stiffened Rope", "War machines take −1 on their first to hit or artillery roll."],
   [35, "Cursed Milestones", "Your opponent may re-roll the roll for first turn."],
   [36, "A Long Way Round", "You must deploy first this battle."],
   [37, "Bruised and Footsore", "Infantry are −1 to hit in the first round of combat."],
@@ -419,7 +419,7 @@ const D100 = [
   [71, "Camp Followers with Needles", "One unit of your choice has +1 to its armour save in the first battle round."],
   [72, "The Column Was Blessed", "Re-roll one failed panic test this battle."],
   [73, "First to the Field", "Your opponent deploys first."],
-  [74, "Good Omens in the Sky", "Your wizards add +1 to their first casting attempt."],
+  [74, "Good Omens in the Sky", "Your Wizards add +1 to their first casting attempt."],
   [75, "The Spoils Sold Well", "One character gains a single re-roll of any one dice roll this battle."],
   [76, "Drilled on the March", "One unit is +1 to hit in the first round of combat."],
   [77, "Word Ran Ahead of You", "One enemy unit of your choice takes a panic test at the start of the battle."],
@@ -581,13 +581,13 @@ function Shield({ x, y, w = 46, color, heraldry, initial, uid, dim = false }) {
 const STAGNATION = [
   [1, "Rations Short", "One Core unit of your choice fights the battle one model short."],
   [2, "Idle Hands", "Your army may not march in its first turn."],
-  [3, "Rust in the Scabbards", "-1 to hit in the first round of combat, army-wide."],
-  [4, "Boredom and Drink", "-1 Leadership on your first break test, and your opponent adds +1 to the roll for first turn."],
+  [3, "Rust in the Scabbards", "−1 to hit in the first round of combat, army-wide."],
+  [4, "Boredom and Drink", "−1 Leadership on your first break test, and your opponent adds +1 to the roll for first turn."],
   [5, "Horses Gone Soft", "All cavalry are −1 Movement for the battle."],
   [6, "The Quartermaster Fled", "Your Wizards suffer −1 to all Casting rolls for the first two battle rounds."],
   [7, "Sickness in the Lines", "Choose one Core unit; it fights the battle two models short."],
   [8, "Rumour Among the Followers", "Your army's first two panic tests are taken at −1 Leadership."],
-  [9, "The Wells Ran Foul", "-1 Leadership army-wide for the first two battle rounds."],
+  [9, "The Wells Ran Foul", "−1 Leadership army-wide for the first two battle rounds."],
   [10, "Nothing Left to Burn", "Your opponent chooses which table edge you deploy on, and you must place the first unit."],
   [11, "Desertion by Night", "Your opponent picks one Core unit; it does not fight this battle."],
   [12, "The Flux Takes Hold", "One unit of your opponent's choice fights at half strength, rounding down."],
@@ -654,7 +654,7 @@ const TERRAIN_NOTES = {
   "t-bjornling-reach": "Hard country: the Bjornling know every fold of it. Difficult terrain costs the side that holds this territory no movement penalty.",
   "t-black-fire-pass": "The old road: armies have marched this way for a thousand years. Units moving along the length of the table ignore the first difficult terrain they cross.",
   "t-bretonnia-south": "Tilled fields: good ground for horses. Cavalry units add 1\" to their charge range.",
-  "t-couronne-gisoreux": "Knightly country: the dukes are watching. Units with the Knight troop type may re-roll failed Break tests in the first two battle rounds.",
+  "t-couronne-gisoreux": "Knightly country: the dukes are watching. Knights may re-roll failed break tests in the first two battle rounds.",
   "t-crooked-moon-territory": "Old tunnels: the Crooked Moon dug deep here. One unit of infantry per side may be placed in reserve and arrive from any table edge on a roll of 4+.",
   "t-dragonback-mountains": "Updraughts: the ridges throw the wind about. Flying units may not charge in a round in which they moved more than half their Movement.",
   "t-estalia": "Dry scrub: the hillsides burn easily. Flaming attacks cause an extra point of damage to units in or behind scrub.",
@@ -668,9 +668,9 @@ const TERRAIN_NOTES = {
   "t-the-border-princes": "Nobody's land: every farm is a fort. Buildings and walled enclosures count as providing hard cover rather than soft.",
   "t-the-goromadny": "Thin air: every climb tells. Units may not march in the first battle round.",
   "t-the-graeling-spur": "Scree slopes: the Spur sheds its own stone. Any unit that ends its move on a hill takes a Strength 3 hit for every full rank it has.",
-  "t-the-sarl-coast": "Raiding shore: the Sarl beach their longships behind you. One unit per side may be held off the table and enter from any board edge from round two.",
+  "t-the-sarl-coast": "Raiding shore: the Sarl beach their longships behind you. One unit per side may be held off the table and enter from any table edge from round two.",
   "t-the-skaeling-fjords": "Fjord walls: sound and sight die between the cliffs. Units more than 12\" from their general do not benefit from his Inspiring Presence.",
-  "t-tilea": "Mercenary ground: everyone here has fought everyone else. Units may re-roll failed Panic tests caused by friends fleeing.",
+  "t-tilea": "Mercenary ground: everyone here has fought everyone else. Units may re-roll failed panic tests caused by friends fleeing.",
   "t-troll-country": "Troll ground: something always lives under the water. Any unit that ends its move in a marsh takes D3 Strength 3 hits with no armour save allowed.",
   "t-westerland": "Flooded woods: the Wasteland drains badly. Units pursuing or fleeing roll one fewer die and take the highest.",
   "t-world-s-edge-mountains-north": "Falling stone: the peaks are restless. At the start of each battle round, roll a D6 \u2014 on a 1 the nearest unit to the tallest hill takes D3 Strength 4 hits.",
@@ -1709,10 +1709,10 @@ const HONOURS = [
   { n: 6, name: "The Unbroken Lance", effect: "+1 Strength on any turn this character charges." },
 ];
 const DISGRACES = [
-  { n: 1, name: "Shamed in the Lists", effect: "-1 Leadership." },
-  { n: 2, name: "Unhorsed Before the Court", effect: "-1 Weapon Skill." },
-  { n: 3, name: "An Old Injury", effect: "-1 Initiative." },
-  { n: 4, name: "A Cracked Harness", effect: "-1 to armour value, and no armourer will touch it." },
+  { n: 1, name: "Shamed in the Lists", effect: "−1 Leadership." },
+  { n: 2, name: "Unhorsed Before the Court", effect: "−1 Weapon Skill." },
+  { n: 3, name: "An Old Injury", effect: "−1 Initiative." },
+  { n: 4, name: "A Cracked Harness", effect: "−1 to armour value, and no armourer will touch it." },
   { n: 5, name: "The Duke's Displeasure", effect: "May carry 10 points fewer of magic items than the list allows." },
   { n: 6, name: "Whispers at Court", effect: "May not be the army's General while any other character could be." },
 ];
@@ -2000,10 +2000,10 @@ const DEEDS = [
 ];
 
 const BROKEN_WORDS = [
-  { n: 1, name: "A Promise Unkept", effect: "-1 Leadership." },
-  { n: 2, name: "The Court's Doubt", effect: "-1 Weapon Skill." },
-  { n: 3, name: "A Name Diminished", effect: "-1 Initiative." },
-  { n: 4, name: "The Ithilmar Reclaimed", effect: "-1 to armour value. The finer harness has gone to someone thought worthier of it." },
+  { n: 1, name: "A Promise Unkept", effect: "−1 Leadership." },
+  { n: 2, name: "The Court's Doubt", effect: "−1 Weapon Skill." },
+  { n: 3, name: "A Name Diminished", effect: "−1 Initiative." },
+  { n: 4, name: "The Ithilmar Reclaimed", effect: "−1 to armour value. The finer harness has gone to someone thought worthier of it." },
   { n: 5, name: "Spears Withheld", effect: "May carry 10 points fewer of magic items than the list allows." },
   { n: 6, name: "Passed Over", effect: "May not be the army's General while any other character could be." },
 ];
@@ -2234,7 +2234,12 @@ const STAT_WORDS = {
    Clauses are cut on the punctuation people actually write with, so
    a gift noted as "Serpentine limbs — +1 Attack" still lands, and
    "+1 to armour value" does not, there being no such column. */
-const STAT_CLAUSE = /^([+-]\s*\d+)\s+(?:to\s+)?([a-z ]+)$/i;
+/* A sign here is either a hyphen or a real minus. The rules text uses
+   the minus, because that is what reads correctly on a printed sheet;
+   anything typed in by hand is likely to be a hyphen. Both have to
+   parse, or a disgrace silently stops moving the profile it is
+   supposed to move. */
+const STAT_CLAUSE = /^([+\u2212-]\s*\d+)\s+(?:to\s+)?([a-z ]+)$/i;
 const statDelta = (text) => {
   const out = {};
   for (const clause of String(text || "").split(/[.;,()–—·]|\s-\s/)) {
@@ -2242,7 +2247,7 @@ const statDelta = (text) => {
     if (!m) continue;
     const key = STAT_WORDS[m[2].trim().toLowerCase()];
     if (!key) continue;
-    out[key] = (out[key] || 0) + Number(m[1].replace(/\s+/g, ""));
+    out[key] = (out[key] || 0) + Number(m[1].replace(/\s+/g, "").replace("\u2212", "-"));
   }
   return out;
 };
