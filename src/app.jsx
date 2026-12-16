@@ -918,9 +918,9 @@ const SEASON_RULES = {
   Spring: {
     blurb: "The thaw. The roads are mud to the axle and every ford is running.",
     going: { land: -5 },
-    road: "Road marches are \u22125 while the ground drains. Passes and crossings are no worse than usual.",
+    road: "Road marches are −5 while the ground drains. Passes and crossings are no worse than usual.",
     battle: [
-      "Mud underfoot: infantry are \u22121 to charge distance.",
+      "Mud underfoot: infantry are −1 to charge distance.",
       "War machines may not move and fire in the same turn.",
     ],
   },
@@ -935,9 +935,9 @@ const SEASON_RULES = {
   Autumn: {
     blurb: "The rains and the first gales. The harvest is in and the sea turns against sailors.",
     going: { sea: -10 },
-    road: "Sea crossings are \u221215 once the autumn gales are up.",
+    road: "Sea crossings are −15 once the autumn gales are up.",
     battle: [
-      "Low cloud and rain: an extra \u22121 to hit at long range.",
+      "Low cloud and rain: an extra −1 to hit at long range.",
       "Black powder weapons misfire on a 1 or a 2.",
     ],
   },
@@ -947,7 +947,7 @@ const SEASON_RULES = {
     closes: true,
     halveSupply: true,
     quarters: true,
-    road: "Mountain passes are \u221225 and sea crossings \u221220 \u2014 and a pass that climbs out of the high country is shut altogether until the thaw.",
+    road: "Mountain passes are −25 and sea crossings −20 \u2014 and a pass that climbs out of the high country is shut altogether until the thaw.",
     battle: [
       "The supply bonus is halved, rounding down: a long line home counts for little and a short one for nothing.",
       "An army holding in a region its own general owns takes no camp rot \u2014 wintering is what armies are supposed to do.",
@@ -955,13 +955,69 @@ const SEASON_RULES = {
   },
 };
 
+/* ---- climate --------------------------------------------------------
+   The same season is not the same weather everywhere. Winter bites
+   harder the further north you go, and the southern summer is the one
+   that kills men in armour. Three bands, assigned by hand rather than
+   worked out from the map, because the Old World does not lay its
+   climates out in neat latitudes: the Border Princes bake while the
+   Goromadny is arctic a few regions from Imperial farmland.
+
+   The Crooked Moon is southern and high at once. It takes no heat,
+   because the heat only reaches farmland, badlands and arid hills and
+   it is none of those — the altitude does the work by itself. */
+const CLIMATE = {
+  // the far north: Norsca, the Troll Country and the Kislevite marches
+  "t-the-sarl-coast": "north",
+  "t-baersonling-moors": "north",
+  "t-the-skaeling-fjords": "north",
+  "t-bjornling-reach": "north",
+  "t-the-graeling-spur": "north",
+  "t-troll-country": "north",
+  "t-praag": "north",
+  "t-the-goromadny": "north",
+  // temperate: the Empire, Bretonnia and the forest
+  "t-westerland": "temperate",
+  "t-couronne-gisoreux": "temperate",
+  "t-lyonesse": "temperate",
+  "t-bretonnia-south": "temperate",
+  "t-middenland-talabecland": "temperate",
+  "t-averland-stirland": "temperate",
+  "t-athel-loren": "temperate",
+  "t-world-s-edge-mountains-north": "temperate",
+  "t-peak-pass": "temperate",
+  // the south: the Tilean and Estalian coasts, the Badlands and the passes
+  "t-estalia": "south",
+  "t-bilbali-novareno": "south",
+  "t-tilea": "south",
+  "t-miragliano": "south",
+  "t-the-badlands": "south",
+  "t-dragonback-mountains": "south",
+  "t-mad-dog-pass": "south",
+  "t-black-fire-pass": "south",
+  "t-the-border-princes": "south",
+  "t-crooked-moon-territory": "south",
+};
+const climateOf = (territoryId) => CLIMATE[territoryId] || "temperate";
+const CLIMATE_NAME = { north: "the far north", temperate: "temperate country", south: "the south" };
+
 const seasonOf = (round) => dateOf(round).season;
 const seasonRule = (round) => SEASON_RULES[seasonOf(round)] || SEASON_RULES.Summer;
 
-/* What one leg of a march costs: the terrain and the season together.
-   A pass in winter is \u221225, a summer road is nothing. */
-const goingFor = (kind, round) =>
-  (ROAD_MODIFIER[kind] ?? 0) + (seasonRule(round).going[kind] ?? 0);
+/* What one leg of a march costs: the terrain, the season, and the
+   climate of the ground it crosses. A pass in winter is −25, and −35
+   if either end of it stands in the far north. The autumn gales never
+   reach a crossing with both feet in the south. */
+const goingFor = (kind, round, a = null, b = null) => {
+  const base = (ROAD_MODIFIER[kind] ?? 0) + (seasonRule(round).going[kind] ?? 0);
+  const ends = [a, b].filter(Boolean).map(climateOf);
+  if (!ends.length) return base;
+  const season = seasonOf(round);
+  if (season === "Winter" && kind === "mountain" && ends.includes("north")) return base - 10;
+  if (season === "Autumn" && kind === "sea" && ends.every((c) => c === "south"))
+    return ROAD_MODIFIER[kind] ?? 0;
+  return base;
+};
 
 /* Winter shuts the passes \u2014 but only the ones that climb out of the
    mountains. Two highland regions either side of a pass are both
@@ -997,11 +1053,34 @@ const shutRouteIds = (routes, round) => {
   return out;
 };
 
-/* Winter halves what the line home is worth. The penalty for having no
-   line at all is not halved: being cut off in the snow is not a mercy. */
-const supplyNow = (line, round) => {
+/* Winter halves what the line home is worth, and quarters it for an
+   army wintering in the far north, where the wagons mostly do not
+   arrive at all. The penalty for having no line is never softened:
+   being cut off in the snow is not a mercy. */
+const supplyNow = (line, round, where = null) => {
   const b = supplyBonus(line);
-  return seasonRule(round).halveSupply && b > 0 ? Math.floor(b / 2) : b;
+  if (b <= 0 || !seasonRule(round).halveSupply) return b;
+  return Math.floor(b / (climateOf(where) === "north" ? 4 : 2));
+};
+
+/* What the season puts on the table here. The climate rewrites some of
+   it: the southern summer is the one that kills men in armour, and the
+   autumn gales never reach the south at all. The Crooked Moon is
+   southern and high at once and takes no heat either way, because the
+   heat only reaches farmland, badlands and arid hills. */
+const HEAT_GROUND = new Set(["farmland", "badlands", "arid-hills"]);
+const seasonBattle = (round, regionId = null) => {
+  const lines = [...(seasonRule(round).battle || [])];
+  if (!regionId) return lines;
+  const season = seasonOf(round);
+  const climate = climateOf(regionId);
+  if (season === "Summer" && climate === "south" && HEAT_GROUND.has(BIOME_OF[regionId]))
+    return ["Heat and dust, and the southern sun behind it: a unit that marches must pass a Leadership test at −1 or count as disordered in your following turn."];
+  if (season === "Autumn" && climate === "south")
+    return ["The autumn gales never reach this far south. The season puts nothing extra on the table here."];
+  if (season === "Winter" && climate === "north")
+    return [...lines, "This far north the cold is worse again: the supply bonus is quartered rather than halved, and the passes out are −35."];
+  return lines;
 };
 
 /* ---- why the battle is being fought ---------------------------------
@@ -1661,6 +1740,8 @@ const scenarioFor = (b, muster, round = 1) => {
     deployment: DEPLOYMENTS[dep],
     season: seasonOf(round),
     seasonRule: seasonRule(round),
+    seasonBattle: seasonBattle(round, b.region || null),
+    climate: b.region ? climateOf(b.region) : "temperate",
     date: dateLabel(round),
     happening: HAPPENINGS[hap],
     rolled: rolledOnce(HAPPENINGS[hap], b.region || `road:${b.road}`),
@@ -4212,6 +4293,17 @@ const RULES = [
     ],
   },
   {
+    h: "Climate",
+    p: [
+      "The same season is not the same weather everywhere. Every region sits in one of three bands, and the band shifts what the season does to it.",
+      "The far north — the five Norscan lands, Troll Country, Praag and the Goromadny. Winter is worse here: a mountain pass with either end in the north is −35 rather than −25, and an army marching into the north in winter has its supply bonus quartered rather than halved. The other seasons are no different.",
+      "Temperate — the Empire, Bretonnia, Athel Loren, the World’s Edge and Peak Pass. The seasons apply exactly as written.",
+      "The south — Estalia, Tilea, Miragliano, the Badlands, the Border Princes, the Dragonback and the southern passes. The summer is the one that kills men in armour: the heat test is taken at −1 Leadership. In exchange the autumn gales never get this far, so a sea crossing with both ends in the south is the bare −5 and the rains put nothing on the table.",
+      "The Crooked Moon Territory is southern and high at once. It takes no heat, because the heat only reaches farmland, badlands and arid hills and the Crooked Moon is none of those — the altitude does the work by itself.",
+      "The order dialog prices the going before you commit and names what moved it, so a march into the north in winter reads “−35 to the roll for the going — winter in the far north”. Every battle briefing says which climate the ground is in and what that puts on the table.",
+    ],
+  },
+  {
     h: "The Rot sets in",
     p: [
       "The first round an army holds is free — you need it to claim ground you have just marched onto.",
@@ -5388,7 +5480,7 @@ export default function OldWorldCampaignMap() {
     const r = routeBetween(a, b);
     return r && !shut(r) ? r : null;
   };
-  const going = (kind) => goingFor(kind, campaign.round);
+  const going = (kind, a = null, b = null) => goingFor(kind, campaign.round, a, b);
   /* Which neighbour pairs the season has shut, for the supply walk,
      which asks the question thousands of times. */
   const shutPairs = useMemo(() => {
@@ -5397,7 +5489,7 @@ export default function OldWorldCampaignMap() {
     return out;
   }, [routes, shutIds]);
   const stepShut = (a, b) => shutPairs.has(`${a}|${b}`);
-  const supplyMod = (line) => supplyNow(line, campaign.round);
+  const supplyMod = (line, where = null) => supplyNow(line, campaign.round, where);
 
   /* ---- supply lines --------------------------------------------------
      An army draws on the ground behind it: the unbroken run of its own
@@ -5654,12 +5746,13 @@ export default function OldWorldCampaignMap() {
       }
       const worst = path.legs
         .slice()
-        .sort((a, b) => going(a.kind) - going(b.kind))[0];
+        .sort((a, b) => going(a.kind, a.a, a.b) - going(b.kind, b.a, b.b))[0];
       setMarch({
         generalId,
         to: destId,
         kind: worst.kind,
-        forced: { via: path.via, kinds: path.legs.map((l) => l.kind) },
+        forced: { via: path.via, kinds: path.legs.map((l) => l.kind),
+                  legs: path.legs.map((l) => ({ kind: l.kind, a: l.a, b: l.b })) },
         peril: perilFor(destId, worst.kind),
       });
       return;
@@ -5679,10 +5772,13 @@ export default function OldWorldCampaignMap() {
     const supply = { connected: line.connected, length: line.length };
     /* On a forced march both legs are paid for, so two passes in a
        round is twenty off before supply is even counted. */
+    const setOut = armies[march.generalId] || null;
     const road = march.forced
-      ? march.forced.kinds.reduce((sum, k) => sum + going(k), 0)
-      : going(march.kind);
-    const mod = road + supplyMod(line);
+      ? (march.forced.legs || []).reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0)
+      : going(march.kind, setOut, march.to);
+    /* The climate that counts is the one the army is marching into:
+       the wagons have to reach it where it is going, not where it was. */
+    const mod = road + supplyMod(line, march.to);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const entry = D100[n - 1];
@@ -5712,13 +5808,13 @@ export default function OldWorldCampaignMap() {
   };
 
   /* ---- running the campaign ---- */
-  const rollTravel = (kind, destId, line = null, path = null) => {
+  const rollTravel = (kind, destId, line = null, path = null, from = null) => {
     /* A forced march pays for both legs, and rolls the second table on
        top of the first. */
     const road = path
-      ? path.legs.reduce((sum, l) => sum + going(l.kind), 0)
-      : going(kind);
-    const mod = road + supplyMod(line);
+      ? path.legs.reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0)
+      : going(kind, from, destId);
+    const mod = road + supplyMod(line, destId);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const e = D100[n - 1];
@@ -5894,7 +5990,7 @@ export default function OldWorldCampaignMap() {
         : "land";
       /* Supply is counted from where the army set out, before any of
          this round's ground changes hands. */
-      const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path);
+      const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path, from);
       nextArmies[g.id] = o.to;
       nextEffects[g.id] = roll;
       moves.push({ generalId: g.id, from, to: o.to, kind: route ? route.kind : null,
@@ -8519,18 +8615,32 @@ export default function OldWorldCampaignMap() {
                               terrain together, so the risk is priced
                               before the order rather than after it. */}
                           {(() => {
-                            const legs = march.forced ? march.forced.kinds : [march.kind];
-                            const road = legs.reduce((sum, k) => sum + going(k), 0);
-                            const sr = seasonRule(campaign.round);
-                            if (!road && !sr.going[march.kind]) return null;
+                            /* Worked out exactly as the roll will work
+                               it out, endpoints and all, so the number
+                               shown is the number paid. The clause only
+                               names the season when the season actually
+                               moved it: in the south the autumn gales
+                               take nothing, and saying "autumn
+                               included" there would be a lie. */
+                            const here = armies[march.generalId] || null;
+                            const legs = march.forced
+                              ? (march.forced.legs || [])
+                              : [{ kind: march.kind, a: here, b: march.to }];
+                            const road = legs.reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0);
+                            const bare = legs.reduce((sum, l) => sum + (ROAD_MODIFIER[l.kind] ?? 0), 0);
+                            if (!road) return null;
+                            const climate = climateOf(march.to);
+                            const why =
+                              road === bare ? ""
+                              : climate !== "temperate"
+                                ? ` \u2014 ${dateOf(campaign.round).season.toLowerCase()} in ${CLIMATE_NAME[climate]}`
+                                : ` \u2014 ${dateOf(campaign.round).season.toLowerCase()} included`;
                             return (
                               <p className="text-xs mt-3" style={{ color: INK.muted }}>
                                 <span style={{ color: road <= -20 ? "#c9683f" : "#d0a04a" }}>
-                                  {String(road).replace("-", "−")} to the roll
+                                  {String(road).replace("-", "\u2212")} to the roll
                                 </span>
-                                {" for the going"}
-                                {sr.going[march.kind] ? `, ${dateOf(campaign.round).season.toLowerCase()} included` : ""}
-                                {" — before your line home is counted."}
+                                {" for the going"}{why}. Your line home is counted on top.
                               </p>
                             );
                           })()}
@@ -9656,6 +9766,8 @@ export default function OldWorldCampaignMap() {
                               </div>
                               <p className="text-xs leading-snug" style={{ color: INK.muted, opacity: 0.75 }}>
                                 These stack with the Random Happenings, not instead of them.
+                                {" "}The far north and the south shift them again — the briefing
+                                for a battle says what applies on that ground.
                               </p>
                             </div>
                           )}
@@ -10591,13 +10703,16 @@ export default function OldWorldCampaignMap() {
 
                         <div style={{ height: 10 }} />
                         <H>The season · {sc.date}</H>
-                        <P muted>{sc.seasonRule.blurb}</P>
+                        <P muted>
+                          {sc.seasonRule.blurb}
+                          {sc.climate !== "temperate" && ` This is ${CLIMATE_NAME[sc.climate]}.`}
+                        </P>
                         {/* The season and the happening both apply. One
                             is the ground the campaign is fought on, the
                             other is the day you fought on it. */}
                         <ul style={{ margin: "3px 0 0", paddingLeft: "1.1em", fontSize: "0.82rem",
                                      lineHeight: 1.38, listStyle: "disc outside" }}>
-                          {sc.seasonRule.battle.map((line, i) => (
+                          {sc.seasonBattle.map((line, i) => (
                             <li key={i} style={{ marginBottom: 2 }}>{line}</li>
                           ))}
                         </ul>
