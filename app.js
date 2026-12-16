@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "c0ee8b05a7";
+const BUILD = "109089e6d6";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5039,16 +5039,17 @@ function ArmyCards({
                   },
                   children: [" ", count]
                 })]
-              }), isShut ? _jsx("div", {
-                className: "no-print",
+              }), _jsx("div", {
+                className: "rule-names",
                 style: {
                   fontSize: "0.83rem",
                   color: col.ink,
-                  lineHeight: 1.5
+                  lineHeight: 1.5,
+                  display: isShut ? "block" : "none"
                 },
                 children: names
-              }) : null, _jsx("div", {
-                className: "card-body",
+              }), _jsx("div", {
+                className: "card-body rule-text",
                 style: {
                   display: isShut ? "none" : "block"
                 },
@@ -6240,6 +6241,21 @@ function OldWorldCampaignMap() {
   const [briefTab, setBriefTab] = useState("scenario");
   const phone = usePhone(); // a finger, not a pointer
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
+  /* Which army sheet the printer gets. Kept on the device: it is about
+     the paper in your printer, not about the campaign. */
+  const [compactSheet, setCompactSheet] = useState(() => {
+    try {
+      return localStorage.getItem("oldworld-sheet") !== "full";
+    } catch (err) {
+      return true;
+    }
+  });
+  const toggleCompactSheet = () => setCompactSheet(v => {
+    try {
+      localStorage.setItem("oldworld-sheet", v ? "full" : "short");
+    } catch (err) {/* no storage, no memory */}
+    return !v;
+  });
   const [browsing, setBrowsing] = useState(false); // the army list, not the roster
   const [previewing, setPreviewing] = useState(false); // the muster as cards, read only
   const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
@@ -15109,7 +15125,7 @@ function OldWorldCampaignMap() {
            this prints a blank page. */
         _jsx("div", {
           id: "army-portal",
-          className: "fixed inset-0 overflow-y-auto",
+          className: `fixed inset-0 overflow-y-auto${compactSheet ? " compact" : ""}`,
           style: {
             zIndex: 72,
             backgroundColor: INK.night,
@@ -15135,6 +15151,12 @@ function OldWorldCampaignMap() {
                 children: "List builder"
               }), _jsx("span", {
                 className: "flex-1"
+              }), _jsx("button", {
+                onClick: toggleCompactSheet,
+                title: compactSheet ? "Printing the short sheet: profiles, marks and rule names. Tap for the full wording." : "Printing every rule in full. Tap for the short sheet you can carry.",
+                className: "rounded py-1.5 px-3 text-sm",
+                style: ghost,
+                children: compactSheet ? "Prints short" : "Prints in full"
               }), _jsx("button", {
                 onClick: () => {
                   setEditUnit(null);

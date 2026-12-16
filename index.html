@@ -110,10 +110,23 @@
        and then "unbreakable" means page one is left empty while it
        waits for a gap it will never get. On paper, let it split. */
     #army-portal [id^="card-"] { break-inside: auto !important; }
+    /* On the short sheet a card is a few lines, so keep it whole: a
+       profile split across a page turn is the one thing you do not want
+       when you are looking a stat up mid-game. Blank at the foot of a
+       page is a fair price. */
+    #army-portal.compact [id^="card-"] { break-inside: avoid !important; }
 
     /* A card folded shut on screen still prints whole: paper has no
        tap to open it. */
     .card-body { display: block !important; }
+    .rule-names { display: none !important; }
+    /* The compact sheet is the one you carry to a table. It keeps the
+       profiles, the marks, the equipment and the names of every rule,
+       and drops the wording of them — which is what turns a 500 point
+       army into thirty-odd pages. The full sheet is still a click away
+       for when you want to read a rule rather than remember it. */
+    #army-portal.compact .rule-text { display: none !important; }
+    #army-portal.compact .rule-names { display: block !important; }
     @page { margin: 14mm; }
   }
 </style>
@@ -121,7 +134,7 @@
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=c0ee8b05a7"></script>
+  <script type="module" src="app.js?v=109089e6d6"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>

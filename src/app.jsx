@@ -3676,10 +3676,13 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                       <span className="no-print">{isShut ? "\u25b8 " : "\u25be "}</span>{name}
                       <span className="tnum" style={{ opacity: 0.75 }}> {count}</span>
                     </button>
-                    {isShut ? (
-                      <div className="no-print" style={{ fontSize: "0.83rem", color: col.ink, lineHeight: 1.5 }}>{names}</div>
-                    ) : null}
-                    <div className="card-body" style={{ display: isShut ? "none" : "block" }}>{children}</div>
+                    {/* Both are always rendered, and the screen picks one
+                        with inline display. Print then picks for itself:
+                        the full sheet wants the wording, the compact one
+                        wants the names it is scanning for. */}
+                    <div className="rule-names" style={{ fontSize: "0.83rem", color: col.ink,
+                                                         lineHeight: 1.5, display: isShut ? "block" : "none" }}>{names}</div>
+                    <div className="card-body rule-text" style={{ display: isShut ? "none" : "block" }}>{children}</div>
                   </div>
                 );
               };
@@ -4306,6 +4309,15 @@ export default function OldWorldCampaignMap() {
   const [briefTab, setBriefTab] = useState("scenario");
   const phone = usePhone();                               // a finger, not a pointer
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
+  /* Which army sheet the printer gets. Kept on the device: it is about
+     the paper in your printer, not about the campaign. */
+  const [compactSheet, setCompactSheet] = useState(() => {
+    try { return localStorage.getItem("oldworld-sheet") !== "full"; } catch (err) { return true; }
+  });
+  const toggleCompactSheet = () => setCompactSheet((v) => {
+    try { localStorage.setItem("oldworld-sheet", v ? "full" : "short"); } catch (err) { /* no storage, no memory */ }
+    return !v;
+  });
   const [browsing, setBrowsing] = useState(false);        // the army list, not the roster
   const [previewing, setPreviewing] = useState(false);    // the muster as cards, read only
   const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
@@ -10812,7 +10824,7 @@ export default function OldWorldCampaignMap() {
             /* The id is what the print rules hang on: they hide every
                top-level node that is not a known sheet, so without one
                this prints a blank page. */
-            <div id="army-portal" className="fixed inset-0 overflow-y-auto"
+            <div id="army-portal" className={`fixed inset-0 overflow-y-auto${compactSheet ? " compact" : ""}`}
                  style={{ zIndex: 72, backgroundColor: INK.night,
                           padding: phone ? "10px 0 40px" : "12px 10px 40px" }}>
               {/* A column 720 wide is right on a desktop and wrong on a
@@ -10823,6 +10835,13 @@ export default function OldWorldCampaignMap() {
                 <div className="flex items-center gap-2 mb-3 flex-wrap no-print" style={{ padding: phone ? "0 10px" : 0 }}>
                   <span style={{ ...display, fontSize: "1.5rem", color: INK.paper }}>List builder</span>
                   <span className="flex-1" />
+                  <button onClick={toggleCompactSheet}
+                          title={compactSheet
+                            ? "Printing the short sheet: profiles, marks and rule names. Tap for the full wording."
+                            : "Printing every rule in full. Tap for the short sheet you can carry."}
+                          className="rounded py-1.5 px-3 text-sm" style={ghost}>
+                    {compactSheet ? "Prints short" : "Prints in full"}
+                  </button>
                   <button onClick={() => { setEditUnit(null); setBrowsing(false); setPreviewing((p) => !p); }}
                           className="rounded py-1.5 px-3 text-sm" style={ghost}>
                     {previewing ? "Edit" : "Preview"}
