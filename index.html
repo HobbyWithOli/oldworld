@@ -80,41 +80,29 @@
      let off the screen's height limits to run onto a second page if it
      needs one. The scroll lock above has to go too, or the browser
      prints only what happened to be visible. */
-    /* --- the season drifting over the map ---------------------------
-     Two keyframes do all four seasons: things fall and sway, or
-     they rise and sway. Only transform and opacity are animated,
-     so the compositor handles it and nothing reflows. The map
-     below is untouched; these spans cannot be clicked. */
-  .wx-fall, .wx-rise {
-    pointer-events: none;
-    will-change: transform;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
+    /* --- the herald -------------------------------------------------
+     Shown once when the season turns, and not again. It swells very
+     slightly as it arrives and fades out on its own; nothing else on
+     the map moves, which is what makes this worth looking up for. */
+  .season-herald {
+    animation: herald 4.2s ease-in-out forwards;
+    will-change: opacity, transform;
   }
-  .wx-fall { animation-name: wx-fall; }
-  .wx-rise { animation-name: wx-rise; }
-
-  @keyframes wx-fall {
-    from { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
-    4%   { opacity: 1; }
-    96%  { opacity: 1; }
-    to   { transform: translate3d(var(--sway, 0px), var(--wxh, 600px), 0) rotate(var(--spin, 0deg)); opacity: 0; }
+  @keyframes herald {
+    0%   { opacity: 0; transform: translateX(-50%) scale(0.94); }
+    12%  { opacity: 1; transform: translateX(-50%) scale(1); }
+    78%  { opacity: 1; transform: translateX(-50%) scale(1); }
+    100% { opacity: 0; transform: translateX(-50%) scale(1.02); }
   }
-  @keyframes wx-rise {
-    from { transform: translate3d(0, 0, 0); opacity: 0; }
-    15%  { opacity: 0.6; }
-    85%  { opacity: 0.6; }
-    to   { transform: translate3d(var(--sway, 0px), calc(-1 * var(--wxh, 600px)), 0); opacity: 0; }
-  }
-
-  /* Anyone who has asked their system for less movement gets the
-     frame and the wash, and nothing that moves. */
   @media (prefers-reduced-motion: reduce) {
-    .wx-fall, .wx-rise { animation: none; opacity: 0 !important; }
+    .season-herald { animation: herald-quiet 2.6s linear forwards; }
+    @keyframes herald-quiet {
+      0%, 100% { opacity: 0; }
+      10%, 85% { opacity: 1; }
+    }
   }
+  @media print { .season-herald { display: none !important; } }
 
-  /* Paper has no weather. */
-  @media print { .wx-fall, .wx-rise { display: none !important; } }
 
 
   @media print {
@@ -171,7 +159,7 @@
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=c06ea08df1"></script>
+  <script type="module" src="app.js?v=3bacab4f49"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>

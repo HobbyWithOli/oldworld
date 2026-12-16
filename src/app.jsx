@@ -552,38 +552,19 @@ const shieldPath = (w, h) =>
 
 /* A general's seat: a small keep with their colours on the banner.
    Drawn at the capital so the road home is never in doubt. */
-/* The frame and the weather, laid over the map and clickable through.
-   Sized to the map's own box rather than to the viewBox, so panning
-   and zooming slide the country about underneath it and leave the
-   season where it is — which is how looking out of a window works. */
+/* The frame, laid over the map and clickable through. Sized to the
+   map's box rather than to the viewBox, so panning and zooming slide
+   the country about underneath it and leave the season where it is.
+
+   There is no drifting weather. Snow falling over a map somebody is
+   reading is a thing that moves in the corner of the eye for an
+   entire evening, and it never looked like an engraving. The season
+   is told by the frame, by the wash, by the engraving in the sea,
+   and by the herald that comes when the season turns. */
 function Surround({ round, phone }) {
   const look = seasonLook(round);
-  const season = seasonOf(round);
-  const still = typeof window !== "undefined" && window.matchMedia &&
-                window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const grains = useMemo(
-    () => (still ? [] : weatherFor(season, phone ? 14 : 40)),
-    [season, phone, still]
-  );
-  /* A transform percentage is a percentage of the thing being moved,
-     not of what it is moving across — so a snowflake told to fall
-     125% fell eight pixels and was never seen. The box measures
-     itself and hands the distance to the keyframes in pixels. */
-  const box = useRef(null);
-  const [fall, setFall] = useState(0);
-  useEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const measure = () => setFall(el.clientHeight);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   return (
-    <div ref={box} className="absolute inset-0"
-         style={{ pointerEvents: "none", overflow: "hidden", zIndex: 3,
-                  ["--wxh"]: `${fall + 40}px` }}>
+    <div className="absolute inset-0" style={{ pointerEvents: "none", overflow: "hidden", zIndex: 3 }}>
       {/* the wash: a few percent, so the ground still reads */}
       <div className="absolute inset-0" style={{ backgroundColor: look.wash }} />
       {/* the frame: a rule just inside the edge and a glow behind it */}
@@ -601,30 +582,68 @@ function Surround({ round, phone }) {
                 fill="none" stroke={look.edge} strokeWidth="2.5" strokeLinecap="round" />
         </svg>
       ))}
-      {/* the weather */}
-      {grains.map((g) => (
-        <span
-          key={g.key}
-          className={look.drift === "motes" ? "wx-rise" : "wx-fall"}
-          style={{
-            position: "absolute",
-            left: `${g.left}%`,
-            top: look.drift === "motes" ? "100%" : -20,
-            width: g.size,
-            height: look.drift === "leaves" ? g.size * 0.7 : g.size,
-            backgroundColor: g.colour,
-            borderRadius: g.round ? "50%" : "40% 60% 45% 55%",
-            opacity: look.drift === "motes" ? 0.55 : 0.9,
-            /* A pale grain on cream paper needs an edge or it is not
-               there at all. */
-            boxShadow: look.drift === "leaves" ? "none" : "0 0 3px rgba(40,60,75,0.35)",
-            animationDuration: `${g.dur}s`,
-            animationDelay: `${g.delay}s`,
-            ["--sway"]: `${g.sway}px`,
-            ["--spin"]: `${g.spin}deg`,
-          }}
-        />
-      ))}
+    </div>
+  );
+}
+
+/* The herald: shown once, when the season turns under you, and not
+   again. A cartouche with the month written in it, the way a chart
+   announces itself — four seconds and gone. It is the one moment the
+   season is allowed to interrupt, which is why nothing else moves. */
+function SeasonHerald({ round, ready }) {
+  const season = seasonOf(round);
+  const look = seasonLook(round);
+  const [showing, setShowing] = useState(false);
+  useEffect(() => {
+    /* Nothing until the saved campaign has actually arrived. Before
+       it does the map shows round one for a moment, and heralding
+       that would announce a change of season to everybody who merely
+       opened the page in the middle of winter. */
+    if (!ready) return;
+    const KEY = "oldworld-season-seen";
+    let seen = null;
+    try { seen = window.localStorage.getItem(KEY); } catch { /* private window */ }
+    try { window.localStorage.setItem(KEY, season); } catch { /* ditto */ }
+    if (!seen || seen === season) return;          // first look, or no change
+    const still = window.matchMedia &&
+                  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setShowing(true);
+    const t = setTimeout(() => setShowing(false), still ? 2600 : 4200);
+    return () => clearTimeout(t);
+  }, [season, ready]);
+  if (!showing) return null;
+  const d = dateOf(round);
+  return (
+    <div className="absolute left-1/2 season-herald"
+         style={{ top: "14%", transform: "translateX(-50%)", zIndex: 40,
+                  pointerEvents: "none", width: "min(78%, 460px)" }}>
+      <svg viewBox="0 0 912 412"
+           style={{ width: "100%", display: "block",
+                    filter: "drop-shadow(0 10px 26px rgba(0,0,0,0.45))" }}>
+        <defs>
+          <mask id="herald-frame">
+            <image href="art/cartouche.png" x="0" y="0" width="912" height="412" />
+          </mask>
+        </defs>
+        {/* Paper behind the window, or the lettering sits on open
+            country and cannot be read. */}
+        <rect x="166" y="104" width="584" height="208" rx="6"
+              fill={INK.paper} opacity="0.95" />
+        {/* The cartouche itself, in the season's ink but dark enough
+            to hold its own against the map underneath. */}
+        <rect x="0" y="0" width="912" height="412"
+              fill={INK.night} mask="url(#herald-frame)" />
+        <rect x="0" y="0" width="912" height="412"
+              fill={look.edge} opacity="0.55" mask="url(#herald-frame)" />
+        <text x="458" y="204" textAnchor="middle" fill={INK.night}
+              style={{ ...serif, fontSize: 62, letterSpacing: "0.05em" }}>
+          {season}
+        </text>
+        <text x="458" y="262" textAnchor="middle" fill={INK.night} fillOpacity="0.68"
+              style={{ ...serif, fontSize: 33, fontStyle: "italic" }}>
+          {d.name} {d.year} IC
+        </text>
+      </svg>
     </div>
   );
 }
@@ -1092,53 +1111,18 @@ const CLIMATE_NAME = { north: "the far north", temperate: "temperate country", s
 const SEASON_LOOK = {
   Spring: {
     edge: "#5f8c49", glow: "rgba(95,140,73,0.34)", wash: "rgba(140,180,110,0.06)",
-    drift: "blossom", speed: [13, 20], size: [5, 9], tilt: 30,
-    grains: ["#e8b9cb", "#f3dde6", "#bcd9a6"],
   },
   Summer: {
     edge: "#b8891a", glow: "rgba(184,137,26,0.30)", wash: "rgba(206,170,70,0.055)",
-    drift: "motes", speed: [18, 27], size: [3, 6], tilt: 12,
-    grains: ["#e0c777", "#cdb15c", "#f1e2ac"],
   },
   Autumn: {
     edge: "#9c4f14", glow: "rgba(156,79,20,0.34)", wash: "rgba(176,110,50,0.06)",
-    drift: "leaves", speed: [9, 15], size: [6, 11], tilt: 46,
-    grains: ["#b2611f", "#80411a", "#cc8532"],
   },
   Winter: {
     edge: "#6f9ec4", glow: "rgba(111,158,196,0.38)", wash: "rgba(150,185,215,0.07)",
-    drift: "snow", speed: [14, 24], size: [5, 10], tilt: 18,
-    grains: ["#ffffff", "#eaf4fb", "#c3dcef"],
   },
 };
 const seasonLook = (round) => SEASON_LOOK[seasonOf(round)] || SEASON_LOOK.Summer;
-
-/* The same weather every time a given season comes round, rather than
-   a fresh scatter on every render — a reshuffle on each keystroke is
-   the sort of thing you notice out of the corner of your eye. */
-const weatherFor = (season, count) => {
-  const look = SEASON_LOOK[season] || SEASON_LOOK.Summer;
-  let seed = 0;
-  for (let i = 0; i < season.length; i++) seed = (seed * 31 + season.charCodeAt(i)) >>> 0;
-  const rnd = () => {
-    seed = (seed * 1103515245 + 12345) >>> 0;
-    return seed / 4294967296;
-  };
-  return Array.from({ length: count }, (_, i) => {
-    const a = rnd(), b = rnd(), c = rnd(), d = rnd();
-    return {
-      key: i,
-      left: a * 100,
-      size: look.size[0] + b * (look.size[1] - look.size[0]),
-      dur: look.speed[0] + c * (look.speed[1] - look.speed[0]),
-      delay: -(d * (look.speed[1] + 6)),
-      colour: look.grains[i % look.grains.length],
-      sway: (a - 0.5) * look.tilt * 2,
-      spin: look.drift === "leaves" ? 360 * (c > 0.5 ? 1 : -1) : 0,
-      round: look.drift !== "leaves",
-    };
-  });
-};
 
 /* ---- the furniture an old chart carries ----------------------------
    Engravings in the sea, where a chart engraver would have put them.
@@ -1150,17 +1134,21 @@ const weatherFor = (season, count) => {
    The compass rose is always there, because a chart has one. The
    rest keep the sailing season: the fleet puts to sea in spring, the
    sun stands over summer, the serpent comes with the autumn gales
-   that cost a crossing fifteen, and the frozen north gets a bare
-   tree in winter. The whole set is public domain; see art/CREDITS.md.
+   that cost a crossing fifteen, and a ship lies beset in the ice of
+   the far north in winter. All public domain; see art/CREDITS.md.
 
    They are white ink on transparency, used as masks with the
-   season's colour painted through, so one file serves every season. */
+   season's colour painted through, so one file serves every season.
+   The plates that came with a hatched background have their edges
+   feathered, so what sits in the water is a patch of weather rather
+   than a rectangle nailed to the chart. */
 const CHART_ART = {
   compass:  { file: "art/compass.png",  w: 518, h: 518 },
-  ships:    { file: "art/ships.png",    w: 860, h: 708 },
+  ships:    { file: "art/ships.png",    w: 858, h: 708 },
   sun:      { file: "art/sun.png",      w: 460, h: 449 },
-  serpent:  { file: "art/serpent.png",  w: 673, h: 480 },
-  baretree: { file: "art/baretree.png", w: 455, h: 567 },
+  serpent:  { file: "art/serpent.png",  w: 671, h: 480 },
+  icebound: { file: "art/icebound.png", w: 654, h: 613 },
+  cartouche:{ file: "art/cartouche.png",w: 912, h: 412 },
 };
 /* x, y and width in board units; the board is 677 by 765. */
 const CHART_PLACES = {
@@ -1168,13 +1156,13 @@ const CHART_PLACES = {
   ships:    { x:  94, y: 690, w: 150 },   // the southern water
   sun:      { x: 600, y: 124, w:  96 },   // off the north-east coast, clear of the round plaque
   serpent:  { x:  94, y: 690, w: 158 },   // the same southern water
-  baretree: { x:  66, y:  70, w:  76 },   // the frozen north-west
+  icebound: { x:  78, y:  74, w: 112 },   // a ship beset in the frozen north-west
 };
 const SEASON_CHART = {
   Spring: ["compass", "ships"],
   Summer: ["compass", "sun"],
   Autumn: ["compass", "serpent"],
-  Winter: ["compass", "baretree"],
+  Winter: ["compass", "icebound"],
 };
 const chartFor = (round) => SEASON_CHART[seasonOf(round)] || SEASON_CHART.Summer;
 
@@ -9093,6 +9081,9 @@ export default function OldWorldCampaignMap() {
 
             {/* The season, over the map and clickable through it. */}
             {!editing && !routing && <Surround round={campaign.round} phone={phone} />}
+            {!editing && !routing && (
+              <SeasonHerald round={campaign.round} ready={loadedSaved !== null} />
+            )}
 
             {/* --- the reveal playing out ---
                  The march, then the battle cry. The detail waits for the
