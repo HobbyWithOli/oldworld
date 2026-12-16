@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "052e0b0656";
+const BUILD = "aca244d319";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -160,24 +160,77 @@ const SEED = [
 
 /* The campaign's calendar. Warhammer: The Old World is set in 2276 IC,
    a few decades before the Great War Against Chaos, so that is where
-   round one lands. A round is a season and there are four to the year.
-   Nothing in the rules turns on the season — this is the chronicle
-   reading like a chronicle rather than a list of turns. */
-const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
+   the campaign opens. A round is a month and the Imperial year has
+   twelve of them, which falls into four seasons of three — Mitterfruhl
+   and the other festival days sit between months and are not counted.
+
+   The campaign opens in Jahrdrung, the first month of spring, rather
+   than at the head of the Imperial year: nobody musters an army in the
+   snow. The year turns at Nachexen, which is why the last month of
+   winter already belongs to the year after. */
+const MONTHS = [{
+  name: "Jahrdrung",
+  gloss: "Year-Turn",
+  season: "Spring"
+}, {
+  name: "Pflugzeit",
+  gloss: "Plough-Tide",
+  season: "Spring"
+}, {
+  name: "Sigmarzeit",
+  gloss: "Sigmar-Tide",
+  season: "Spring"
+}, {
+  name: "Sommerzeit",
+  gloss: "Summer-Tide",
+  season: "Summer"
+}, {
+  name: "Vorgeheim",
+  gloss: "Fore-Mystery",
+  season: "Summer"
+}, {
+  name: "Nachgeheim",
+  gloss: "After-Mystery",
+  season: "Summer"
+}, {
+  name: "Erntezeit",
+  gloss: "Harvest-Tide",
+  season: "Autumn"
+}, {
+  name: "Brauzeit",
+  gloss: "Brew-Month",
+  season: "Autumn"
+}, {
+  name: "Kaldezeit",
+  gloss: "Chill-Month",
+  season: "Autumn"
+}, {
+  name: "Ulriczeit",
+  gloss: "Ulric-Tide",
+  season: "Winter"
+}, {
+  name: "Vorhexen",
+  gloss: "Fore-Witching",
+  season: "Winter"
+}, {
+  name: "Nachexen",
+  gloss: "After-Witching",
+  season: "Winter"
+}];
 const FIRST_YEAR = 2276;
 const dateOf = round => {
   const i = Math.max(0, (Number(round) || 1) - 1);
+  const m = MONTHS[i % MONTHS.length];
+  const year = FIRST_YEAR + Math.floor(i / MONTHS.length) + (i % MONTHS.length === 11 ? 1 : 0);
   return {
-    season: SEASONS[i % 4],
-    year: FIRST_YEAR + Math.floor(i / 4)
+    ...m,
+    year,
+    month: m.name
   };
 };
 const dateLabel = round => {
-  const {
-    season,
-    year
-  } = dateOf(round);
-  return `${season} ${year} IC`;
+  const d = dateOf(round);
+  return `${d.name} ${d.year} IC`;
 };
 
 /* Small text controls on a phone. The padding grows the area a finger
@@ -12441,7 +12494,7 @@ function OldWorldCampaignMap() {
                   style: {
                     color: INK.muted
                   },
-                  children: [draft ? " · choosing ground" : ` · ${dateLabel(campaign.round)}`, !draft && turn.running ? " · in play" : ""]
+                  children: [draft ? " · choosing ground" : ` · ${dateLabel(campaign.round)} · ${dateOf(campaign.round).season.toLowerCase()}`, !draft && turn.running ? " · in play" : ""]
                 })]
               }), _jsx("button", {
                 onClick: () => setShowCampaign(v => !v),

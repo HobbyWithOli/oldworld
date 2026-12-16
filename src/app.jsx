@@ -55,18 +55,38 @@ const SEED = [
 
 /* The campaign's calendar. Warhammer: The Old World is set in 2276 IC,
    a few decades before the Great War Against Chaos, so that is where
-   round one lands. A round is a season and there are four to the year.
-   Nothing in the rules turns on the season — this is the chronicle
-   reading like a chronicle rather than a list of turns. */
-const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
+   the campaign opens. A round is a month and the Imperial year has
+   twelve of them, which falls into four seasons of three — Mitterfruhl
+   and the other festival days sit between months and are not counted.
+
+   The campaign opens in Jahrdrung, the first month of spring, rather
+   than at the head of the Imperial year: nobody musters an army in the
+   snow. The year turns at Nachexen, which is why the last month of
+   winter already belongs to the year after. */
+const MONTHS = [
+  { name: "Jahrdrung",  gloss: "Year-Turn",      season: "Spring" },
+  { name: "Pflugzeit",  gloss: "Plough-Tide",    season: "Spring" },
+  { name: "Sigmarzeit", gloss: "Sigmar-Tide",    season: "Spring" },
+  { name: "Sommerzeit", gloss: "Summer-Tide",    season: "Summer" },
+  { name: "Vorgeheim",  gloss: "Fore-Mystery",   season: "Summer" },
+  { name: "Nachgeheim", gloss: "After-Mystery",  season: "Summer" },
+  { name: "Erntezeit",  gloss: "Harvest-Tide",   season: "Autumn" },
+  { name: "Brauzeit",   gloss: "Brew-Month",     season: "Autumn" },
+  { name: "Kaldezeit",  gloss: "Chill-Month",    season: "Autumn" },
+  { name: "Ulriczeit",  gloss: "Ulric-Tide",     season: "Winter" },
+  { name: "Vorhexen",   gloss: "Fore-Witching",  season: "Winter" },
+  { name: "Nachexen",   gloss: "After-Witching", season: "Winter" },
+];
 const FIRST_YEAR = 2276;
 const dateOf = (round) => {
   const i = Math.max(0, (Number(round) || 1) - 1);
-  return { season: SEASONS[i % 4], year: FIRST_YEAR + Math.floor(i / 4) };
+  const m = MONTHS[i % MONTHS.length];
+  const year = FIRST_YEAR + Math.floor(i / MONTHS.length) + (i % MONTHS.length === 11 ? 1 : 0);
+  return { ...m, year, month: m.name };
 };
 const dateLabel = (round) => {
-  const { season, year } = dateOf(round);
-  return `${season} ${year} IC`;
+  const d = dateOf(round);
+  return `${d.name} ${d.year} IC`;
 };
 
 /* Small text controls on a phone. The padding grows the area a finger
@@ -9086,7 +9106,8 @@ export default function OldWorldCampaignMap() {
                   <span style={{ ...serif, fontSize: "1rem", color: INK.paper }}>
                     {draft ? "The draft" : `Round ${campaign.round}`}
                     <span className="text-xs" style={{ color: INK.muted }}>
-                      {draft ? " · choosing ground" : ` · ${dateLabel(campaign.round)}`}
+                      {draft ? " · choosing ground"
+                             : ` · ${dateLabel(campaign.round)} · ${dateOf(campaign.round).season.toLowerCase()}`}
                       {!draft && turn.running ? " · in play" : ""}
                     </span>
                   </span>
