@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "6a8f8595dc";
+const BUILD = "419749fe17";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -11551,7 +11551,21 @@ function OldWorldCampaignMap() {
             const byId = id => campaign.generals.find(g => g.id === id);
             const rollOf = gid => (moves.find(m => m.generalId === gid) || {}).roll;
             const fighting = new Set(battles.flatMap(b => b.generals || []));
-            const unopposed = moves.filter(m => !m.held && m.to && !fighting.has(m.generalId));
+
+            /* Who ended the march sharing ground with somebody else.
+               Read off the reveal rather than off the battles still
+               pending: a battle that has been fought drops out of that
+               list, and its loser was then being announced as having
+               marched in unopposed and taken the place he had just
+               been thrown out of. */
+            const endedIn = m => m.held ? m.from : m.to;
+            const crowded = {};
+            for (const m of moves) {
+              const r = endedIn(m);
+              if (r) (crowded[r] = crowded[r] || []).push(m.generalId);
+            }
+            const contested = new Set(Object.values(crowded).filter(ids => ids.length > 1).flat());
+            const unopposed = moves.filter(m => !m.held && m.to && !fighting.has(m.generalId) && !contested.has(m.generalId));
 
             /* One army in a column: shield, name, and the road it had. */
             const Side = ({
