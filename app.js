@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "3f47469a7a";
+const BUILD = "0456f9b0eb";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -954,19 +954,31 @@ const BOONS = [[1, "Dry Powder", "Your black powder weapons do not misfire for t
 }));
 
 /* Who is owed what. The largest army in the battle sets the mark;
-   everyone below it rolls once per full 250 points of the gap. */
+   everyone below it rolls once per full 250 points of the gap.
+
+   No two the same. The in-play table already re-rolls anything that
+   has come up, and the reason holds harder here: half of these do
+   not stack in any sensible way — a second "+1 Leadership for the
+   whole battle" is not +2, it is a roll the man never got. Clashes
+   are re-rolled with a fresh salt rather than nudged up the table,
+   which would quietly bias the whole thing towards the better end. */
 const boonsFor = (musters, gid, seed) => {
   const all = Object.values(musters || {});
   if (!all.length) return [];
   const top = Math.max(...all);
   const mine = musters[gid] || 0;
-  const rolls = Math.floor((top - mine) / MUSTER_UP);
-  const out = [];
+  const rolls = Math.min(Math.floor((top - mine) / MUSTER_UP), BOONS.length);
+  const seen = new Set();
   for (let i = 0; i < rolls; i++) {
-    const n = hashOf(`boon:${seed}:${gid}:${i}`) % BOONS.length + 1;
-    out.push(BOONS[n - 1]);
+    let n = 0;
+    for (let k = 0; k < 64 && (!n || seen.has(n)); k++) {
+      n = hashOf(`boon:${seed}:${gid}:${i}:${k}`) % BOONS.length + 1;
+    }
+    /* Only if the hash somehow never found a free one. */
+    while (seen.has(n)) n = n % BOONS.length + 1;
+    seen.add(n);
   }
-  return out;
+  return [...seen].sort((x, y) => x - y).map(n => BOONS[n - 1]);
 };
 
 /* ---- battlefield terrain -------------------------------------------
@@ -16840,7 +16852,7 @@ function OldWorldCampaignMap() {
                             style: {
                               color: INK.muted
                             },
-                            children: "One boon for every 250 points given away to the largest army."
+                            children: "One boon for every 250 points given away to the largest army, and no two the same."
                           })]
                         });
                       })(), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => g && ((campaign.retinue || {})[g.id] || []).some(k => (k.honours || []).length || (k.disgraces || []).length)).map(g => _jsx(Row, {

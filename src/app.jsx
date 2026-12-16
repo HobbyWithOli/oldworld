@@ -794,19 +794,31 @@ const BOONS = [
 ].map(([n, title, effect]) => ({ n, title, effect }));
 
 /* Who is owed what. The largest army in the battle sets the mark;
-   everyone below it rolls once per full 250 points of the gap. */
+   everyone below it rolls once per full 250 points of the gap.
+
+   No two the same. The in-play table already re-rolls anything that
+   has come up, and the reason holds harder here: half of these do
+   not stack in any sensible way — a second "+1 Leadership for the
+   whole battle" is not +2, it is a roll the man never got. Clashes
+   are re-rolled with a fresh salt rather than nudged up the table,
+   which would quietly bias the whole thing towards the better end. */
 const boonsFor = (musters, gid, seed) => {
   const all = Object.values(musters || {});
   if (!all.length) return [];
   const top = Math.max(...all);
   const mine = musters[gid] || 0;
-  const rolls = Math.floor((top - mine) / MUSTER_UP);
-  const out = [];
+  const rolls = Math.min(Math.floor((top - mine) / MUSTER_UP), BOONS.length);
+  const seen = new Set();
   for (let i = 0; i < rolls; i++) {
-    const n = (hashOf(`boon:${seed}:${gid}:${i}`) % BOONS.length) + 1;
-    out.push(BOONS[n - 1]);
+    let n = 0;
+    for (let k = 0; k < 64 && (!n || seen.has(n)); k++) {
+      n = (hashOf(`boon:${seed}:${gid}:${i}:${k}`) % BOONS.length) + 1;
+    }
+    /* Only if the hash somehow never found a free one. */
+    while (seen.has(n)) n = (n % BOONS.length) + 1;
+    seen.add(n);
   }
-  return out;
+  return [...seen].sort((x, y) => x - y).map((n) => BOONS[n - 1]);
 };
 
 /* ---- battlefield terrain -------------------------------------------
@@ -12265,7 +12277,8 @@ export default function OldWorldCampaignMap() {
                                         );
                                       })}
                                       <span className="block mt-1" style={{ color: INK.muted }}>
-                                        One boon for every 250 points given away to the largest army.
+                                        One boon for every 250 points given away to the largest
+                                        army, and no two the same.
                                       </span>
                                     </Row>
                                   );
