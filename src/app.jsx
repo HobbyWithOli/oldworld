@@ -5040,6 +5040,23 @@ export default function OldWorldCampaignMap() {
           .map((r) => (r.a === armies[armySel] ? r.b : r.a))
       : [];
 
+  /* How a territory's edge is drawn, in one place: the map paints it
+     once with the fill and again on top when it is lit, and the two
+     must not drift apart. lift is 0 for a plain border and rises with
+     importance, which decides what goes over what. */
+  const edgeLook = (id) => {
+    const isSel = editing && selected === id;
+    const isReach = reachable.includes(id);
+    const isHover = hover === id;
+    return {
+      stroke: isSel ? INK.accent : isReach ? "#8fd18a" : isHover ? INK.paper : INK.stroke,
+      strokeWidth: u(isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.6),
+      strokeDasharray: isReach ? `${u(20)} ${u(12)}` : undefined,
+      strokeOpacity: backdrop && !isHover && !isSel && !isReach ? 0.7 : 1,
+      lift: isSel ? 3 : isHover ? 2 : isReach ? 1 : 0,
+    };
+  };
+
   /* The trail drawn behind the selected army: every road that joins
      two regions inside its supply chain. */
   /* The road home, drawn region by region: the army being ordered, or
@@ -7102,9 +7119,7 @@ export default function OldWorldCampaignMap() {
 
               {territories.map((t) => {
                 const pts = dragPts && selected === t.id ? dragPts : t.points;
-                const isHover = hover === t.id;
-                const isSel = editing && selected === t.id;
-                const isReach = reachable.includes(t.id);
+                const look = edgeLook(t.id);
                 const owned = !!campaign.ownership[t.id];
                 const fillOpacity = editing ? (owned ? 0.45 : 0.16) : backdrop ? (owned ? 0.5 : 0) : owned ? 0.92 : 1;
                 return (
@@ -7114,10 +7129,10 @@ export default function OldWorldCampaignMap() {
                     fill={colorOf(t.id)}
                     fillOpacity={fillOpacity}
                     pointerEvents={drawing || splitting ? "none" : "all"}
-                    stroke={isSel ? INK.accent : isReach ? "#8fd18a" : isHover ? INK.paper : INK.stroke}
-                    strokeWidth={u(isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.6)}
-                    strokeDasharray={isReach ? `${u(20)} ${u(12)}` : undefined}
-                    strokeOpacity={backdrop && !isHover && !isSel && !isReach ? 0.7 : 1}
+                    stroke={look.stroke}
+                    strokeWidth={look.strokeWidth}
+                    strokeDasharray={look.strokeDasharray}
+                    strokeOpacity={look.strokeOpacity}
                     strokeLinejoin="round"
                     tabIndex={0}
                     role="button"
@@ -7137,6 +7152,32 @@ export default function OldWorldCampaignMap() {
                   />
                 );
               })}
+
+              {/* A territory's border is drawn by its neighbour as well
+                  as by itself, and whichever came later in the list won.
+                  So half of a hovered outline could end up underneath an
+                  ordinary one. The lit edges are drawn again here, over
+                  every plain border, in increasing order of importance:
+                  reachable, then hovered, then the one being edited. */}
+              {territories
+                .filter((t) => edgeLook(t.id).lift > 0)
+                .sort((a, b) => edgeLook(a.id).lift - edgeLook(b.id).lift)
+                .map((t) => {
+                  const look = edgeLook(t.id);
+                  return (
+                    <path
+                      key={`lit-${t.id}`}
+                      d={toPath(dragPts && selected === t.id ? dragPts : t.points)}
+                      fill="none"
+                      stroke={look.stroke}
+                      strokeWidth={look.strokeWidth}
+                      strokeDasharray={look.strokeDasharray}
+                      strokeOpacity={look.strokeOpacity}
+                      strokeLinejoin="round"
+                      pointerEvents="none"
+                    />
+                  );
+                })}
 
               {/* --- capitals ---
                    Every general's seat, so the road home is legible

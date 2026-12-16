@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "1c24fe48c6";
+const BUILD = "6a8f8595dc";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -7139,6 +7139,23 @@ function OldWorldCampaignMap() {
   const supplyFor = (generalId, ownership = campaign.ownership, at = armies[generalId], capitals = campaign.capitals || {}) => supplyLine(at, generalId, ownership, capitals);
   const reachable = armySel && armies[armySel] && canOrderFor(armySel) ? routes.filter(r => r.a === armies[armySel] || r.b === armies[armySel]).map(r => r.a === armies[armySel] ? r.b : r.a) : [];
 
+  /* How a territory's edge is drawn, in one place: the map paints it
+     once with the fill and again on top when it is lit, and the two
+     must not drift apart. lift is 0 for a plain border and rises with
+     importance, which decides what goes over what. */
+  const edgeLook = id => {
+    const isSel = editing && selected === id;
+    const isReach = reachable.includes(id);
+    const isHover = hover === id;
+    return {
+      stroke: isSel ? INK.accent : isReach ? "#8fd18a" : isHover ? INK.paper : INK.stroke,
+      strokeWidth: u(isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.6),
+      strokeDasharray: isReach ? `${u(20)} ${u(12)}` : undefined,
+      strokeOpacity: backdrop && !isHover && !isSel && !isReach ? 0.7 : 1,
+      lift: isSel ? 3 : isHover ? 2 : isReach ? 1 : 0
+    };
+  };
+
   /* The trail drawn behind the selected army: every road that joins
      two regions inside its supply chain. */
   /* The road home, drawn region by region: the army being ordered, or
@@ -9822,9 +9839,7 @@ function OldWorldCampaignMap() {
               pointerEvents: "none"
             }, `edge-${t.id}`)), territories.map(t => {
               const pts = dragPts && selected === t.id ? dragPts : t.points;
-              const isHover = hover === t.id;
-              const isSel = editing && selected === t.id;
-              const isReach = reachable.includes(t.id);
+              const look = edgeLook(t.id);
               const owned = !!campaign.ownership[t.id];
               const fillOpacity = editing ? owned ? 0.45 : 0.16 : backdrop ? owned ? 0.5 : 0 : owned ? 0.92 : 1;
               return _jsx("path", {
@@ -9832,10 +9847,10 @@ function OldWorldCampaignMap() {
                 fill: colorOf(t.id),
                 fillOpacity: fillOpacity,
                 pointerEvents: drawing || splitting ? "none" : "all",
-                stroke: isSel ? INK.accent : isReach ? "#8fd18a" : isHover ? INK.paper : INK.stroke,
-                strokeWidth: u(isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.6),
-                strokeDasharray: isReach ? `${u(20)} ${u(12)}` : undefined,
-                strokeOpacity: backdrop && !isHover && !isSel && !isReach ? 0.7 : 1,
+                stroke: look.stroke,
+                strokeWidth: look.strokeWidth,
+                strokeDasharray: look.strokeDasharray,
+                strokeOpacity: look.strokeOpacity,
                 strokeLinejoin: "round",
                 tabIndex: 0,
                 role: "button",
@@ -9856,6 +9871,18 @@ function OldWorldCampaignMap() {
                 onFocus: () => setHover(t.id),
                 onBlur: () => setHover(h => h === t.id ? null : h)
               }, t.id);
+            }), territories.filter(t => edgeLook(t.id).lift > 0).sort((a, b) => edgeLook(a.id).lift - edgeLook(b.id).lift).map(t => {
+              const look = edgeLook(t.id);
+              return _jsx("path", {
+                d: toPath(dragPts && selected === t.id ? dragPts : t.points),
+                fill: "none",
+                stroke: look.stroke,
+                strokeWidth: look.strokeWidth,
+                strokeDasharray: look.strokeDasharray,
+                strokeOpacity: look.strokeOpacity,
+                strokeLinejoin: "round",
+                pointerEvents: "none"
+              }, `lit-${t.id}`);
             }), Object.entries(campaign.capitals || {}).map(([gid, tid]) => {
               const g = campaign.generals.find(x => x.id === gid);
               const c = cent[tid];
