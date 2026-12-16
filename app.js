@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "3ff35738bc";
+const BUILD = "68b047d538";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -931,6 +931,41 @@ const STAGNATION = [[1, "Rations Short", "One Core unit of your choice fights th
   revolt: n >= 19
 }));
 
+/* ---- boons ----------------------------------------------------------
+   A general may buy his army permanently larger, so two armies that
+   meet need not be the same size. The smaller one rolls here.
+
+   One roll for every 250 points it is behind the largest army in the
+   battle, so the man who has bought up twice is facing two of these
+   rather than a better one. Higher is better, and the top of the
+   table hands back most of a step — but only the top, so buying up
+   is still worth the hundred points it cost.
+
+   These are rolled from the battle's own seed rather than committed,
+   so every device shows the same boons without anybody having to
+   press anything, and they do not change if the card is reopened. */
+const BOONS = [[1, "A Hot Meal", "Your army’s first break test is taken at +1 Leadership."], [2, "Dry Powder", "Your black powder weapons do not misfire in the first two battle rounds."], [3, "Rested Horses", "All your cavalry are +1 Movement in your first turn."], [4, "Word From the Villages", "You may re-roll the roll for first turn."], [5, "The High Ground", "You choose which table edge you deploy from."], [6, "Scouts Already Out", "You may deploy one unit after all other units have been deployed."], [7, "Fresh Levies", "Add two models to one Core unit."], [8, "A Borrowed Standard", "One unit of your choice gains a standard bearer for the battle."], [9, "They Know the Ground", "One unit of your choice may re-roll one failed charge during the battle."], [10, "Camp Followers Turned Out", "Add one model to each of two Core units."], [11, "A Sympathetic Priest", "Your army is +1 Leadership on its first panic test and its first break test."], [12, "Powder and Shot Aplenty", "Your war machines and black powder weapons may re-roll failed to-hit rolls in your first turn."], [13, "The Lie of the Land", "After both armies are deployed, and before the roll for first turn, you may redeploy up to two units."], [14, "The Enemy Overextends", "Your opponent must deploy two units before you place any, and you may not be made to deploy first."], [15, "A Hedge Wizard’s Help", "You may re-roll one failed Casting roll and one failed Dispel attempt during the battle."], [16, "Militia Rallied", "Add D6 models, split as you choose, among your Core units."], [17, "The Muster Bell", "Add one unit of up to 100 points to your army for this battle."], [18, "Righteous Fury", "Your army is Stubborn for the first two battle rounds."], [19, "A Great Host Gathers", "Add up to 250 points of units to your army for this battle."], [20, "The Realm Rises", "Add up to 250 points of units to your army for this battle, and you take the first turn."]].map(([n, title, effect]) => ({
+  n,
+  title,
+  effect
+}));
+
+/* Who is owed what. The largest army in the battle sets the mark;
+   everyone below it rolls once per full 250 points of the gap. */
+const boonsFor = (musters, gid, seed) => {
+  const all = Object.values(musters || {});
+  if (!all.length) return [];
+  const top = Math.max(...all);
+  const mine = musters[gid] || 0;
+  const rolls = Math.floor((top - mine) / MUSTER_UP);
+  const out = [];
+  for (let i = 0; i < rolls; i++) {
+    const n = hashOf(`boon:${seed}:${gid}:${i}`) % BOONS.length + 1;
+    out.push(BOONS[n - 1]);
+  }
+  return out;
+};
+
 /* ---- battlefield terrain -------------------------------------------
    What the table should look like when a battle is fought in a region.
    Held in code rather than on the campaign: it is a property of the
@@ -1531,6 +1566,15 @@ const SEASON_CHART = {
   Winter: ["compass", "icebound"]
 };
 const chartFor = round => SEASON_CHART[seasonOf(round)] || SEASON_CHART.Summer;
+
+/* What to call the size of a battle in one phrase. Two armies that
+   have both bought up are still level with each other, so this asks
+   whether they differ rather than whether anybody has raised. */
+const musterPhrase = sc => {
+  const ms = Object.values(sc && sc.musters || {});
+  if (!ms.length) return `${sc && sc.points || 0} pts`;
+  return ms.every(m => m === ms[0]) ? `${ms[0]} pts` : "uneven muster";
+};
 const seasonOf = round => dateOf(round).season;
 const seasonRule = round => SEASON_RULES[seasonOf(round)] || SEASON_RULES.Summer;
 
@@ -1712,9 +1756,21 @@ const motiveWhy = (m, nameOf, placeOf) => {
 const MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
 const DEFAULT_MUSTER = 500;
 const musterOf = c => MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT_MUSTER;
+/* How far a general may raise his own muster, and what it costs.
+   Bought once and kept for the rest of the campaign, in 250-point
+   steps up the same ladder the campaign itself uses. The price goes
+   up by its own base each time, so the first step is a year of a
+   good general's income and the third is most of three. */
+const MUSTER_UP = 250;
+const MUSTER_UP_BASE = 100;
+const MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
+const musterStepsOf = (c, gid) => Math.max(0, (c && c.musterSteps || {})[gid] || 0);
+const musterUpCost = steps => MUSTER_UP_BASE * (steps + 1);
+
 /* What one general brings. Everyone starts at the campaign muster;
-   campaign points buy a general above it for a single battle. */
-const musterFor = (c, gid) => musterOf(c) + boostOf(c, gid) * CP_MUSTER_STEP;
+   campaign points raise a general above it for good. */
+const musterFor = (c, gid) => Math.min(MUSTER_CEILING, musterOf(c) + musterStepsOf(c, gid) * MUSTER_UP);
+const canRaiseMuster = (c, gid) => musterFor(c, gid) < MUSTER_CEILING;
 
 /* ---- campaign points ------------------------------------------------
    A currency, not a score. Points are earned at every reveal and spent
@@ -1754,8 +1810,6 @@ const CP_FOUGHT = 2; // for being in a battle at all, win or lose
 const CP_WON = 3; // on top, for holding the field
 const CP_SUPPLY_SHORT = 3; // a line this long pays
 const CP_SUPPLY_LONG = 6; // and this long pays double
-const CP_MUSTER_STEP = 10; // army points bought per campaign point
-const CP_MUSTER_CAP = 15; // the most that may be spent on any one battle
 
 /* What a round pays one general. `regions` is what they hold at the
    reveal, `line` the length of the supply line behind their army,
@@ -1924,10 +1978,6 @@ const rollForcedFor = (c, gid) => {
 const hasUpgrade = (c, gid, id) => (c && c.upgrades && c.upgrades[gid] || []).some(u => u.id === id);
 const upgradesOf = (c, gid) => c && c.upgrades && c.upgrades[gid] || [];
 const cpOf = (c, gid) => Math.max(0, (c && c.points || {})[gid] || 0);
-/* Points put aside for the next battle, in campaign points rather
-   than army points, so the exchange rate can change without anybody
-   losing what they saved. Cleared when the battle is recorded. */
-const boostOf = (c, gid) => Math.max(0, Math.min(CP_MUSTER_CAP, (c && c.boost || {})[gid] || 0));
 
 /* Battle March is written for 400-750 points on a small table. Past
    that it is simply a game of Warhammer, so say so rather than
@@ -2624,6 +2674,8 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
      each other, so that falls back to a roll like any other surprise. */
   const first = pick.filter(id => (m.generals || []).includes(id));
   const decisive = first.length > 0 && first.length < (m.generals || []).length;
+  const musters = Object.fromEntries((b.generals || []).map(gid => [gid, c ? musterFor(c, gid) : muster]));
+  const boonSeed = `${b.region || `road:${b.road}`}:${round}`;
   return {
     motive: MOTIVES[m.key],
     deployKey: dep,
@@ -2632,7 +2684,9 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
     /* What each side actually brings. Everyone starts at the campaign
        muster; campaign points buy a general above it for one battle,
        so the two sides need not be level. */
-    musters: Object.fromEntries((b.generals || []).map(gid => [gid, c ? musterFor(c, gid) : muster])),
+    musters: musters,
+    /* What the smaller armies are owed for giving away the points. */
+    boons: Object.fromEntries((b.generals || []).map(gid => [gid, boonsFor(musters, gid, boonSeed)])),
     season: seasonOf(round),
     seasonRule: seasonRule(round),
     seasonBattle: seasonBattle(round, b.region || null),
@@ -4115,7 +4169,7 @@ function DeployMap({
       fontSize: "2.7",
       fill: "#6b6050",
       textAnchor: "middle",
-      transform: `rotate(−90 ${-1.9} ${H / 2})`,
+      transform: `rotate(-90 ${-1.9} ${H / 2})`,
       style: {
         fontFamily: "'IM Fell English', Georgia, serif"
       },
@@ -8569,44 +8623,30 @@ function OldWorldCampaignMap() {
      check the price again here rather than trusting the button, so a
      stale panel cannot overdraw an account. */
   const canSpendFor = gid => !!gid && (me === gid || isHost);
-  const spendOnMuster = (gid, n) => {
+
+  /* Raising your own muster. Bought outright and kept: there is no
+     taking it back out again, which is the whole difference between
+     this and the old per-battle boost. */
+  const raiseMuster = gid => {
     if (!canSpendFor(gid)) return;
-    const have = cpOf(campaign, gid);
-    const already = boostOf(campaign, gid);
-    const want = Math.max(0, Math.min(n, have, CP_MUSTER_CAP - already));
-    if (!want) return;
+    if (!canRaiseMuster(campaign, gid)) return;
+    const steps = musterStepsOf(campaign, gid);
+    const cost = musterUpCost(steps);
+    if (cpOf(campaign, gid) < cost) return;
     const g = campaign.generals.find(x => x.id === gid);
+    const to = Math.min(MUSTER_CEILING, musterOf(campaign) + (steps + 1) * MUSTER_UP);
     commit(c => ({
       ...c,
       points: {
         ...(c.points || {}),
-        [gid]: Math.max(0, cpOf(c, gid) - want)
+        [gid]: Math.max(0, cpOf(c, gid) - cost)
       },
-      boost: {
-        ...(c.boost || {}),
-        [gid]: boostOf(c, gid) + want
+      musterSteps: {
+        ...(c.musterSteps || {}),
+        [gid]: musterStepsOf(c, gid) + 1
       }
     }), {
-      text: `${g?.name || "A general"} puts ${want} campaign point${want === 1 ? "" : "s"} into the muster — ${(boostOf(campaign, gid) + want) * CP_MUSTER_STEP} extra points for the next battle`
-    });
-  };
-  const refundMuster = gid => {
-    if (!canSpendFor(gid)) return;
-    const back = boostOf(campaign, gid);
-    if (!back) return;
-    const g = campaign.generals.find(x => x.id === gid);
-    commit(c => ({
-      ...c,
-      points: {
-        ...(c.points || {}),
-        [gid]: cpOf(c, gid) + boostOf(c, gid)
-      },
-      boost: {
-        ...(c.boost || {}),
-        [gid]: 0
-      }
-    }), {
-      text: `${g?.name || "A general"} takes ${back} campaign point${back === 1 ? "" : "s"} back out of the muster`
+      text: `${g?.name || "A general"} raises the muster to ${to} points for ${cost} campaign points`
     });
   };
 
@@ -10633,10 +10673,6 @@ function OldWorldCampaignMap() {
       roll: nextRoll,
       glory: nextGlory,
       points: nextPoints,
-      boost: {
-        ...(c.boost || {}),
-        ...Object.fromEntries(b.generals.map(gid => [gid, 0]))
-      },
       stats: [...(c.stats || []), {
         ...record,
         purse: battlePurse
@@ -12495,6 +12531,12 @@ function OldWorldCampaignMap() {
                               color: INK.muted
                             },
                             children: r.faction
+                          }), musterFor(campaign, r.id) !== musterOf(campaign) && _jsxs("span", {
+                            className: "block truncate text-xs",
+                            style: {
+                              color: "#d0a04a"
+                            },
+                            children: [musterFor(campaign, r.id), " pts"]
                           })]
                         })]
                       })
@@ -12960,6 +13002,12 @@ function OldWorldCampaignMap() {
                           children: " · "
                         })]
                       }, k.id))
+                    }), musterFor(campaign, g.id) !== musterOf(campaign) && _jsxs("div", {
+                      className: "text-xs mt-0.5",
+                      style: {
+                        color: "#d0a04a"
+                      },
+                      children: ["Musters ", musterFor(campaign, g.id), " points"]
                     }), upgradesOf(campaign, g.id).length > 0 && _jsx("div", {
                       className: "text-xs mt-0.5",
                       style: {
@@ -13852,7 +13900,7 @@ function OldWorldCampaignMap() {
                           style: {
                             color: INK.muted
                           },
-                          children: [`${sc.points} pts`, `${sc.rounds} rounds`, bio ? bio.name : null, same ? null : sc.deployment.name, sc.rolled ? `${sc.happening.name}: ${sc.rolled.name}` : sc.happening.name].filter(Boolean).join(" · ")
+                          children: [musterPhrase(sc), `${sc.rounds} rounds`, bio ? bio.name : null, same ? null : sc.deployment.name, sc.rolled ? `${sc.happening.name}: ${sc.rolled.name}` : sc.happening.name].filter(Boolean).join(" · ")
                         });
                       })()]
                     }), _jsx("div", {
@@ -14429,11 +14477,12 @@ function OldWorldCampaignMap() {
                 const gid = me || null;
                 if (!gid || draft) return null;
                 const have = cpOf(campaign, gid);
-                const put = boostOf(campaign, gid);
+                const steps = musterStepsOf(campaign, gid);
                 const mine = upgradesOf(campaign, gid);
                 const last = ((campaign.turn || {}).reveal || {}).purse || [];
                 const got = last.find(x => x.generalId === gid) || null;
-                const room = CP_MUSTER_CAP - put;
+                const upCost = musterUpCost(steps);
+                const canUp = canRaiseMuster(campaign, gid);
                 return _jsxs("div", {
                   className: "rounded px-2 py-2",
                   style: {
@@ -14459,7 +14508,7 @@ function OldWorldCampaignMap() {
                       style: {
                         color: have ? "#d0a04a" : INK.muted
                       },
-                      children: [have, " point", have === 1 ? "" : "s", put ? ` · ${put * CP_MUSTER_STEP} in the muster` : "", mine.length ? ` · ${mine.length} raised` : ""]
+                      children: [have, " point", have === 1 ? "" : "s", steps ? ` · ${musterFor(campaign, gid)} muster` : "", mine.length ? ` · ${mine.length} raised` : ""]
                     }), _jsx("span", {
                       className: "text-xs",
                       style: {
@@ -14487,38 +14536,36 @@ function OldWorldCampaignMap() {
                         style: {
                           color: INK.paper
                         },
-                        children: ["Into the next battle", _jsxs("span", {
+                        children: ["Your muster", _jsxs("span", {
                           style: {
                             color: INK.muted
                           },
-                          children: [" \u00b7 ", musterFor(campaign, gid), " points", put ? ` (${musterOf(campaign)} + ${put * CP_MUSTER_STEP})` : ""]
+                          children: [" \u00b7 ", musterFor(campaign, gid), " points", steps ? ` (${musterOf(campaign)} + ${steps * MUSTER_UP})` : ""]
                         })]
                       }), _jsxs("div", {
-                        className: "flex flex-wrap gap-1 items-center",
-                        children: [[1, 5].map(n => _jsxs("button", {
-                          disabled: have < n || room < n,
-                          onClick: () => spendOnMuster(gid, n),
+                        className: "flex flex-wrap gap-2 items-center",
+                        children: [canUp ? _jsxs("button", {
+                          disabled: have < upCost,
+                          onClick: () => raiseMuster(gid),
                           className: "rounded px-2 py-1 text-xs",
                           style: {
                             ...ghost,
-                            opacity: have < n || room < n ? 0.35 : 1,
-                            cursor: have < n || room < n ? "default" : "pointer"
+                            opacity: have < upCost ? 0.35 : 1,
+                            cursor: have < upCost ? "default" : "pointer"
                           },
-                          children: ["+", n * CP_MUSTER_STEP]
-                        }, n)), put > 0 && _jsx("button", {
-                          onClick: () => refundMuster(gid),
-                          className: "rounded px-2 py-1 text-xs",
-                          style: {
-                            ...ghost,
-                            cursor: "pointer"
-                          },
-                          children: "Take it back"
-                        }), _jsx("span", {
+                          children: ["Raise to ", musterFor(campaign, gid) + MUSTER_UP, " · ", upCost]
+                        }) : _jsx("span", {
                           className: "text-xs",
                           style: {
                             color: INK.muted
                           },
-                          children: room ? `${room * CP_MUSTER_STEP} more allowed` : "at the limit"
+                          children: "At the top of the ladder."
+                        }), _jsx("span", {
+                          className: "text-xs leading-snug flex-1",
+                          style: {
+                            color: INK.muted
+                          },
+                          children: "Permanent. Anyone who meets you below your muster rolls a boon for every 250 they give away."
                         })]
                       })]
                     }), _jsxs("div", {
@@ -15879,11 +15926,21 @@ function OldWorldCampaignMap() {
                         fontSize: "0.86rem",
                         marginBottom: 10
                       },
-                      children: [_jsxs("span", {
-                        children: [_jsxs("strong", {
-                          children: [sc.points, " points"]
-                        }), " a side"]
-                      }), _jsx("span", {
+                      children: [(() => {
+                        const ms = sc.musters || {};
+                        const vals = Object.values(ms);
+                        const level = !vals.length || vals.every(v => v === vals[0]);
+                        if (level) return _jsxs("span", {
+                          children: [_jsxs("strong", {
+                            children: [vals[0] || sc.points, " points"]
+                          }), " a side"]
+                        });
+                        return gens.map(g => _jsxs("span", {
+                          children: [_jsxs("strong", {
+                            children: [ms[g.id], " points"]
+                          }), " ", g.name]
+                        }, `mu-${g.id}`));
+                      })(), _jsx("span", {
                         children: _jsxs("strong", {
                           children: [sc.rounds, " rounds"]
                         })
@@ -15892,7 +15949,49 @@ function OldWorldCampaignMap() {
                           children: sc.table
                         })]
                       })]
-                    }), _jsxs("div", {
+                    }), (() => {
+                      const ms = sc.musters || {};
+                      const vals = Object.values(ms);
+                      if (vals.length < 2 || vals.every(v => v === vals[0])) return null;
+                      const owed = gens.filter(g => ((sc.boons || {})[g.id] || []).length);
+                      if (!owed.length) return null;
+                      return _jsxs("div", {
+                        style: {
+                          border: `1px solid ${FAINT}`,
+                          borderRadius: 4,
+                          padding: "7px 10px",
+                          marginBottom: 12
+                        },
+                        children: [_jsx(H, {
+                          children: "Boons · for giving away the points"
+                        }), owed.map(g => _jsxs("div", {
+                          style: {
+                            marginTop: 3
+                          },
+                          children: [_jsxs(P, {
+                            children: [_jsx("strong", {
+                              children: g.name
+                            }), " \u2014 ", ms[g.id], " points against ", Math.max(...vals), "."]
+                          }), _jsx("ul", {
+                            style: {
+                              margin: "2px 0 0",
+                              paddingLeft: "1.1em",
+                              fontSize: "0.82rem",
+                              lineHeight: 1.38,
+                              listStyle: "disc outside"
+                            },
+                            children: ((sc.boons || {})[g.id] || []).map((x, i) => _jsxs("li", {
+                              style: {
+                                marginBottom: 2
+                              },
+                              children: [_jsxs("strong", {
+                                children: [x.n, ". ", x.title]
+                              }), " — ", x.effect]
+                            }, i))
+                          })]
+                        }, `bn-${g.id}`))]
+                      });
+                    })(), _jsxs("div", {
                       style: {
                         display: "flex",
                         flexWrap: "wrap",
@@ -16613,9 +16712,7 @@ function OldWorldCampaignMap() {
                             color: INK.muted
                           },
                           children: [(() => {
-                            const ms = Object.values(sc.musters || {});
-                            const level = !ms.length || ms.every(m => m === ms[0]);
-                            return level ? `${ms[0] || sc.points} pts` : "uneven muster";
+                            return musterPhrase(sc);
                           })(), " · ", sc.rounds, " rounds · ", sc.table]
                         }), _jsx("button", {
                           onClick: () => setBriefAt(battleKey(b)),
@@ -16688,7 +16785,58 @@ function OldWorldCampaignMap() {
                             children: [" The six results are on the briefing, and in the Generals Companion on p", sc.happening.page, "."]
                           })]
                         })
-                      }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => g && ((campaign.retinue || {})[g.id] || []).some(k => (k.honours || []).length || (k.disgraces || []).length)).map(g => _jsx(Row, {
+                      }), (() => {
+                        const ms = sc.musters || {};
+                        const vals = Object.values(ms);
+                        if (vals.length < 2 || vals.every(v => v === vals[0])) return null;
+                        const top = Math.max(...vals);
+                        const nameOf = gid => campaign.generals.find(g => g.id === gid)?.name || "A general";
+                        return _jsxs(Row, {
+                          label: "The muster",
+                          children: [b.generals.map(gid => {
+                            const bs = (sc.boons || {})[gid] || [];
+                            return _jsxs("span", {
+                              className: "block",
+                              children: [_jsx("span", {
+                                style: {
+                                  color: INK.paper
+                                },
+                                children: nameOf(gid)
+                              }), _jsxs("span", {
+                                style: {
+                                  color: ms[gid] === top ? "#d0a04a" : INK.muted
+                                },
+                                children: [" \u00b7 ", ms[gid], " points"]
+                              }), bs.length === 0 && ms[gid] === top && _jsx("span", {
+                                style: {
+                                  color: INK.muted
+                                },
+                                children: " — the largest army on the field."
+                              }), bs.map((x, i) => _jsxs("span", {
+                                className: "block pl-3",
+                                children: [_jsxs("span", {
+                                  style: {
+                                    color: "#6f9ec4"
+                                  },
+                                  children: [x.n, ". ", x.title]
+                                }), _jsxs("span", {
+                                  style: {
+                                    color: INK.paper,
+                                    opacity: 0.88
+                                  },
+                                  children: [" — ", x.effect]
+                                })]
+                              }, `b${i}`))]
+                            }, `mu-${gid}`);
+                          }), _jsx("span", {
+                            className: "block mt-1",
+                            style: {
+                              color: INK.muted
+                            },
+                            children: "One boon for every 250 points given away to the largest army."
+                          })]
+                        });
+                      })(), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => g && ((campaign.retinue || {})[g.id] || []).some(k => (k.honours || []).length || (k.disgraces || []).length)).map(g => _jsx(Row, {
                         label: `${g.name} · the lists`,
                         children: ((campaign.retinue || {})[g.id] || []).filter(k => (k.honours || []).length || (k.disgraces || []).length).map(k => _jsxs("span", {
                           className: "block",
