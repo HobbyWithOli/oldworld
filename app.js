@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "b1af448e85";
+const BUILD = "9fc695760d";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -9060,26 +9060,35 @@ function OldWorldCampaignMap() {
      everyone starts, so any ground already held would be a thumb on
      the scale. The order is drawn when it begins, not as it goes, so
      everybody can see their place in the queue from the start. */
-  const startDraft = () => commit(c => ({
-    ...c,
-    ownership: {},
-    armies: {},
-    capitals: {},
-    effects: {},
-    idle: {},
-    draft: {
-      order: draftOrder(c.generals, String(Date.now())),
-      index: 0
-    },
-    turn: {
-      running: false,
-      index: 0,
-      orders: {},
-      reveal: null,
-      battles: [],
-      claims: {}
-    }
-  }), {
+  const startDraft = () => commit(c => {
+    const order = draftOrder(c.generals, String(Date.now()));
+    const byId = Object.fromEntries(c.generals.map(g => [g.id, g]));
+    return {
+      ...c,
+      /* The draw decides the marching order too. Turn order is the
+         order the generals are held in, so putting them in the
+         order they drew is all it takes, and the arrows in the
+         Armies panel can still change it afterwards. */
+      generals: order.map(id => byId[id]).filter(Boolean),
+      ownership: {},
+      armies: {},
+      capitals: {},
+      effects: {},
+      idle: {},
+      draft: {
+        order,
+        index: 0
+      },
+      turn: {
+        running: false,
+        index: 0,
+        orders: {},
+        reveal: null,
+        battles: [],
+        claims: {}
+      }
+    };
+  }, {
     text: "The generals gather to choose their ground — the draft begins",
     revert: null
   });
@@ -12336,7 +12345,7 @@ function OldWorldCampaignMap() {
                 style: {
                   color: INK.muted
                 },
-                children: "Each general chooses the ground they start on, one at a time. Picks are made in the open so that nobody chooses a province somebody else has already taken."
+                children: "Each general chooses the ground they start on, one at a time. Picks are made in the open so that nobody chooses a province somebody else has already taken. The draw sets the marching order for round one as well."
               }), _jsx("div", {
                 className: "flex flex-wrap gap-1",
                 children: draft.order.map((gid, i) => {
@@ -15610,7 +15619,7 @@ function OldWorldCampaignMap() {
                 style: {
                   color: "#d0a04a"
                 },
-                children: "The board is cleared and every general chooses the ground they start on, one at a time, in an order drawn now. Capitals are founded by the picks, so any that stand already are given up. Armies and their lists stay. Do this before round one."
+                children: "The board is cleared and every general chooses the ground they start on, one at a time, in an order drawn now — which becomes the marching order too. Capitals are founded by the picks, so any that stand already are given up. Armies and their lists stay. Do this before round one."
               }), _jsxs("div", {
                 className: "flex gap-2",
                 children: [_jsx("button", {
