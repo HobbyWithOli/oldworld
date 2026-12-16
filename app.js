@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "7ce6a320f8";
+const BUILD = "b1af448e85";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5191,8 +5191,20 @@ function ArmyCards({
                       fontWeight: 600
                     },
                     children: l.name
-                  }), l.name && l.effect ? " · " : "", l.effect]
-                }, i))]
+                  }), l.name && l.effect ? " · " : "", l.effect, l.kind !== "vow" && !l.moves && _jsx("span", {
+                    style: {
+                      color: col.faint
+                    },
+                    children: "\xA0°"
+                  })]
+                }, i)), bear.lines.some(l => l.kind !== "vow" && !l.moves) && _jsx("div", {
+                  style: {
+                    fontSize: "0.72rem",
+                    color: col.faint,
+                    marginTop: 2
+                  },
+                  children: "° carried, but nothing on the profile moves"
+                })]
               })]
             }), _jsxs("div", {
               className: "card-body",
@@ -11030,8 +11042,7 @@ function OldWorldCampaignMap() {
                       style: {
                         color: INK.muted
                       },
-                      children: ((campaign.retinue || {})[g.id] || []).filter(k => (k.honours || []).length || (k.disgraces || []).length).map(k => _jsxs("span", {
-                        className: "mr-2",
+                      children: ((campaign.retinue || {})[g.id] || []).filter(k => (k.honours || []).length || (k.disgraces || []).length).map((k, i, all) => _jsxs("span", {
                         children: [boundName(campaign, g.id, k.unitId, k.name), (k.honours || []).length > 0 && _jsxs("span", {
                           style: {
                             color: "#d0a04a"
@@ -11042,6 +11053,11 @@ function OldWorldCampaignMap() {
                             color: "#c9683f"
                           },
                           children: [" −", (k.disgraces || []).length]
+                        }), i < all.length - 1 && _jsx("span", {
+                          style: {
+                            opacity: 0.55
+                          },
+                          children: " · "
                         })]
                       }, k.id))
                     }), isChaos(g) && (() => {

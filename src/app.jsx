@@ -3756,8 +3756,20 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                             {l.name && <span style={{ fontWeight: 600 }}>{l.name}</span>}
                             {l.name && l.effect ? " · " : ""}
                             {l.effect}
+                            {/* Most marks move a column on the profile above and
+                                you can see them do it. Some read like they should
+                                and do not, so say which those are rather than
+                                leave somebody hunting for the change. */}
+                            {l.kind !== "vow" && !l.moves && (
+                              <span style={{ color: col.faint }}>&nbsp;°</span>
+                            )}
                           </div>
                         ))}
+                        {bear.lines.some((l) => l.kind !== "vow" && !l.moves) && (
+                          <div style={{ fontSize: "0.72rem", color: col.faint, marginTop: 2 }}>
+                            ° carried, but nothing on the profile moves
+                          </div>
+                        )}
                       </div>
                     )}
                   </button>
@@ -8018,11 +8030,15 @@ export default function OldWorldCampaignMap() {
                         <div className="text-xs mt-0.5" style={{ color: INK.muted }}>
                           {((campaign.retinue || {})[g.id] || [])
                             .filter((k) => (k.honours || []).length || (k.disgraces || []).length)
-                            .map((k) => (
-                              <span key={k.id} className="mr-2">
+                            .map((k, i, all) => (
+                              <span key={k.id}>
                                 {boundName(campaign, g.id, k.unitId, k.name)}
                                 {(k.honours || []).length > 0 && <span style={{ color: "#d0a04a" }}> +{(k.honours || []).length}</span>}
                                 {(k.disgraces || []).length > 0 && <span style={{ color: "#c9683f" }}> &minus;{(k.disgraces || []).length}</span>}
+                                {/* Without something between them, a knight's
+                                    tally runs straight into the next knight's
+                                    name and the line reads as one long muddle. */}
+                                {i < all.length - 1 && <span style={{ opacity: 0.55 }}> · </span>}
                               </span>
                             ))}
                         </div>
