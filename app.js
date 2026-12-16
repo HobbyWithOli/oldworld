@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "419749fe17";
+const BUILD = "f510107457";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5288,7 +5288,7 @@ const RULES = [{
   p: ["Click the territory your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:", "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is -5 and a mountain pass -10 for the dangers of those routes.", "Hold: stay where you are. This may seem appealing, but beware, the Rot will soon set in if you remain still for too long.", "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it."]
 }, {
   h: "Capitals and supply",
-  p: ["Every general has a capital, the territory you started in, marked by a keep flying your colours. This cannot be moved by any means.", "An army is fed down a supply line of your own territories running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.", "If a supply line is cut, an army will be Stranded. You are stranded if you are standing on ground that is not yours, if no unbroken run of your territories reaches home, or if your capital has fallen. Losing your capital strands every army you have. A Stranded army is more likely to start its next battle at a disadvantage.", "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one territory out of the middle of someone's holdings severs everything beyond it, and leaving your capital undefended can have serious consequences."]
+  p: ["Every general has a capital, the territory you started in, marked by a keep flying your colours. This cannot be moved by any means.", "An army is fed down a supply line of your own territories running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.", "The wagons reach one territory beyond your border. An army standing on ground that is not yours is still supplied if it is next to one of your own regions that has a line home, and it draws the bonus that region draws. Push a second territory out and there is nothing behind you.", "If a supply line is cut, an army will be Stranded. You are stranded if no unbroken run of your territories reaches home from where you stand or from the region beside you, or if your capital has fallen. Losing your capital strands every army you have. A Stranded army is more likely to start its next battle at a disadvantage.", "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one territory out of the middle of someone's holdings severs everything beyond it, and leaving your capital undefended can have serious consequences."]
 }, {
   h: "The Rot sets in",
   p: ["The first round an army holds is free — you need it to claim ground you have just marched onto.", "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the territory outright as it throws off your banner and devolves into anarchy.", "The army card tells you how long you have been camped before you order another hold."]
@@ -5439,13 +5439,13 @@ const LOG_CAP = 100;
    map would keep showing the old one. The paths stay put, so a campaign
    that saved a pointer to one still resolves. */
 const DEFAULT_BACKDROP = {
-  src: "assets/map.webp?v=7945ea30",
+  src: "assets/map.webp?v=d326b2db",
   x: 0,
   y: 0,
   scale: 1,
   opacity: 1
 };
-const BACKDROP_HI = "assets/map-hi.webp?v=0f8ae32a";
+const BACKDROP_HI = "assets/map-hi.webp?v=8b109ebd";
 const SAVED_CAMPAIGN = {
   title: "The Old World Campaign",
   round: 1,
@@ -7090,7 +7090,6 @@ function OldWorldCampaignMap() {
       capital: capital || null
     };
     if (!regionId || !generalId || !capital) return miss;
-    if (ownership[regionId] !== generalId) return miss;
     if (ownership[capital] !== generalId) return miss; // the capital has fallen
     if (regionId === capital) return {
       connected: true,
@@ -7098,6 +7097,28 @@ function OldWorldCampaignMap() {
       path: [capital],
       capital
     };
+
+    /* Standing on ground that is not yours does not cut you off by
+       itself. The wagons still reach one territory beyond the border,
+       so an army on the shoulder of its own supplied country draws on
+       the line behind it — counted from the region that feeds it, not
+       from the foreign ground it is standing on. Push a second
+       territory out and there is nothing behind you. */
+    if (ownership[regionId] !== generalId) {
+      let fed = null;
+      for (const n of neighboursOf[regionId] || []) {
+        if (ownership[n] !== generalId) continue;
+        const behind = supplyLine(n, generalId, ownership, capitals);
+        if (behind.connected && (!fed || behind.length > fed.length)) fed = behind;
+      }
+      return fed ? {
+        connected: true,
+        length: fed.length,
+        path: [regionId, ...fed.path],
+        capital,
+        forward: true
+      } : miss;
+    }
     let best = null;
     let budget = 60000;
     const path = [regionId];
@@ -11014,7 +11035,7 @@ function OldWorldCampaignMap() {
                           style: {
                             color: line.connected ? g.color : "#c9683f"
                           },
-                          children: line.connected ? `Supplied from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${line.length >= SUPPLY_CAP ? " — maximum bonus achieved" : ""}` : !cap ? "No capital yet — supply begins when the campaign does" : campaign.ownership[cap] !== g.id ? `Stranded — ${territoryName(cap)} has fallen and the line home with it` : "Stranded — no unbroken road home"
+                          children: line.connected ? `${line.forward ? "Fed from over the border — supplied" : "Supplied"} from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${line.length >= SUPPLY_CAP ? " — maximum bonus achieved" : ""}` : !cap ? "No capital yet — supply begins when the campaign does" : campaign.ownership[cap] !== g.id ? `Stranded — ${territoryName(cap)} has fallen and the line home with it` : "Stranded — no unbroken road home"
                         }), sat >= 1 && _jsxs("span", {
                           style: {
                             color: sat >= 2 ? "#c9683f" : "#d0a04a"

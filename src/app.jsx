@@ -3819,7 +3819,8 @@ const RULES = [
     p: [
       "Every general has a capital, the territory you started in, marked by a keep flying your colours. This cannot be moved by any means.",
       "An army is fed down a supply line of your own territories running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.",
-      "If a supply line is cut, an army will be Stranded. You are stranded if you are standing on ground that is not yours, if no unbroken run of your territories reaches home, or if your capital has fallen. Losing your capital strands every army you have. A Stranded army is more likely to start its next battle at a disadvantage.",
+      "The wagons reach one territory beyond your border. An army standing on ground that is not yours is still supplied if it is next to one of your own regions that has a line home, and it draws the bonus that region draws. Push a second territory out and there is nothing behind you.",
+      "If a supply line is cut, an army will be Stranded. You are stranded if no unbroken run of your territories reaches home from where you stand or from the region beside you, or if your capital has fallen. Losing your capital strands every army you have. A Stranded army is more likely to start its next battle at a disadvantage.",
       "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one territory out of the middle of someone's holdings severs everything beyond it, and leaving your capital undefended can have serious consequences.",
     ],
   },
@@ -4996,9 +4997,27 @@ export default function OldWorldCampaignMap() {
     const capital = capitals[generalId];
     const miss = { connected: false, length: 0, path: [], capital: capital || null };
     if (!regionId || !generalId || !capital) return miss;
-    if (ownership[regionId] !== generalId) return miss;
     if (ownership[capital] !== generalId) return miss; // the capital has fallen
     if (regionId === capital) return { connected: true, length: 1, path: [capital], capital };
+
+    /* Standing on ground that is not yours does not cut you off by
+       itself. The wagons still reach one territory beyond the border,
+       so an army on the shoulder of its own supplied country draws on
+       the line behind it — counted from the region that feeds it, not
+       from the foreign ground it is standing on. Push a second
+       territory out and there is nothing behind you. */
+    if (ownership[regionId] !== generalId) {
+      let fed = null;
+      for (const n of neighboursOf[regionId] || []) {
+        if (ownership[n] !== generalId) continue;
+        const behind = supplyLine(n, generalId, ownership, capitals);
+        if (behind.connected && (!fed || behind.length > fed.length)) fed = behind;
+      }
+      return fed
+        ? { connected: true, length: fed.length, path: [regionId, ...fed.path],
+            capital, forward: true }
+        : miss;
+    }
 
     let best = null;
     let budget = 60000;
@@ -7963,7 +7982,7 @@ export default function OldWorldCampaignMap() {
                           <div className={`text-xs mt-0.5${phone ? "" : " truncate"}`}>
                             <span style={{ color: line.connected ? g.color : "#c9683f" }}>
                               {line.connected
-                                ? `Supplied from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${
+                                ? `${line.forward ? "Fed from over the border — supplied" : "Supplied"} from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${
                                     line.length >= SUPPLY_CAP ? " — maximum bonus achieved" : ""
                                   }`
                                 : !cap
