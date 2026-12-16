@@ -1741,30 +1741,45 @@ const knightName = (used) => {
   return `${pick(KNIGHT_FIRST)} the Younger`;
 };
 
-/* Three knights ride for you, and they are the same three every time:
-   characters in your army rather than names drawn out of a hat, so a
-   record follows them from one tourney to the next. Any seats not yet
-   filled are filled with household knights, and every name can be
-   changed to whatever is actually painted on the base. */
-const ensureRetinue = (list) => {
-  const used = new Set((list || []).map((k) => k.name));
-  const out = [...(list || [])].slice(0, 3);
-  while (out.length < 3) {
-    out.push({ id: `k${Date.now().toString(36)}${out.length}${Math.floor(Math.random() * 1e4)}`, name: knightName(used), honours: [], disgraces: [] });
-  }
-  return out;
+/* Who may ride in the lists.
+
+   There is no "knight" troop type to test against — a Bretonnian
+   character is RI or HCa like anyone else. What actually makes one a
+   knight is his Vow: the Knight's Vow, the Grail Vow, the Exile's Vow.
+   A damsel, a prophetess and a sergeant-at-arms have no vow and do not
+   ride, which is also how the setting reads it. */
+const KNIGHTLY_VOW = /\bvow\b/i;
+const isKnightly = (u) =>
+  !!u && u.cat === "character" &&
+  (u.rules || []).some((r) => KNIGHTLY_VOW.test((r && r.name) || ""));
+
+/* At most three ride for you, and every one of them has to be a knight
+   you actually put on the roster. Seats used to be padded out with
+   invented household knights, which meant the court could raise a
+   knight who was in no army at all. Field fewer and fewer ride. */
+const RETINUE_MAX = 3;
+const ensureRetinue = (list, eligibleIds) => {
+  const kept = (list || []).filter((k) => k && k.unitId);
+  const bound = eligibleIds
+    ? kept.filter((k) => eligibleIds.includes(k.unitId))
+    : kept;
+  return bound.slice(0, RETINUE_MAX);
 };
 
-const newTourney = (generalId, region, retinue) => {
+const newTourney = (generalId, region, retinue, eligibleIds) => {
   const used = new Set();
-  const roster = ensureRetinue(retinue);
-  const mine = dealVirtues().map((v, i) => ({
+  const roster = ensureRetinue(retinue, eligibleIds);
+  const n = roster.length;
+  const mine = dealVirtues().slice(0, n).map((v, i) => ({
     ...makeKnight(roster[i].name, v),
     id: roster[i].id,
     honours: roster[i].honours || [],
     disgraces: roster[i].disgraces || [],
   }));
-  const team = () => dealVirtues().map((v) => makeKnight(knightName(used), v));
+  /* The rival house sends as many as you do. A day of three jousts
+     against an army that can field one knight would be a formality
+     rather than a contest. */
+  const team = () => dealVirtues().slice(0, n).map((v) => makeKnight(knightName(used), v));
   return {
     generalId,
     region,
@@ -1772,7 +1787,7 @@ const newTourney = (generalId, region, retinue) => {
     roster,
     mine,
     theirs: team(),
-    jousts: [0, 1, 2].map(() => ({ lances: { mine: 0, theirs: 0 }, crestGone: { mine: false, theirs: false }, winner: null, done: false })),
+    jousts: Array.from({ length: n }, () => ({ lances: { mine: 0, theirs: 0 }, crestGone: { mine: false, theirs: false }, winner: null, done: false })),
     j: 0,
     pass: 0,
     log: [],
@@ -1804,7 +1819,7 @@ const knightScore = (t, i) => {
    can only think so little of him. */
 const DISGRACE_CAP = 3;
 const tourneyOutcome = (t) => {
-  const order = [0, 1, 2].sort((a, b) => knightScore(t, b) - knightScore(t, a));
+  const order = t.mine.map((_, i) => i).sort((a, b) => knightScore(t, b) - knightScore(t, a));
 
   if (t.result === "draw") return { kind: "none" };
 
@@ -2029,6 +2044,8 @@ const roleFor = (g) => {
 };
 const charactersOf = (c, gid) =>
   (rosterOf(c, gid).units || []).filter((u) => u && u.cat === "character" && u.name);
+/* The characters who may ride in the lists: those who have taken a vow. */
+const knightsOf = (c, gid) => charactersOf(c, gid).filter(isKnightly);
 const titleOf = (u) => (u && String(u.title || "").trim()) || "";
 const callOf = (u) => titleOf(u) || (u && u.name) || "";
 /* The name a track shows: the bound character's, if there is one. */
@@ -3893,7 +3910,8 @@ const RULES = [
     p: [
       "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot. You may not call a tourney two rounds running.",
       "Up to three knights from a Bretonnian army may compete. They will participate in three jousts, three passes each, played in the app against a rival dukedom, following the rules from Full Tilt. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together.",
-      "The three who ride for you are characters in your army, named by you. Win the day and the knight who rode best is raised before the court and a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items is awarded. Lose and the knight who rode worst is marked with a disgrace. A draw has no effect. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from. Only one knight can be honoured or disgraced per tourney, and nobody can be honoured or disgraced more than three times.",
+      "Up to three knights ride for you, and each one is a character on your roster who has taken a vow — the Knight's Vow, the Grail Vow, the Exile's Vow. Damsels, prophetesses and sergeants-at-arms have taken no vow and do not ride. Enter them in the lists from the Armies panel. Field fewer than three knights and fewer ride; the rival house sends the same number you do. With none entered there is no tourney to hold.",
+      "Win the day and the knight who rode best is raised before the court and a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items is awarded. Lose and the knight who rode worst is marked with a disgrace. A draw has no effect. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from. Only one knight can be honoured or disgraced per tourney, and nobody can be honoured or disgraced more than three times.",
     ],
   },
   {
@@ -4609,15 +4627,25 @@ export default function OldWorldCampaignMap() {
     const last = (campaign.lastTourney || {})[generalId];
     const backToBack = last === campaign.round - 1;
     const enemy = Object.entries(armies).some(([o, tid]) => o !== generalId && tid === at);
+    /* Somebody has to ride. Knights are characters on the roster who
+       have taken a vow, bound to a seat in the Armies panel. */
+    const riding = ensureRetinue((campaign.retinue || {})[generalId],
+                                 knightsOf(campaign, generalId).map((u) => u.id));
+    const none = riding.length === 0;
     return {
-      can: mine && !backToBack && !enemy,
+      can: mine && !backToBack && !enemy && !none,
+      riding: riding.length,
       why: !mine
         ? "A tourney is held in your own country."
         : enemy
           ? "There is an enemy army here. See them off first."
           : backToBack
             ? "You held one last round. The knights will ride again, but not yet."
-            : null,
+            : none
+              ? knightsOf(campaign, generalId).length
+                ? "No knight is entered in the lists. Choose one in the Armies panel."
+                : "No knight in the army has taken a vow, so nobody can ride."
+              : null,
     };
   };
 
@@ -5942,7 +5970,7 @@ export default function OldWorldCampaignMap() {
     if (role.key === "warboss") return waaaghOf(campaign, gid).unitId === unitId;
     if (role.key === "champion") return gloryOf(campaign, gid).unitId === unitId;
     if (role.key === "prince") return rollOf(campaign, gid).unitId === unitId;
-    return ensureRetinue((campaign.retinue || {})[gid]).some((k) => k.unitId === unitId);
+    return ensureRetinue((campaign.retinue || {})[gid], knightsOf(campaign, gid).map((u) => u.id)).some((k) => k.unitId === unitId);
   };
 
   const bindRole = (gid, unitId, on) => {
@@ -5956,14 +5984,23 @@ export default function OldWorldCampaignMap() {
         return { ...c, glory: { ...(c.glory || {}), [gid]: { ...gloryOf(c, gid), unitId: on ? unitId : null } } };
       if (role.key === "prince")
         return { ...c, roll: { ...(c.roll || {}), [gid]: { ...rollOf(c, gid), unitId: on ? unitId : null } } };
-      /* Three seats, and a character takes the first one free. */
+      /* Up to three knights ride, and each one is a character on the
+         roster. Unbinding drops the seat rather than emptying it: a
+         seat with nobody in it would be a knight who is in no army. */
       const list = ensureRetinue((c.retinue || {})[gid]);
       let next;
-      if (!on) next = list.map((k) => (k.unitId === unitId ? { ...k, unitId: null } : k));
+      if (!on) next = list.filter((k) => k.unitId !== unitId);
       else if (list.some((k) => k.unitId === unitId)) next = list;
+      else if (list.length >= RETINUE_MAX) next = list;      // the lists are full
       else {
-        const at = Math.max(0, list.findIndex((k) => !k.unitId));
-        next = list.map((k, i) => (i === at ? { ...k, unitId } : k));
+        const unit = charactersOf(c, gid).find((u) => u.id === unitId);
+        if (!isKnightly(unit)) return c;                     // no vow, no joust
+        const used = new Set(list.map((k) => k.name));
+        next = [...list, {
+          id: `k${Date.now().toString(36)}${list.length}${Math.floor(Math.random() * 1e4)}`,
+          name: callOf(unit) || knightName(used),
+          honours: [], disgraces: [], unitId,
+        }];
       }
       return { ...c, retinue: { ...(c.retinue || {}), [gid]: next } };
     });
@@ -9065,7 +9102,7 @@ export default function OldWorldCampaignMap() {
                           const mine = me === tn.generalId || isHost;
                           return mine ? (
                             <button key={`t-${tn.generalId}`}
-                                    onClick={() => setTilt(newTourney(tn.generalId, tn.region, (campaign.retinue || {})[tn.generalId]))}
+                                    onClick={() => setTilt(newTourney(tn.generalId, tn.region, (campaign.retinue || {})[tn.generalId], knightsOf(campaign, tn.generalId).map((u) => u.id)))}
                                     className="w-full rounded py-2 text-sm"
                                     style={{ backgroundColor: "transparent", color: "#d0a04a", border: "1px solid #d0a04a", cursor: "pointer" }}>
                               Ride the tourney at {territoryName(tn.region)}
