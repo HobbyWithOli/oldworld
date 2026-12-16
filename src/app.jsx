@@ -53,6 +53,22 @@ const SEED = [
   { id: "t-the-graeling-spur", name: "The Graeling Spur", realm: "", d: "M 506.2 68.5 L 504.5 68.5 L 502.8 70.0 L 474.8 114.0 L 455.2 130.2 L 454.5 131.5 L 453.2 140.2 L 455.8 156.2 L 452.2 163.0 L 450.0 168.8 L 450.0 170.2 L 450.8 171.2 L 455.5 174.0 L 462.2 175.8 L 468.2 176.0 L 473.2 174.5 L 481.5 168.0 L 486.8 167.2 L 492.5 168.2 L 503.5 165.5 L 510.2 165.5 L 512.5 164.8 L 519.2 161.0 L 521.8 160.2 L 523.8 160.8 L 529.5 160.2 L 530.5 162.5 L 531.8 163.0 L 533.0 162.5 L 533.2 161.2 L 538.2 156.2 L 541.2 157.2 L 543.2 157.2 L 545.5 156.2 L 548.8 153.5 L 552.0 151.8 L 553.2 152.0 L 556.8 151.2 L 560.2 149.5 L 560.8 148.8 L 560.5 147.2 L 540.5 128.0 L 527.0 84.2 L 508.8 70.0 Z" },
 ];
 
+/* The campaign's calendar. Warhammer: The Old World is set in 2276 IC,
+   a few decades before the Great War Against Chaos, so that is where
+   round one lands. A round is a season and there are four to the year.
+   Nothing in the rules turns on the season — this is the chronicle
+   reading like a chronicle rather than a list of turns. */
+const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
+const FIRST_YEAR = 2276;
+const dateOf = (round) => {
+  const i = Math.max(0, (Number(round) || 1) - 1);
+  return { season: SEASONS[i % 4], year: FIRST_YEAR + Math.floor(i / 4) };
+};
+const dateLabel = (round) => {
+  const { season, year } = dateOf(round);
+  return `${season} ${year} IC`;
+};
+
 /* Small text controls on a phone. The padding grows the area a finger
    has to hit; the negative margin takes that growth back out of the
    layout, so the row reads exactly as before but is no longer a dozen
@@ -1279,6 +1295,26 @@ const hashOf = (s) => {
   for (let i = 0; i < (s || "").length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return Math.abs(h);
 };
+
+/* The opening draft. Everyone picks the ground they start on, one at a
+   time, in an order drawn at random; the pick places the army and
+   founds the capital. It is the only part of the campaign played in the
+   open, because sealed picks would let two generals choose the same
+   province and there is no way to settle that which is not arbitrary. */
+const draftOrder = (generals, seed) => {
+  const ids = (generals || []).map((g) => g.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = hashOf(`draft:${seed}:${i}`) % (i + 1);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids;
+};
+const draftTurn = (draft) =>
+  !draft || !draft.order || draft.index >= draft.order.length
+    ? null
+    : draft.order[draft.index];
+const draftLeft = (draft) =>
+  !draft || !draft.order ? 0 : Math.max(0, draft.order.length - draft.index);
 const LANDMARK_PROPS = [
   { name: "Magic in the Air", effect: "The landmark and everything within 6\" of it has Magic Resistance (-2)." },
   { name: "Righteous Zeal", effect: "Units wholly within 6\" of the landmark have Frenzy." },
@@ -4067,6 +4103,8 @@ const ghost = { backgroundColor: "transparent", color: INK.muted, border: `1px s
 export default function OldWorldCampaignMap() {
   const [campaign, setCampaign] = useState(emptyCampaign);
   const [claiming, setClaiming] = useState(null); // territory id awaiting a holder
+  const [draftChoice, setDraftChoice] = useState(null); // {gid, tid} awaiting confirmation
+  const [confirmDraft, setConfirmDraft] = useState(false);
   const [hover, setHover] = useState(null);
   const [status, setStatus] = useState("loading");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -4790,6 +4828,7 @@ export default function OldWorldCampaignMap() {
 
   /* ---- armies ---- */
   const armies = campaign.armies || {};
+  const draft = campaign.draft || null;
   const turn = campaign.turn || { running: false, index: 0, orders: {}, reveal: null, battles: [] };
   const orders = turn.orders || {};
   const battles = turn.battles || [];
@@ -5216,6 +5255,7 @@ export default function OldWorldCampaignMap() {
   };
 
   const startCampaign = () => {
+    if (campaign.draft) return;   // the ground is still being chosen
     sfx.horn();
     /* A general's capital is the ground they stood on when the
        campaign first moved. Everything they hold afterwards is fed
@@ -6361,6 +6401,44 @@ export default function OldWorldCampaignMap() {
     );
   };
 
+  /* The draft clears the board back to nothing: it decides where
+     everyone starts, so any ground already held would be a thumb on
+     the scale. The order is drawn when it begins, not as it goes, so
+     everybody can see their place in the queue from the start. */
+  const startDraft = () =>
+    commit(
+      (c) => ({
+        ...c,
+        ownership: {}, armies: {}, capitals: {}, effects: {}, idle: {},
+        draft: { order: draftOrder(c.generals, String(Date.now())), index: 0 },
+        turn: { running: false, index: 0, orders: {}, reveal: null, battles: [], claims: {} },
+      }),
+      { text: "The generals gather to choose their ground — the draft begins", revert: null }
+    );
+
+  const draftPick = (gid, tid) => {
+    setDraftChoice(null);
+    commit(
+      (c) => {
+        const d = c.draft;
+        if (!d || draftTurn(d) !== gid) return c;     // not their pick
+        if ((c.ownership || {})[tid]) return c;        // somebody got there first
+        const index = d.index + 1;
+        return {
+          ...c,
+          ownership: { ...(c.ownership || {}), [tid]: gid },
+          armies: { ...(c.armies || {}), [gid]: tid },
+          capitals: { ...(c.capitals || {}), [gid]: tid },
+          draft: index >= d.order.length ? null : { ...d, index },
+        };
+      },
+      {
+        text: `${nameOf(gid)} raises their standard over ${territoryName(tid)}`,
+        revert: null,
+      }
+    );
+  };
+
   const endRound = () =>
     commit(
       (c) => ({
@@ -6419,6 +6497,18 @@ export default function OldWorldCampaignMap() {
 
   const handleTerritoryClick = (id) => {
     if (movedRef.current) { movedRef.current = false; return; } // released from a pan
+
+    /* While the draft is running the map does one thing only: it takes
+       the pick of whoever is up. A mis-tap here founds a capital in the
+       wrong place and there is no polite way back, so the tap proposes
+       and the panel confirms. */
+    if (draft) {
+      const whose = draftTurn(draft);
+      if (!whose || !(isHost || me === whose)) return;
+      if (campaign.ownership[id]) return;
+      return setDraftChoice({ gid: whose, tid: id });
+    }
+
     if (editing) return setSelected(id);
     if (routing) return pickForRoute(id);
     if (armySel) return attemptMarch(armySel, id);
@@ -6894,6 +6984,22 @@ export default function OldWorldCampaignMap() {
     ? selectedT
       ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.`
       : "Tap a territory to reshape or rename it, or start a new one."
+    : draft
+    ? draftChoice
+      ? `${territoryName(draftChoice.tid)} — confirm it in the panel, or pick again.`
+      : hover && campaign.ownership[hover]
+      /* Tapping taken ground does nothing, which on its own just looks
+         broken. Say whose it is instead. */
+      ? `${territoryName(hover)} — already taken by ${nameOf(campaign.ownership[hover])}.`
+      : hover
+      ? `${territoryName(hover)} — unclaimed. ${
+          isHost || me === draftTurn(draft)
+            ? `Tap to raise ${nameOf(draftTurn(draft))}'s standard here.`
+            : `${nameOf(draftTurn(draft))} is choosing.`
+        }`
+      : isHost || me === draftTurn(draft)
+      ? `${nameOf(draftTurn(draft))} to choose their ground — tap an unclaimed province.`
+      : `${nameOf(draftTurn(draft))} is choosing their ground.`
     : hover
     ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}`
     : isHost
@@ -8768,8 +8874,11 @@ export default function OldWorldCampaignMap() {
               >
                 <div className="flex items-center justify-between px-3 py-2" style={{ borderBottom: showCampaign ? `1px solid ${INK.rule}` : "none" }}>
                   <span style={{ ...serif, fontSize: "1rem", color: INK.paper }}>
-                    Round {campaign.round}
-                    {turn.running && <span className="text-xs" style={{ color: INK.muted }}> · in play</span>}
+                    {draft ? "The draft" : `Round ${campaign.round}`}
+                    <span className="text-xs" style={{ color: INK.muted }}>
+                      {draft ? " · choosing ground" : ` · ${dateLabel(campaign.round)}`}
+                      {!draft && turn.running ? " · in play" : ""}
+                    </span>
                   </span>
                   <button onClick={() => setShowCampaign((v) => !v)} className="text-sm bg-transparent border-none"
                           style={{ color: INK.muted, cursor: "pointer", minWidth: 32, minHeight: 32, padding: 0 }}
@@ -8778,7 +8887,67 @@ export default function OldWorldCampaignMap() {
                   </button>
                 </div>
 
-                {showCampaign && (
+                {showCampaign && draft && (
+                  <div className="px-3 py-3 flex flex-col gap-3">
+                    <p className="text-xs leading-snug" style={{ color: INK.muted }}>
+                      Each general chooses the ground they start on, one at a
+                      time. Picks are made in the open so that nobody chooses a
+                      province somebody else has already taken.
+                    </p>
+
+                    {/* The queue, in the order it was drawn. Everyone can see
+                        where they come, which is the point of drawing it up
+                        front rather than a name at a time. */}
+                    <div className="flex flex-wrap gap-1">
+                      {draft.order.map((gid, i) => {
+                        const done = i < draft.index;
+                        const now = i === draft.index;
+                        const g = campaign.generals.find((x) => x.id === gid);
+                        return (
+                          <span key={gid} className="rounded px-2 py-1 text-xs"
+                                style={{
+                                  color: now ? INK.night : done ? INK.muted : INK.paper,
+                                  backgroundColor: now ? (g ? g.color : INK.accent) : "transparent",
+                                  border: `1px solid ${now ? (g ? g.color : INK.accent) : INK.rule}`,
+                                  textDecoration: done ? "line-through" : "none",
+                                }}>
+                            {i + 1}. {nameOf(gid)}
+                            {done ? ` · ${territoryName(campaign.capitals[gid])}` : ""}
+                          </span>
+                        );
+                      })}
+                    </div>
+
+                    {draftChoice ? (
+                      <div className="flex flex-col gap-2">
+                        <p className="text-sm" style={{ color: INK.paper }}>
+                          Raise {nameOf(draftChoice.gid)}&rsquo;s standard over{" "}
+                          {territoryName(draftChoice.tid)}?
+                        </p>
+                        <div className="flex gap-2">
+                          <button onClick={() => draftPick(draftChoice.gid, draftChoice.tid)}
+                                  className="flex-1 rounded py-2 text-sm"
+                                  style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer" }}>
+                            Place here
+                          </button>
+                          <button onClick={() => setDraftChoice(null)}
+                                  className="rounded px-3 py-2 text-sm"
+                                  style={{ backgroundColor: "transparent", color: INK.muted, border: `1px solid ${INK.rule}`, cursor: "pointer" }}>
+                            Not there
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-sm" style={{ color: INK.paper }}>
+                        {isHost || me === draftTurn(draft)
+                          ? `${nameOf(draftTurn(draft))} to choose — tap a province on the map.`
+                          : `${nameOf(draftTurn(draft))} is choosing.`}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {showCampaign && !draft && (
                   <div className="px-3 py-3 flex flex-col gap-3">
                     {/* Who this device belongs to. Choosing is open to
                         anyone — it is how a player joins — but changing
@@ -9660,7 +9829,7 @@ export default function OldWorldCampaignMap() {
                                 boxShadow: "0 18px 50px rgba(0,0,0,0.6)", borderRadius: "0 0 2px 2px" }}>
                     <div style={{ borderBottom: `2px solid ${INKD}`, paddingBottom: 6, marginBottom: 10 }}>
                       <div style={{ ...caps, fontSize: "0.86rem", letterSpacing: "0.1em", color: FAINT }}>
-                        {campaign.title || "The Old World Campaign"} · Round {campaign.round}
+                        {campaign.title || "The Old World Campaign"} · Round {campaign.round} · {dateLabel(campaign.round)}
                       </div>
                       <div style={{ ...serif, fontSize: "1.9rem", lineHeight: 1.1 }}>
                         {battleLabel(b).charAt(0).toUpperCase() + battleLabel(b).slice(1)}
@@ -10768,7 +10937,10 @@ export default function OldWorldCampaignMap() {
           {/* --- generals --- */}
           <div className="rounded p-4" style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}` }}>
             <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>
-              <span style={{ ...serif, fontSize: "1.05rem" }}>Round {campaign.round}</span>
+              <span style={{ ...serif, fontSize: "1.05rem" }}>
+                Round {campaign.round}
+                <span className="text-xs" style={{ color: INK.muted }}> · {dateLabel(campaign.round)}</span>
+              </span>
               <div className="flex gap-1">
                 <SmallBtn onClick={() => changeRound(-1)} label="Previous round">–</SmallBtn>
                 <SmallBtn onClick={() => changeRound(1)} label="Next round">+</SmallBtn>
@@ -10864,9 +11036,32 @@ export default function OldWorldCampaignMap() {
                     <button onClick={() => setConfirmClear(false)} className="rounded py-2 px-3 text-sm" style={ghost}>Keep</button>
                   </div>
                 </div>
+              ) : confirmDraft ? (
+                <div>
+                  <p className="text-xs mb-2 leading-snug" style={{ color: "#d0a04a" }}>
+                    The board is cleared and every general chooses the ground they
+                    start on, one at a time, in an order drawn now. Capitals are
+                    founded by the picks, so any that stand already are given up.
+                    Armies and their lists stay. Do this before round one.
+                  </p>
+                  <div className="flex gap-2">
+                    <button onClick={() => { startDraft(); setConfirmDraft(false); }}
+                            className="flex-1 rounded py-2 text-sm"
+                            style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer" }}>
+                      Draw the order
+                    </button>
+                    <button onClick={() => setConfirmDraft(false)} className="rounded py-2 px-3 text-sm" style={ghost}>Not yet</button>
+                  </div>
+                </div>
               ) : (
-                <button onClick={() => setConfirmClear(true)} className="w-full rounded py-2 text-sm" style={ghost}>Reset the campaign</button>
-
+                <>
+                  <button onClick={() => setConfirmDraft(true)} disabled={!!draft}
+                          className="w-full rounded py-2 text-sm"
+                          style={{ ...ghost, opacity: draft ? 0.5 : 1, cursor: draft ? "default" : "pointer" }}>
+                    {draft ? `Draft running — ${draftLeft(draft)} still to choose` : "Draft starting positions"}
+                  </button>
+                  <button onClick={() => setConfirmClear(true)} className="w-full rounded py-2 text-sm" style={ghost}>Reset the campaign</button>
+                </>
               )}
                 {/* Only the device holding this can run the campaign. */}
                 <button

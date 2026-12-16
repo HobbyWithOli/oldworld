@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "f510107457";
+const BUILD = "4cdb04b050";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -157,6 +157,28 @@ const SEED = [
   realm: "",
   d: "M 506.2 68.5 L 504.5 68.5 L 502.8 70.0 L 474.8 114.0 L 455.2 130.2 L 454.5 131.5 L 453.2 140.2 L 455.8 156.2 L 452.2 163.0 L 450.0 168.8 L 450.0 170.2 L 450.8 171.2 L 455.5 174.0 L 462.2 175.8 L 468.2 176.0 L 473.2 174.5 L 481.5 168.0 L 486.8 167.2 L 492.5 168.2 L 503.5 165.5 L 510.2 165.5 L 512.5 164.8 L 519.2 161.0 L 521.8 160.2 L 523.8 160.8 L 529.5 160.2 L 530.5 162.5 L 531.8 163.0 L 533.0 162.5 L 533.2 161.2 L 538.2 156.2 L 541.2 157.2 L 543.2 157.2 L 545.5 156.2 L 548.8 153.5 L 552.0 151.8 L 553.2 152.0 L 556.8 151.2 L 560.2 149.5 L 560.8 148.8 L 560.5 147.2 L 540.5 128.0 L 527.0 84.2 L 508.8 70.0 Z"
 }];
+
+/* The campaign's calendar. Warhammer: The Old World is set in 2276 IC,
+   a few decades before the Great War Against Chaos, so that is where
+   round one lands. A round is a season and there are four to the year.
+   Nothing in the rules turns on the season — this is the chronicle
+   reading like a chronicle rather than a list of turns. */
+const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
+const FIRST_YEAR = 2276;
+const dateOf = round => {
+  const i = Math.max(0, (Number(round) || 1) - 1);
+  return {
+    season: SEASONS[i % 4],
+    year: FIRST_YEAR + Math.floor(i / 4)
+  };
+};
+const dateLabel = round => {
+  const {
+    season,
+    year
+  } = dateOf(round);
+  return `${season} ${year} IC`;
+};
 
 /* Small text controls on a phone. The padding grows the area a finger
    has to hit; the negative margin takes that growth back out of the
@@ -1497,6 +1519,22 @@ const hashOf = s => {
   }
   return Math.abs(h);
 };
+
+/* The opening draft. Everyone picks the ground they start on, one at a
+   time, in an order drawn at random; the pick places the army and
+   founds the capital. It is the only part of the campaign played in the
+   open, because sealed picks would let two generals choose the same
+   province and there is no way to settle that which is not arbitrary. */
+const draftOrder = (generals, seed) => {
+  const ids = (generals || []).map(g => g.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = hashOf(`draft:${seed}:${i}`) % (i + 1);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids;
+};
+const draftTurn = draft => !draft || !draft.order || draft.index >= draft.order.length ? null : draft.order[draft.index];
+const draftLeft = draft => !draft || !draft.order ? 0 : Math.max(0, draft.order.length - draft.index);
 const LANDMARK_PROPS = [{
   name: "Magic in the Air",
   effect: "The landmark and everything within 6\" of it has Magic Resistance (-2)."
@@ -6002,6 +6040,8 @@ const ghost = {
 function OldWorldCampaignMap() {
   const [campaign, setCampaign] = useState(emptyCampaign);
   const [claiming, setClaiming] = useState(null); // territory id awaiting a holder
+  const [draftChoice, setDraftChoice] = useState(null); // {gid, tid} awaiting confirmation
+  const [confirmDraft, setConfirmDraft] = useState(false);
   const [hover, setHover] = useState(null);
   const [status, setStatus] = useState("loading");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -6846,6 +6886,7 @@ function OldWorldCampaignMap() {
 
   /* ---- armies ---- */
   const armies = campaign.armies || {};
+  const draft = campaign.draft || null;
   const turn = campaign.turn || {
     running: false,
     index: 0,
@@ -7336,6 +7377,7 @@ function OldWorldCampaignMap() {
     }
   };
   const startCampaign = () => {
+    if (campaign.draft) return; // the ground is still being chosen
     sfx.horn();
     /* A general's capital is the ground they stood on when the
        campaign first moved. Everything they hold afterwards is fed
@@ -8960,6 +9002,65 @@ function OldWorldCampaignMap() {
       }
     });
   };
+
+  /* The draft clears the board back to nothing: it decides where
+     everyone starts, so any ground already held would be a thumb on
+     the scale. The order is drawn when it begins, not as it goes, so
+     everybody can see their place in the queue from the start. */
+  const startDraft = () => commit(c => ({
+    ...c,
+    ownership: {},
+    armies: {},
+    capitals: {},
+    effects: {},
+    idle: {},
+    draft: {
+      order: draftOrder(c.generals, String(Date.now())),
+      index: 0
+    },
+    turn: {
+      running: false,
+      index: 0,
+      orders: {},
+      reveal: null,
+      battles: [],
+      claims: {}
+    }
+  }), {
+    text: "The generals gather to choose their ground — the draft begins",
+    revert: null
+  });
+  const draftPick = (gid, tid) => {
+    setDraftChoice(null);
+    commit(c => {
+      const d = c.draft;
+      if (!d || draftTurn(d) !== gid) return c; // not their pick
+      if ((c.ownership || {})[tid]) return c; // somebody got there first
+      const index = d.index + 1;
+      return {
+        ...c,
+        ownership: {
+          ...(c.ownership || {}),
+          [tid]: gid
+        },
+        armies: {
+          ...(c.armies || {}),
+          [gid]: tid
+        },
+        capitals: {
+          ...(c.capitals || {}),
+          [gid]: tid
+        },
+        draft: index >= d.order.length ? null : {
+          ...d,
+          index
+        }
+      };
+    }, {
+      text: `${nameOf(gid)} raises their standard over ${territoryName(tid)}`,
+      revert: null
+    });
+  };
   const endRound = () => commit(c => ({
     ...c,
     round: c.round + 1,
@@ -9032,6 +9133,20 @@ function OldWorldCampaignMap() {
       movedRef.current = false;
       return;
     } // released from a pan
+
+    /* While the draft is running the map does one thing only: it takes
+       the pick of whoever is up. A mis-tap here founds a capital in the
+       wrong place and there is no polite way back, so the tap proposes
+       and the panel confirms. */
+    if (draft) {
+      const whose = draftTurn(draft);
+      if (!whose || !(isHost || me === whose)) return;
+      if (campaign.ownership[id]) return;
+      return setDraftChoice({
+        gid: whose,
+        tid: id
+      });
+    }
     if (editing) return setSelected(id);
     if (routing) return pickForRoute(id);
     if (armySel) return attemptMarch(armySel, id);
@@ -9607,7 +9722,9 @@ function OldWorldCampaignMap() {
   const sheet = desktop => desktop;
   const overlayBusy = !!(armySel || claiming || march || battleAt);
   const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "" : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "";
-  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the territory it connects to.` : "Tap two territories to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the territory." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the territory a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a territory to reshape or rename it, or start a new one." : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a territory, then choose who holds it." : turn.running ? "Click an army to see where it could march. Yours moves on your turn." : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
+  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the territory it connects to.` : "Tap two territories to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the territory." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the territory a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a territory to reshape or rename it, or start a new one." : draft ? draftChoice ? `${territoryName(draftChoice.tid)} — confirm it in the panel, or pick again.` : hover && campaign.ownership[hover]
+  /* Tapping taken ground does nothing, which on its own just looks
+     broken. Say whose it is instead. */ ? `${territoryName(hover)} — already taken by ${nameOf(campaign.ownership[hover])}.` : hover ? `${territoryName(hover)} — unclaimed. ${isHost || me === draftTurn(draft) ? `Tap to raise ${nameOf(draftTurn(draft))}'s standard here.` : `${nameOf(draftTurn(draft))} is choosing.`}` : isHost || me === draftTurn(draft) ? `${nameOf(draftTurn(draft))} to choose their ground — tap an unclaimed province.` : `${nameOf(draftTurn(draft))} is choosing their ground.` : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a territory, then choose who holds it." : turn.running ? "Click an army to see where it could march. Yours moves on your turn." : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
   return _jsx("div", {
     className: "w-full p-2 md:p-3",
     style: {
@@ -12135,12 +12252,12 @@ function OldWorldCampaignMap() {
                   fontSize: "1rem",
                   color: INK.paper
                 },
-                children: ["Round ", campaign.round, turn.running && _jsx("span", {
+                children: [draft ? "The draft" : `Round ${campaign.round}`, _jsxs("span", {
                   className: "text-xs",
                   style: {
                     color: INK.muted
                   },
-                  children: " · in play"
+                  children: [draft ? " · choosing ground" : ` · ${dateLabel(campaign.round)}`, !draft && turn.running ? " · in play" : ""]
                 })]
               }), _jsx("button", {
                 onClick: () => setShowCampaign(v => !v),
@@ -12155,7 +12272,71 @@ function OldWorldCampaignMap() {
                 "aria-label": "Toggle campaign panel",
                 children: showCampaign ? "▾" : "▸"
               })]
-            }), showCampaign && _jsxs("div", {
+            }), showCampaign && draft && _jsxs("div", {
+              className: "px-3 py-3 flex flex-col gap-3",
+              children: [_jsx("p", {
+                className: "text-xs leading-snug",
+                style: {
+                  color: INK.muted
+                },
+                children: "Each general chooses the ground they start on, one at a time. Picks are made in the open so that nobody chooses a province somebody else has already taken."
+              }), _jsx("div", {
+                className: "flex flex-wrap gap-1",
+                children: draft.order.map((gid, i) => {
+                  const done = i < draft.index;
+                  const now = i === draft.index;
+                  const g = campaign.generals.find(x => x.id === gid);
+                  return _jsxs("span", {
+                    className: "rounded px-2 py-1 text-xs",
+                    style: {
+                      color: now ? INK.night : done ? INK.muted : INK.paper,
+                      backgroundColor: now ? g ? g.color : INK.accent : "transparent",
+                      border: `1px solid ${now ? g ? g.color : INK.accent : INK.rule}`,
+                      textDecoration: done ? "line-through" : "none"
+                    },
+                    children: [i + 1, ". ", nameOf(gid), done ? ` · ${territoryName(campaign.capitals[gid])}` : ""]
+                  }, gid);
+                })
+              }), draftChoice ? _jsxs("div", {
+                className: "flex flex-col gap-2",
+                children: [_jsxs("p", {
+                  className: "text-sm",
+                  style: {
+                    color: INK.paper
+                  },
+                  children: ["Raise ", nameOf(draftChoice.gid), "’s standard over", " ", territoryName(draftChoice.tid), "?"]
+                }), _jsxs("div", {
+                  className: "flex gap-2",
+                  children: [_jsx("button", {
+                    onClick: () => draftPick(draftChoice.gid, draftChoice.tid),
+                    className: "flex-1 rounded py-2 text-sm",
+                    style: {
+                      backgroundColor: INK.accent,
+                      color: INK.night,
+                      border: "none",
+                      cursor: "pointer"
+                    },
+                    children: "Place here"
+                  }), _jsx("button", {
+                    onClick: () => setDraftChoice(null),
+                    className: "rounded px-3 py-2 text-sm",
+                    style: {
+                      backgroundColor: "transparent",
+                      color: INK.muted,
+                      border: `1px solid ${INK.rule}`,
+                      cursor: "pointer"
+                    },
+                    children: "Not there"
+                  })]
+                })]
+              }) : _jsx("p", {
+                className: "text-sm",
+                style: {
+                  color: INK.paper
+                },
+                children: isHost || me === draftTurn(draft) ? `${nameOf(draftTurn(draft))} to choose — tap a province on the map.` : `${nameOf(draftTurn(draft))} is choosing.`
+              })]
+            }), showCampaign && !draft && _jsxs("div", {
               className: "px-3 py-3 flex flex-col gap-3",
               children: [_jsxs("div", {
                 children: [_jsx("div", {
@@ -13431,7 +13612,7 @@ function OldWorldCampaignMap() {
                           letterSpacing: "0.1em",
                           color: FAINT
                         },
-                        children: [campaign.title || "The Old World Campaign", " · Round ", campaign.round]
+                        children: [campaign.title || "The Old World Campaign", " · Round ", campaign.round, " · ", dateLabel(campaign.round)]
                       }), _jsx("div", {
                         style: {
                           ...serif,
@@ -15123,7 +15304,13 @@ function OldWorldCampaignMap() {
                 ...serif,
                 fontSize: "1.05rem"
               },
-              children: ["Round ", campaign.round]
+              children: ["Round ", campaign.round, _jsxs("span", {
+                className: "text-xs",
+                style: {
+                  color: INK.muted
+                },
+                children: [" · ", dateLabel(campaign.round)]
+              })]
             }), _jsxs("div", {
               className: "flex gap-1",
               children: [_jsx(SmallBtn, {
@@ -15354,11 +15541,52 @@ function OldWorldCampaignMap() {
                   children: "Keep"
                 })]
               })]
-            }) : _jsx("button", {
-              onClick: () => setConfirmClear(true),
-              className: "w-full rounded py-2 text-sm",
-              style: ghost,
-              children: "Reset the campaign"
+            }) : confirmDraft ? _jsxs("div", {
+              children: [_jsx("p", {
+                className: "text-xs mb-2 leading-snug",
+                style: {
+                  color: "#d0a04a"
+                },
+                children: "The board is cleared and every general chooses the ground they start on, one at a time, in an order drawn now. Capitals are founded by the picks, so any that stand already are given up. Armies and their lists stay. Do this before round one."
+              }), _jsxs("div", {
+                className: "flex gap-2",
+                children: [_jsx("button", {
+                  onClick: () => {
+                    startDraft();
+                    setConfirmDraft(false);
+                  },
+                  className: "flex-1 rounded py-2 text-sm",
+                  style: {
+                    backgroundColor: INK.accent,
+                    color: INK.night,
+                    border: "none",
+                    cursor: "pointer"
+                  },
+                  children: "Draw the order"
+                }), _jsx("button", {
+                  onClick: () => setConfirmDraft(false),
+                  className: "rounded py-2 px-3 text-sm",
+                  style: ghost,
+                  children: "Not yet"
+                })]
+              })]
+            }) : _jsxs(_Fragment, {
+              children: [_jsx("button", {
+                onClick: () => setConfirmDraft(true),
+                disabled: !!draft,
+                className: "w-full rounded py-2 text-sm",
+                style: {
+                  ...ghost,
+                  opacity: draft ? 0.5 : 1,
+                  cursor: draft ? "default" : "pointer"
+                },
+                children: draft ? `Draft running — ${draftLeft(draft)} still to choose` : "Draft starting positions"
+              }), _jsx("button", {
+                onClick: () => setConfirmClear(true),
+                className: "w-full rounded py-2 text-sm",
+                style: ghost,
+                children: "Reset the campaign"
+              })]
             }), _jsx("button", {
               onClick: () => {
                 if (hostAuth) {
