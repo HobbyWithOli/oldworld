@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "db79498fb6";
+const BUILD = "76c5ab6a32";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -6104,7 +6104,7 @@ const RULES = [{
   p: ["A round is one month of the Imperial calendar and three rounds make a season, so the campaign year turns four times in twelve rounds. The round’s month and season are shown at the top of the campaign panel and on every battle briefing.", "Every season does two things at once: it shifts the going on the road, and it puts a rule on the table. Both are in addition to the Random Happenings, not instead of them — the season is the ground the campaign is fought on, the happening is the day you fought on it.", "Spring (Jahrdrung, Pflugzeit, Sigmarzeit) — the thaw. Road marches are −5 while the ground drains. In battle, mud underfoot: infantry are −1 to charge distance, and war machines may not move and fire in the same turn.", "Summer (Sommerzeit, Vorgeheim, Nachgeheim) — the campaigning season. No penalty on any road. In battle, heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or count as disordered in your following turn.", "Autumn (Erntezeit, Brauzeit, Kaldezeit) — the rains. Sea crossings are −15 once the gales are up. In battle, low cloud and rain: an extra −1 to hit at long range, and black powder weapons misfire on a 1 or a 2.", "Winter (Ulriczeit, Vorhexen, Nachexen) — winter quarters. Mountain passes are −25 and sea crossings −20. The supply bonus is halved, rounding down, and counts only the part of the line on your side of any shut pass. An army holding in a region its own general owns takes no Rot at all, because wintering is what armies are supposed to do.", "Winter also shuts the passes — but only the ones that climb out of the high country. A pass between two mountain or pass regions stays open all winter, because the people who live up there have been crossing it in the snow all their lives. A pass down to the lowlands is gone until the thaw: it is drawn faded on the map with a cross over its marker, and the road out is greyed in the panel. The one exception is a region whose every road is a lowland pass, which keeps its easiest way out open so that nobody is shut out of the campaign for three rounds.", "The effect on the board is considerable. In the open seasons any region is 2.7 roads from any other on average and 6 at the worst; in winter that becomes 3.6 and 9. The mountain chain from the Goromadny down to Mad Dog Pass stays joined and becomes a road of its own, while the lowland armies go the long way round."]
 }, {
   h: "Campaign points",
-  p: ["Campaign points are a currency, not a score. There is no table of who has the most, because the number only says who has something saved up and who has already spent it. They come in at every reveal and go out whenever you choose to spend them.", "You earn for the ground you hold: one point a region for your first three, and one for every two after that. A big empire therefore earns more than a small one, but never in proportion — the tenth province is worth half what the second was.", "You earn for the line home behind your army: one point for a supply line of three regions or more, two for six or more. Keeping an empire joined up pays; letting it be cut in half does not.", "You earn for fighting: two points for turning up to a battle and three more for holding the field. A beaten general still banks two, which is the only catch-up the campaign has. Avoiding a fight earns nothing at all.", "Spending, first: army points. One campaign point buys ten points of army for your next battle, and you may put at most fifteen in — 150 points — so a hoard cannot be dropped on one game. What you put in is spent when that battle is recorded, win or lose. You can take it back out again any time before the battle.", "Spending, second: upgrades. Twelve of them, each bought once and kept for the rest of the campaign. They fall into four groups.", "Getting there faster. Engineers’ Corps (14) shrugs off the first 10 of the going. Forced March Drill (12) rolls the Forced March table twice and keeps the better. Pathfinders (14) lets a forced march pass through a region another army is standing in. Mountain Guides (16) means winter does not shut the passes to you, and Coastal Pilots (16) makes a road of every sea crossing in every season.", "A Road Built (20) is the odd one, and the only thing in the campaign that changes the map itself. Choose a route and metal it: it takes nothing off the march roll in any season, winter never shuts it, and an army that marches the whole way along built road suffers no ill result on the road table at all — the roll is still made and still shown, but the setback does not follow it onto the field. It is chosen once, on the map, and cannot be moved afterwards.", "Changing the map. Three upgrades put something on the ground that was not there before, and all three are chosen by clicking the map after you have paid.", "A Fort Raised (24) builds a fort in a region you hold. It is a second seat: your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power rather than for ordinary ground. It is the campaign’s only answer to losing your capital, which otherwise strands every army you have. A fort belongs to whoever holds the ground it stands in — if the region is taken, the fort is taken with it, so a forward fort is a gamble and a deep one is insurance.", "A Harbour (18) opens a sea lane between two regions you hold where ships already put in. From then on it is a route on the map like any other: armies sail it, and supply lines run along it, which is what turns two scattered coastal holdings into one empire.", "A road is a public work. You pay the 20 points and then everybody uses it, your enemies included, for the rest of the campaign. Think about where you put it: a road over the mountains is worth as much to the army coming the other way as it is to yours.", "Staying fed. Foragers (14) means your armies are never Stranded: a cut line is worth nothing rather than costing you 10. The Quartermaster (14) sends your wagons two regions beyond your border instead of one. Supply Depots (16) raises your supply cap from 10 to 14.", "Standing still safely. Fortified Camp (14) delays the Rot: it begins on your third round of holding rather than your second, and worsens a round later at every step. Pioneers (16) rolls the Stagnation table twice and keeps the better when the camp does rot.", "Taking ground. Swift Annexation (18) lets you claim a region in the round you march into it, where everyone else must arrive one round and claim the next. An enemy marching into the same region still breaks the claim, and the battle decides who holds it.", "Campaign points buy logistics and nothing else. They will never buy a better unit or a better character — what a model is worth on the table is earned on the table, and the Path to Glory, the Roll of Honour, the WAAAGH and the knights’ honours are all won in battle and none of them is for sale at any price.", "Everything anyone has raised is shown in the Armies panel, and a road somebody has built is drawn on the map in their colour, because knowing your neighbour has Mountain Guides or a road over the mountains is exactly the sort of thing that should change where you march in winter. A general bringing more than the campaign muster is named on the matchup card, so nobody is surprised at the table.", "A quiet round on your own ground pays four or five points. A round in which you marched, fought and won pays about twelve. That is the whole design: sitting still cannot buy you an upgrade every round, and a general who fights has to choose between saving for something permanent and spending the same points on a bigger army this weekend."]
+  p: ["Campaign points are a currency, not a score. There is no table of who has the most, because the number only says who has something saved up and who has already spent it. They come in at every reveal and go out whenever you choose to spend them.", "You earn for the ground you hold: one point a region for your first three, and one for every two after that. A big empire therefore earns more than a small one, but never in proportion — the tenth province is worth half what the second was.", "You earn for the line home behind your army: one point for a supply line of three regions or more, two for six or more. Keeping an empire joined up pays; letting it be cut in half does not.", "You earn for fighting: two points for turning up to a battle and three more for holding the field. A beaten general still banks two, which is the only catch-up the campaign has. Avoiding a fight earns nothing at all.", "Spending, first: army points. One campaign point buys ten points of army for your next battle, and you may put at most fifteen in — 150 points — so a hoard cannot be dropped on one game. What you put in is spent when that battle is recorded, win or lose. You can take it back out again any time before the battle.", "Spending, second: upgrades. Twelve of them, each bought once and kept for the rest of the campaign. They fall into four groups.", "Getting there faster. Engineers’ Corps (14) shrugs off the first 10 of the going. Forced March Drill (12) rolls the Forced March table twice and keeps the better. Pathfinders (14) lets a forced march pass through a region another army is standing in. Mountain Guides (16) means winter does not shut the passes to you, and Coastal Pilots (16) makes a road of every sea crossing in every season.", "A Road Built (20) is the odd one, and the only thing in the campaign that changes the map itself. Choose a route and metal it: it takes nothing off the march roll in any season, winter never shuts it, and an army that marches the whole way along built road suffers no ill result on the road table at all — the roll is still made and still shown, but the setback does not follow it onto the field. It is chosen once, on the map, and cannot be moved afterwards.", "Changing the map. Three upgrades put something on the ground that was not there before, and all three are chosen by clicking the map after you have paid.", "A Fort Raised (24) builds a fort in a region you hold. It is a second seat: your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power rather than for ordinary ground. It is the campaign’s only answer to losing your capital, which otherwise strands every army you have. A fort belongs to whoever holds the ground it stands in — if the region is taken, the fort is taken with it, so a forward fort is a gamble and a deep one is insurance.", "A Harbour (18) opens a sea lane between two regions you hold where ships already put in. From then on it is a route on the map like any other: armies sail it, and supply lines run along it, which is what turns two scattered coastal holdings into one empire.", "If a piece ends up in the wrong place — and on a phone, at a table, it will — the Grand Duke can take it off the map again from the admin panel. That does not refund the points, because you still own the upgrade; it simply lets you place it a second time. He can also place one on your behalf if you cannot get to a screen.", "A road is a public work. You pay the 20 points and then everybody uses it, your enemies included, for the rest of the campaign. Think about where you put it: a road over the mountains is worth as much to the army coming the other way as it is to yours.", "Staying fed. Foragers (14) means your armies are never Stranded: a cut line is worth nothing rather than costing you 10. The Quartermaster (14) sends your wagons two regions beyond your border instead of one. Supply Depots (16) raises your supply cap from 10 to 14.", "Standing still safely. Fortified Camp (14) delays the Rot: it begins on your third round of holding rather than your second, and worsens a round later at every step. Pioneers (16) rolls the Stagnation table twice and keeps the better when the camp does rot.", "Taking ground. Swift Annexation (18) lets you claim a region in the round you march into it, where everyone else must arrive one round and claim the next. An enemy marching into the same region still breaks the claim, and the battle decides who holds it.", "Campaign points buy logistics and nothing else. They will never buy a better unit or a better character — what a model is worth on the table is earned on the table, and the Path to Glory, the Roll of Honour, the WAAAGH and the knights’ honours are all won in battle and none of them is for sale at any price.", "Everything anyone has raised is shown in the Armies panel, and a road somebody has built is drawn on the map in their colour, because knowing your neighbour has Mountain Guides or a road over the mountains is exactly the sort of thing that should change where you march in winter. A general bringing more than the campaign muster is named on the matchup card, so nobody is surprised at the table.", "A quiet round on your own ground pays four or five points. A round in which you marched, fought and won pays about twelve. That is the whole design: sitting still cannot buy you an upgrade every round, and a general who fights has to choose between saving for something permanent and spending the same points on a bigger army this weekend."]
 }, {
   h: "Climate",
   p: ["The same season is not the same weather everywhere. Every region sits in one of three bands, and the band shifts what the season does to it.", "The far north — the five Norscan lands, Troll Country, Praag and the Goromadny. Winter is worse here: a mountain pass with either end in the north is −35 rather than −25, and an army marching into the north in winter has its supply bonus quartered rather than halved. The other seasons are no different.", "Temperate — the Empire, Bretonnia, Athel Loren, the World’s Edge and Peak Pass. The seasons apply exactly as written.", "The south — Estalia, Tilea, Miragliano, the Badlands, the Border Princes, the Dragonback and the southern passes. The summer is the one that kills men in armour: the heat test is taken at −1 Leadership. In exchange the autumn gales never get this far, so a sea crossing with both ends in the south is the bare −5 and the rains put nothing on the table.", "The Crooked Moon Territory is southern and high at once. It takes no heat, because the heat only reaches farmland, badlands and arid hills and the Crooked Moon is none of those — the altitude does the work by itself.", "The order dialog prices the going before you commit and names what moved it, so a march into the north in winter reads “−35 to the roll for the going — winter in the far north”. Every battle briefing says which climate the ground is in and what that puts on the table."]
@@ -8317,6 +8317,69 @@ function OldWorldCampaignMap() {
     }), {
       text: `${g?.name || "A general"} takes ${back} campaign point${back === 1 ? "" : "s"} back out of the muster`
     });
+  };
+
+  /* The host can take a piece off the map again. Everything placed is
+     permanent to the general who paid for it — that is the point of
+     it — but somebody will put a fort in the wrong province on a
+     phone, and there has to be a way back that does not involve
+     editing the database. Taking it away frees them to place it
+     again; it does not refund the points, because they still own the
+     upgrade. */
+  const clearPiece = (gid, kind) => {
+    if (!isHost) return;
+    const g = campaign.generals.find(x => x.id === gid);
+    const who = g?.name || "A general";
+    if (kind === "fort") {
+      const rid = builtFort(campaign, gid);
+      if (!rid) return;
+      commit(c => {
+        const forts = {
+          ...(c.forts || {})
+        };
+        delete forts[rid];
+        return {
+          ...c,
+          forts
+        };
+      }, {
+        text: `${who}'s fort at ${territoryName(rid)} is slighted`
+      });
+      return;
+    }
+    if (kind === "harbour") {
+      const id = builtHarbour(campaign, gid);
+      if (!id) return;
+      commit(c => {
+        const harbours = {
+          ...(c.harbours || {})
+        };
+        delete harbours[gid];
+        return {
+          ...c,
+          harbours,
+          routes: (c.routes || []).filter(r => r.id !== id)
+        };
+      }, {
+        text: `${who}'s sea lane is closed`
+      });
+      return;
+    }
+    if (kind === "road") {
+      if (!builtRoad(campaign, gid)) return;
+      commit(c => {
+        const roads = {
+          ...(c.roads || {})
+        };
+        delete roads[gid];
+        return {
+          ...c,
+          roads
+        };
+      }, {
+        text: `${who}'s road is let go back to the moor`
+      });
+    }
   };
   const buyUpgrade = (gid, id) => {
     if (!canSpendFor(gid)) return;
@@ -11168,14 +11231,14 @@ function OldWorldCampaignMap() {
             children: "▤ list builder"
           }), isHost && _jsx("button", {
             onClick: () => setPanelOpen(v => !v),
-            "aria-label": "Generals and armies",
-            title: "Generals, armies and admin",
+            "aria-label": "Admin",
+            title: "Rounds, muster, generals, armies and the pieces on the map",
             className: "text-xs rounded px-2 py-1.5 shrink-0",
             style: {
               ...ghost,
               color: panelOpen ? INK.accent : INK.muted
             },
-            children: "☰ generals"
+            children: "☰ admin"
           }), _jsx("button", {
             onClick: () => setFitMap(v => !v),
             "aria-label": fitMap ? "Show the map full width" : "Fit the whole map on screen",
@@ -17171,7 +17234,140 @@ function OldWorldCampaignMap() {
             },
             children: "×"
           })
-        }), _jsxs("div", {
+        }), (() => {
+          const rows = [];
+          for (const g of campaign.generals) {
+            const r = builtRoad(campaign, g.id);
+            const f = builtFort(campaign, g.id);
+            const h = builtHarbour(campaign, g.id);
+            const lane = h ? routes.find(x => x.id === h) : null;
+            if (r) rows.push({
+              g,
+              kind: "road",
+              label: "Road",
+              where: (() => {
+                const x = routes.find(y => y.id === r);
+                return x ? `${territoryName(x.a)} \u2194 ${territoryName(x.b)}` : r;
+              })()
+            });
+            if (f) rows.push({
+              g,
+              kind: "fort",
+              label: "Fort",
+              where: territoryName(f),
+              held: campaign.ownership[f] || null
+            });
+            if (h) rows.push({
+              g,
+              kind: "harbour",
+              label: "Harbour",
+              where: lane ? `${territoryName(lane.a)} \u2194 ${territoryName(lane.b)}` : "at sea"
+            });
+            /* Bought but never put down: the host can start the
+               picker on their behalf. */
+            for (const up of UPGRADES) {
+              if (!up.picks || !hasUpgrade(campaign, g.id, up.id)) continue;
+              const done = up.id === "road" ? r : up.id === "fort" ? f : h;
+              if (!done) rows.push({
+                g,
+                kind: up.picks,
+                up,
+                label: up.name,
+                pending: true
+              });
+            }
+          }
+          if (!rows.length) return null;
+          return _jsxs("div", {
+            className: "rounded p-4 mb-3",
+            style: {
+              backgroundColor: INK.panel,
+              border: `1px solid ${INK.rule}`
+            },
+            children: [_jsxs("div", {
+              className: "mb-3 pb-2",
+              style: {
+                borderBottom: `1px solid ${INK.rule}`
+              },
+              children: [_jsx("span", {
+                style: {
+                  ...serif,
+                  fontSize: "1.05rem"
+                },
+                children: "On the map"
+              }), _jsx("span", {
+                className: "block text-xs",
+                style: {
+                  color: INK.muted
+                },
+                children: "Roads, forts and sea lanes. Taking one away does not refund the points — the general still owns the upgrade and may place it again."
+              })]
+            }), _jsx("div", {
+              className: "flex flex-col gap-2",
+              children: rows.map((row, i) => _jsxs("div", {
+                className: "flex items-center gap-2",
+                children: [_jsx("span", {
+                  className: "rounded-sm shrink-0",
+                  style: {
+                    width: 12,
+                    height: 15,
+                    backgroundColor: row.g.color,
+                    border: `1px solid ${INK.rule}`
+                  }
+                }), _jsxs("span", {
+                  className: "min-w-0 flex-1",
+                  children: [_jsxs("span", {
+                    className: "block text-sm truncate",
+                    style: {
+                      color: INK.paper
+                    },
+                    children: [row.label, _jsxs("span", {
+                      style: {
+                        color: INK.muted
+                      },
+                      children: [" · ", row.g.name]
+                    })]
+                  }), _jsxs("span", {
+                    className: "block text-xs truncate",
+                    style: {
+                      color: row.pending ? "#d0a04a" : INK.muted
+                    },
+                    children: [row.pending ? "bought, not placed" : row.where, row.kind === "fort" && !row.pending && row.held !== row.g.id && _jsxs("span", {
+                      style: {
+                        color: "#c9683f"
+                      },
+                      children: [" · now held by ", nameOf(row.held) || "nobody"]
+                    })]
+                  })]
+                }), row.pending ? _jsx("button", {
+                  onClick: () => {
+                    setPlacing({
+                      gid: row.g.id,
+                      kind: row.up.picks,
+                      first: null
+                    });
+                    setPanelOpen(false);
+                  },
+                  className: "rounded px-2 py-1 text-xs shrink-0",
+                  style: {
+                    ...ghost,
+                    cursor: "pointer"
+                  },
+                  children: "Place"
+                }) : _jsx("button", {
+                  onClick: () => clearPiece(row.g.id, row.kind),
+                  className: "rounded px-2 py-1 text-xs shrink-0",
+                  style: {
+                    ...ghost,
+                    color: "#c9683f",
+                    cursor: "pointer"
+                  },
+                  children: "Remove"
+                })]
+              }, i))
+            })]
+          });
+        })(), _jsxs("div", {
           className: "rounded p-4",
           style: {
             backgroundColor: INK.panel,

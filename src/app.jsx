@@ -4476,6 +4476,7 @@ const RULES = [
       "Changing the map. Three upgrades put something on the ground that was not there before, and all three are chosen by clicking the map after you have paid.",
       "A Fort Raised (24) builds a fort in a region you hold. It is a second seat: your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power rather than for ordinary ground. It is the campaign’s only answer to losing your capital, which otherwise strands every army you have. A fort belongs to whoever holds the ground it stands in — if the region is taken, the fort is taken with it, so a forward fort is a gamble and a deep one is insurance.",
       "A Harbour (18) opens a sea lane between two regions you hold where ships already put in. From then on it is a route on the map like any other: armies sail it, and supply lines run along it, which is what turns two scattered coastal holdings into one empire.",
+      "If a piece ends up in the wrong place — and on a phone, at a table, it will — the Grand Duke can take it off the map again from the admin panel. That does not refund the points, because you still own the upgrade; it simply lets you place it a second time. He can also place one on your behalf if you cannot get to a screen.",
       "A road is a public work. You pay the 20 points and then everybody uses it, your enemies included, for the rest of the campaign. Think about where you put it: a road over the mountains is worth as much to the army coming the other way as it is to yours.",
       "Staying fed. Foragers (14) means your armies are never Stranded: a cut line is worth nothing rather than costing you 10. The Quartermaster (14) sends your wagons two regions beyond your border instead of one. Supply Depots (16) raises your supply cap from 10 to 14.",
       "Standing still safely. Fortified Camp (14) delays the Rot: it begins on your third round of holding rather than your second, and worsens a round later at every step. Pioneers (16) rolls the Stagnation table twice and keeps the better when the camp does rot.",
@@ -6056,6 +6057,56 @@ export default function OldWorldCampaignMap() {
       }),
       { text: `${g?.name || "A general"} takes ${back} campaign point${back === 1 ? "" : "s"} back out of the muster` }
     );
+  };
+
+  /* The host can take a piece off the map again. Everything placed is
+     permanent to the general who paid for it — that is the point of
+     it — but somebody will put a fort in the wrong province on a
+     phone, and there has to be a way back that does not involve
+     editing the database. Taking it away frees them to place it
+     again; it does not refund the points, because they still own the
+     upgrade. */
+  const clearPiece = (gid, kind) => {
+    if (!isHost) return;
+    const g = campaign.generals.find((x) => x.id === gid);
+    const who = g?.name || "A general";
+    if (kind === "fort") {
+      const rid = builtFort(campaign, gid);
+      if (!rid) return;
+      commit(
+        (c) => {
+          const forts = { ...(c.forts || {}) };
+          delete forts[rid];
+          return { ...c, forts };
+        },
+        { text: `${who}'s fort at ${territoryName(rid)} is slighted` }
+      );
+      return;
+    }
+    if (kind === "harbour") {
+      const id = builtHarbour(campaign, gid);
+      if (!id) return;
+      commit(
+        (c) => {
+          const harbours = { ...(c.harbours || {}) };
+          delete harbours[gid];
+          return { ...c, harbours, routes: (c.routes || []).filter((r) => r.id !== id) };
+        },
+        { text: `${who}'s sea lane is closed` }
+      );
+      return;
+    }
+    if (kind === "road") {
+      if (!builtRoad(campaign, gid)) return;
+      commit(
+        (c) => {
+          const roads = { ...(c.roads || {}) };
+          delete roads[gid];
+          return { ...c, roads };
+        },
+        { text: `${who}'s road is let go back to the moor` }
+      );
+    }
   };
 
   const buyUpgrade = (gid, id) => {
@@ -8196,12 +8247,12 @@ export default function OldWorldCampaignMap() {
             {isHost && (
               <button
                 onClick={() => setPanelOpen((v) => !v)}
-                aria-label="Generals and armies"
-                title="Generals, armies and admin"
+                aria-label="Admin"
+                title="Rounds, muster, generals, armies and the pieces on the map"
                 className="text-xs rounded px-2 py-1.5 shrink-0"
                 style={{ ...ghost, color: panelOpen ? INK.accent : INK.muted }}
               >
-                ☰ generals
+                ☰ admin
               </button>
             )}
 
@@ -12475,6 +12526,81 @@ export default function OldWorldCampaignMap() {
                 ×
               </button>
           </div>
+          {/* --- what is standing on the map ---
+               Everything a campaign point has put on the ground, and
+               the one way back from a misplaced one. The points are
+               not refunded: the general still owns the upgrade, so
+               taking the piece away simply lets them place it again. */}
+          {(() => {
+            const rows = [];
+            for (const g of campaign.generals) {
+              const r = builtRoad(campaign, g.id);
+              const f = builtFort(campaign, g.id);
+              const h = builtHarbour(campaign, g.id);
+              const lane = h ? routes.find((x) => x.id === h) : null;
+              if (r) rows.push({ g, kind: "road", label: "Road",
+                                 where: (() => { const x = routes.find((y) => y.id === r);
+                                   return x ? `${territoryName(x.a)} \u2194 ${territoryName(x.b)}` : r; })() });
+              if (f) rows.push({ g, kind: "fort", label: "Fort", where: territoryName(f),
+                                 held: campaign.ownership[f] || null });
+              if (h) rows.push({ g, kind: "harbour", label: "Harbour",
+                                 where: lane ? `${territoryName(lane.a)} \u2194 ${territoryName(lane.b)}` : "at sea" });
+              /* Bought but never put down: the host can start the
+                 picker on their behalf. */
+              for (const up of UPGRADES) {
+                if (!up.picks || !hasUpgrade(campaign, g.id, up.id)) continue;
+                const done = up.id === "road" ? r : up.id === "fort" ? f : h;
+                if (!done) rows.push({ g, kind: up.picks, up, label: up.name, pending: true });
+              }
+            }
+            if (!rows.length) return null;
+            return (
+              <div className="rounded p-4 mb-3" style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}` }}>
+                <div className="mb-3 pb-2" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                  <span style={{ ...serif, fontSize: "1.05rem" }}>On the map</span>
+                  <span className="block text-xs" style={{ color: INK.muted }}>
+                    Roads, forts and sea lanes. Taking one away does not refund the
+                    points — the general still owns the upgrade and may place it again.
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  {rows.map((row, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <span className="rounded-sm shrink-0"
+                            style={{ width: 12, height: 15, backgroundColor: row.g.color,
+                                     border: `1px solid ${INK.rule}` }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm truncate" style={{ color: INK.paper }}>
+                          {row.label}
+                          <span style={{ color: INK.muted }}> · {row.g.name}</span>
+                        </span>
+                        <span className="block text-xs truncate" style={{ color: row.pending ? "#d0a04a" : INK.muted }}>
+                          {row.pending ? "bought, not placed" : row.where}
+                          {row.kind === "fort" && !row.pending && row.held !== row.g.id && (
+                            <span style={{ color: "#c9683f" }}> · now held by {nameOf(row.held) || "nobody"}</span>
+                          )}
+                        </span>
+                      </span>
+                      {row.pending ? (
+                        <button onClick={() => { setPlacing({ gid: row.g.id, kind: row.up.picks, first: null }); setPanelOpen(false); }}
+                                className="rounded px-2 py-1 text-xs shrink-0"
+                                style={{ ...ghost, cursor: "pointer" }}>
+                          Place
+                        </button>
+                      ) : (
+                        <button onClick={() => clearPiece(row.g.id, row.kind)}
+                                className="rounded px-2 py-1 text-xs shrink-0"
+                                style={{ ...ghost, color: "#c9683f", cursor: "pointer" }}>
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* --- generals --- */}
           <div className="rounded p-4" style={{ backgroundColor: INK.panel, border: `1px solid ${INK.rule}` }}>
             <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>
