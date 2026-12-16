@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "aca244d319";
+const BUILD = "7ca2f2bf5c";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -870,6 +870,97 @@ const BIOME_OF = {
 };
 const biomeOf = territoryId => BIOMES[BIOME_OF[territoryId]] || null;
 
+/* ---- the seasons ----------------------------------------------------
+   A round is a month and three rounds make a season, so the year turns
+   four times in twelve rounds. Every season leans on the road and on
+   the table at once, and both stack with whatever the Random Happenings
+   throw up: the season is the ground the campaign is fought on, the
+   happening is the day you fought on it. */
+
+/* The high country. A pass between two of these is a pass between
+   people who live up there; a pass to anywhere else climbs out of the
+   mountains, and winter takes it away. */
+const HIGHLAND = new Set(["mountain", "pass"]);
+const isHighland = territoryId => HIGHLAND.has(BIOME_OF[territoryId]);
+const SEASON_RULES = {
+  Spring: {
+    blurb: "The thaw. The roads are mud to the axle and every ford is running.",
+    going: {
+      land: -5
+    },
+    road: "Road marches are \u22125 while the ground drains. Passes and crossings are no worse than usual.",
+    battle: ["Mud underfoot: infantry are \u22121 to charge distance.", "War machines may not move and fire in the same turn."]
+  },
+  Summer: {
+    blurb: "The campaigning season. Hard roads, long days and no excuse left not to march.",
+    going: {},
+    road: "Nothing. This is the season armies were made for.",
+    battle: ["Heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or count as disordered in your following turn."]
+  },
+  Autumn: {
+    blurb: "The rains and the first gales. The harvest is in and the sea turns against sailors.",
+    going: {
+      sea: -10
+    },
+    road: "Sea crossings are \u221215 once the autumn gales are up.",
+    battle: ["Low cloud and rain: an extra \u22121 to hit at long range.", "Black powder weapons misfire on a 1 or a 2."]
+  },
+  Winter: {
+    blurb: "Winter quarters. The passes fill, the sea closes, and an army that keeps marching pays for every mile of it.",
+    going: {
+      mountain: -15,
+      sea: -15
+    },
+    closes: true,
+    halveSupply: true,
+    quarters: true,
+    road: "Mountain passes are \u221225 and sea crossings \u221220 \u2014 and a pass that climbs out of the high country is shut altogether until the thaw.",
+    battle: ["The supply bonus is halved, rounding down: a long line home counts for little and a short one for nothing.", "An army holding in a region its own general owns takes no camp rot \u2014 wintering is what armies are supposed to do."]
+  }
+};
+const seasonOf = round => dateOf(round).season;
+const seasonRule = round => SEASON_RULES[seasonOf(round)] || SEASON_RULES.Summer;
+
+/* What one leg of a march costs: the terrain and the season together.
+   A pass in winter is \u221225, a summer road is nothing. */
+const goingFor = (kind, round) => (ROAD_MODIFIER[kind] ?? 0) + (seasonRule(round).going[kind] ?? 0);
+
+/* Winter shuts the passes \u2014 but only the ones that climb out of the
+   mountains. Two highland regions either side of a pass are both
+   already up there, and the people who live in them have crossed it in
+   the snow all their lives. A pass down to the lowlands is simply gone
+   until spring. */
+const routeShut = (route, round) => !!route && route.kind === "mountain" && !!seasonRule(round).closes && !(isHighland(route.a) && isHighland(route.b));
+
+/* Which roads are shut for a round, worked out over the whole board at
+   once, because of the one thing the rule above cannot see on its own:
+   no region may be left entirely cut off. The Dragonback Mountains
+   reach the rest of the world by three passes and every one of them
+   comes down into the lowlands, so the plain rule would bench whoever
+   was standing there for the whole of winter. Where winter would take
+   every road out of a region, its easiest way out is kept open — a
+   track the locals keep clear, no better than it has to be. */
+const shutRouteIds = (routes, round) => {
+  const out = new Set();
+  if (!seasonRule(round).closes) return out;
+  for (const r of routes) if (routeShut(r, round)) out.add(r.id);
+  const ends = [...new Set((routes || []).flatMap(r => [r.a, r.b]))].sort();
+  for (const t of ends) {
+    const roads = routes.filter(r => r.a === t || r.b === t);
+    if (!roads.length || !roads.every(r => out.has(r.id))) continue;
+    const keep = roads.slice().sort((a, b) => (ROAD_MODIFIER[b.kind] ?? 0) - (ROAD_MODIFIER[a.kind] ?? 0) || String(a.id).localeCompare(String(b.id)))[0];
+    out.delete(keep.id);
+  }
+  return out;
+};
+
+/* Winter halves what the line home is worth. The penalty for having no
+   line at all is not halved: being cut off in the snow is not a mercy. */
+const supplyNow = (line, round) => {
+  const b = supplyBonus(line);
+  return seasonRule(round).halveSupply && b > 0 ? Math.floor(b / 2) : b;
+};
+
 /* ---- why the battle is being fought ---------------------------------
    The rulebook has you roll a D6 for this. We don't have to: a battle
    here is the end of somebody's orders on a map, so the reason for it
@@ -1660,7 +1751,7 @@ const rolledOnce = (table, seed) => {
     effect
   };
 };
-const scenarioFor = (b, muster) => {
+const scenarioFor = (b, muster, round = 1) => {
   if (!b || !b.motive || !MOTIVES[b.motive.key]) return null;
   const m = b.motive;
   const biome = b.region ? BIOME_OF[b.region] : null;
@@ -1679,6 +1770,9 @@ const scenarioFor = (b, muster) => {
     deployKey: dep,
     objective: objectiveFor(b.region),
     deployment: DEPLOYMENTS[dep],
+    season: seasonOf(round),
+    seasonRule: seasonRule(round),
+    date: dateLabel(round),
     happening: HAPPENINGS[hap],
     rolled: rolledOnce(HAPPENINGS[hap], b.region || `road:${b.road}`),
     rounds: roundsFor(),
@@ -5427,10 +5521,13 @@ const RULES = [{
   p: ["Generals are called in turn. When it is your turn you give one order for your one army.", "Nothing you do is visible to anyone else until the round is revealed.", "When everyone has ordered, the Grand Duke reveals the round. Armies march, ground changes hands, and any battles are laid out for everyone to see."]
 }, {
   h: "Your order",
-  p: ["Click the territory your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:", "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is −5 and a mountain pass −10 for the dangers of those routes.", "Hold: stay where you are. This may seem appealing, but beware, the Rot will soon set in if you remain still for too long.", "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it."]
+  p: ["Click the territory your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:", "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is −5 and a mountain pass −10 for the dangers of those routes. The season shifts these again — see below.", "Forced March: a region two roads away can be reached in one round. It lights amber on the map, and the order says so before you give it. Both legs of the going are paid for, and a second table is rolled on top of the ordinary one. Nothing on the Forced March table is good; the roll decides only how dearly the speed was bought. The way through must be a region you could have stopped in, so you cannot slip past an army standing in the road.", "Hold: stay where you are. This may seem appealing, but beware, the Rot will soon set in if you remain still for too long.", "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it."]
 }, {
   h: "Capitals and supply",
   p: ["Every general has a capital, the territory you started in, marked by a keep flying your colours. This cannot be moved by any means.", "An army is fed down a supply line of your own territories running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.", "The wagons reach one territory beyond your border. An army standing on ground that is not yours is still supplied if it is next to one of your own regions that has a line home, and it draws the bonus that region draws. Push a second territory out and there is nothing behind you.", "If a supply line is cut, an army will be Stranded. You are stranded if no unbroken run of your territories reaches home from where you stand or from the region beside you, or if your capital has fallen. Losing your capital strands every army you have. A Stranded army is more likely to start its next battle at a disadvantage.", "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one territory out of the middle of someone's holdings severs everything beyond it, and leaving your capital undefended can have serious consequences."]
+}, {
+  h: "The seasons",
+  p: ["A round is one month of the Imperial calendar and three rounds make a season, so the campaign year turns four times in twelve rounds. The round’s month and season are shown at the top of the campaign panel and on every battle briefing.", "Every season does two things at once: it shifts the going on the road, and it puts a rule on the table. Both are in addition to the Random Happenings, not instead of them — the season is the ground the campaign is fought on, the happening is the day you fought on it.", "Spring (Jahrdrung, Pflugzeit, Sigmarzeit) — the thaw. Road marches are −5 while the ground drains. In battle, mud underfoot: infantry are −1 to charge distance, and war machines may not move and fire in the same turn.", "Summer (Sommerzeit, Vorgeheim, Nachgeheim) — the campaigning season. No penalty on any road. In battle, heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or count as disordered in your following turn.", "Autumn (Erntezeit, Brauzeit, Kaldezeit) — the rains. Sea crossings are −15 once the gales are up. In battle, low cloud and rain: an extra −1 to hit at long range, and black powder weapons misfire on a 1 or a 2.", "Winter (Ulriczeit, Vorhexen, Nachexen) — winter quarters. Mountain passes are −25 and sea crossings −20. The supply bonus is halved, rounding down. An army holding in a region its own general owns takes no Rot at all, because wintering is what armies are supposed to do.", "Winter also shuts the passes — but only the ones that climb out of the high country. A pass between two mountain or pass regions stays open all winter, because the people who live up there have been crossing it in the snow all their lives. A pass down to the lowlands is gone until the thaw: it is drawn faded on the map with a cross over its marker, and the road out is greyed in the panel. The one exception is a region whose every road is a lowland pass, which keeps its easiest way out open so that nobody is shut out of the campaign for three rounds.", "The effect on the board is considerable. In the open seasons any region is 2.7 roads from any other on average and 6 at the worst; in winter that becomes 3.6 and 9. The mountain chain from the Goromadny down to Mad Dog Pass stays joined and becomes a road of its own, while the lowland armies go the long way round."]
 }, {
   h: "The Rot sets in",
   p: ["The first round an army holds is free — you need it to claim ground you have just marched onto.", "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the territory outright as it throws off your banner and devolves into anarchy.", "The army card tells you how long you have been camped before you order another hold."]
@@ -6324,6 +6421,7 @@ function OldWorldCampaignMap() {
   const [backupArt, setBackupArt] = useState(false);
   const [backupNote, setBackupNote] = useState("");
   const backupRef = useRef(null);
+  const [showSeason, setShowSeason] = useState(false);
   const [showCampaign, setShowCampaign] = useState(true);
   const [battleAt, setBattleAt] = useState(null); // region id being resolved
   const [tilt, setTilt] = useState(null); // the tourney being ridden, if any
@@ -7222,6 +7320,18 @@ function OldWorldCampaignMap() {
   };
   const routeBetween = (a, b) => routes.find(r => r.a === a && r.b === b || r.a === b && r.b === a) || null;
 
+  /* The same road, asked about in the season it is being used. A pass
+     shut by winter is still drawn on the map and still listed among the
+     roads out — it is simply not a way through until the thaw. */
+  const shutIds = useMemo(() => shutRouteIds(routes, campaign.round), [routes, campaign.round]);
+  const shut = route => !!route && shutIds.has(route.id);
+  const openBetween = (a, b) => {
+    const r = routeBetween(a, b);
+    return r && !shut(r) ? r : null;
+  };
+  const going = kind => goingFor(kind, campaign.round);
+  const supplyMod = line => supplyNow(line, campaign.round);
+
   /* ---- supply lines --------------------------------------------------
      An army draws on the ground behind it: the unbroken run of its own
      general's regions, reached road by road from where the army stands.
@@ -7323,7 +7433,7 @@ function OldWorldCampaignMap() {
     };
   };
   const supplyFor = (generalId, ownership = campaign.ownership, at = armies[generalId], capitals = campaign.capitals || {}) => supplyLine(at, generalId, ownership, capitals);
-  const stepsFrom = at => routes.filter(r => r.a === at || r.b === at).map(r => r.a === at ? r.b : r.a);
+  const stepsFrom = at => routes.filter(r => (r.a === at || r.b === at) && !shut(r)).map(r => r.a === at ? r.b : r.a);
   const reachable = armySel && armies[armySel] && canOrderFor(armySel) ? stepsFrom(armies[armySel]) : [];
 
   /* Two regions in one round. The way through has to be a region you
@@ -7337,8 +7447,8 @@ function OldWorldCampaignMap() {
     for (const via of stepsFrom(at)) {
       if (held.has(via)) continue; // somebody is in the way
       if (!stepsFrom(via).includes(destId)) continue;
-      const first = routeBetween(at, via);
-      const second = routeBetween(via, destId);
+      const first = openBetween(at, via);
+      const second = openBetween(via, destId);
       if (first && second) return {
         via,
         legs: [first, second]
@@ -7437,16 +7547,17 @@ function OldWorldCampaignMap() {
       setArmySel(null);
       return;
     }
-    const route = routeBetween(from, destId);
+    const route = openBetween(from, destId);
     if (!route) {
       /* Two regions away is still reachable, at a price. The going of
          both legs counts, and a second table is rolled on top. */
       const path = forcedPath(from, destId);
       if (!path) {
-        setMarchNote(`No route runs from ${territoryName(from)} to ${territoryName(destId)}.`);
+        const blocked = routeBetween(from, destId);
+        setMarchNote(blocked ? `The pass from ${territoryName(from)} to ${territoryName(destId)} is shut until the thaw.` : `No route runs from ${territoryName(from)} to ${territoryName(destId)}.`);
         return;
       }
-      const worst = path.legs.slice().sort((a, b) => (ROAD_MODIFIER[a.kind] ?? 0) - (ROAD_MODIFIER[b.kind] ?? 0))[0];
+      const worst = path.legs.slice().sort((a, b) => going(a.kind) - going(b.kind))[0];
       setMarch({
         generalId,
         to: destId,
@@ -7476,8 +7587,8 @@ function OldWorldCampaignMap() {
     };
     /* On a forced march both legs are paid for, so two passes in a
        round is twenty off before supply is even counted. */
-    const going = march.forced ? march.forced.kinds.reduce((sum, k) => sum + (ROAD_MODIFIER[k] ?? 0), 0) : ROAD_MODIFIER[march.kind] ?? 0;
-    const mod = going + supplyBonus(line);
+    const road = march.forced ? march.forced.kinds.reduce((sum, k) => sum + going(k), 0) : going(march.kind);
+    const mod = road + supplyMod(line);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const entry = D100[n - 1];
@@ -7528,8 +7639,8 @@ function OldWorldCampaignMap() {
   const rollTravel = (kind, destId, line = null, path = null) => {
     /* A forced march pays for both legs, and rolls the second table on
        top of the first. */
-    const going = path ? path.legs.reduce((sum, l) => sum + (ROAD_MODIFIER[l.kind] ?? 0), 0) : ROAD_MODIFIER[kind] ?? 0;
-    const mod = going + supplyBonus(line);
+    const road = path ? path.legs.reduce((sum, l) => sum + going(l.kind), 0) : going(kind);
+    const mod = road + supplyMod(line);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const e = D100[n - 1];
@@ -7739,6 +7850,22 @@ function OldWorldCampaignMap() {
           });
           continue;
         }
+        /* Winter quarters. An army sitting out the winter in ground its
+           own general holds is doing what armies are supposed to do, so
+           the camp does not rot. The idle count still climbs, so the
+           spring finds it where it left off. */
+        const wintering = !!seasonRule(campaign.round).quarters && at && campaign.ownership[at] === g.id;
+        if (wintering) {
+          moves.push({
+            generalId: g.id,
+            held: true,
+            from: at,
+            idle,
+            rot: null,
+            wintering: true
+          });
+          continue;
+        }
         if (idle >= 2 && at) {
           /* The longer it sits, the deeper into the table it goes. */
           const raw = 1 + Math.floor(Math.random() * 20);
@@ -7776,12 +7903,12 @@ function OldWorldCampaignMap() {
       }
       nextIdle[g.id] = 0;
       const from = armies[g.id] || null;
-      const route = from ? routeBetween(from, o.to) : null;
+      const route = from ? openBetween(from, o.to) : null;
       /* No road straight there means the order was a forced march. The
          way through is worked out again here rather than trusted from
          the order, because the board may have moved since it was given. */
       const path = !route && from ? forcedPath(from, o.to, g.id) : null;
-      const kind = route ? route.kind : path ? path.legs.slice().sort((a, b) => (ROAD_MODIFIER[a.kind] ?? 0) - (ROAD_MODIFIER[b.kind] ?? 0))[0].kind : "land";
+      const kind = route ? route.kind : path ? path.legs.slice().sort((a, b) => going(a.kind) - going(b.kind))[0].kind : "land";
       /* Supply is counted from where the army set out, before any of
          this round's ground changes hands. */
       const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path);
@@ -8931,7 +9058,7 @@ function OldWorldCampaignMap() {
      why the resolved log counts as an open challenge. */
   const challengeOpen = challengeLog || (challengeAt ? (turn.challenges || []).find(c => c.generalId === challengeAt) : null) || null;
   const motiveOf = b => b && b.motive && MOTIVES[b.motive.key] ? MOTIVES[b.motive.key] : null;
-  const scenarioOf = b => scenarioFor(b, musterOf(campaign));
+  const scenarioOf = b => scenarioFor(b, musterOf(campaign), campaign.round);
   const whyOf = b => motiveWhy(b && b.motive, id => campaign.generals.find(g => g.id === id)?.name || null, territoryName);
 
   /* Victors hold the field; the beaten fall back. */
@@ -10284,6 +10411,10 @@ function OldWorldCampaignMap() {
               } = geom;
               const isSel = selectedRoute === r.id;
               const isHov = hoverRoute === r.id && !isSel;
+              /* A pass winter has shut is still drawn — you want to
+                 see where the road would go — but faded, and with a
+                 cross over its marker so nobody plans around it. */
+              const isShut = !routing && shut(r);
               return _jsxs("g", {
                 children: [_jsx("path", {
                   d: d,
@@ -10321,13 +10452,27 @@ function OldWorldCampaignMap() {
                   strokeWidth: u(isSel ? 9 : isHov ? 8 : 6.5),
                   strokeDasharray: st.dash,
                   strokeLinecap: "round",
+                  strokeOpacity: isShut ? 0.28 : 1,
                   pointerEvents: "none"
                 }), st.glyph === "mountain" && _jsx("path", {
                   d: `M ${apex[0] - u(13)} ${apex[1] + u(9)} L ${apex[0]} ${apex[1] - u(11)} L ${apex[0] + u(13)} ${apex[1] + u(9)} Z`,
                   fill: st.color,
                   stroke: INK.night,
                   strokeWidth: u(2.5),
+                  fillOpacity: isShut ? 0.3 : 1,
+                  strokeOpacity: isShut ? 0.4 : 1,
                   pointerEvents: "none"
+                }), isShut && _jsx("g", {
+                  pointerEvents: "none",
+                  children: _jsx("path", {
+                    d: `M ${apex[0] - u(10)} ${apex[1] - u(10)} L ${apex[0] + u(10)} ${apex[1] + u(10)}
+                                    M ${apex[0] + u(10)} ${apex[1] - u(10)} L ${apex[0] - u(10)} ${apex[1] + u(10)}`,
+                    stroke: INK.paper,
+                    strokeWidth: u(3.5),
+                    strokeOpacity: "0.8",
+                    strokeLinecap: "round",
+                    fill: "none"
+                  })
                 }), st.glyph === "sea" && _jsx("circle", {
                   cx: apex[0],
                   cy: apex[1],
@@ -11106,9 +11251,9 @@ function OldWorldCampaignMap() {
                     })
                   })]
                 }) : _jsxs(_Fragment, {
-                  children: [_jsx("div", {
+                  children: [_jsxs("div", {
                     className: "px-4 pb-4",
-                    children: _jsx("p", {
+                    children: [_jsx("p", {
                       className: "text-sm leading-relaxed",
                       style: {
                         ...serif,
@@ -11117,7 +11262,24 @@ function OldWorldCampaignMap() {
                         fontStyle: "italic"
                       },
                       children: march.peril
-                    })
+                    }), (() => {
+                      const legs = march.forced ? march.forced.kinds : [march.kind];
+                      const road = legs.reduce((sum, k) => sum + going(k), 0);
+                      const sr = seasonRule(campaign.round);
+                      if (!road && !sr.going[march.kind]) return null;
+                      return _jsxs("p", {
+                        className: "text-xs mt-3",
+                        style: {
+                          color: INK.muted
+                        },
+                        children: [_jsxs("span", {
+                          style: {
+                            color: road <= -20 ? "#c9683f" : "#d0a04a"
+                          },
+                          children: [String(road).replace("-", "−"), " to the roll"]
+                        }), " for the going", sr.going[march.kind] ? `, ${dateOf(campaign.round).season.toLowerCase()} included` : "", " — before your line home is counted."]
+                      });
+                    })()]
                   }), _jsxs("div", {
                     className: "p-3 flex gap-2",
                     style: {
@@ -11577,7 +11739,8 @@ function OldWorldCampaignMap() {
                         },
                         children: destinations.map(d => {
                           const st = ROUTE_STYLES[d.route.kind] || ROUTE_STYLES.land;
-                          const mine = canOrderFor(g.id);
+                          const isShut = shut(d.route);
+                          const mine = canOrderFor(g.id) && !isShut;
                           return _jsxs("button", {
                             disabled: !mine,
                             onClick: () => mine && attemptMarch(armySel, d.id),
@@ -11585,9 +11748,10 @@ function OldWorldCampaignMap() {
                             onMouseLeave: () => setHoverRoute(h => h === d.route.id ? null : h),
                             className: "w-full rounded px-3 py-2 text-left flex items-start gap-2",
                             style: {
-                              backgroundColor: hoverRoute === d.route.id ? "rgba(255,255,255,0.07)" : "transparent",
-                              border: `1px solid ${hoverRoute === d.route.id ? st.stroke : INK.rule}`,
-                              cursor: mine ? "pointer" : "default"
+                              backgroundColor: hoverRoute === d.route.id && mine ? "rgba(255,255,255,0.07)" : "transparent",
+                              border: `1px solid ${hoverRoute === d.route.id && mine ? st.stroke : INK.rule}`,
+                              cursor: mine ? "pointer" : "default",
+                              opacity: isShut ? 0.5 : 1
                             },
                             children: [_jsx("span", {
                               className: "shrink-0 rounded-sm mt-1.5",
@@ -11611,6 +11775,12 @@ function OldWorldCampaignMap() {
                                   color: INK.muted
                                 },
                                 children: [st.label, d.holder ? ` · held by ${d.holder.name}` : " · unclaimed", biomeOf(d.id) ? ` · ${biomeOf(d.id).name.toLowerCase()}` : ""]
+                              }), isShut && _jsx("span", {
+                                className: "block text-xs mt-0.5",
+                                style: {
+                                  color: "#8fb8d8"
+                                },
+                                children: "Snowed shut until the thaw"
                               }), d.standing.length > 0 && _jsxs("span", {
                                 className: "block text-xs mt-0.5",
                                 style: {
@@ -12575,7 +12745,95 @@ function OldWorldCampaignMap() {
               })]
             }), showCampaign && !draft && _jsxs("div", {
               className: "px-3 py-3 flex flex-col gap-3",
-              children: [_jsxs("div", {
+              children: [(() => {
+                const sr = seasonRule(campaign.round);
+                const d = dateOf(campaign.round);
+                return _jsxs("div", {
+                  className: "rounded px-2 py-2",
+                  style: {
+                    border: `1px solid ${INK.rule}`,
+                    backgroundColor: "rgba(255,255,255,0.025)"
+                  },
+                  children: [_jsxs("button", {
+                    onClick: () => setShowSeason(v => !v),
+                    className: "w-full bg-transparent border-none text-left flex items-baseline gap-2",
+                    style: {
+                      cursor: "pointer",
+                      padding: 0
+                    },
+                    children: [_jsx("span", {
+                      style: {
+                        ...serif,
+                        fontSize: "0.95rem",
+                        color: INK.paper
+                      },
+                      children: d.season
+                    }), _jsxs("span", {
+                      className: "text-xs flex-1 truncate",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: [d.name, " · ", d.gloss]
+                    }), _jsx("span", {
+                      className: "text-xs",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: showSeason ? "▾" : "▸"
+                    })]
+                  }), showSeason && _jsxs("div", {
+                    className: "mt-2 flex flex-col gap-1.5",
+                    children: [_jsx("p", {
+                      className: "text-xs leading-snug",
+                      style: {
+                        ...serif,
+                        color: INK.paper,
+                        opacity: 0.8,
+                        fontStyle: "italic"
+                      },
+                      children: sr.blurb
+                    }), _jsxs("p", {
+                      className: "text-xs leading-snug",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: [_jsx("span", {
+                        style: {
+                          color: "#d0a04a"
+                        },
+                        children: "On the road · "
+                      }), sr.road]
+                    }), _jsxs("div", {
+                      className: "text-xs leading-snug",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: [_jsx("span", {
+                        style: {
+                          color: "#8fb8d8"
+                        },
+                        children: "On the table · "
+                      }), sr.battle.length === 1 ? sr.battle[0] : _jsx("ul", {
+                        style: {
+                          margin: "2px 0 0",
+                          paddingLeft: "1.1em",
+                          listStyle: "disc outside"
+                        },
+                        children: sr.battle.map((line, i) => _jsx("li", {
+                          children: line
+                        }, i))
+                      })]
+                    }), _jsx("p", {
+                      className: "text-xs leading-snug",
+                      style: {
+                        color: INK.muted,
+                        opacity: 0.75
+                      },
+                      children: "These stack with the Random Happenings, not instead of them."
+                    })]
+                  })]
+                });
+              })(), _jsxs("div", {
                 children: [_jsx("div", {
                   className: "text-xs mb-1",
                   style: {
@@ -12795,7 +13053,7 @@ function OldWorldCampaignMap() {
                       style: {
                         color: INK.muted
                       },
-                      children: "held position."
+                      children: m.wintering ? "went into winter quarters." : "held position."
                     }) : _jsxs(_Fragment, {
                       children: [_jsxs("span", {
                         style: {
@@ -13139,7 +13397,7 @@ function OldWorldCampaignMap() {
           })(), briefAt && (() => {
             const b = battles.find(x => battleKey(x) === briefAt);
             if (!b) return null;
-            const sc = scenarioFor(b, musterOf(campaign));
+            const sc = scenarioFor(b, musterOf(campaign), campaign.round);
             if (!sc) return null;
             const gens = b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(Boolean);
             const bio = b.region ? biomeOf(b.region) : null;
@@ -13938,6 +14196,29 @@ function OldWorldCampaignMap() {
                           children: "First turn"
                         }), _jsxs(P, {
                           children: [sc.first ? `${names(sc.first)} — ${sc.firstWhy}.` : `Roll off for it — ${sc.firstWhy}.`, b.motive && b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && ` ${names(b.motive.defenders)} defends.`, b.motive && b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && ` ${names(b.motive.cornered)} may not leave the table.`]
+                        }), _jsx("div", {
+                          style: {
+                            height: 10
+                          }
+                        }), _jsxs(H, {
+                          children: ["The season · ", sc.date]
+                        }), _jsx(P, {
+                          muted: true,
+                          children: sc.seasonRule.blurb
+                        }), _jsx("ul", {
+                          style: {
+                            margin: "3px 0 0",
+                            paddingLeft: "1.1em",
+                            fontSize: "0.82rem",
+                            lineHeight: 1.38,
+                            listStyle: "disc outside"
+                          },
+                          children: sc.seasonRule.battle.map((line, i) => _jsx("li", {
+                            style: {
+                              marginBottom: 2
+                            },
+                            children: line
+                          }, i))
                         }), _jsx("div", {
                           style: {
                             height: 10
