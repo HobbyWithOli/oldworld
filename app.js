@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "9fc695760d";
+const BUILD = "052e0b0656";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -473,6 +473,29 @@ const ROAD_MODIFIER = {
   land: 0,
   mountain: -10,
   sea: -5
+};
+
+/* A forced march covers two regions in a round. Nothing on this table
+   is good: the roll decides only how dearly the speed was bought. It
+   is rolled on top of the ordinary march, not instead of it, and the
+   ordinary march already carries both legs' going — two passes in a
+   round is twenty off before supply is counted.
+
+   Higher is milder, as everywhere else in the campaign. A 1 is an army
+   that arrives barely able to fight. */
+const FORCED_MARCH = [[1, "Marched to Ruin", "The army is −1 to hit and −1 Leadership for the whole battle."], [2, "Blown Horses", "All cavalry are −1 Movement for the battle and may not charge in the first turn."], [3, "The Column Came Apart", "Two units of your opponent's choice arrive at the start of your second turn."], [4, "Spent Before the First Blow", "The army is −1 Leadership for the first two battle rounds."], [5, "Stragglers All Down the Road", "One Core unit of your opponent's choice fights two models short."], [6, "The Baggage Never Caught Up", "No unit may use a standard's re-roll, and your battle standard grants none this battle."], [7, "Foundered", "One cavalry unit of your opponent's choice fights the battle two models short."], [8, "No Time to Scout", "You may make no scouting, vanguard or other pre-battle moves, and you deploy first."], [9, "Arrived Piecemeal", "Two units of your choice must be deployed after all other units on the table."], [10, "Weapons Still Strapped", "−1 to hit in the first round of combat, army-wide."], [11, "Powder Jolted Loose", "Black powder weapons misfire on a 1 or a 2 for the first two turns."], [12, "Axles Cracked on the Road", "War machines may not fire in your first turn."], [13, "Footsore", "Infantry are −1 to charge distance for the battle."], [14, "The General Rode Too Hard", "Your General is −1 Leadership for the battle."], [15, "Pickets Scattered", "Your opponent chooses which table edge you deploy from."], [16, "Breath and Nothing Else", "Your army may not march in its first turn."], [17, "Muttering in the Dark", "Your first break test is taken at −1 Leadership."], [18, "Lame Beasts", "Monsters and chariots may not charge in your first turn."], [19, "One Cart Lost", "One unit of your choice begins the battle without its standard."], [20, "Hard Going, No Worse", "One unit of your choice is −1 Leadership for the first battle round."]].map(([n, title, effect]) => ({
+  n,
+  title,
+  effect
+}));
+const rollForced = () => {
+  const n = 1 + Math.floor(Math.random() * FORCED_MARCH.length);
+  const e = FORCED_MARCH[n - 1];
+  return {
+    n,
+    title: e.title,
+    effect: e.effect
+  };
 };
 
 /* An army is fed down a line of its own general's regions running back
@@ -7247,7 +7270,30 @@ function OldWorldCampaignMap() {
     };
   };
   const supplyFor = (generalId, ownership = campaign.ownership, at = armies[generalId], capitals = campaign.capitals || {}) => supplyLine(at, generalId, ownership, capitals);
-  const reachable = armySel && armies[armySel] && canOrderFor(armySel) ? routes.filter(r => r.a === armies[armySel] || r.b === armies[armySel]).map(r => r.a === armies[armySel] ? r.b : r.a) : [];
+  const stepsFrom = at => routes.filter(r => r.a === at || r.b === at).map(r => r.a === at ? r.b : r.a);
+  const reachable = armySel && armies[armySel] && canOrderFor(armySel) ? stepsFrom(armies[armySel]) : [];
+
+  /* Two regions in one round. The way through has to be a region you
+     could have stopped in: no slipping past an army that is standing in
+     the road, and no counting a region you are already next to as a
+     forced march when a single step would do. */
+  const forcedPath = (at, destId, moverId = armySel) => {
+    if (!at || !destId || destId === at) return null;
+    if (stepsFrom(at).includes(destId)) return null; // one step is enough
+    const held = new Set(Object.entries(armies).filter(([gid, tid]) => tid && gid !== moverId).map(([, tid]) => tid));
+    for (const via of stepsFrom(at)) {
+      if (held.has(via)) continue; // somebody is in the way
+      if (!stepsFrom(via).includes(destId)) continue;
+      const first = routeBetween(at, via);
+      const second = routeBetween(via, destId);
+      if (first && second) return {
+        via,
+        legs: [first, second]
+      };
+    }
+    return null;
+  };
+  const forced = armySel && armies[armySel] && canOrderFor(armySel) ? territories.map(t => t.id).filter(id => forcedPath(armies[armySel], id)) : [];
 
   /* How a territory's edge is drawn, in one place: the map paints it
      once with the fill and again on top when it is lit, and the two
@@ -7257,12 +7303,17 @@ function OldWorldCampaignMap() {
     const isSel = editing && selected === id;
     const isReach = reachable.includes(id);
     const isHover = hover === id;
+    /* Two regions away is reachable too, but only by forcing the march.
+       It is lit in a different colour and a shorter dash, so the risk
+       is visible before the region is tapped rather than after. */
+    const isPush = !isReach && forced.includes(id);
+    const lit = isReach || isPush;
     return {
-      stroke: isSel ? INK.accent : isReach ? "#8fd18a" : isHover ? INK.paper : INK.stroke,
-      strokeWidth: u(isSel ? 5 : isReach ? 6 : isHover ? 4.5 : 2.6),
-      strokeDasharray: isReach ? `${u(20)} ${u(12)}` : undefined,
-      strokeOpacity: backdrop && !isHover && !isSel && !isReach ? 0.7 : 1,
-      lift: isSel ? 3 : isHover ? 2 : isReach ? 1 : 0
+      stroke: isSel ? INK.accent : isReach ? "#8fd18a" : isPush ? "#d0a04a" : isHover ? INK.paper : INK.stroke,
+      strokeWidth: u(isSel ? 5 : lit ? 6 : isHover ? 4.5 : 2.6),
+      strokeDasharray: isReach ? `${u(20)} ${u(12)}` : isPush ? `${u(7)} ${u(9)}` : undefined,
+      strokeOpacity: backdrop && !isHover && !isSel && !lit ? 0.7 : 1,
+      lift: isSel ? 3 : isHover ? 2 : lit ? 1 : 0
     };
   };
 
@@ -7335,7 +7386,24 @@ function OldWorldCampaignMap() {
     }
     const route = routeBetween(from, destId);
     if (!route) {
-      setMarchNote(`No route runs from ${territoryName(from)} to ${territoryName(destId)}.`);
+      /* Two regions away is still reachable, at a price. The going of
+         both legs counts, and a second table is rolled on top. */
+      const path = forcedPath(from, destId);
+      if (!path) {
+        setMarchNote(`No route runs from ${territoryName(from)} to ${territoryName(destId)}.`);
+        return;
+      }
+      const worst = path.legs.slice().sort((a, b) => (ROAD_MODIFIER[a.kind] ?? 0) - (ROAD_MODIFIER[b.kind] ?? 0))[0];
+      setMarch({
+        generalId,
+        to: destId,
+        kind: worst.kind,
+        forced: {
+          via: path.via,
+          kinds: path.legs.map(l => l.kind)
+        },
+        peril: perilFor(destId, worst.kind)
+      });
       return;
     }
     setMarch({
@@ -7353,7 +7421,10 @@ function OldWorldCampaignMap() {
       connected: line.connected,
       length: line.length
     };
-    const mod = (ROAD_MODIFIER[march.kind] ?? 0) + supplyBonus(line);
+    /* On a forced march both legs are paid for, so two passes in a
+       round is twenty off before supply is even counted. */
+    const going = march.forced ? march.forced.kinds.reduce((sum, k) => sum + (ROAD_MODIFIER[k] ?? 0), 0) : ROAD_MODIFIER[march.kind] ?? 0;
+    const mod = going + supplyBonus(line);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const entry = D100[n - 1];
@@ -7365,7 +7436,11 @@ function OldWorldCampaignMap() {
       title: entry.title,
       effect: entry.effect,
       region: march.to,
-      kind: march.kind
+      kind: march.kind,
+      forced: march.forced ? {
+        ...march.forced,
+        ...rollForced()
+      } : null
     };
     const beforeArmies = armies;
     const beforeEffects = campaign.effects || {};
@@ -7382,7 +7457,7 @@ function OldWorldCampaignMap() {
         [march.generalId]: result
       }
     }), {
-      text: `${g?.name || "A general"}'s army marches to ${territoryName(march.to)}${from ? ` from ${territoryName(from)}` : ""} by ${ROUTE_STYLES[march.kind]?.label.toLowerCase()} — ${entry.title}`,
+      text: `${g?.name || "A general"}'s army ${march.forced ? "forces a march" : "marches"} to ${territoryName(march.to)}${from ? ` from ${territoryName(from)}` : ""}${march.forced ? ` through ${territoryName(march.forced.via)}` : ` by ${ROUTE_STYLES[march.kind]?.label.toLowerCase()}`} — ${entry.title}${result.forced ? `; ${result.forced.title}` : ""}`,
       revert: {
         kind: "armies",
         before: beforeArmies,
@@ -7397,8 +7472,11 @@ function OldWorldCampaignMap() {
   };
 
   /* ---- running the campaign ---- */
-  const rollTravel = (kind, destId, line = null) => {
-    const mod = (ROAD_MODIFIER[kind] ?? 0) + supplyBonus(line);
+  const rollTravel = (kind, destId, line = null, path = null) => {
+    /* A forced march pays for both legs, and rolls the second table on
+       top of the first. */
+    const going = path ? path.legs.reduce((sum, l) => sum + (ROAD_MODIFIER[l.kind] ?? 0), 0) : ROAD_MODIFIER[kind] ?? 0;
+    const mod = going + supplyBonus(line);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const e = D100[n - 1];
@@ -7410,6 +7488,11 @@ function OldWorldCampaignMap() {
       effect: e.effect,
       region: destId,
       kind,
+      forced: path ? {
+        via: path.via,
+        kinds: path.legs.map(l => l.kind),
+        ...rollForced()
+      } : null,
       supply: {
         connected: !!(line && line.connected),
         length: line ? line.length : 0
@@ -7641,16 +7724,22 @@ function OldWorldCampaignMap() {
       nextIdle[g.id] = 0;
       const from = armies[g.id] || null;
       const route = from ? routeBetween(from, o.to) : null;
+      /* No road straight there means the order was a forced march. The
+         way through is worked out again here rather than trusted from
+         the order, because the board may have moved since it was given. */
+      const path = !route && from ? forcedPath(from, o.to, g.id) : null;
+      const kind = route ? route.kind : path ? path.legs.slice().sort((a, b) => (ROAD_MODIFIER[a.kind] ?? 0) - (ROAD_MODIFIER[b.kind] ?? 0))[0].kind : "land";
       /* Supply is counted from where the army set out, before any of
          this round's ground changes hands. */
-      const roll = rollTravel(route?.kind || "land", o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps));
+      const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path);
       nextArmies[g.id] = o.to;
       nextEffects[g.id] = roll;
       moves.push({
         generalId: g.id,
         from,
         to: o.to,
-        kind: route?.kind || null,
+        kind: route ? route.kind : null,
+        forced: path ? path.via : null,
         roll
       });
     }
@@ -9786,7 +9875,9 @@ function OldWorldCampaignMap() {
   const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "" : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "";
   const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the territory it connects to.` : "Tap two territories to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the territory." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the territory a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a territory to reshape or rename it, or start a new one." : draft ? draftChoice ? `${territoryName(draftChoice.tid)} — confirm it in the panel, or pick again.` : hover && campaign.ownership[hover]
   /* Tapping taken ground does nothing, which on its own just looks
-     broken. Say whose it is instead. */ ? `${territoryName(hover)} — already taken by ${nameOf(campaign.ownership[hover])}.` : hover ? `${territoryName(hover)} — unclaimed. ${isHost || me === draftTurn(draft) ? `Tap to raise ${nameOf(draftTurn(draft))}'s standard here.` : `${nameOf(draftTurn(draft))} is choosing.`}` : isHost || me === draftTurn(draft) ? `${nameOf(draftTurn(draft))} to choose their ground — tap an unclaimed province.` : `${nameOf(draftTurn(draft))} is choosing their ground.` : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a territory, then choose who holds it." : turn.running ? "Click an army to see where it could march. Yours moves on your turn." : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
+     broken. Say whose it is instead. */ ? `${territoryName(hover)} — already taken by ${nameOf(campaign.ownership[hover])}.` : hover ? `${territoryName(hover)} — unclaimed. ${isHost || me === draftTurn(draft) ? `Tap to raise ${nameOf(draftTurn(draft))}'s standard here.` : `${nameOf(draftTurn(draft))} is choosing.`}` : isHost || me === draftTurn(draft) ? `${nameOf(draftTurn(draft))} to choose their ground — tap an unclaimed province.` : `${nameOf(draftTurn(draft))} is choosing their ground.` : armySel && hover && forced.includes(hover) && !reachable.includes(hover)
+  /* Say it before the tap, not after: this is the one move on the
+     board that costs you something whatever the dice do. */ ? `${territoryName(hover)} — two regions away. A forced march, and the Forced March table is rolled on top.` : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a territory, then choose who holds it." : turn.running ? "Click an army to see where it could march. Yours moves on your turn." : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
   return _jsx("div", {
     className: "w-full p-2 md:p-3",
     style: {
@@ -10883,13 +10974,13 @@ function OldWorldCampaignMap() {
                         fontSize: "1.05rem",
                         color: INK.paper
                       },
-                      children: ["You are moving your army to ", territoryName(march.to)]
+                      children: [march.forced ? "You are forcing a march to " : "You are moving your army to ", territoryName(march.to)]
                     }), _jsx("div", {
                       className: "text-xs",
                       style: {
-                        color: st.color
+                        color: march.forced ? "#d0a04a" : st.color
                       },
-                      children: st.label
+                      children: march.forced ? `Two regions, through ${territoryName(march.forced.via)} — ${march.forced.kinds.map(k => (ROUTE_STYLES[k] || ROUTE_STYLES.land).label.toLowerCase()).join(", then ")}` : st.label
                     })]
                   })]
                 }), march.result ? _jsxs(_Fragment, {
@@ -10910,12 +11001,39 @@ function OldWorldCampaignMap() {
                         opacity: 0.85
                       },
                       children: march.result.effect
+                    }), march.result.forced && _jsxs("div", {
+                      className: "mt-3 pt-3",
+                      style: {
+                        borderTop: `1px dotted ${INK.rule}`
+                      },
+                      children: [_jsxs("div", {
+                        className: "text-xs",
+                        style: {
+                          color: "#d0a04a"
+                        },
+                        children: ["The forced march · ", march.result.forced.n, " of ", FORCED_MARCH.length]
+                      }), _jsx("div", {
+                        style: {
+                          ...serif,
+                          fontSize: "1.1rem",
+                          color: "#c9683f",
+                          marginTop: 2
+                        },
+                        children: march.result.forced.title
+                      }), _jsx("p", {
+                        className: "text-sm leading-relaxed",
+                        style: {
+                          color: INK.paper,
+                          opacity: 0.85
+                        },
+                        children: march.result.forced.effect
+                      })]
                     }), _jsxs("p", {
                       className: "text-xs mt-3",
                       style: {
                         color: INK.muted
                       },
-                      children: ["Applies to any battle fought in ", territoryName(march.result.region), ", until this army marches again."]
+                      children: [march.result.forced ? "Both apply to any" : "Applies to any", " battle fought in ", territoryName(march.result.region), ", until this army marches again."]
                     })]
                   }), _jsx("div", {
                     className: "p-3",
