@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "305ff4819f";
+const BUILD = "db79498fb6";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -8446,6 +8446,35 @@ function OldWorldCampaignMap() {
       text: `${g?.name || "A general"} opens a sea lane between ${territoryName(first)} and ${territoryName(regionId)}`
     });
   };
+
+  /* What a march costs, in one place. The dialog and the roll both
+     call this, so the figure shown and the figure paid cannot drift
+     apart — they have twice already, once over the climate and once
+     over the engineers. Legs carry their own endpoints so the season
+     and the climate of the ground crossed are both counted. */
+  const legsOfMarch = m => {
+    if (!m) return [];
+    if (m.forced) return m.forced.legs || [];
+    return [{
+      kind: m.kind,
+      a: armies[m.generalId] || null,
+      b: m.to
+    }];
+  };
+  const marchCost = (legs, gid, line, where) => {
+    const bare = legs.reduce((sum, l) => sum + (ROAD_MODIFIER[l.kind] ?? 0), 0);
+    const sr = seasonRule(campaign.round);
+    const plain = legs.reduce((sum, l) => sum + (ROAD_MODIFIER[l.kind] ?? 0) + (sr.going[l.kind] ?? 0), 0);
+    const road = engineered(campaign, gid, legs.reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0));
+    const supply = line ? supplyMod(line, where, gid) : 0;
+    return {
+      bare,
+      plain,
+      road,
+      supply,
+      mod: road + supply
+    };
+  };
   const confirmMarch = () => {
     if (!march) return;
     if (turn.running) return giveOrder(march.generalId, march.to);
@@ -8456,14 +8485,15 @@ function OldWorldCampaignMap() {
     };
     /* On a forced march both legs are paid for, so two passes in a
        round is twenty off before supply is even counted. */
-    const setOut = armies[march.generalId] || null;
+    const legs = legsOfMarch(march);
     /* Every leg metalled means the road table cannot hurt this march. */
-    const usedIds = march.forced ? (march.forced.legs || []).map(l => (routeBetween(l.a, l.b) || {}).id) : [(routeBetween(setOut, march.to) || {}).id];
+    const usedIds = legs.map(l => (routeBetween(l.a, l.b) || {}).id);
     const paved = usedIds.length > 0 && usedIds.every(id => isBuiltRoad(campaign, id));
-    const road = march.forced ? (march.forced.legs || []).reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0) : going(march.kind, setOut, march.to);
     /* The climate that counts is the one the army is marching into:
        the wagons have to reach it where it is going, not where it was. */
-    const mod = engineered(campaign, march.generalId, road) + supplyMod(line, march.to, march.generalId);
+    const {
+      mod
+    } = marchCost(legs, march.generalId, line, march.to);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const entry = D100[n - 1];
@@ -12329,29 +12359,19 @@ function OldWorldCampaignMap() {
                       },
                       children: march.peril
                     }), (() => {
-                      /* Worked out exactly as the roll will work
-                         it out, endpoints and all, so the number
-                         shown is the number paid. The clause only
-                         names the season when the season actually
-                         moved it: in the south the autumn gales
-                         take nothing, and saying "autumn
-                         included" there would be a lie. */
-                      const here = armies[march.generalId] || null;
-                      const legs = march.forced ? march.forced.legs || [] : [{
-                        kind: march.kind,
-                        a: here,
-                        b: march.to
-                      }];
-                      const road = legs.reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0);
-                      const bare = legs.reduce((sum, l) => sum + (ROAD_MODIFIER[l.kind] ?? 0), 0);
-                      if (!road) return null;
-                      /* The season is named only if the season
-                         moved it, and the climate only if the
-                         climate moved it beyond that. */
-                      const sr = seasonRule(campaign.round);
-                      const plain = legs.reduce((sum, l) => sum + (ROAD_MODIFIER[l.kind] ?? 0) + (sr.going[l.kind] ?? 0), 0);
+                      /* The same calculation the roll will make,
+                         called through the same function, and
+                         now showing the whole modifier rather
+                         than only the road part — so what the
+                         player reads here is exactly the number
+                         that lands on the d100. */
+                      const legs = legsOfMarch(march);
+                      const line = supplyFor(march.generalId);
+                      const c = marchCost(legs, march.generalId, line, march.to);
+                      if (!c.mod && !c.road) return null;
                       const season = dateOf(campaign.round).season.toLowerCase();
-                      const why = road === bare ? "" : road === plain ? ` \u2014 ${season} included` : ` \u2014 ${season} in ${CLIMATE_NAME[climateOf(march.to)]}`;
+                      const why = c.road === c.bare ? "" : c.road === c.plain ? ` (${season})` : ` (${season} in ${CLIMATE_NAME[climateOf(march.to)]})`;
+                      const sign = n => n < 0 ? String(n).replace("-", "\u2212") : `+${n}`;
                       return _jsxs("p", {
                         className: "text-xs mt-3",
                         style: {
@@ -12359,10 +12379,20 @@ function OldWorldCampaignMap() {
                         },
                         children: [_jsxs("span", {
                           style: {
-                            color: road <= -20 ? "#c9683f" : "#d0a04a"
+                            color: c.road <= -20 ? "#c9683f" : "#d0a04a"
                           },
-                          children: [String(road).replace("-", "\u2212"), " to the roll"]
-                        }), " for the going", why, ". Your line home is counted on top."]
+                          children: [sign(c.road), " for the going"]
+                        }), why, " \u00b7 ", _jsxs("span", {
+                          style: {
+                            color: c.supply < 0 ? "#c9683f" : c.supply > 0 ? "#6f9c57" : INK.muted
+                          },
+                          children: [sign(c.supply), " for your line home"]
+                        }), " \u00b7 ", _jsxs("span", {
+                          style: {
+                            color: INK.paper
+                          },
+                          children: [sign(c.mod), " to the roll"]
+                        })]
                       });
                     })()]
                   }), _jsxs("div", {
