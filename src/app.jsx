@@ -354,9 +354,9 @@ const D100 = [
   [6, "A Mired Column", "Your army may not march in its first turn."],
   [7, "Bowstrings Slack with Damp", "-1 to hit with all missile fire in your first turn."],
   [8, "The Ford Ran High", "One unit of your opponent's choice begins the battle disordered."],
-  [9, "Bad Water", "Your General is -1 Leadership for the battle."],
+  [9, "Bad Water", "Your General is −1 Leadership for the battle."],
   [10, "The Scouts Never Returned", "You may make no scouting or vanguard deployments this battle."],
-  [11, "Horses Lamed", "All cavalry are -1 Movement for the battle."],
+  [11, "Horses Lamed", "All cavalry are −1 Movement for the battle."],
   [12, "Rust and Rot", "Armour saves in your Core units are one worse in the first battle round."],
   [13, "Two Days Lost", "Your opponent adds +1 to the roll for first turn."],
   [14, "Quarrelling Officers", "Your battle standard grants no re-roll in the first battle round."],
@@ -364,26 +364,26 @@ const D100 = [
   [16, "Ravens Followed the Column", "One unit of your choice takes a panic test at the start of the battle."],
   [17, "Provisions Spoiled", "-1 to every Leadership test you take in your first turn."],
   [18, "The Wrong Valley", "Deploy one unit of your opponent's choosing after all other units."],
-  [19, "Blistered Feet", "Infantry are -1 to charge distance in the first turn."],
-  [20, "Whispers of Desertion", "Your army's first panic test is taken at -1 Leadership."],
-  [21, "Snapped Lance Shafts", "Cavalry are -1 to wound in the first round of combat."],
+  [19, "Blistered Feet", "Infantry are −1 to charge distance in the first turn."],
+  [20, "Whispers of Desertion", "Your army's first panic test is taken at −1 Leadership."],
+  [21, "Snapped Lance Shafts", "Cavalry are −1 to wound in the first round of combat."],
   [22, "Cracked Shields", "One unit of your choice loses the benefit of its shields for the battle."],
-  [23, "A Fog That Would Not Lift", "An extra -1 to hit at long range for the first two turns."],
+  [23, "A Fog That Would Not Lift", "An extra −1 to hit at long range for the first two turns."],
   [24, "Restless Beasts", "Monsters and chariots may not charge in your first turn."],
   [25, "Bandits Took the Standard", "One unit begins the battle without its standard."],
-  [26, "Sour Omens", "Your wizards suffer -1 on their first casting attempt."],
-  [27, "Rain-Rotted Fletchings", "Bows and crossbows are -1 Strength for the first turn."],
+  [26, "Sour Omens", "Your wizards suffer −1 on their first casting attempt."],
+  [27, "Rain-Rotted Fletchings", "Bows and crossbows are −1 Strength for the first turn."],
   [28, "A Missed Muster", "One unit arrives late, entering from your table edge at the start of turn two."],
   [29, "Broken Wheel Ruts", "War machines may not fire in your first turn."],
   [30, "Grumbling in the Ranks", "Your General's inspiring presence has half its usual range in the first turn."],
   [31, "Nightmares of the Pass", "-1 to your first break test."],
   [32, "Thin Rations", "Units of yours that flee add +1\" to their flee distance."],
   [33, "The Sergeant Never Woke", "One unit counts one rank fewer in the first round of combat."],
-  [34, "Salt-Stiffened Rope", "War machines take -1 on their first to-hit or artillery roll."],
+  [34, "Salt-Stiffened Rope", "War machines take −1 on their first to-hit or artillery roll."],
   [35, "Cursed Milestones", "Your opponent may re-roll the roll for first turn."],
   [36, "A Long Way Round", "You must deploy first this battle."],
-  [37, "Bruised and Footsore", "Infantry are -1 to hit in the first round of combat."],
-  [38, "A Sullen Camp", "One unit of your opponent's choice is -1 Leadership for the battle."],
+  [37, "Bruised and Footsore", "Infantry are −1 to hit in the first round of combat."],
+  [38, "A Sullen Camp", "One unit of your opponent's choice is −1 Leadership for the battle."],
   [39, "The Map Was Lost", "You may make no pre-battle moves or redeployments."],
   [40, "A Trail of Ravens", "Your opponent may swap the positions of two of their units after deployment."],
   [41, "An Uneventful March", "No effect."],
@@ -398,11 +398,11 @@ const D100 = [
   [50, "The Road Was Kind", "No effect."],
   [51, "A Broken Cart, Repaired", "No effect."],
   [52, "A Stray Dog Adopted", "No effect. Name it; it marches with you until you roll on this table again."],
-  [53, "Mixed Fortune", "+1 to hit in the first round of combat, but -1 Leadership for the first turn."],
+  [53, "Mixed Fortune", "+1 to hit in the first round of combat, but −1 Leadership for the first turn."],
   [54, "A Costly Shortcut", "You may choose your deployment edge, but you deploy first."],
   [55, "Fresh Horses Bought", "Cavalry gain +1\" Movement, but no standard re-rolls in your first turn."],
-  [56, "Recruits from the Villages", "One unit gains a model, but is -1 Leadership for the battle."],
-  [57, "A Hard Pace Set", "+1 to the roll for first turn, but infantry are -1 to charge distance in turn one."],
+  [56, "Recruits from the Villages", "One unit gains a model, but is −1 Leadership for the battle."],
+  [57, "A Hard Pace Set", "+1 to the roll for first turn, but infantry are −1 to charge distance in turn one."],
   [58, "Plunder on the Way", "You gain a re-roll for one break test. So does your opponent."],
   [59, "Rumours Ahead", "Your opponent declares one unit's position before deployment, then deploys after you."],
   [60, "A Toll Paid in Blood", "One unit is a model down, but gains +1 Leadership on its first break test."],
@@ -443,7 +443,7 @@ const D100 = [
   [95, "A Gift of Horses", "One infantry unit gains +2\" Movement for the battle."],
   [96, "The Road Sang", "+1 to hit in the first round of combat, army-wide."],
   [97, "Blessed at the Shrine", "Re-roll one failed save at any point this battle."],
-  [98, "The Enemy Marched Worse", "Your opponent takes -1 on the roll for first turn."],
+  [98, "The Enemy Marched Worse", "Your opponent takes −1 on the roll for first turn."],
   [99, "A Hero's Return", "One character gains a re-roll of any one dice roll and +1 Leadership for the battle."],
   [100, "Everything Went Right", "Choose any result from 61 to 99 and apply that instead."],
 ].map(([n, title, effect]) => ({ n, title, effect }));
@@ -583,22 +583,22 @@ const STAGNATION = [
   [2, "Idle Hands", "Your army may not march in its first turn."],
   [3, "Rust in the Scabbards", "-1 to hit in the first round of combat, army-wide."],
   [4, "Boredom and Drink", "-1 Leadership on your first break test, and your opponent adds +1 to the roll for first turn."],
-  [5, "Horses Gone Soft", "All cavalry are -1 Movement for the battle."],
-  [6, "The Quartermaster Fled", "Your Wizards suffer -1 to all Casting rolls for the first two battle rounds."],
+  [5, "Horses Gone Soft", "All cavalry are −1 Movement for the battle."],
+  [6, "The Quartermaster Fled", "Your Wizards suffer −1 to all Casting rolls for the first two battle rounds."],
   [7, "Sickness in the Lines", "Choose one Core unit; it fights the battle two models short."],
-  [8, "Rumour Among the Followers", "Your army's first two panic tests are taken at -1 Leadership."],
+  [8, "Rumour Among the Followers", "Your army's first two panic tests are taken at −1 Leadership."],
   [9, "The Wells Ran Foul", "-1 Leadership army-wide for the first two battle rounds."],
   [10, "Nothing Left to Burn", "Your opponent chooses which table edge you deploy on, and you must place the first unit."],
   [11, "Desertion by Night", "Your opponent picks one Core unit; it does not fight this battle."],
   [12, "The Flux Takes Hold", "One unit of your opponent's choice fights at half strength, rounding down."],
   [13, "Pay Long Overdue", "No unit may be given a re-roll from any source in the first two battle rounds."],
   [14, "Beastmen in the Treeline", "One Core unit of your opponent's choice is caught on the road. It is not deployed, and instead arrives as reinforcements at the start of your second turn."],
-  [15, "Warpstone in the Water", "Your General fights at -1 Leadership and -1 Attack for the battle."],
-  [16, "The Camp Burns", "Your battle standard grants no re-roll this battle, and the army is -1 Leadership throughout."],
+  [15, "Warpstone in the Water", "Your General fights at −1 Leadership and −1 Attack for the battle."],
+  [16, "The Camp Burns", "Your battle standard grants no re-roll this battle, and the army is −1 Leadership throughout."],
   [17, "Mutiny in the Ranks", "Your General may not use Inspiring Presence this battle, and one Core unit of your opponent's choice will not move in your first turn."],
   [18, "Plague Pits", "Two Core units each fight the battle two models short."],
-  [19, "The Land Rises", "The territory your army sits in throws off your banner. It is lost, and you fight your next battle at -1 Leadership army-wide."],
-  [20, "A Chaos Incursion", "Something came down out of the north while you sat. The territory is lost, and your next battle is fought at -1 to hit and -1 Leadership, army-wide."],
+  [19, "The Land Rises", "The territory your army sits in throws off your banner. It is lost, and you fight your next battle at −1 Leadership army-wide."],
+  [20, "A Chaos Incursion", "Something came down out of the north while you sat. The territory is lost, and your next battle is fought at −1 to hit and −1 Leadership, army-wide."],
 ].map(([n, title, effect]) => ({ n, title, effect, revolt: n >= 19 }));
 
 /* ---- battlefield terrain -------------------------------------------
@@ -658,7 +658,7 @@ const TERRAIN_NOTES = {
   "t-crooked-moon-territory": "Old tunnels: the Crooked Moon dug deep here. One unit of infantry per side may be placed in reserve and arrive from any table edge on a roll of 4+.",
   "t-dragonback-mountains": "Updraughts: the ridges throw the wind about. Flying units may not charge in a round in which they moved more than half their Movement.",
   "t-estalia": "Dry scrub: the hillsides burn easily. Flaming attacks cause an extra point of damage to units in or behind scrub.",
-  "t-lyonesse": "Coastal mist: the sea fog comes in off the bay. Shooting at over 24\" suffers an additional -1 to hit.",
+  "t-lyonesse": "Coastal mist: the sea fog comes in off the bay. Shooting at over 24\" suffers an additional −1 to hit.",
   "t-mad-dog-pass": "Blind corners: nobody sees anybody coming. Units may not declare a charge against a target more than 12\" away in the first battle round.",
   "t-middenland-talabecland": "Deep forest: the Drakwald closes behind you. Units in or behind woods may not be targeted by shooting at over 18\".",
   "t-miragliano": "Canal city: the ground is more water than street. Cavalry and chariots treat all open ground as difficult terrain.",
@@ -1220,11 +1220,11 @@ const HAPPENINGS = {
     once: true,
     when: "Rolled before deployment. Whatever comes up stays for the whole game.",
     rolls: [
-      ["Heavy Downpour", "Every unit is -1 Movement, to a minimum of 1, and Swiftstride cannot be used. Fly does not get you out of it."],
+      ["Heavy Downpour", "Every unit is −1 Movement, to a minimum of 1, and Swiftstride cannot be used. Fly does not get you out of it."],
       ["Fierce Gale", "Missile weapons of Strength 5 or less lose 6\" of range, to a minimum of 3\"."],
       ["Scorching Heat", "At the start of each of your turns roll a D6 for each of your units. On a 1, D3 of its models must pass a Toughness test or lose a Wound — on a 1 or 2 if they wear heavy armour, full plate or barding."],
-      ["Lightning Strikes", "At the start of each of your turns roll a D6. On a 1 or 2 one of your units, chosen at random, takes D6 Strength 4 hits at AP -1."],
-      ["Dust Devil", "A 3\" blast in the centre of the table scatters D6\" every Start of Turn. Anything it moves over or that moves through it is at -1 Weapon Skill and Ballistic Skill, minimum 1, until the next Start of Turn."],
+      ["Lightning Strikes", "At the start of each of your turns roll a D6. On a 1 or 2 one of your units, chosen at random, takes D6 Strength 4 hits at AP −1."],
+      ["Dust Devil", "A 3\" blast in the centre of the table scatters D6\" every Start of Turn. Anything it moves over or that moves through it is at −1 Weapon Skill and Ballistic Skill, minimum 1, until the next Start of Turn."],
       ["Freezing Winds", "At the start of each of your turns roll a D6 for each of your units. On a 1 it must pass a Leadership test or do nothing that turn but compulsory moves."],
     ],
   },
@@ -2228,7 +2228,7 @@ const STAT_WORDS = {
    nothing else. "+1 Strength" moves the column; "+1 Strength on any
    turn this character charges" does not, because a number that is
    only sometimes true is worse on a card than no number at all; and
-   "enemies in base contact take -1 Leadership" must not, because it
+   "enemies in base contact take −1 Leadership" must not, because it
    is not about this model. Both are left as wording to read.
 
    Clauses are cut on the punctuation people actually write with, so
@@ -2474,7 +2474,7 @@ function DeployMap({ which, regionId, biome, objective, a, b, width = 470 }) {
         {W / 12}&prime;
       </text>
       <text x={-1.9} y={H / 2} fontSize="2.7" fill="#6b6050" textAnchor="middle"
-            transform={`rotate(-90 ${-1.9} ${H / 2})`} style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>
+            transform={`rotate(−90 ${-1.9} ${H / 2})`} style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>
         {H / 12}&prime;
       </text>
     </svg>
@@ -3865,7 +3865,7 @@ const RULES = [
     h: "Your order",
     p: [
       "Click the territory your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:",
-      "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is -5 and a mountain pass -10 for the dangers of those routes.",
+      "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is −5 and a mountain pass −10 for the dangers of those routes.",
       "Hold: stay where you are. This may seem appealing, but beware, the Rot will soon set in if you remain still for too long.",
       "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it.",
     ],
