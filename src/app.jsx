@@ -1276,6 +1276,18 @@ const UPGRADES = [
     note: "Winter does not shut the passes to your armies. Everyone else waits for the thaw." },
   { id: "depots", cost: 16, name: "Supply Depots",
     note: "Your supply bonus caps at 14 rather than 10, so a long line home stays worth keeping whole." },
+  { id: "foragers", cost: 14, name: "Foragers",
+    note: "Your armies are never Stranded. A cut line home is worth nothing rather than costing you 10 \u2014 it will not win you a march, but it will not lose you one either." },
+  { id: "quarter", cost: 14, name: "The Quartermaster",
+    note: "The wagons reach two regions beyond your border instead of one, so an army can work that much deeper into somebody else\u2019s country and still be fed." },
+  { id: "camp", cost: 14, name: "Fortified Camp",
+    note: "Your first two rounds of holding are free before the Rot sets in, instead of one, and it worsens from there a round later." },
+  { id: "pioneers", cost: 16, name: "Pioneers",
+    note: "When your camp does rot, roll the Stagnation table twice and keep the milder result. The Forced March Drill, for sitting still." },
+  { id: "pilots", cost: 16, name: "Coastal Pilots",
+    note: "Sea crossings count as roads for your armies, in every season. No \u22125, no autumn gales, no winter closing the water." },
+  { id: "annex", cost: 18, name: "Swift Annexation",
+    note: "You may march into a region and claim it in the same round. Everyone else has to arrive one round and claim the next." },
   { id: "road", cost: 20, name: "A Road Built", picks: "route",
     note: "Choose one route on the map and make a road of it. For your armies it is a road in every season \u2014 no pass, no crossing, no snow." },
 ];
@@ -1283,8 +1295,26 @@ const upgradeById = (id) => UPGRADES.find((u) => u.id === id) || null;
 /* The one route a general has made a road of. Theirs alone: everyone
    else still sees a pass, or a crossing, or the snow. */
 const builtRoad = (c, gid) => ((c && c.roads) || {})[gid] || null;
-const kindFor = (c, gid, route) =>
-  !route ? null : builtRoad(c, gid) === route.id ? "land" : route.kind;
+const kindFor = (c, gid, route) => {
+  if (!route) return null;
+  if (builtRoad(c, gid) === route.id) return "land";
+  /* Pilots who know the water make a road of it. */
+  if (route.kind === "sea" && hasUpgrade(c, gid, "pilots")) return "land";
+  return route.kind;
+};
+
+/* How long a camp may sit before it begins to rot, and how the roll
+   is made when it does. Lower is milder on the Stagnation table —
+   the opposite of every other table in the campaign, because its
+   worst results are at the bottom. */
+const rotAfter = (c, gid) => (hasUpgrade(c, gid, "camp") ? 3 : 2);
+const rollStagnation = (c, gid, idle) => {
+  const d20 = () => 1 + Math.floor(Math.random() * 20);
+  let raw = d20();
+  if (hasUpgrade(c, gid, "pioneers")) raw = Math.min(raw, d20());
+  const n = Math.max(1, Math.min(STAGNATION.length, raw + (idle - rotAfter(c, gid))));
+  return { raw, n, entry: STAGNATION[n - 1] };
+};
 const DEPOT_CAP = 14;
 /* What a general's upgrades do to a march. Kept beside the list so
    the rule and the wording on the card cannot drift apart. */
@@ -4409,7 +4439,8 @@ const RULES = [
       "You earn for the line home behind your army: one point for a supply line of three regions or more, two for six or more. Keeping an empire joined up pays; letting it be cut in half does not.",
       "You earn for fighting: two points for turning up to a battle and three more for holding the field. A beaten general still banks two, which is the only catch-up the campaign has. Avoiding a fight earns nothing at all.",
       "Spending, first: army points. One campaign point buys ten points of army for your next battle, and you may put at most fifteen in — 150 points — so a hoard cannot be dropped on one game. What you put in is spent when that battle is recorded, win or lose. You can take it back out again any time before the battle.",
-      "Spending, second: upgrades, bought once and kept for the rest of the campaign. Forced March Drill (12) rolls the Forced March table twice and keeps the milder. Engineers’ Corps (14) makes your marches ignore the first 10 of the going. Pathfinders (14) lets your forced marches pass straight through a region somebody else is standing in. Mountain Guides (16) means winter does not shut the passes to you. Supply Depots (16) raises your supply cap from 10 to 14. A Road Built (20) lets you choose one route on the map and make a road of it: for your armies it is a road in every season, with no pass, no crossing and no snow. You choose where it goes once, on the map, and it cannot be moved afterwards.",
+      "Spending, second: upgrades, bought once and kept for the rest of the campaign. There are twelve. Forced March Drill (12) rolls the Forced March table twice and keeps the milder. Engineers’ Corps (14) makes your marches ignore the first 10 of the going. Pathfinders (14) lets your forced marches pass straight through a region somebody else is standing in. Mountain Guides (16) means winter does not shut the passes to you. Supply Depots (16) raises your supply cap from 10 to 14. A Road Built (20) lets you choose one route on the map and make a road of it: for your armies it is a road in every season, with no pass, no crossing and no snow. You choose where it goes once, on the map, and it cannot be moved afterwards.",
+      "And six more: Foragers (14) means your armies are never Stranded — a cut line is worth nothing rather than costing 10. The Quartermaster (14) sends the wagons two regions beyond your border instead of one. Fortified Camp (14) gives you a second free round of holding before the Rot begins, and delays the slide down the table with it. Pioneers (16) roll the Stagnation table twice and keep the milder when the camp does rot. Coastal Pilots (16) make a road of every sea crossing, in every season. Swift Annexation (18) lets you march into a region and claim it in the same round, where everyone else has to arrive one round and claim the next — an enemy marching into the same region still breaks the claim, and the battle decides.",
       "Campaign points buy logistics and nothing else. They will never buy a better unit or a better character — what a model is worth on the table is earned on the table, and the Path to Glory, the Roll of Honour, the WAAAGH and the knights’ honours are all won in battle and none of them is for sale at any price.",
       "Everything anyone has raised is shown in the Armies panel, and a road somebody has built is drawn on the map in their colour, because knowing your neighbour has Mountain Guides or a road over the mountains is exactly the sort of thing that should change where you march in winter. A general bringing more than the campaign muster is named on the matchup card, so nobody is surprised at the table.",
       "A quiet round on your own ground pays four or five points. A round in which you marched, fought and won pays about twelve. That is the whole design: sitting still cannot buy you an upgrade every round, and a general who fights has to choose between saving for something permanent and spending the same points on a bigger army this weekend.",
@@ -5622,8 +5653,12 @@ export default function OldWorldCampaignMap() {
     return out;
   }, [routes, shutIds]);
   const stepShut = (a, b) => shutPairs.has(`${a}|${b}`);
-  const supplyMod = (line, where = null, gid = armySel) =>
-    supplyNow(line, campaign.round, where, supplyCapFor(campaign, gid));
+  const supplyMod = (line, where = null, gid = armySel) => {
+    const v = supplyNow(line, campaign.round, where, supplyCapFor(campaign, gid));
+    /* Foragers do not find you a line home; they stop the lack of one
+       costing you anything. */
+    return v < 0 && hasUpgrade(campaign, gid, "foragers") ? 0 : v;
+  };
 
   /* ---- supply lines --------------------------------------------------
      An army draws on the ground behind it: the unbroken run of its own
@@ -5665,23 +5700,46 @@ export default function OldWorldCampaignMap() {
        from the foreign ground it is standing on. Push a second
        territory out and there is nothing behind you. */
     if (ownership[regionId] !== generalId) {
-      let fed = null;
-      for (const n of neighboursOf[regionId] || []) {
-        if (ownership[n] !== generalId) continue;
-        const behind = supplyLine(n, generalId, ownership, capitals);
-        if (!behind.connected) continue;
-        /* Nothing comes over a shut pass. An army on the wrong side of
-           one is not cut off — the capital is still standing and the
-           road will open in the spring — but there is nothing behind
-           it this month. */
-        const reach = stepShut(regionId, n) ? 0 : behind.length;
-        if (!fed || reach > fed.reach) fed = { reach, behind };
+      /* The best line reachable from a given square of foreign ground:
+         whichever of its own-held neighbours has the longest run home.
+         Nothing comes over a shut pass, so an army on the wrong side of
+         one draws nothing — though it is not cut off, and the road will
+         open in the spring. */
+      const bestFrom = (here) => {
+        let best = null;
+        for (const n of neighboursOf[here] || []) {
+          if (ownership[n] !== generalId) continue;
+          const behind = supplyLine(n, generalId, ownership, capitals);
+          if (!behind.connected) continue;
+          const reach = stepShut(here, n) ? 0 : behind.length;
+          if (!best || reach > best.reach) best = { reach, behind };
+        }
+        return best;
+      };
+
+      let fed = bestFrom(regionId);
+      let mid = null;
+      /* The Quartermaster sends the wagons one region further, across
+         ground that is nobody's, to reach the country behind it. */
+      if (!fed && hasUpgrade(campaign, generalId, "quarter")) {
+        for (const step of neighboursOf[regionId] || []) {
+          if (ownership[step] === generalId) continue;   // already tried above
+          if (stepShut(regionId, step)) continue;
+          const got = bestFrom(step);
+          if (got && (!fed || got.reach > fed.reach)) { fed = got; mid = step; }
+        }
       }
-      return fed
-        ? { connected: true, length: fed.reach, path: [regionId, ...fed.behind.path],
-            fedPath: fed.reach ? [regionId, ...(fed.behind.fedPath || fed.behind.path)] : [regionId],
-            capital, forward: true }
-        : miss;
+      if (!fed) return miss;
+      const tail = fed.behind.fedPath || fed.behind.path;
+      return {
+        connected: true,
+        length: fed.reach,
+        path: mid ? [regionId, mid, ...fed.behind.path] : [regionId, ...fed.behind.path],
+        fedPath: fed.reach
+          ? (mid ? [regionId, mid, ...tail] : [regionId, ...tail])
+          : [regionId],
+        capital, forward: true,
+      };
     }
 
     /* The run is scored on what actually feeds the army rather than on
@@ -6101,13 +6159,20 @@ export default function OldWorldCampaignMap() {
     const next = { ...orders, [generalId]: { to: to || null } };
     const idx = campaign.generals.findIndex((g) => !next[g.id]);
     const g = campaign.generals.find((x) => x.id === generalId);
+    /* Swift Annexation lets the march carry a claim with it. The claim
+       is settled at the reveal like any other, so an enemy arriving in
+       the same region still breaks it and the battle decides. */
+    const annexes = hasUpgrade(campaign, generalId, "annex") && to &&
+                    campaign.ownership[to] !== generalId;
     sfx.seal();
     sfx.primeBattleSound(); // a reveal may be seconds away
     commit((c) => {
       const t = c.turn || turn;
-      /* Changing your mind to a march drops a claim given earlier. */
+      /* Changing your mind to a march drops a claim given earlier,
+         unless the march is itself an annexation. */
       const claims = { ...(t.claims || {}) };
-      delete claims[generalId];
+      if (annexes) claims[generalId] = { region: to, from: c.ownership[to] || null };
+      else delete claims[generalId];
       return { ...c, turn: { ...t, orders: next, index: idx, claims } };
     }, {
       text: `${g?.name || "A general"} has given their orders`,
@@ -6169,17 +6234,18 @@ export default function OldWorldCampaignMap() {
           moves.push({ generalId: g.id, held: true, from: at, idle, rot: null, wintering: true });
           continue;
         }
-        if (idle >= 2 && at) {
+        /* A fortified camp buys a round before the rot begins, and
+           the slide down the table starts a round later with it. */
+        const rotAt = rotAfter(campaign, g.id);
+        if (idle >= rotAt && at) {
           /* The longer it sits, the deeper into the table it goes. */
-          const raw = 1 + Math.floor(Math.random() * 20);
-          const n = Math.max(1, Math.min(STAGNATION.length, raw + (idle - 2)));
-          const e = STAGNATION[n - 1];
+          const { raw, n, entry: e } = rollStagnation(campaign, g.id, idle);
           const rot = { raw, n, title: e.title, effect: e.effect, region: at, stagnation: true, idle };
           nextEffects[g.id] = rot;
           if (e.revolt && campaign.ownership[at] === g.id) revolts.push({ generalId: g.id, region: at });
           rotted.push({ generalId: g.id, region: at, idle, roll: rot });
         }
-        moves.push({ generalId: g.id, held: true, from: at, idle, rot: idle >= 2 ? nextEffects[g.id] : null });
+        moves.push({ generalId: g.id, held: true, from: at, idle, rot: idle >= rotAt ? nextEffects[g.id] : null });
         continue;
       }
       nextIdle[g.id] = 0;
@@ -8877,12 +8943,17 @@ export default function OldWorldCampaignMap() {
                             const road = legs.reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0);
                             const bare = legs.reduce((sum, l) => sum + (ROAD_MODIFIER[l.kind] ?? 0), 0);
                             if (!road) return null;
-                            const climate = climateOf(march.to);
+                            /* The season is named only if the season
+                               moved it, and the climate only if the
+                               climate moved it beyond that. */
+                            const sr = seasonRule(campaign.round);
+                            const plain = legs.reduce(
+                              (sum, l) => sum + (ROAD_MODIFIER[l.kind] ?? 0) + (sr.going[l.kind] ?? 0), 0);
+                            const season = dateOf(campaign.round).season.toLowerCase();
                             const why =
                               road === bare ? ""
-                              : climate !== "temperate"
-                                ? ` \u2014 ${dateOf(campaign.round).season.toLowerCase()} in ${CLIMATE_NAME[climate]}`
-                                : ` \u2014 ${dateOf(campaign.round).season.toLowerCase()} included`;
+                              : road === plain ? ` \u2014 ${season} included`
+                              : ` \u2014 ${season} in ${CLIMATE_NAME[climateOf(march.to)]}`;
                             return (
                               <p className="text-xs mt-3" style={{ color: INK.muted }}>
                                 <span style={{ color: road <= -20 ? "#c9683f" : "#d0a04a" }}>
@@ -9124,13 +9195,17 @@ export default function OldWorldCampaignMap() {
                            side of the snow is feeding the army. */
                         const snowed = line.connected && line.fedPath &&
                                        line.fedPath.length < line.path.length;
+                        /* Foragers do not mend the line; they stop the
+                           break costing anything, which is worth saying
+                           or the upgrade looks like it did nothing. */
+                        const forage = !line.connected && hasUpgrade(campaign, g.id, "foragers");
                         /* Clamped to one line where there is width for
                            one line. On a phone the clamp ate half the
                            sentence — "Supplied from Lyonesse thro…" —
                            so there it wraps instead. */
                         return (
                           <div className={`text-xs mt-0.5${phone ? "" : " truncate"}`}>
-                            <span style={{ color: line.connected ? (snowed ? "#8fb8d8" : g.color) : "#c9683f" }}>
+                            <span style={{ color: line.connected ? (snowed ? "#8fb8d8" : g.color) : forage ? "#d0a04a" : "#c9683f" }}>
                               {line.connected
                                 ? snowed
                                   ? line.length === 0
@@ -9142,8 +9217,8 @@ export default function OldWorldCampaignMap() {
                                 : !cap
                                   ? "No capital yet — supply begins when the campaign does"
                                   : campaign.ownership[cap] !== g.id
-                                    ? `Stranded — ${territoryName(cap)} has fallen and the line home with it`
-                                    : "Stranded — no unbroken road home"}
+                                    ? `Stranded — ${territoryName(cap)} has fallen and the line home with it${forage ? ", but the foragers keep it fed" : ""}`
+                                    : `Stranded — no unbroken road home${forage ? ", but the foragers keep it fed" : ""}`}
                             </span>
                             {sat >= 1 && (
                               <span style={{ color: sat >= 2 ? "#c9683f" : "#d0a04a" }}>
