@@ -1269,7 +1269,7 @@ const UPGRADES = [
   { id: "drill", cost: 12, name: "Forced March Drill",
     note: "Your forced marches roll the Forced March table twice and keep the better result." },
   { id: "engineers", cost: 14, name: "Engineers’ Corps",
-    note: "Your marches shrug off the first 10 of whatever the terrain and the season take off your march roll. A summer pass is −10, so it costs you nothing; a winter pass is −25, so it costs you 15." },
+    note: "Your marches shrug off the first 10 of whatever the terrain and the season take off your march roll." },
   { id: "foragers", cost: 14, name: "Foragers",
     note: "Your armies are never Stranded. A supply line that has been cut is worth nothing rather than −10." },
   { id: "camp", cost: 14, name: "Fortified Camp",
@@ -1289,15 +1289,27 @@ const UPGRADES = [
   { id: "annex", cost: 18, name: "Swift Annexation",
     note: "Your armies may claim a region in the round they march into it. An enemy marching into the same region still breaks the claim." },
   { id: "road", cost: 20, name: "A Road Built", picks: "route",
-    note: "One route of your choosing counts as a road for your armies: nothing off your march roll, in any season, and winter never shuts it. A winter pass that would have cost 25 or been closed altogether costs nothing at all. Chosen once on the map, and it cannot be moved." },
+    note: "Build a road along one route. It takes nothing off the march roll in any season, winter never shuts it, and an army that marches it suffers no ill result on the road table. It is a public work: every army may use it, yours and everyone else\u2019s. Chosen once on the map, and it cannot be moved." },
 ];
 const upgradeById = (id) => UPGRADES.find((u) => u.id === id) || null;
-/* The one route a general has made a road of. Theirs alone: everyone
-   else still sees a pass, or a crossing, or the snow. */
+/* The route a general has paid to make a road of. Who built it decides
+   only who may not build another and what colour it is drawn in: a
+   road is a public work, and once it is there every army uses it. */
 const builtRoad = (c, gid) => ((c && c.roads) || {})[gid] || null;
+const isBuiltRoad = (c, routeId) =>
+  !!routeId && Object.values((c && c.roads) || {}).includes(routeId);
+/* A march made entirely along built roads takes no ill result from the
+   road table. The roll still happens and is still shown — a metalled
+   road does not turn a bad day into a good one — but the setback does
+   not follow the army onto the field. */
+const PAVED_NOTE = "The road held. Nothing came of it.";
+const pave = (result, paved) =>
+  paved && result && bandOf(result.n) === "ill"
+    ? { ...result, title: result.title, effect: PAVED_NOTE, paved: true }
+    : result;
 const kindFor = (c, gid, route) => {
   if (!route) return null;
-  if (builtRoad(c, gid) === route.id) return "land";
+  if (isBuiltRoad(c, route.id)) return "land";
   /* Pilots who know the water make a road of it. */
   if (route.kind === "sea" && hasUpgrade(c, gid, "pilots")) return "land";
   return route.kind;
@@ -4441,7 +4453,9 @@ const RULES = [
       "You earn for fighting: two points for turning up to a battle and three more for holding the field. A beaten general still banks two, which is the only catch-up the campaign has. Avoiding a fight earns nothing at all.",
       "Spending, first: army points. One campaign point buys ten points of army for your next battle, and you may put at most fifteen in — 150 points — so a hoard cannot be dropped on one game. What you put in is spent when that battle is recorded, win or lose. You can take it back out again any time before the battle.",
       "Spending, second: upgrades. Twelve of them, each bought once and kept for the rest of the campaign. They fall into four groups.",
-      "Getting there faster. Engineers’ Corps (14) shrugs off the first 10 of the going, so a summer pass costs you nothing and a winter one costs 15. Forced March Drill (12) rolls the Forced March table twice and keeps the better. Pathfinders (14) lets a forced march pass through a region another army is standing in. Mountain Guides (16) means winter does not shut the passes to you, and Coastal Pilots (16) makes a road of every sea crossing in every season. A Road Built (20) turns one route of your choosing into a road for good: nothing off your march roll in any season, and winter never shuts it, so a pass that would have cost 25 or been closed altogether costs nothing. It is chosen once, on the map, and cannot be moved afterwards.",
+      "Getting there faster. Engineers’ Corps (14) shrugs off the first 10 of the going. Forced March Drill (12) rolls the Forced March table twice and keeps the better. Pathfinders (14) lets a forced march pass through a region another army is standing in. Mountain Guides (16) means winter does not shut the passes to you, and Coastal Pilots (16) makes a road of every sea crossing in every season.",
+      "A Road Built (20) is the odd one, and the only thing in the campaign that changes the map itself. Choose a route and metal it: it takes nothing off the march roll in any season, winter never shuts it, and an army that marches the whole way along built road suffers no ill result on the road table at all — the roll is still made and still shown, but the setback does not follow it onto the field. It is chosen once, on the map, and cannot be moved afterwards.",
+      "A road is a public work. You pay the 20 points and then everybody uses it, your enemies included, for the rest of the campaign. Think about where you put it: a road over the mountains is worth as much to the army coming the other way as it is to yours.",
       "Staying fed. Foragers (14) means your armies are never Stranded: a cut line is worth nothing rather than costing you 10. The Quartermaster (14) sends your wagons two regions beyond your border instead of one. Supply Depots (16) raises your supply cap from 10 to 14.",
       "Standing still safely. Fortified Camp (14) delays the Rot: it begins on your third round of holding rather than your second, and worsens a round later at every step. Pioneers (16) rolls the Stagnation table twice and keeps the better when the camp does rot.",
       "Taking ground. Swift Annexation (18) lets you claim a region in the round you march into it, where everyone else must arrive one round and claim the next. An enemy marching into the same region still breaks the claim, and the battle decides who holds it.",
@@ -5640,7 +5654,7 @@ export default function OldWorldCampaignMap() {
   const shut = (route, gid = armySel) =>
     !!route && shutIds.has(route.id) &&
     !hasUpgrade(campaign, gid, "guides") &&
-    builtRoad(campaign, gid) !== route.id;
+    !isBuiltRoad(campaign, route.id);
   /* What a route counts as for this general: their own built road is
      a road whatever it was before. */
   const kindOf = (route, gid = armySel) => kindFor(campaign, gid, route);
@@ -6040,6 +6054,11 @@ export default function OldWorldCampaignMap() {
     /* On a forced march both legs are paid for, so two passes in a
        round is twenty off before supply is even counted. */
     const setOut = armies[march.generalId] || null;
+    /* Every leg metalled means the road table cannot hurt this march. */
+    const usedIds = march.forced
+      ? (march.forced.legs || []).map((l) => (routeBetween(l.a, l.b) || {}).id)
+      : [(routeBetween(setOut, march.to) || {}).id];
+    const paved = usedIds.length > 0 && usedIds.every((id) => isBuiltRoad(campaign, id));
     const road = march.forced
       ? (march.forced.legs || []).reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0)
       : going(march.kind, setOut, march.to);
@@ -6049,9 +6068,9 @@ export default function OldWorldCampaignMap() {
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const entry = D100[n - 1];
-    const result = { raw, mod, supply, n, title: entry.title, effect: entry.effect,
+    const result = pave({ raw, mod, supply, n, title: entry.title, effect: entry.effect,
                      region: march.to, kind: march.kind,
-                     forced: march.forced ? { ...march.forced, ...rollForcedFor(campaign, march.generalId) } : null };
+                     forced: march.forced ? { ...march.forced, ...rollForcedFor(campaign, march.generalId) } : null }, paved);
 
     const beforeArmies = armies;
     const beforeEffects = campaign.effects || {};
@@ -6075,7 +6094,7 @@ export default function OldWorldCampaignMap() {
   };
 
   /* ---- running the campaign ---- */
-  const rollTravel = (kind, destId, line = null, path = null, from = null, gid = null) => {
+  const rollTravel = (kind, destId, line = null, path = null, from = null, gid = null, paved = false) => {
     /* A forced march pays for both legs, and rolls the second table on
        top of the first. */
     const road = path
@@ -6085,11 +6104,11 @@ export default function OldWorldCampaignMap() {
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const e = D100[n - 1];
-    return {
+    return pave({
       raw, mod, n, title: e.title, effect: e.effect, region: destId, kind,
       forced: path ? { via: path.via, kinds: path.legs.map((l) => l.kind), ...rollForcedFor(campaign, gid) } : null,
       supply: { connected: !!(line && line.connected), length: line ? line.length : 0 },
-    };
+    }, paved);
   };
 
   const chooseMe = async (gid) => {
@@ -6272,7 +6291,11 @@ export default function OldWorldCampaignMap() {
         : "land";
       /* Supply is counted from where the army set out, before any of
          this round's ground changes hands. */
-      const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path, from, g.id);
+      const usedIds = path
+        ? path.legs.map((l) => (routeBetween(l.a, l.b) || {}).id)
+        : [route ? route.id : null];
+      const paved = usedIds.length > 0 && usedIds.every((id) => isBuiltRoad(campaign, id));
+      const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path, from, g.id, paved);
       nextArmies[g.id] = o.to;
       nextEffects[g.id] = roll;
       moves.push({ generalId: g.id, from, to: o.to, kind: route ? route.kind : null,
