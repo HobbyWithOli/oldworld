@@ -1267,11 +1267,11 @@ const cpEarned = ({ regions = 0, line = 0, fought = 0, won = 0 } = {}) => {
    inventing a new one to remember. */
 const UPGRADES = [
   { id: "drill", cost: 12, name: "Forced March Drill",
-    note: "Your forced marches roll the Forced March table twice and keep the milder result. Both legs of the going are still paid for." },
+    note: "Your forced marches roll the Forced March table twice and keep the better result." },
   { id: "engineers", cost: 14, name: "Engineers’ Corps",
-    note: "Your marches ignore the first 10 of the going. A pass in summer costs you nothing; a pass in winter costs 15." },
+    note: "Your marches shrug off the first 10 of whatever the terrain and the season take off your march roll. A summer pass is −10, so it costs you nothing; a winter pass is −25, so it costs you 15." },
   { id: "foragers", cost: 14, name: "Foragers",
-    note: "Your armies are never Stranded. A line home that has been cut is worth nothing rather than −10." },
+    note: "Your armies are never Stranded. A supply line that has been cut is worth nothing rather than −10." },
   { id: "camp", cost: 14, name: "Fortified Camp",
     note: "The Rot begins on your third round of holding rather than your second, and worsens a round later at every step." },
   { id: "pathfinders", cost: 14, name: "Pathfinders",
@@ -1283,13 +1283,13 @@ const UPGRADES = [
   { id: "guides", cost: 16, name: "Mountain Guides",
     note: "Winter does not shut the passes to your armies." },
   { id: "pioneers", cost: 16, name: "Pioneers",
-    note: "When your camp rots it rolls the Stagnation table twice and keeps the milder result." },
+    note: "When your camp rots it rolls the Stagnation table twice and keeps the better result." },
   { id: "depots", cost: 16, name: "Supply Depots",
     note: "Your supply bonus caps at 14 rather than 10." },
   { id: "annex", cost: 18, name: "Swift Annexation",
     note: "Your armies may claim a region in the round they march into it. An enemy marching into the same region still breaks the claim." },
   { id: "road", cost: 20, name: "A Road Built", picks: "route",
-    note: "One route of your choosing counts as a road for your armies, in every season. It is chosen once on the map and cannot be moved." },
+    note: "One route of your choosing counts as a road for your armies: nothing off your march roll, in any season, and winter never shuts it. A winter pass that would have cost 25 or been closed altogether costs nothing at all. Chosen once on the map, and it cannot be moved." },
 ];
 const upgradeById = (id) => UPGRADES.find((u) => u.id === id) || null;
 /* The one route a general has made a road of. Theirs alone: everyone
@@ -4402,6 +4402,7 @@ const RULES = [
     p: [
       "Click the territory your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:",
       "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is −5 and a mountain pass −10 for the dangers of those routes. The season shifts these again — see below.",
+      "A word used throughout: the going. It is whatever the terrain and the season take off your march roll before your supply line is added — a road is nothing, a sea crossing −5, a mountain pass −10, and the season and climate move those again. The order dialog shows you the figure, and what caused it, before you commit to the march.",
       "Forced March: a region two roads away can be reached in one round. It lights amber on the map, and the order says so before you give it. Both legs of the going are paid for, and a second table is rolled on top of the ordinary one. Nothing on the Forced March table is good; the roll decides only how dearly the speed was bought. The way through must be a region you could have stopped in, so you cannot slip past an army standing in the road.",
       "Hold: stay where you are. This may seem appealing, but beware, the Rot will soon set in if you remain still for too long.",
       "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it.",
@@ -4440,9 +4441,9 @@ const RULES = [
       "You earn for fighting: two points for turning up to a battle and three more for holding the field. A beaten general still banks two, which is the only catch-up the campaign has. Avoiding a fight earns nothing at all.",
       "Spending, first: army points. One campaign point buys ten points of army for your next battle, and you may put at most fifteen in — 150 points — so a hoard cannot be dropped on one game. What you put in is spent when that battle is recorded, win or lose. You can take it back out again any time before the battle.",
       "Spending, second: upgrades. Twelve of them, each bought once and kept for the rest of the campaign. They fall into four groups.",
-      "Getting there faster. Engineers’ Corps (14) makes your marches ignore the first 10 of the going. Forced March Drill (12) rolls the Forced March table twice and keeps the milder. Pathfinders (14) lets a forced march pass through a region another army is standing in. Mountain Guides (16) means winter does not shut the passes to you, and Coastal Pilots (16) makes a road of every sea crossing in every season. A Road Built (20) lets you choose one route on the map and make a road of it for good — chosen once, on the map, and it cannot be moved afterwards.",
+      "Getting there faster. Engineers’ Corps (14) shrugs off the first 10 of the going, so a summer pass costs you nothing and a winter one costs 15. Forced March Drill (12) rolls the Forced March table twice and keeps the better. Pathfinders (14) lets a forced march pass through a region another army is standing in. Mountain Guides (16) means winter does not shut the passes to you, and Coastal Pilots (16) makes a road of every sea crossing in every season. A Road Built (20) turns one route of your choosing into a road for good: nothing off your march roll in any season, and winter never shuts it, so a pass that would have cost 25 or been closed altogether costs nothing. It is chosen once, on the map, and cannot be moved afterwards.",
       "Staying fed. Foragers (14) means your armies are never Stranded: a cut line is worth nothing rather than costing you 10. The Quartermaster (14) sends your wagons two regions beyond your border instead of one. Supply Depots (16) raises your supply cap from 10 to 14.",
-      "Standing still safely. Fortified Camp (14) delays the Rot: it begins on your third round of holding rather than your second, and worsens a round later at every step. Pioneers (16) rolls the Stagnation table twice and keeps the milder when the camp does rot.",
+      "Standing still safely. Fortified Camp (14) delays the Rot: it begins on your third round of holding rather than your second, and worsens a round later at every step. Pioneers (16) rolls the Stagnation table twice and keeps the better when the camp does rot.",
       "Taking ground. Swift Annexation (18) lets you claim a region in the round you march into it, where everyone else must arrive one round and claim the next. An enemy marching into the same region still breaks the claim, and the battle decides who holds it.",
       "Campaign points buy logistics and nothing else. They will never buy a better unit or a better character — what a model is worth on the table is earned on the table, and the Path to Glory, the Roll of Honour, the WAAAGH and the knights’ honours are all won in battle and none of them is for sale at any price.",
       "Everything anyone has raised is shown in the Armies panel, and a road somebody has built is drawn on the map in their colour, because knowing your neighbour has Mountain Guides or a road over the mountains is exactly the sort of thing that should change where you march in winter. A general bringing more than the campaign muster is named on the matchup card, so nobody is surprised at the table.",
