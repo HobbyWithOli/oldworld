@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "68b047d538";
+const BUILD = "eef7fd01a4";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -937,14 +937,17 @@ const STAGNATION = [[1, "Rations Short", "One Core unit of your choice fights th
 
    One roll for every 250 points it is behind the largest army in the
    battle, so the man who has bought up twice is facing two of these
-   rather than a better one. Higher is better, and the top of the
-   table hands back most of a step — but only the top, so buying up
-   is still worth the hundred points it cost.
+   rather than a better one. Higher is better.
+
+   Nothing here asks for a model that was not already in the box. A
+   boon makes your army better, makes theirs worse, or bends the
+   terms of the battle — it never adds units, because the man who is
+   giving away 250 points is exactly the man who has not got them.
 
    These are rolled from the battle's own seed rather than committed,
    so every device shows the same boons without anybody having to
    press anything, and they do not change if the card is reopened. */
-const BOONS = [[1, "A Hot Meal", "Your army’s first break test is taken at +1 Leadership."], [2, "Dry Powder", "Your black powder weapons do not misfire in the first two battle rounds."], [3, "Rested Horses", "All your cavalry are +1 Movement in your first turn."], [4, "Word From the Villages", "You may re-roll the roll for first turn."], [5, "The High Ground", "You choose which table edge you deploy from."], [6, "Scouts Already Out", "You may deploy one unit after all other units have been deployed."], [7, "Fresh Levies", "Add two models to one Core unit."], [8, "A Borrowed Standard", "One unit of your choice gains a standard bearer for the battle."], [9, "They Know the Ground", "One unit of your choice may re-roll one failed charge during the battle."], [10, "Camp Followers Turned Out", "Add one model to each of two Core units."], [11, "A Sympathetic Priest", "Your army is +1 Leadership on its first panic test and its first break test."], [12, "Powder and Shot Aplenty", "Your war machines and black powder weapons may re-roll failed to-hit rolls in your first turn."], [13, "The Lie of the Land", "After both armies are deployed, and before the roll for first turn, you may redeploy up to two units."], [14, "The Enemy Overextends", "Your opponent must deploy two units before you place any, and you may not be made to deploy first."], [15, "A Hedge Wizard’s Help", "You may re-roll one failed Casting roll and one failed Dispel attempt during the battle."], [16, "Militia Rallied", "Add D6 models, split as you choose, among your Core units."], [17, "The Muster Bell", "Add one unit of up to 100 points to your army for this battle."], [18, "Righteous Fury", "Your army is Stubborn for the first two battle rounds."], [19, "A Great Host Gathers", "Add up to 250 points of units to your army for this battle."], [20, "The Realm Rises", "Add up to 250 points of units to your army for this battle, and you take the first turn."]].map(([n, title, effect]) => ({
+const BOONS = [[1, "Dry Powder", "Your black powder weapons do not misfire for the whole battle."], [2, "Rested Horses", "All your cavalry are +1 Movement for the battle."], [3, "They Know the Ground", "Your army treats all difficult terrain as open ground for movement."], [4, "Word From the Villages", "You may re-roll the roll for first turn, and your first failed charge of the battle."], [5, "The High Ground", "You choose which table edge you deploy from, and your opponent must deploy first."], [6, "A Hot Meal", "Your army is +1 Leadership for the first three battle rounds."], [7, "Scouts Already Out", "Up to two of your units are deployed after all others, and may not be charged in the first battle round."], [8, "The Lie of the Land", "After both armies are deployed, and before the roll for first turn, you may redeploy any three of your units."], [9, "Powder and Shot Aplenty", "Your missile troops and war machines re-roll failed to-hit rolls for the first two of your turns."], [10, "A Hedge Wizard\u2019s Help", "You have one extra Power die and one extra Dispel die each turn, and may re-roll one failed Casting roll."], [11, "Stragglers in Their Column", "One enemy Core unit of your choice fights the battle two models short."], [12, "A Sympathetic Priest", "Your army is +1 Leadership for the whole battle."], [13, "Righteous Fury", "Your army is Stubborn for the first three battle rounds."], [14, "The Ground Is Ours", "Place two further pieces of terrain anywhere outside your opponent\u2019s deployment zone, and one enemy unit of your choice begins the battle disordered."], [15, "Hatred of the Oppressor", "Your whole army has Hatred for the first two rounds of combat."], [16, "Their Powder Is Damp", "Your opponent\u2019s war machines and black powder weapons may not fire in their first two turns, and their Wizards are \u22121 to all Casting rolls for the whole battle."], [17, "The Enemy Overextends", "Your opponent deploys their entire army before you place a single unit, and you take the first turn."], [18, "A Traitor in Their Camp", "One enemy Core unit of your choice is not deployed; it arrives at the start of their second turn. Their General is \u22121 Leadership for the battle."], [19, "The Realm Is Roused", "One enemy unit of your choice fights the battle at half strength, rounding down, and you count 50 further victory points at the end of the game."], [20, "The Whole Land Rises", "One enemy unit of your choice fights the battle at half strength, rounding down, your army re-rolls all failed break tests, and you take the first turn."]].map(([n, title, effect]) => ({
   n,
   title,
   effect
@@ -1758,14 +1761,18 @@ const DEFAULT_MUSTER = 500;
 const musterOf = c => MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT_MUSTER;
 /* How far a general may raise his own muster, and what it costs.
    Bought once and kept for the rest of the campaign, in 250-point
-   steps up the same ladder the campaign itself uses. The price goes
-   up by its own base each time, so the first step is a year of a
-   good general's income and the third is most of three. */
+   steps up the same ladder the campaign itself uses.
+
+   A flat hundred a step, however many you have already. That is about
+   a year of a good general's whole income, so a second step is a
+   second year rather than a dearer purchase — and what holds the
+   runaway in check is not the price but the Boons table, which pays
+   out once for every step anybody has over the man opposite. */
 const MUSTER_UP = 250;
 const MUSTER_UP_BASE = 100;
 const MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
 const musterStepsOf = (c, gid) => Math.max(0, (c && c.musterSteps || {})[gid] || 0);
-const musterUpCost = steps => MUSTER_UP_BASE * (steps + 1);
+const musterUpCost = () => MUSTER_UP_BASE;
 
 /* What one general brings. Everyone starts at the campaign muster;
    campaign points raise a general above it for good. */
