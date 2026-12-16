@@ -4057,6 +4057,7 @@ const RULES = [
       "Every general has a capital, the territory you started in, marked by a keep flying your colours. This cannot be moved by any means.",
       "An army is fed down a supply line of your own territories running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.",
       "The wagons reach one territory beyond your border. An army standing on ground that is not yours is still supplied if it is next to one of your own regions that has a line home, and it draws the bonus that region draws. Push a second territory out and there is nothing behind you.",
+      "A shut pass does not cut a line, but nothing comes over it either. If your line home runs through a pass winter has closed, only the run of regions on your own side of the pass is counted towards the bonus — the rest of the country is still yours and the line is still there, it is simply not reaching you until the thaw. The map beads the part that feeds you in your colour and greys the rest. Where you have a choice of lines, the app takes the one that feeds you best, which in winter is not always the longest.",
       "If a supply line is cut, an army will be Stranded. You are stranded if no unbroken run of your territories reaches home from where you stand or from the region beside you, or if your capital has fallen. Losing your capital strands every army you have. A Stranded army is more likely to start its next battle at a disadvantage.",
       "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one territory out of the middle of someone's holdings severs everything beyond it, and leaving your capital undefended can have serious consequences.",
     ],
@@ -4069,7 +4070,7 @@ const RULES = [
       "Spring (Jahrdrung, Pflugzeit, Sigmarzeit) — the thaw. Road marches are −5 while the ground drains. In battle, mud underfoot: infantry are −1 to charge distance, and war machines may not move and fire in the same turn.",
       "Summer (Sommerzeit, Vorgeheim, Nachgeheim) — the campaigning season. No penalty on any road. In battle, heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or count as disordered in your following turn.",
       "Autumn (Erntezeit, Brauzeit, Kaldezeit) — the rains. Sea crossings are −15 once the gales are up. In battle, low cloud and rain: an extra −1 to hit at long range, and black powder weapons misfire on a 1 or a 2.",
-      "Winter (Ulriczeit, Vorhexen, Nachexen) — winter quarters. Mountain passes are −25 and sea crossings −20. The supply bonus is halved, rounding down. An army holding in a region its own general owns takes no Rot at all, because wintering is what armies are supposed to do.",
+      "Winter (Ulriczeit, Vorhexen, Nachexen) — winter quarters. Mountain passes are −25 and sea crossings −20. The supply bonus is halved, rounding down, and counts only the part of the line on your side of any shut pass. An army holding in a region its own general owns takes no Rot at all, because wintering is what armies are supposed to do.",
       "Winter also shuts the passes — but only the ones that climb out of the high country. A pass between two mountain or pass regions stays open all winter, because the people who live up there have been crossing it in the snow all their lives. A pass down to the lowlands is gone until the thaw: it is drawn faded on the map with a cross over its marker, and the road out is greyed in the panel. The one exception is a region whose every road is a lowland pass, which keeps its easiest way out open so that nobody is shut out of the campaign for three rounds.",
       "The effect on the board is considerable. In the open seasons any region is 2.7 roads from any other on average and 6 at the worst; in winter that becomes 3.6 and 9. The mountain chain from the Goromadny down to Mad Dog Pass stays joined and becomes a road of its own, while the lowland armies go the long way round.",
     ],
@@ -5252,6 +5253,14 @@ export default function OldWorldCampaignMap() {
     return r && !shut(r) ? r : null;
   };
   const going = (kind) => goingFor(kind, campaign.round);
+  /* Which neighbour pairs the season has shut, for the supply walk,
+     which asks the question thousands of times. */
+  const shutPairs = useMemo(() => {
+    const out = new Set();
+    for (const r of routes) if (shutIds.has(r.id)) { out.add(`${r.a}|${r.b}`); out.add(`${r.b}|${r.a}`); }
+    return out;
+  }, [routes, shutIds]);
+  const stepShut = (a, b) => shutPairs.has(`${a}|${b}`);
   const supplyMod = (line) => supplyNow(line, campaign.round);
 
   /* ---- supply lines --------------------------------------------------
@@ -5281,10 +5290,11 @@ export default function OldWorldCampaignMap() {
      the march, and no campaign-sized map takes long to get there. */
   const supplyLine = (regionId, generalId, ownership = campaign.ownership, capitals = campaign.capitals || {}) => {
     const capital = capitals[generalId];
-    const miss = { connected: false, length: 0, path: [], capital: capital || null };
+    const miss = { connected: false, length: 0, path: [], fedPath: [], capital: capital || null };
     if (!regionId || !generalId || !capital) return miss;
     if (ownership[capital] !== generalId) return miss; // the capital has fallen
-    if (regionId === capital) return { connected: true, length: 1, path: [capital], capital };
+    if (regionId === capital)
+      return { connected: true, length: 1, path: [capital], fedPath: [capital], capital };
 
     /* Standing on ground that is not yours does not cut you off by
        itself. The wagons still reach one territory beyond the border,
@@ -5297,29 +5307,45 @@ export default function OldWorldCampaignMap() {
       for (const n of neighboursOf[regionId] || []) {
         if (ownership[n] !== generalId) continue;
         const behind = supplyLine(n, generalId, ownership, capitals);
-        if (behind.connected && (!fed || behind.length > fed.length)) fed = behind;
+        if (!behind.connected) continue;
+        /* Nothing comes over a shut pass. An army on the wrong side of
+           one is not cut off — the capital is still standing and the
+           road will open in the spring — but there is nothing behind
+           it this month. */
+        const reach = stepShut(regionId, n) ? 0 : behind.length;
+        if (!fed || reach > fed.reach) fed = { reach, behind };
       }
       return fed
-        ? { connected: true, length: fed.length, path: [regionId, ...fed.path],
+        ? { connected: true, length: fed.reach, path: [regionId, ...fed.behind.path],
+            fedPath: fed.reach ? [regionId, ...(fed.behind.fedPath || fed.behind.path)] : [regionId],
             capital, forward: true }
         : miss;
     }
 
+    /* The run is scored on what actually feeds the army rather than on
+       its raw length: a shut pass part way along means only the ground
+       on the army's own side of it counts. So the search looks for the
+       line that feeds best, which is not always the longest one —
+       a short line home with no pass in it beats a long one that is
+       stopped at the snow. `cut` carries the counted length once a
+       shut pass has been crossed, and 0 while none has. */
     let best = null;
     let budget = 60000;
     const path = [regionId];
     const onPath = new Set(path);
 
-    const walk = (here) => {
+    const walk = (here, cut) => {
       if (budget-- <= 0) return true; // out of time; keep the best found
       for (const n of neighboursOf[here] || []) {
         if (onPath.has(n) || ownership[n] !== generalId) continue;
+        const c = cut || (stepShut(here, n) ? path.length : 0);
         path.push(n);
         onPath.add(n);
         if (n === capital) {
-          if (!best || path.length > best.length) best = [...path];
-          if (best.length >= SUPPLY_CAP) { path.pop(); onPath.delete(n); return true; }
-        } else if (walk(n)) {
+          const score = c || path.length;
+          if (!best || score > best.score) best = { score, cut: c, path: [...path] };
+          if (best.score >= SUPPLY_CAP) { path.pop(); onPath.delete(n); return true; }
+        } else if (walk(n, c)) {
           path.pop(); onPath.delete(n);
           return true;
         }
@@ -5328,10 +5354,11 @@ export default function OldWorldCampaignMap() {
       }
       return false;
     };
-    walk(regionId);
+    walk(regionId, 0);
 
     return best
-      ? { connected: true, length: best.length, path: best, capital }
+      ? { connected: true, length: best.score, path: best.path,
+          fedPath: best.cut ? best.path.slice(0, best.cut) : best.path, capital }
       : { ...miss, capital };
   };
 
@@ -5404,13 +5431,20 @@ export default function OldWorldCampaignMap() {
     const gid = armySel || me;
     const at = gid ? armies[gid] : null;
     const g = campaign.generals.find((x) => x.id === gid);
-    const blank = { nodes: [], edges: [], color: g?.color || INK.accent };
+    const blank = { nodes: [], edges: [], cold: [], coldNodes: [], color: g?.color || INK.accent };
     if (!gid || !at) return blank;
     const line = supplyLine(at, gid);
     if (!line.connected || line.path.length < 2) return blank;
-    const edges = [];
-    for (let i = 0; i < line.path.length - 1; i++) edges.push([line.path[i], line.path[i + 1]]);
-    return { nodes: line.path, edges, color: g?.color || INK.accent };
+    /* The chain is drawn whole, but only the part on the army's side of
+       a shut pass is beaded in its colour. Beyond the snow it goes
+       grey, so you can see both that the country is still yours and
+       that none of it is reaching you this month. */
+    const fed = line.fedPath && line.fedPath.length ? line.fedPath : line.path;
+    const edges = [], cold = [];
+    for (let i = 0; i < line.path.length - 1; i++)
+      (i < fed.length - 1 ? edges : cold).push([line.path[i], line.path[i + 1]]);
+    return { nodes: fed, edges, cold, coldNodes: line.path.slice(fed.length),
+             color: g?.color || INK.accent };
   }, [armySel, me, armies, campaign.ownership, campaign.capitals, routes, campaign.generals, neighboursOf]);
 
   /* Which roads are drawn. All of them while someone is editing routes
@@ -7686,8 +7720,32 @@ export default function OldWorldCampaignMap() {
                    unbroken run of regions, so you can see at a glance
                    how far the ground behind you reaches and where a
                    single lost region would cut it. */}
-              {supplyTrail.edges.length > 0 && (
+              {(supplyTrail.edges.length > 0 || supplyTrail.cold.length > 0) && (
                 <g pointerEvents="none">
+                  {supplyTrail.cold.map(([a2, b2], i) => {
+                    const A = cent[a2];
+                    const B = cent[b2];
+                    if (!A || !B) return null;
+                    return (
+                      <line
+                        key={`cold-${i}`}
+                        x1={A[0]} y1={A[1]} x2={B[0]} y2={B[1]}
+                        stroke={INK.muted}
+                        strokeWidth={u(3)}
+                        strokeOpacity="0.4"
+                        strokeLinecap="round"
+                        strokeDasharray={`${u(2)} ${u(11)}`}
+                      />
+                    );
+                  })}
+                  {supplyTrail.coldNodes.map((id) => {
+                    const C = cent[id];
+                    if (!C) return null;
+                    return (
+                      <circle key={`coldn-${id}`} cx={C[0]} cy={C[1]} r={u(3)}
+                              fill={INK.muted} fillOpacity="0.45" />
+                    );
+                  })}
                   {supplyTrail.edges.map(([a2, b2], i) => {
                     const A = cent[a2];
                     const B = cent[b2];
@@ -8493,17 +8551,26 @@ export default function OldWorldCampaignMap() {
                         const line = supplyLine(at, g.id);
                         const cap = (campaign.capitals || {})[g.id];
                         const sat = (campaign.idle || {})[g.id] || 0;
+                        /* A line that runs on past a shut pass: the
+                           country is still yours, but only the near
+                           side of the snow is feeding the army. */
+                        const snowed = line.connected && line.fedPath &&
+                                       line.fedPath.length < line.path.length;
                         /* Clamped to one line where there is width for
                            one line. On a phone the clamp ate half the
                            sentence — "Supplied from Lyonesse thro…" —
                            so there it wraps instead. */
                         return (
                           <div className={`text-xs mt-0.5${phone ? "" : " truncate"}`}>
-                            <span style={{ color: line.connected ? g.color : "#c9683f" }}>
+                            <span style={{ color: line.connected ? (snowed ? "#8fb8d8" : g.color) : "#c9683f" }}>
                               {line.connected
-                                ? `${line.forward ? "Fed from over the border — supplied" : "Supplied"} from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${
-                                    line.length >= SUPPLY_CAP ? " — maximum bonus achieved" : ""
-                                  }`
+                                ? snowed
+                                  ? line.length === 0
+                                    ? `Snowed off — ${territoryName(line.capital)} is beyond a shut pass and nothing is reaching you`
+                                    : `Snowed off at ${territoryName(line.path[line.fedPath.length - 1])} — only ${line.length} region${line.length === 1 ? " of the line is" : "s of the line are"} this side of the pass`
+                                  : `${line.forward ? "Fed from over the border — supplied" : "Supplied"} from ${territoryName(line.capital)} through ${line.length} region${line.length === 1 ? "" : "s"}${
+                                      line.length >= SUPPLY_CAP ? " — maximum bonus achieved" : ""
+                                    }`
                                 : !cap
                                   ? "No capital yet — supply begins when the campaign does"
                                   : campaign.ownership[cap] !== g.id
