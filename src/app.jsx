@@ -399,8 +399,8 @@ const rollForced = () => {
    bonus at all, and a heavy penalty for setting out without one. */
 const SUPPLY_CAP = 10;
 const STRANDED_PENALTY = -10;
-const supplyBonus = (line) =>
-  line && line.connected ? Math.min(SUPPLY_CAP, line.length) : STRANDED_PENALTY;
+const supplyBonus = (line, cap = SUPPLY_CAP) =>
+  line && line.connected ? Math.min(cap, line.length) : STRANDED_PENALTY;
 
 const D100 = [
   [1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit may use its standard's re-roll in the first battle round."],
@@ -1019,7 +1019,7 @@ const goingFor = (kind, round, a = null, b = null) => {
   return base;
 };
 
-/* Winter shuts the passes \u2014 but only the ones that climb out of the
+/* Winter shuts the passes — but only the ones that climb out of the
    mountains. Two highland regions either side of a pass are both
    already up there, and the people who live in them have crossed it in
    the snow all their lives. A pass down to the lowlands is simply gone
@@ -1057,8 +1057,8 @@ const shutRouteIds = (routes, round) => {
    army wintering in the far north, where the wagons mostly do not
    arrive at all. The penalty for having no line is never softened:
    being cut off in the snow is not a mercy. */
-const supplyNow = (line, round, where = null) => {
-  const b = supplyBonus(line);
+const supplyNow = (line, round, where = null, cap = SUPPLY_CAP) => {
+  const b = supplyBonus(line, cap);
   if (b <= 0 || !seasonRule(round).halveSupply) return b;
   return Math.floor(b / (climateOf(where) === "north" ? 4 : 2));
 };
@@ -1204,6 +1204,100 @@ const MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
 const DEFAULT_MUSTER = 500;
 const musterOf = (c) =>
   MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT_MUSTER;
+/* What one general brings. Everyone starts at the campaign muster;
+   campaign points buy a general above it for a single battle. */
+const musterFor = (c, gid) => musterOf(c) + boostOf(c, gid) * CP_MUSTER_STEP;
+
+/* ---- campaign points ------------------------------------------------
+   A currency, not a score. Points are earned at every reveal and spent
+   until they are gone, so the table never shows who is "winning on
+   points" — it shows who has something saved up and who has already
+   spent it.
+
+   That distinction is the whole design. Every earning rule here
+   rewards the player who is already doing well, so left alone they
+   would hand the leader a larger army, which wins more ground, which
+   earns more points. Three things stop that:
+
+     - holding ground pays full rate for three regions and half rate
+       for every one after, so an empire twice the size of yours is
+       not earning twice what you are;
+     - a beaten army still earns for turning up, so losing a battle is
+       better than avoiding one;
+     - what you may bring to any single battle is capped, so a hoard
+       cannot be dropped on one game.
+
+   The numbers are deliberately small. A quiet round on your own
+   ground pays four or five; a round in which you fought and won pays
+   ten or so; the cheapest permanent upgrade is twelve. A general who
+   sits still and holds cannot buy one every round, and a general who
+   fights has to choose between saving for an upgrade and spending the
+   same points on a bigger army this weekend. That choice is the
+   point of the whole system. */
+
+const CP_GROUND_FULL = 3;     // regions paid at full rate before the taper
+const CP_FOUGHT = 2;          // for being in a battle at all, win or lose
+const CP_WON = 3;             // on top, for holding the field
+const CP_SUPPLY_SHORT = 3;    // a line this long pays
+const CP_SUPPLY_LONG = 6;     // and this long pays double
+const CP_MUSTER_STEP = 10;    // army points bought per campaign point
+const CP_MUSTER_CAP = 15;     // the most that may be spent on any one battle
+
+/* What a round pays one general. `regions` is what they hold at the
+   reveal, `line` the length of the supply line behind their army,
+   `fought` and `won` counted from this round's battles. */
+const cpEarned = ({ regions = 0, line = 0, fought = 0, won = 0 } = {}) => {
+  const held = Math.max(0, Math.floor(regions));
+  const ground = Math.min(held, CP_GROUND_FULL) +
+                 Math.floor(Math.max(0, held - CP_GROUND_FULL) / 2);
+  const supply = line >= CP_SUPPLY_LONG ? 2 : line >= CP_SUPPLY_SHORT ? 1 : 0;
+  const battles = fought * CP_FOUGHT + won * CP_WON;
+  return { ground, supply, battles, total: ground + supply + battles };
+};
+
+/* What the points buy. Muster is bought a battle at a time and is
+   gone afterwards; everything below is bought once and kept. Each
+   upgrade leans on a rule the campaign already has rather than
+   inventing a new one to remember. */
+const UPGRADES = [
+  { id: "drill", cost: 12, name: "Forced March Drill",
+    note: "Your forced marches roll the Forced March table twice and keep the milder result. The speed still costs something, but never the worst of it." },
+  { id: "engineers", cost: 14, name: "Engineers\u2019 Corps",
+    note: "Bridges, corduroy and a great deal of swearing: your marches ignore the first 10 of the going. A pass in summer costs you nothing at all." },
+  { id: "pathfinders", cost: 14, name: "Pathfinders",
+    note: "Your forced marches may pass straight through a region another army is standing in. Everyone else has to go round." },
+  { id: "guides", cost: 16, name: "Mountain Guides",
+    note: "Winter does not shut the passes to your armies. Everyone else waits for the thaw." },
+  { id: "depots", cost: 16, name: "Supply Depots",
+    note: "Your supply bonus caps at 14 rather than 10, so a long line home stays worth keeping whole." },
+  { id: "kingsown", cost: 20, name: "The King\u2019s Own",
+    note: "Your General is +1 Leadership for the rest of the campaign, in every battle you fight." },
+];
+const upgradeById = (id) => UPGRADES.find((u) => u.id === id) || null;
+const DEPOT_CAP = 14;
+/* What a general's upgrades do to a march. Kept beside the list so
+   the rule and the wording on the card cannot drift apart. */
+const supplyCapFor = (c, gid) => (hasUpgrade(c, gid, "depots") ? DEPOT_CAP : SUPPLY_CAP);
+/* Engineers make the first ten of the going disappear, never turning
+   a penalty into a bonus. */
+const engineered = (c, gid, road) =>
+  hasUpgrade(c, gid, "engineers") ? Math.min(0, road + 10) : road;
+/* The drill rolls twice and keeps the milder — higher is milder on
+   every table in this campaign. */
+const rollForcedFor = (c, gid) => {
+  const a = rollForced();
+  if (!hasUpgrade(c, gid, "drill")) return a;
+  const b = rollForced();
+  return b.n > a.n ? b : a;
+};
+const hasUpgrade = (c, gid, id) => ((c && c.upgrades && c.upgrades[gid]) || []).some((u) => u.id === id);
+const upgradesOf = (c, gid) => ((c && c.upgrades && c.upgrades[gid]) || []);
+const cpOf = (c, gid) => Math.max(0, ((c && c.points) || {})[gid] || 0);
+/* Points put aside for the next battle, in campaign points rather
+   than army points, so the exchange rate can change without anybody
+   losing what they saved. Cleared when the battle is recorded. */
+const boostOf = (c, gid) =>
+  Math.max(0, Math.min(CP_MUSTER_CAP, ((c && c.boost) || {})[gid] || 0));
 
 /* Battle March is written for 400-750 points on a small table. Past
    that it is simply a game of Warhammer, so say so rather than
@@ -1715,7 +1809,7 @@ const rolledOnce = (table, seed) => {
   return { n, name, effect };
 };
 
-const scenarioFor = (b, muster, round = 1) => {
+const scenarioFor = (b, muster, round = 1, c = null) => {
   if (!b || !b.motive || !MOTIVES[b.motive.key]) return null;
   const m = b.motive;
   const biome = b.region ? BIOME_OF[b.region] : null;
@@ -1738,6 +1832,11 @@ const scenarioFor = (b, muster, round = 1) => {
     deployKey: dep,
     objective: objectiveFor(b.region),
     deployment: DEPLOYMENTS[dep],
+    /* What each side actually brings. Everyone starts at the campaign
+       muster; campaign points buy a general above it for one battle,
+       so the two sides need not be level. */
+    musters: Object.fromEntries((b.generals || []).map((gid) => [gid, c ? musterFor(c, gid) : muster])),
+    kingsown: (b.generals || []).filter((gid) => hasUpgrade(c, gid, "kingsown")),
     season: seasonOf(round),
     seasonRule: seasonRule(round),
     seasonBattle: seasonBattle(round, b.region || null),
@@ -4293,6 +4392,19 @@ const RULES = [
     ],
   },
   {
+    h: "Campaign points",
+    p: [
+      "Campaign points are a currency, not a score. There is no table of who has the most, because the number only says who has something saved up and who has already spent it. They come in at every reveal and go out whenever you choose to spend them.",
+      "You earn for the ground you hold: one point a region for your first three, and one for every two after that. A big empire therefore earns more than a small one, but never in proportion — the tenth province is worth half what the second was.",
+      "You earn for the line home behind your army: one point for a supply line of three regions or more, two for six or more. Keeping an empire joined up pays; letting it be cut in half does not.",
+      "You earn for fighting: two points for turning up to a battle and three more for holding the field. A beaten general still banks two, which is the only catch-up the campaign has. Avoiding a fight earns nothing at all.",
+      "Spending, first: army points. One campaign point buys ten points of army for your next battle, and you may put at most fifteen in — 150 points — so a hoard cannot be dropped on one game. What you put in is spent when that battle is recorded, win or lose. You can take it back out again any time before the battle.",
+      "Spending, second: upgrades, bought once and kept for the rest of the campaign. Forced March Drill (12) rolls the Forced March table twice and keeps the milder. Engineers’ Corps (14) makes your marches ignore the first 10 of the going. Pathfinders (14) lets your forced marches pass straight through a region somebody else is standing in. Mountain Guides (16) means winter does not shut the passes to you. Supply Depots (16) raises your supply cap from 10 to 14. The King’s Own (20) is +1 Leadership on your General for good.",
+      "Everything anyone has raised is shown in the Armies panel, because knowing your neighbour has Mountain Guides is exactly the sort of thing that should change where you march in winter. A general bringing more than the campaign muster is named on the matchup card, so nobody is surprised at the table.",
+      "A quiet round on your own ground pays four or five points. A round in which you marched, fought and won pays about twelve. That is the whole design: sitting still cannot buy you an upgrade every round, and a general who fights has to choose between saving for something permanent and spending the same points on a bigger army this weekend.",
+    ],
+  },
+  {
     h: "Climate",
     p: [
       "The same season is not the same weather everywhere. Every region sits in one of three bands, and the band shifts what the season does to it.",
@@ -4723,6 +4835,7 @@ export default function OldWorldCampaignMap() {
   const [backupNote, setBackupNote] = useState("");
   const backupRef = useRef(null);
   const [showSeason, setShowSeason] = useState(false);
+  const [showChest, setShowChest] = useState(false);
   const [showCampaign, setShowCampaign] = useState(true);
   const [battleAt, setBattleAt] = useState(null); // region id being resolved
   const [tilt, setTilt] = useState(null); // the tourney being ridden, if any
@@ -5475,10 +5588,13 @@ export default function OldWorldCampaignMap() {
      shut by winter is still drawn on the map and still listed among the
      roads out — it is simply not a way through until the thaw. */
   const shutIds = useMemo(() => shutRouteIds(routes, campaign.round), [routes, campaign.round]);
-  const shut = (route) => !!route && shutIds.has(route.id);
-  const openBetween = (a, b) => {
+  /* Mountain Guides know the way over in any weather, so for that
+     general the snow shuts nothing. Everyone else waits for spring. */
+  const shut = (route, gid = armySel) =>
+    !!route && shutIds.has(route.id) && !hasUpgrade(campaign, gid, "guides");
+  const openBetween = (a, b, gid = armySel) => {
     const r = routeBetween(a, b);
-    return r && !shut(r) ? r : null;
+    return r && !shut(r, gid) ? r : null;
   };
   const going = (kind, a = null, b = null) => goingFor(kind, campaign.round, a, b);
   /* Which neighbour pairs the season has shut, for the supply walk,
@@ -5489,7 +5605,8 @@ export default function OldWorldCampaignMap() {
     return out;
   }, [routes, shutIds]);
   const stepShut = (a, b) => shutPairs.has(`${a}|${b}`);
-  const supplyMod = (line, where = null) => supplyNow(line, campaign.round, where);
+  const supplyMod = (line, where = null, gid = armySel) =>
+    supplyNow(line, campaign.round, where, supplyCapFor(campaign, gid));
 
   /* ---- supply lines --------------------------------------------------
      An army draws on the ground behind it: the unbroken run of its own
@@ -5593,8 +5710,8 @@ export default function OldWorldCampaignMap() {
   const supplyFor = (generalId, ownership = campaign.ownership, at = armies[generalId], capitals = campaign.capitals || {}) =>
     supplyLine(at, generalId, ownership, capitals);
 
-  const stepsFrom = (at) =>
-    routes.filter((r) => (r.a === at || r.b === at) && !shut(r))
+  const stepsFrom = (at, gid = armySel) =>
+    routes.filter((r) => (r.a === at || r.b === at) && !shut(r, gid))
           .map((r) => (r.a === at ? r.b : r.a));
 
   const reachable =
@@ -5606,15 +5723,18 @@ export default function OldWorldCampaignMap() {
      forced march when a single step would do. */
   const forcedPath = (at, destId, moverId = armySel) => {
     if (!at || !destId || destId === at) return null;
-    if (stepsFrom(at).includes(destId)) return null;      // one step is enough
+    if (stepsFrom(at, moverId).includes(destId)) return null;   // one step is enough
+    /* Pathfinders slip through a region somebody else is standing in.
+       For everyone else an army in the road is the end of the route. */
+    const throughAnyone = hasUpgrade(campaign, moverId, "pathfinders");
     const held = new Set(Object.entries(armies)
       .filter(([gid, tid]) => tid && gid !== moverId)
       .map(([, tid]) => tid));
-    for (const via of stepsFrom(at)) {
-      if (held.has(via)) continue;                        // somebody is in the way
-      if (!stepsFrom(via).includes(destId)) continue;
-      const first = openBetween(at, via);
-      const second = openBetween(via, destId);
+    for (const via of stepsFrom(at, moverId)) {
+      if (held.has(via) && !throughAnyone) continue;      // somebody is in the way
+      if (!stepsFrom(via, moverId).includes(destId)) continue;
+      const first = openBetween(at, via, moverId);
+      const second = openBetween(via, destId, moverId);
       if (first && second) return { via, legs: [first, second] };
     }
     return null;
@@ -5730,11 +5850,11 @@ export default function OldWorldCampaignMap() {
       setArmySel(null);
       return;
     }
-    const route = openBetween(from, destId);
+    const route = openBetween(from, destId, generalId);
     if (!route) {
       /* Two regions away is still reachable, at a price. The going of
          both legs counts, and a second table is rolled on top. */
-      const path = forcedPath(from, destId);
+      const path = forcedPath(from, destId, generalId);
       if (!path) {
         const blocked = routeBetween(from, destId);
         setMarchNote(
@@ -5765,6 +5885,61 @@ export default function OldWorldCampaignMap() {
     });
   };
 
+  /* ---- spending the war chest ----------------------------------------
+     Points are spent by the general who earned them, or by the host on
+     their behalf when somebody cannot get to a screen. Both actions
+     check the price again here rather than trusting the button, so a
+     stale panel cannot overdraw an account. */
+  const canSpendFor = (gid) => !!gid && (me === gid || isHost);
+
+  const spendOnMuster = (gid, n) => {
+    if (!canSpendFor(gid)) return;
+    const have = cpOf(campaign, gid);
+    const already = boostOf(campaign, gid);
+    const want = Math.max(0, Math.min(n, have, CP_MUSTER_CAP - already));
+    if (!want) return;
+    const g = campaign.generals.find((x) => x.id === gid);
+    commit(
+      (c) => ({
+        ...c,
+        points: { ...(c.points || {}), [gid]: Math.max(0, cpOf(c, gid) - want) },
+        boost: { ...(c.boost || {}), [gid]: boostOf(c, gid) + want },
+      }),
+      { text: `${g?.name || "A general"} puts ${want} campaign point${want === 1 ? "" : "s"} into the muster — ${(boostOf(campaign, gid) + want) * CP_MUSTER_STEP} extra points for the next battle` }
+    );
+  };
+
+  const refundMuster = (gid) => {
+    if (!canSpendFor(gid)) return;
+    const back = boostOf(campaign, gid);
+    if (!back) return;
+    const g = campaign.generals.find((x) => x.id === gid);
+    commit(
+      (c) => ({
+        ...c,
+        points: { ...(c.points || {}), [gid]: cpOf(c, gid) + boostOf(c, gid) },
+        boost: { ...(c.boost || {}), [gid]: 0 },
+      }),
+      { text: `${g?.name || "A general"} takes ${back} campaign point${back === 1 ? "" : "s"} back out of the muster` }
+    );
+  };
+
+  const buyUpgrade = (gid, id) => {
+    if (!canSpendFor(gid)) return;
+    const up = upgradeById(id);
+    if (!up || hasUpgrade(campaign, gid, id)) return;
+    if (cpOf(campaign, gid) < up.cost) return;
+    const g = campaign.generals.find((x) => x.id === gid);
+    commit(
+      (c) => ({
+        ...c,
+        points: { ...(c.points || {}), [gid]: Math.max(0, cpOf(c, gid) - up.cost) },
+        upgrades: { ...(c.upgrades || {}), [gid]: [...upgradesOf(c, gid), { id, round: c.round }] },
+      }),
+      { text: `${g?.name || "A general"} raises ${up.name} for ${up.cost} campaign points` }
+    );
+  };
+
   const confirmMarch = () => {
     if (!march) return;
     if (turn.running) return giveOrder(march.generalId, march.to);
@@ -5778,13 +5953,13 @@ export default function OldWorldCampaignMap() {
       : going(march.kind, setOut, march.to);
     /* The climate that counts is the one the army is marching into:
        the wagons have to reach it where it is going, not where it was. */
-    const mod = road + supplyMod(line, march.to);
+    const mod = engineered(campaign, march.generalId, road) + supplyMod(line, march.to, march.generalId);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const entry = D100[n - 1];
     const result = { raw, mod, supply, n, title: entry.title, effect: entry.effect,
                      region: march.to, kind: march.kind,
-                     forced: march.forced ? { ...march.forced, ...rollForced() } : null };
+                     forced: march.forced ? { ...march.forced, ...rollForcedFor(campaign, march.generalId) } : null };
 
     const beforeArmies = armies;
     const beforeEffects = campaign.effects || {};
@@ -5808,19 +5983,19 @@ export default function OldWorldCampaignMap() {
   };
 
   /* ---- running the campaign ---- */
-  const rollTravel = (kind, destId, line = null, path = null, from = null) => {
+  const rollTravel = (kind, destId, line = null, path = null, from = null, gid = null) => {
     /* A forced march pays for both legs, and rolls the second table on
        top of the first. */
     const road = path
       ? path.legs.reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0)
       : going(kind, from, destId);
-    const mod = road + supplyMod(line, destId);
+    const mod = engineered(campaign, gid, road) + supplyMod(line, destId, gid);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const e = D100[n - 1];
     return {
       raw, mod, n, title: e.title, effect: e.effect, region: destId, kind,
-      forced: path ? { via: path.via, kinds: path.legs.map((l) => l.kind), ...rollForced() } : null,
+      forced: path ? { via: path.via, kinds: path.legs.map((l) => l.kind), ...rollForcedFor(campaign, gid) } : null,
       supply: { connected: !!(line && line.connected), length: line ? line.length : 0 },
     };
   };
@@ -5979,7 +6154,7 @@ export default function OldWorldCampaignMap() {
       }
       nextIdle[g.id] = 0;
       const from = armies[g.id] || null;
-      const route = from ? openBetween(from, o.to) : null;
+      const route = from ? openBetween(from, o.to, g.id) : null;
       /* No road straight there means the order was a forced march. The
          way through is worked out again here rather than trusted from
          the order, because the board may have moved since it was given. */
@@ -5990,7 +6165,7 @@ export default function OldWorldCampaignMap() {
         : "land";
       /* Supply is counted from where the army set out, before any of
          this round's ground changes hands. */
-      const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path, from);
+      const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path, from, g.id);
       nextArmies[g.id] = o.to;
       nextEffects[g.id] = roll;
       moves.push({ generalId: g.id, from, to: o.to, kind: route ? route.kind : null,
@@ -6150,6 +6325,23 @@ export default function OldWorldCampaignMap() {
 
     const nameOfG = (id) => campaign.generals.find((g) => g.id === id)?.name || "A general";
 
+    /* Campaign points for the round. Ground and the line home are paid
+       here, where both are finally settled; what a battle pays is paid
+       when the battle is recorded, because at this moment it has only
+       been declared. The ledger keeps a line per general so the panel
+       can say where the points came from rather than only how many. */
+    const nextPoints = { ...(campaign.points || {}) };
+    const purse = [];
+    for (const g of campaign.generals) {
+      const regions = Object.values(nextOwnership).filter((v) => v === g.id).length;
+      const at = nextArmies[g.id] || null;
+      const line = at ? supplyLine(at, g.id, nextOwnership, foundedCaps) : null;
+      const earned = cpEarned({ regions, line: line && line.connected ? line.length : 0 });
+      if (!earned.total) continue;
+      nextPoints[g.id] = (nextPoints[g.id] || 0) + earned.total;
+      purse.push({ generalId: g.id, ...earned, round: campaign.round });
+    }
+
     commit(
       (c) => ({
         ...c,
@@ -6161,7 +6353,8 @@ export default function OldWorldCampaignMap() {
         favour: nextFavour,
         lastTourney: nextLastTourney,
         waaagh: nextWaaagh,
-        turn: { ...(c.turn || turn), index: -1, reveal: { moves, brokenClaims, tookGround, rotted, favourMoves, calledTourneys, challenges }, battles: newBattles, claims: {}, tourneys: calledTourneys, challenges },
+        points: nextPoints,
+        turn: { ...(c.turn || turn), index: -1, reveal: { moves, brokenClaims, tookGround, rotted, favourMoves, calledTourneys, challenges, purse }, battles: newBattles, claims: {}, tourneys: calledTourneys, challenges },
       }),
       {
         text: `Round ${campaign.round} revealed — ${moves.filter((m) => !m.held).length} armies on the march, ${newBattles.length} battle${newBattles.length === 1 ? "" : "s"}${
@@ -6780,7 +6973,7 @@ export default function OldWorldCampaignMap() {
     null;
 
   const motiveOf = (b) => (b && b.motive && MOTIVES[b.motive.key] ? MOTIVES[b.motive.key] : null);
-  const scenarioOf = (b) => scenarioFor(b, musterOf(campaign), campaign.round);
+  const scenarioOf = (b) => scenarioFor(b, musterOf(campaign), campaign.round, campaign);
   const whyOf = (b) =>
     motiveWhy(b && b.motive, (id) => campaign.generals.find((g) => g.id === id)?.name || null, territoryName);
 
@@ -6957,6 +7150,17 @@ export default function OldWorldCampaignMap() {
       };
     }
 
+    /* What the battle pays. Everyone who turned up earns; the side
+       that held the field earns more. A beaten general banking
+       something every time is the only catch-up the system has. */
+    const nextPoints = { ...(campaign.points || {}) };
+    const battlePurse = [];
+    for (const gid of b.generals) {
+      const earned = cpEarned({ fought: 1, won: victorIds.includes(gid) ? 1 : 0 });
+      nextPoints[gid] = (nextPoints[gid] || 0) + earned.total;
+      battlePurse.push({ generalId: gid, ...earned, won: victorIds.includes(gid) });
+    }
+
     commit(
       (c) => ({
         ...c,
@@ -6966,7 +7170,9 @@ export default function OldWorldCampaignMap() {
         waaagh: nextWaaagh,
         roll: nextRoll,
         glory: nextGlory,
-        stats: [...(c.stats || []), record],
+        points: nextPoints,
+        boost: { ...(c.boost || {}), ...Object.fromEntries(b.generals.map((gid) => [gid, 0])) },
+        stats: [...(c.stats || []), { ...record, purse: battlePurse }],
         turn: { ...(c.turn || turn), battles: [...(c.turn?.battles || []).filter((x) => battleKey(x) !== key), ...spawned] },
       }),
       {
@@ -8724,6 +8930,23 @@ export default function OldWorldCampaignMap() {
                             ))}
                         </div>
                       )}
+                      {/* What this general has raised for good. Public,
+                          because knowing your neighbour has Mountain
+                          Guides is exactly the sort of thing that
+                          should change where you march in winter. */}
+                      {upgradesOf(campaign, g.id).length > 0 && (
+                        <div className="text-xs mt-0.5" style={{ color: "#6f9c57" }}>
+                          {upgradesOf(campaign, g.id)
+                            .map((u) => (upgradeById(u.id) || {}).name)
+                            .filter(Boolean)
+                            .map((nm, i, all) => (
+                              <span key={nm}>
+                                {nm}
+                                {i < all.length - 1 && <span style={{ opacity: 0.55 }}> · </span>}
+                              </span>
+                            ))}
+                        </div>
+                      )}
                       {/* How far down the Path this one has come. */}
                       {isChaos(g) && (() => {
                         const gl = gloryOf(campaign, g.id);
@@ -9310,7 +9533,19 @@ export default function OldWorldCampaignMap() {
                       <span className="rounded-sm shrink-0" style={{ width: 16, height: 20, backgroundColor: g?.color || INK.rule, border: `1px solid ${INK.rule}` }} />
                       <span className="truncate" style={{ ...serif, fontSize: "1.3rem", color: INK.paper }}>{g?.name || "?"}</span>
                     </div>
-                    <p className="text-xs mb-2" style={{ color: INK.muted }}>{g?.faction}</p>
+                    <p className="text-xs mb-2" style={{ color: INK.muted }}>
+                      {g?.faction}
+                      {/* What this general is actually bringing, which
+                          need not be what anyone else is bringing. */}
+                      {musterFor(campaign, gid) !== musterOf(campaign) && (
+                        <span style={{ color: "#d0a04a" }}>
+                          {" \u00b7 "}{musterFor(campaign, gid)} pts
+                        </span>
+                      )}
+                      {hasUpgrade(campaign, gid, "kingsown") && (
+                        <span style={{ color: "#6f9c57" }}>{" · "}The King’s Own</span>
+                      )}
+                    </p>
                     {r ? (
                       <div className="rounded px-3 py-2" style={{ backgroundColor: "rgba(255,255,255,0.03)", borderLeft: `3px solid ${band}` }}>
                         <p style={{ ...serif, color: band, fontSize: "1.25rem" }}>{r.title}</p>
@@ -9775,6 +10010,128 @@ export default function OldWorldCampaignMap() {
                       );
                     })()}
 
+                    {/* The war chest. Points are a currency rather than a
+                        score, so this says what you have and what it
+                        buys, and nothing about who is ahead. */}
+                    {(() => {
+                      const gid = me || null;
+                      if (!gid || draft) return null;
+                      const have = cpOf(campaign, gid);
+                      const put = boostOf(campaign, gid);
+                      const mine = upgradesOf(campaign, gid);
+                      const last = ((campaign.turn || {}).reveal || {}).purse || [];
+                      const got = last.find((x) => x.generalId === gid) || null;
+                      const room = CP_MUSTER_CAP - put;
+                      return (
+                        <div className="rounded px-2 py-2"
+                             style={{ border: `1px solid ${INK.rule}`,
+                                      backgroundColor: "rgba(255,255,255,0.025)" }}>
+                          <button onClick={() => setShowChest((v) => !v)}
+                                  className="w-full bg-transparent border-none text-left flex items-baseline gap-2"
+                                  style={{ cursor: "pointer", padding: 0 }}>
+                            <span style={{ ...serif, fontSize: "0.95rem", color: INK.paper }}>
+                              War chest
+                            </span>
+                            <span className="text-xs flex-1 truncate" style={{ color: have ? "#d0a04a" : INK.muted }}>
+                              {have} point{have === 1 ? "" : "s"}
+                              {put ? ` · ${put * CP_MUSTER_STEP} in the muster` : ""}
+                              {mine.length ? ` · ${mine.length} raised` : ""}
+                            </span>
+                            <span className="text-xs" style={{ color: INK.muted }}>
+                              {showChest ? "\u25be" : "\u25b8"}
+                            </span>
+                          </button>
+
+                          {showChest && (
+                            <div className="mt-2 flex flex-col gap-2">
+                              {got ? (
+                                <p className="text-xs leading-snug" style={{ color: INK.muted }}>
+                                  Last round paid {got.total}
+                                  {" \u2014 "}
+                                  {[got.ground && `${got.ground} for the ground you hold`,
+                                    got.supply && `${got.supply} for the line home`,
+                                    got.battles && `${got.battles} for the fighting`]
+                                    .filter(Boolean).join(", ")}.
+                                </p>
+                              ) : (
+                                <p className="text-xs leading-snug" style={{ color: INK.muted }}>
+                                  Points come in at every reveal: for the ground you hold,
+                                  for the line home behind your army, and for every battle
+                                  you turn up to — more for winning it.
+                                </p>
+                              )}
+
+                              {/* Muster: bought a battle at a time, and gone after it. */}
+                              <div>
+                                <div className="text-xs mb-1" style={{ color: INK.paper }}>
+                                  Into the next battle
+                                  <span style={{ color: INK.muted }}>
+                                    {" \u00b7 "}{musterFor(campaign, gid)} points
+                                    {put ? ` (${musterOf(campaign)} + ${put * CP_MUSTER_STEP})` : ""}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap gap-1 items-center">
+                                  {[1, 5].map((n) => (
+                                    <button key={n} disabled={have < n || room < n}
+                                            onClick={() => spendOnMuster(gid, n)}
+                                            className="rounded px-2 py-1 text-xs"
+                                            style={{ ...ghost,
+                                                     opacity: have < n || room < n ? 0.35 : 1,
+                                                     cursor: have < n || room < n ? "default" : "pointer" }}>
+                                      +{n * CP_MUSTER_STEP}
+                                    </button>
+                                  ))}
+                                  {put > 0 && (
+                                    <button onClick={() => refundMuster(gid)}
+                                            className="rounded px-2 py-1 text-xs"
+                                            style={{ ...ghost, cursor: "pointer" }}>
+                                      Take it back
+                                    </button>
+                                  )}
+                                  <span className="text-xs" style={{ color: INK.muted }}>
+                                    {room ? `${room * CP_MUSTER_STEP} more allowed` : "at the limit"}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Upgrades: bought once and kept. */}
+                              <div>
+                                <div className="text-xs mb-1" style={{ color: INK.paper }}>Raised for good</div>
+                                <div className="flex flex-col gap-1">
+                                  {UPGRADES.map((up) => {
+                                    const owned = hasUpgrade(campaign, gid, up.id);
+                                    const afford = have >= up.cost;
+                                    return (
+                                      <button key={up.id}
+                                              disabled={owned || !afford}
+                                              onClick={() => buyUpgrade(gid, up.id)}
+                                              className="w-full rounded px-2 py-1.5 text-left"
+                                              style={{
+                                                border: `1px solid ${owned ? "#6f9c57" : INK.rule}`,
+                                                backgroundColor: "transparent",
+                                                opacity: owned ? 1 : afford ? 1 : 0.45,
+                                                cursor: owned || !afford ? "default" : "pointer",
+                                              }}>
+                                        <span className="block text-xs" style={{ color: owned ? "#6f9c57" : INK.paper }}>
+                                          {up.name}
+                                          <span style={{ color: INK.muted }}>
+                                            {owned ? " \u00b7 raised" : ` \u00b7 ${up.cost}`}
+                                          </span>
+                                        </span>
+                                        <span className="block text-xs leading-snug" style={{ color: INK.muted }}>
+                                          {up.note}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
                     {/* Who this device belongs to. Choosing is open to
                         anyone — it is how a player joins — but changing
                         it afterwards is not, or a player could take
@@ -10203,7 +10560,7 @@ export default function OldWorldCampaignMap() {
             {briefAt && (() => {
               const b = battles.find((x) => battleKey(x) === briefAt);
               if (!b) return null;
-              const sc = scenarioFor(b, musterOf(campaign), campaign.round);
+              const sc = scenarioFor(b, musterOf(campaign), campaign.round, campaign);
               if (!sc) return null;
               const gens = b.generals.map((gid) => campaign.generals.find((g) => g.id === gid)).filter(Boolean);
               const bio = b.region ? biomeOf(b.region) : null;
@@ -11095,7 +11452,11 @@ export default function OldWorldCampaignMap() {
                                 <div className="flex items-baseline gap-2 flex-wrap">
                                   <span style={{ ...serif, fontSize: "1.15rem", color: "#d0a04a" }}>{sc.motive.name}</span>
                                   <span className="text-sm" style={{ color: INK.muted }}>
-                                    {sc.points} pts · {sc.rounds} rounds · {sc.table}
+                                    {(() => {
+                                      const ms = Object.values(sc.musters || {});
+                                      const level = !ms.length || ms.every((m) => m === ms[0]);
+                                      return level ? `${ms[0] || sc.points} pts` : "uneven muster";
+                                    })()} · {sc.rounds} rounds · {sc.table}
                                   </span>
                                   <button onClick={() => setBriefAt(battleKey(b))}
                                           className="ml-auto rounded px-2 py-1 text-xs bg-transparent"

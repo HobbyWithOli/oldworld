@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "0d6644bda0";
+const BUILD = "ec92898467";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -558,7 +558,7 @@ const rollForced = () => {
    bonus at all, and a heavy penalty for setting out without one. */
 const SUPPLY_CAP = 10;
 const STRANDED_PENALTY = -10;
-const supplyBonus = line => line && line.connected ? Math.min(SUPPLY_CAP, line.length) : STRANDED_PENALTY;
+const supplyBonus = (line, cap = SUPPLY_CAP) => line && line.connected ? Math.min(cap, line.length) : STRANDED_PENALTY;
 const D100 = [[1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit may use its standard's re-roll in the first battle round."], [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."], [3, "Powder Soaked Through", "Black powder weapons misfire on a 1 or a 2 for the first two turns."], [4, "The Guide Was Paid Twice", "Your opponent chooses which table edge you deploy from."], [5, "Sleepless Nights", "−1 Leadership for every unit in the first battle round."], [6, "A Mired Column", "Your army may not march in its first turn."], [7, "Bowstrings Slack with Damp", "−1 to hit with all missile fire in your first turn."], [8, "The Ford Ran High", "One unit of your opponent's choice begins the battle disordered."], [9, "Bad Water", "Your General is −1 Leadership for the battle."], [10, "The Scouts Never Returned", "You may make no scouting or vanguard deployments this battle."], [11, "Horses Lamed", "All cavalry are −1 Movement for the battle."], [12, "Rust and Rot", "Armour saves in your Core units are one worse in the first battle round."], [13, "Two Days Lost", "Your opponent adds +1 to the roll for first turn."], [14, "Quarrelling Officers", "Your battle standard grants no re-roll in the first battle round."], [15, "A Toll Too High", "You begin the first magic phase with one fewer power dice."], [16, "Ravens Followed the Column", "One unit of your choice takes a panic test at the start of the battle."], [17, "Provisions Spoiled", "−1 to every Leadership test you take in your first turn."], [18, "The Wrong Valley", "Deploy one unit of your opponent's choosing after all other units."], [19, "Blistered Feet", "Infantry are −1 to charge distance in the first turn."], [20, "Whispers of Desertion", "Your army's first panic test is taken at −1 Leadership."], [21, "Snapped Lance Shafts", "Cavalry are −1 to wound in the first round of combat."], [22, "Cracked Shields", "One unit of your choice loses the benefit of its shields for the battle."], [23, "A Fog That Would Not Lift", "An extra −1 to hit at long range for the first two turns."], [24, "Restless Beasts", "Monsters and chariots may not charge in your first turn."], [25, "Bandits Took the Standard", "One unit begins the battle without its standard."], [26, "Sour Omens", "Your Wizards suffer −1 on their first casting attempt."], [27, "Rain-Rotted Fletchings", "Bows and crossbows are −1 Strength for the first turn."], [28, "A Missed Muster", "One unit arrives late, entering from your table edge at the start of turn two."], [29, "Broken Wheel Ruts", "War machines may not fire in your first turn."], [30, "Grumbling in the Ranks", "Your General's Inspiring Presence has half its usual range in the first turn."], [31, "Nightmares of the Pass", "−1 to your first break test."], [32, "Thin Rations", "Units of yours that flee add +1\" to their flee distance."], [33, "The Sergeant Never Woke", "One unit counts one rank fewer in the first round of combat."], [34, "Salt-Stiffened Rope", "War machines take −1 on their first to hit or artillery roll."], [35, "Cursed Milestones", "Your opponent may re-roll the roll for first turn."], [36, "A Long Way Round", "You must deploy first this battle."], [37, "Bruised and Footsore", "Infantry are −1 to hit in the first round of combat."], [38, "A Sullen Camp", "One unit of your opponent's choice is −1 Leadership for the battle."], [39, "The Map Was Lost", "You may make no pre-battle moves or redeployments."], [40, "A Trail of Ravens", "Your opponent may swap the positions of two of their units after deployment."], [41, "An Uneventful March", "No effect."], [42, "A Quiet Road", "No effect."], [43, "Nothing but Rain", "No effect."], [44, "Old Ruins Passed at Dusk", "No effect, though the sentries will talk about it for weeks."], [45, "A Pedlar's Company", "No effect, but you carry the local gossip into the territory."], [46, "A Wayside Shrine", "You may re-roll this result once. The second stands."], [47, "Songs Traded with a Caravan", "No effect."], [48, "A Cold Camp", "No effect."], [49, "Fair Weather", "No effect."], [50, "The Road Was Kind", "No effect."], [51, "A Broken Cart, Repaired", "No effect."], [52, "A Stray Dog Adopted", "No effect. Name it; it marches with you until you roll on this table again."], [53, "Mixed Fortune", "+1 to hit in the first round of combat, but −1 Leadership for the first turn."], [54, "A Costly Shortcut", "You may choose your deployment edge, but you deploy first."], [55, "Fresh Horses Bought", "Cavalry gain +1\" Movement, but no standard re-rolls in your first turn."], [56, "Recruits from the Villages", "One unit gains a model, but is −1 Leadership for the battle."], [57, "A Hard Pace Set", "+1 to the roll for first turn, but infantry are −1 to charge distance in turn one."], [58, "Plunder on the Way", "You gain a re-roll for one break test. So does your opponent."], [59, "Rumours Ahead", "Your opponent declares one unit's position before deployment, then deploys after you."], [60, "A Toll Paid in Blood", "One unit is a model down, but gains +1 Leadership on its first break test."], [61, "Dry Roads", "Your army may march in its first turn even close to the enemy."], [62, "Well Fed", "+1 Leadership for your first panic test."], [63, "A Local Guide", "You may redeploy one unit once deployment is complete."], [64, "Sharpened on the March", "One unit of your choice is +1 to wound in the first round of combat."], [65, "Fresh Fletchings", "+1 to hit with missile fire in your first turn."], [66, "A Following Wind", "+1\" Movement for all units in the first turn."], [67, "The Old Road Found", "+1 to the roll for first turn."], [68, "Scouts Ranged Wide", "You choose your deployment edge."], [69, "Rested Horses", "Cavalry add +1\" to charge distance in the first turn."], [70, "Repaired on the Road", "One war machine may re-roll its first misfire."], [71, "Camp Followers with Needles", "One unit of your choice has +1 to its armour save in the first battle round."], [72, "The Column Was Blessed", "Re-roll one failed panic test this battle."], [73, "First to the Field", "Your opponent deploys first."], [74, "Good Omens in the Sky", "Your Wizards add +1 to their first casting attempt."], [75, "The Spoils Sold Well", "One character gains a single re-roll of any one dice roll this battle."], [76, "Drilled on the March", "One unit is +1 to hit in the first round of combat."], [77, "Word Ran Ahead of You", "One enemy unit of your choice takes a panic test at the start of the battle."], [78, "A Warm Billet", "+1 Leadership for all units in the first battle round."], [79, "A March Stolen", "One unit may move up to 6\" before the first turn."], [80, "The Standard Restitched", "Your battle standard's re-roll may be used twice in your first turn."], [81, "A Bridge Held Open", "Your army ignores the first dangerous terrain test it is called on to take."], [82, "Powder from a Dwarf Trader", "Black powder weapons cannot misfire on their first shot."], [83, "Veterans Rejoined", "One Core unit gains two models."], [84, "Shod Anew", "All cavalry gain +1\" Movement for the battle."], [85, "Bright Steel", "+1 to wound in the first round of combat, army-wide."], [86, "The Enemy's Courier Taken", "You may read your opponent's army list before deployment."], [87, "A Legend Marches With You", "One character gains +1 Attack in the first round of combat."], [88, "The Sky Cleared", "Ignore long range penalties for shooting in your first turn."], [89, "Loot Enough for All", "+1 Leadership for every unit on its first break test."], [90, "The Ambush Turned", "One enemy unit begins the battle disordered."], [91, "Perfect Order", "You choose whether to deploy first or second."], [92, "A Prince's Welcome", "Add one power dice to your first magic phase."], [93, "A Fortified Camp", "One unit of your choice begins the battle in cover."], [94, "Old Rivals Reconciled", "Re-roll all failed Leadership tests in the first battle round."], [95, "A Gift of Horses", "One infantry unit gains +2\" Movement for the battle."], [96, "The Road Sang", "+1 to hit in the first round of combat, army-wide."], [97, "Blessed at the Shrine", "Re-roll one failed save at any point this battle."], [98, "The Enemy Marched Worse", "Your opponent takes −1 on the roll for first turn."], [99, "A Hero's Return", "One character gains a re-roll of any one dice roll and +1 Leadership for the battle."], [100, "Everything Went Right", "Choose any result from 61 to 99 and apply that instead."]].map(([n, title, effect]) => ({
   n,
   title,
@@ -1257,7 +1257,7 @@ const goingFor = (kind, round, a = null, b = null) => {
   return base;
 };
 
-/* Winter shuts the passes \u2014 but only the ones that climb out of the
+/* Winter shuts the passes — but only the ones that climb out of the
    mountains. Two highland regions either side of a pass are both
    already up there, and the people who live in them have crossed it in
    the snow all their lives. A pass down to the lowlands is simply gone
@@ -1290,8 +1290,8 @@ const shutRouteIds = (routes, round) => {
    army wintering in the far north, where the wagons mostly do not
    arrive at all. The penalty for having no line is never softened:
    being cut off in the snow is not a mercy. */
-const supplyNow = (line, round, where = null) => {
-  const b = supplyBonus(line);
+const supplyNow = (line, round, where = null, cap = SUPPLY_CAP) => {
+  const b = supplyBonus(line, cap);
   if (b <= 0 || !seasonRule(round).halveSupply) return b;
   return Math.floor(b / (climateOf(where) === "north" ? 4 : 2));
 };
@@ -1421,6 +1421,124 @@ const motiveWhy = (m, nameOf, placeOf) => {
 const MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
 const DEFAULT_MUSTER = 500;
 const musterOf = c => MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT_MUSTER;
+/* What one general brings. Everyone starts at the campaign muster;
+   campaign points buy a general above it for a single battle. */
+const musterFor = (c, gid) => musterOf(c) + boostOf(c, gid) * CP_MUSTER_STEP;
+
+/* ---- campaign points ------------------------------------------------
+   A currency, not a score. Points are earned at every reveal and spent
+   until they are gone, so the table never shows who is "winning on
+   points" — it shows who has something saved up and who has already
+   spent it.
+
+   That distinction is the whole design. Every earning rule here
+   rewards the player who is already doing well, so left alone they
+   would hand the leader a larger army, which wins more ground, which
+   earns more points. Three things stop that:
+
+     - holding ground pays full rate for three regions and half rate
+       for every one after, so an empire twice the size of yours is
+       not earning twice what you are;
+     - a beaten army still earns for turning up, so losing a battle is
+       better than avoiding one;
+     - what you may bring to any single battle is capped, so a hoard
+       cannot be dropped on one game.
+
+   The numbers are deliberately small. A quiet round on your own
+   ground pays four or five; a round in which you fought and won pays
+   ten or so; the cheapest permanent upgrade is twelve. A general who
+   sits still and holds cannot buy one every round, and a general who
+   fights has to choose between saving for an upgrade and spending the
+   same points on a bigger army this weekend. That choice is the
+   point of the whole system. */
+
+const CP_GROUND_FULL = 3; // regions paid at full rate before the taper
+const CP_FOUGHT = 2; // for being in a battle at all, win or lose
+const CP_WON = 3; // on top, for holding the field
+const CP_SUPPLY_SHORT = 3; // a line this long pays
+const CP_SUPPLY_LONG = 6; // and this long pays double
+const CP_MUSTER_STEP = 10; // army points bought per campaign point
+const CP_MUSTER_CAP = 15; // the most that may be spent on any one battle
+
+/* What a round pays one general. `regions` is what they hold at the
+   reveal, `line` the length of the supply line behind their army,
+   `fought` and `won` counted from this round's battles. */
+const cpEarned = ({
+  regions = 0,
+  line = 0,
+  fought = 0,
+  won = 0
+} = {}) => {
+  const held = Math.max(0, Math.floor(regions));
+  const ground = Math.min(held, CP_GROUND_FULL) + Math.floor(Math.max(0, held - CP_GROUND_FULL) / 2);
+  const supply = line >= CP_SUPPLY_LONG ? 2 : line >= CP_SUPPLY_SHORT ? 1 : 0;
+  const battles = fought * CP_FOUGHT + won * CP_WON;
+  return {
+    ground,
+    supply,
+    battles,
+    total: ground + supply + battles
+  };
+};
+
+/* What the points buy. Muster is bought a battle at a time and is
+   gone afterwards; everything below is bought once and kept. Each
+   upgrade leans on a rule the campaign already has rather than
+   inventing a new one to remember. */
+const UPGRADES = [{
+  id: "drill",
+  cost: 12,
+  name: "Forced March Drill",
+  note: "Your forced marches roll the Forced March table twice and keep the milder result. The speed still costs something, but never the worst of it."
+}, {
+  id: "engineers",
+  cost: 14,
+  name: "Engineers\u2019 Corps",
+  note: "Bridges, corduroy and a great deal of swearing: your marches ignore the first 10 of the going. A pass in summer costs you nothing at all."
+}, {
+  id: "pathfinders",
+  cost: 14,
+  name: "Pathfinders",
+  note: "Your forced marches may pass straight through a region another army is standing in. Everyone else has to go round."
+}, {
+  id: "guides",
+  cost: 16,
+  name: "Mountain Guides",
+  note: "Winter does not shut the passes to your armies. Everyone else waits for the thaw."
+}, {
+  id: "depots",
+  cost: 16,
+  name: "Supply Depots",
+  note: "Your supply bonus caps at 14 rather than 10, so a long line home stays worth keeping whole."
+}, {
+  id: "kingsown",
+  cost: 20,
+  name: "The King\u2019s Own",
+  note: "Your General is +1 Leadership for the rest of the campaign, in every battle you fight."
+}];
+const upgradeById = id => UPGRADES.find(u => u.id === id) || null;
+const DEPOT_CAP = 14;
+/* What a general's upgrades do to a march. Kept beside the list so
+   the rule and the wording on the card cannot drift apart. */
+const supplyCapFor = (c, gid) => hasUpgrade(c, gid, "depots") ? DEPOT_CAP : SUPPLY_CAP;
+/* Engineers make the first ten of the going disappear, never turning
+   a penalty into a bonus. */
+const engineered = (c, gid, road) => hasUpgrade(c, gid, "engineers") ? Math.min(0, road + 10) : road;
+/* The drill rolls twice and keeps the milder — higher is milder on
+   every table in this campaign. */
+const rollForcedFor = (c, gid) => {
+  const a = rollForced();
+  if (!hasUpgrade(c, gid, "drill")) return a;
+  const b = rollForced();
+  return b.n > a.n ? b : a;
+};
+const hasUpgrade = (c, gid, id) => (c && c.upgrades && c.upgrades[gid] || []).some(u => u.id === id);
+const upgradesOf = (c, gid) => c && c.upgrades && c.upgrades[gid] || [];
+const cpOf = (c, gid) => Math.max(0, (c && c.points || {})[gid] || 0);
+/* Points put aside for the next battle, in campaign points rather
+   than army points, so the exchange rate can change without anybody
+   losing what they saved. Cleared when the battle is recorded. */
+const boostOf = (c, gid) => Math.max(0, Math.min(CP_MUSTER_CAP, (c && c.boost || {})[gid] || 0));
 
 /* Battle March is written for 400-750 points on a small table. Past
    that it is simply a game of Warhammer, so say so rather than
@@ -2103,7 +2221,7 @@ const rolledOnce = (table, seed) => {
     effect
   };
 };
-const scenarioFor = (b, muster, round = 1) => {
+const scenarioFor = (b, muster, round = 1, c = null) => {
   if (!b || !b.motive || !MOTIVES[b.motive.key]) return null;
   const m = b.motive;
   const biome = b.region ? BIOME_OF[b.region] : null;
@@ -2122,6 +2240,11 @@ const scenarioFor = (b, muster, round = 1) => {
     deployKey: dep,
     objective: objectiveFor(b.region),
     deployment: DEPLOYMENTS[dep],
+    /* What each side actually brings. Everyone starts at the campaign
+       muster; campaign points buy a general above it for one battle,
+       so the two sides need not be level. */
+    musters: Object.fromEntries((b.generals || []).map(gid => [gid, c ? musterFor(c, gid) : muster])),
+    kingsown: (b.generals || []).filter(gid => hasUpgrade(c, gid, "kingsown")),
     season: seasonOf(round),
     seasonRule: seasonRule(round),
     seasonBattle: seasonBattle(round, b.region || null),
@@ -5883,6 +6006,9 @@ const RULES = [{
   h: "The seasons",
   p: ["A round is one month of the Imperial calendar and three rounds make a season, so the campaign year turns four times in twelve rounds. The round’s month and season are shown at the top of the campaign panel and on every battle briefing.", "Every season does two things at once: it shifts the going on the road, and it puts a rule on the table. Both are in addition to the Random Happenings, not instead of them — the season is the ground the campaign is fought on, the happening is the day you fought on it.", "Spring (Jahrdrung, Pflugzeit, Sigmarzeit) — the thaw. Road marches are −5 while the ground drains. In battle, mud underfoot: infantry are −1 to charge distance, and war machines may not move and fire in the same turn.", "Summer (Sommerzeit, Vorgeheim, Nachgeheim) — the campaigning season. No penalty on any road. In battle, heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or count as disordered in your following turn.", "Autumn (Erntezeit, Brauzeit, Kaldezeit) — the rains. Sea crossings are −15 once the gales are up. In battle, low cloud and rain: an extra −1 to hit at long range, and black powder weapons misfire on a 1 or a 2.", "Winter (Ulriczeit, Vorhexen, Nachexen) — winter quarters. Mountain passes are −25 and sea crossings −20. The supply bonus is halved, rounding down, and counts only the part of the line on your side of any shut pass. An army holding in a region its own general owns takes no Rot at all, because wintering is what armies are supposed to do.", "Winter also shuts the passes — but only the ones that climb out of the high country. A pass between two mountain or pass regions stays open all winter, because the people who live up there have been crossing it in the snow all their lives. A pass down to the lowlands is gone until the thaw: it is drawn faded on the map with a cross over its marker, and the road out is greyed in the panel. The one exception is a region whose every road is a lowland pass, which keeps its easiest way out open so that nobody is shut out of the campaign for three rounds.", "The effect on the board is considerable. In the open seasons any region is 2.7 roads from any other on average and 6 at the worst; in winter that becomes 3.6 and 9. The mountain chain from the Goromadny down to Mad Dog Pass stays joined and becomes a road of its own, while the lowland armies go the long way round."]
 }, {
+  h: "Campaign points",
+  p: ["Campaign points are a currency, not a score. There is no table of who has the most, because the number only says who has something saved up and who has already spent it. They come in at every reveal and go out whenever you choose to spend them.", "You earn for the ground you hold: one point a region for your first three, and one for every two after that. A big empire therefore earns more than a small one, but never in proportion — the tenth province is worth half what the second was.", "You earn for the line home behind your army: one point for a supply line of three regions or more, two for six or more. Keeping an empire joined up pays; letting it be cut in half does not.", "You earn for fighting: two points for turning up to a battle and three more for holding the field. A beaten general still banks two, which is the only catch-up the campaign has. Avoiding a fight earns nothing at all.", "Spending, first: army points. One campaign point buys ten points of army for your next battle, and you may put at most fifteen in — 150 points — so a hoard cannot be dropped on one game. What you put in is spent when that battle is recorded, win or lose. You can take it back out again any time before the battle.", "Spending, second: upgrades, bought once and kept for the rest of the campaign. Forced March Drill (12) rolls the Forced March table twice and keeps the milder. Engineers’ Corps (14) makes your marches ignore the first 10 of the going. Pathfinders (14) lets your forced marches pass straight through a region somebody else is standing in. Mountain Guides (16) means winter does not shut the passes to you. Supply Depots (16) raises your supply cap from 10 to 14. The King’s Own (20) is +1 Leadership on your General for good.", "Everything anyone has raised is shown in the Armies panel, because knowing your neighbour has Mountain Guides is exactly the sort of thing that should change where you march in winter. A general bringing more than the campaign muster is named on the matchup card, so nobody is surprised at the table.", "A quiet round on your own ground pays four or five points. A round in which you marched, fought and won pays about twelve. That is the whole design: sitting still cannot buy you an upgrade every round, and a general who fights has to choose between saving for something permanent and spending the same points on a bigger army this weekend."]
+}, {
   h: "Climate",
   p: ["The same season is not the same weather everywhere. Every region sits in one of three bands, and the band shifts what the season does to it.", "The far north — the five Norscan lands, Troll Country, Praag and the Goromadny. Winter is worse here: a mountain pass with either end in the north is −35 rather than −25, and an army marching into the north in winter has its supply bonus quartered rather than halved. The other seasons are no different.", "Temperate — the Empire, Bretonnia, Athel Loren, the World’s Edge and Peak Pass. The seasons apply exactly as written.", "The south — Estalia, Tilea, Miragliano, the Badlands, the Border Princes, the Dragonback and the southern passes. The summer is the one that kills men in armour: the heat test is taken at −1 Leadership. In exchange the autumn gales never get this far, so a sea crossing with both ends in the south is the bare −5 and the rains put nothing on the table.", "The Crooked Moon Territory is southern and high at once. It takes no heat, because the heat only reaches farmland, badlands and arid hills and the Crooked Moon is none of those — the altitude does the work by itself.", "The order dialog prices the going before you commit and names what moved it, so a march into the north in winter reads “−35 to the roll for the going — winter in the far north”. Every battle briefing says which climate the ground is in and what that puts on the table."]
 }, {
@@ -6779,6 +6905,7 @@ function OldWorldCampaignMap() {
   const [backupNote, setBackupNote] = useState("");
   const backupRef = useRef(null);
   const [showSeason, setShowSeason] = useState(false);
+  const [showChest, setShowChest] = useState(false);
   const [showCampaign, setShowCampaign] = useState(true);
   const [battleAt, setBattleAt] = useState(null); // region id being resolved
   const [tilt, setTilt] = useState(null); // the tourney being ridden, if any
@@ -7681,10 +7808,12 @@ function OldWorldCampaignMap() {
      shut by winter is still drawn on the map and still listed among the
      roads out — it is simply not a way through until the thaw. */
   const shutIds = useMemo(() => shutRouteIds(routes, campaign.round), [routes, campaign.round]);
-  const shut = route => !!route && shutIds.has(route.id);
-  const openBetween = (a, b) => {
+  /* Mountain Guides know the way over in any weather, so for that
+     general the snow shuts nothing. Everyone else waits for spring. */
+  const shut = (route, gid = armySel) => !!route && shutIds.has(route.id) && !hasUpgrade(campaign, gid, "guides");
+  const openBetween = (a, b, gid = armySel) => {
     const r = routeBetween(a, b);
-    return r && !shut(r) ? r : null;
+    return r && !shut(r, gid) ? r : null;
   };
   const going = (kind, a = null, b = null) => goingFor(kind, campaign.round, a, b);
   /* Which neighbour pairs the season has shut, for the supply walk,
@@ -7698,7 +7827,7 @@ function OldWorldCampaignMap() {
     return out;
   }, [routes, shutIds]);
   const stepShut = (a, b) => shutPairs.has(`${a}|${b}`);
-  const supplyMod = (line, where = null) => supplyNow(line, campaign.round, where);
+  const supplyMod = (line, where = null, gid = armySel) => supplyNow(line, campaign.round, where, supplyCapFor(campaign, gid));
 
   /* ---- supply lines --------------------------------------------------
      An army draws on the ground behind it: the unbroken run of its own
@@ -7828,7 +7957,7 @@ function OldWorldCampaignMap() {
     };
   };
   const supplyFor = (generalId, ownership = campaign.ownership, at = armies[generalId], capitals = campaign.capitals || {}) => supplyLine(at, generalId, ownership, capitals);
-  const stepsFrom = at => routes.filter(r => (r.a === at || r.b === at) && !shut(r)).map(r => r.a === at ? r.b : r.a);
+  const stepsFrom = (at, gid = armySel) => routes.filter(r => (r.a === at || r.b === at) && !shut(r, gid)).map(r => r.a === at ? r.b : r.a);
   const reachable = armySel && armies[armySel] && canOrderFor(armySel) ? stepsFrom(armies[armySel]) : [];
 
   /* Two regions in one round. The way through has to be a region you
@@ -7837,13 +7966,16 @@ function OldWorldCampaignMap() {
      forced march when a single step would do. */
   const forcedPath = (at, destId, moverId = armySel) => {
     if (!at || !destId || destId === at) return null;
-    if (stepsFrom(at).includes(destId)) return null; // one step is enough
+    if (stepsFrom(at, moverId).includes(destId)) return null; // one step is enough
+    /* Pathfinders slip through a region somebody else is standing in.
+       For everyone else an army in the road is the end of the route. */
+    const throughAnyone = hasUpgrade(campaign, moverId, "pathfinders");
     const held = new Set(Object.entries(armies).filter(([gid, tid]) => tid && gid !== moverId).map(([, tid]) => tid));
-    for (const via of stepsFrom(at)) {
-      if (held.has(via)) continue; // somebody is in the way
-      if (!stepsFrom(via).includes(destId)) continue;
-      const first = openBetween(at, via);
-      const second = openBetween(via, destId);
+    for (const via of stepsFrom(at, moverId)) {
+      if (held.has(via) && !throughAnyone) continue; // somebody is in the way
+      if (!stepsFrom(via, moverId).includes(destId)) continue;
+      const first = openBetween(at, via, moverId);
+      const second = openBetween(via, destId, moverId);
       if (first && second) return {
         via,
         legs: [first, second]
@@ -7952,11 +8084,11 @@ function OldWorldCampaignMap() {
       setArmySel(null);
       return;
     }
-    const route = openBetween(from, destId);
+    const route = openBetween(from, destId, generalId);
     if (!route) {
       /* Two regions away is still reachable, at a price. The going of
          both legs counts, and a second table is rolled on top. */
-      const path = forcedPath(from, destId);
+      const path = forcedPath(from, destId, generalId);
       if (!path) {
         const blocked = routeBetween(from, destId);
         setMarchNote(blocked ? `The pass from ${territoryName(from)} to ${territoryName(destId)} is shut until the thaw.` : `No route runs from ${territoryName(from)} to ${territoryName(destId)}.`);
@@ -7987,6 +8119,76 @@ function OldWorldCampaignMap() {
       peril: perilFor(destId, route.kind)
     });
   };
+
+  /* ---- spending the war chest ----------------------------------------
+     Points are spent by the general who earned them, or by the host on
+     their behalf when somebody cannot get to a screen. Both actions
+     check the price again here rather than trusting the button, so a
+     stale panel cannot overdraw an account. */
+  const canSpendFor = gid => !!gid && (me === gid || isHost);
+  const spendOnMuster = (gid, n) => {
+    if (!canSpendFor(gid)) return;
+    const have = cpOf(campaign, gid);
+    const already = boostOf(campaign, gid);
+    const want = Math.max(0, Math.min(n, have, CP_MUSTER_CAP - already));
+    if (!want) return;
+    const g = campaign.generals.find(x => x.id === gid);
+    commit(c => ({
+      ...c,
+      points: {
+        ...(c.points || {}),
+        [gid]: Math.max(0, cpOf(c, gid) - want)
+      },
+      boost: {
+        ...(c.boost || {}),
+        [gid]: boostOf(c, gid) + want
+      }
+    }), {
+      text: `${g?.name || "A general"} puts ${want} campaign point${want === 1 ? "" : "s"} into the muster — ${(boostOf(campaign, gid) + want) * CP_MUSTER_STEP} extra points for the next battle`
+    });
+  };
+  const refundMuster = gid => {
+    if (!canSpendFor(gid)) return;
+    const back = boostOf(campaign, gid);
+    if (!back) return;
+    const g = campaign.generals.find(x => x.id === gid);
+    commit(c => ({
+      ...c,
+      points: {
+        ...(c.points || {}),
+        [gid]: cpOf(c, gid) + boostOf(c, gid)
+      },
+      boost: {
+        ...(c.boost || {}),
+        [gid]: 0
+      }
+    }), {
+      text: `${g?.name || "A general"} takes ${back} campaign point${back === 1 ? "" : "s"} back out of the muster`
+    });
+  };
+  const buyUpgrade = (gid, id) => {
+    if (!canSpendFor(gid)) return;
+    const up = upgradeById(id);
+    if (!up || hasUpgrade(campaign, gid, id)) return;
+    if (cpOf(campaign, gid) < up.cost) return;
+    const g = campaign.generals.find(x => x.id === gid);
+    commit(c => ({
+      ...c,
+      points: {
+        ...(c.points || {}),
+        [gid]: Math.max(0, cpOf(c, gid) - up.cost)
+      },
+      upgrades: {
+        ...(c.upgrades || {}),
+        [gid]: [...upgradesOf(c, gid), {
+          id,
+          round: c.round
+        }]
+      }
+    }), {
+      text: `${g?.name || "A general"} raises ${up.name} for ${up.cost} campaign points`
+    });
+  };
   const confirmMarch = () => {
     if (!march) return;
     if (turn.running) return giveOrder(march.generalId, march.to);
@@ -8001,7 +8203,7 @@ function OldWorldCampaignMap() {
     const road = march.forced ? (march.forced.legs || []).reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0) : going(march.kind, setOut, march.to);
     /* The climate that counts is the one the army is marching into:
        the wagons have to reach it where it is going, not where it was. */
-    const mod = road + supplyMod(line, march.to);
+    const mod = engineered(campaign, march.generalId, road) + supplyMod(line, march.to, march.generalId);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const entry = D100[n - 1];
@@ -8016,7 +8218,7 @@ function OldWorldCampaignMap() {
       kind: march.kind,
       forced: march.forced ? {
         ...march.forced,
-        ...rollForced()
+        ...rollForcedFor(campaign, march.generalId)
       } : null
     };
     const beforeArmies = armies;
@@ -8049,11 +8251,11 @@ function OldWorldCampaignMap() {
   };
 
   /* ---- running the campaign ---- */
-  const rollTravel = (kind, destId, line = null, path = null, from = null) => {
+  const rollTravel = (kind, destId, line = null, path = null, from = null, gid = null) => {
     /* A forced march pays for both legs, and rolls the second table on
        top of the first. */
     const road = path ? path.legs.reduce((sum, l) => sum + going(l.kind, l.a, l.b), 0) : going(kind, from, destId);
-    const mod = road + supplyMod(line, destId);
+    const mod = engineered(campaign, gid, road) + supplyMod(line, destId, gid);
     const raw = 1 + Math.floor(Math.random() * 100);
     const n = Math.max(1, Math.min(100, raw + mod));
     const e = D100[n - 1];
@@ -8068,7 +8270,7 @@ function OldWorldCampaignMap() {
       forced: path ? {
         via: path.via,
         kinds: path.legs.map(l => l.kind),
-        ...rollForced()
+        ...rollForcedFor(campaign, gid)
       } : null,
       supply: {
         connected: !!(line && line.connected),
@@ -8316,7 +8518,7 @@ function OldWorldCampaignMap() {
       }
       nextIdle[g.id] = 0;
       const from = armies[g.id] || null;
-      const route = from ? openBetween(from, o.to) : null;
+      const route = from ? openBetween(from, o.to, g.id) : null;
       /* No road straight there means the order was a forced march. The
          way through is worked out again here rather than trusted from
          the order, because the board may have moved since it was given. */
@@ -8324,7 +8526,7 @@ function OldWorldCampaignMap() {
       const kind = route ? route.kind : path ? path.legs.slice().sort((a, b) => going(a.kind) - going(b.kind))[0].kind : "land";
       /* Supply is counted from where the army set out, before any of
          this round's ground changes hands. */
-      const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path, from);
+      const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path, from, g.id);
       nextArmies[g.id] = o.to;
       nextEffects[g.id] = roll;
       moves.push({
@@ -8532,6 +8734,32 @@ function OldWorldCampaignMap() {
       });
     }
     const nameOfG = id => campaign.generals.find(g => g.id === id)?.name || "A general";
+
+    /* Campaign points for the round. Ground and the line home are paid
+       here, where both are finally settled; what a battle pays is paid
+       when the battle is recorded, because at this moment it has only
+       been declared. The ledger keeps a line per general so the panel
+       can say where the points came from rather than only how many. */
+    const nextPoints = {
+      ...(campaign.points || {})
+    };
+    const purse = [];
+    for (const g of campaign.generals) {
+      const regions = Object.values(nextOwnership).filter(v => v === g.id).length;
+      const at = nextArmies[g.id] || null;
+      const line = at ? supplyLine(at, g.id, nextOwnership, foundedCaps) : null;
+      const earned = cpEarned({
+        regions,
+        line: line && line.connected ? line.length : 0
+      });
+      if (!earned.total) continue;
+      nextPoints[g.id] = (nextPoints[g.id] || 0) + earned.total;
+      purse.push({
+        generalId: g.id,
+        ...earned,
+        round: campaign.round
+      });
+    }
     commit(c => ({
       ...c,
       armies: nextArmies,
@@ -8542,6 +8770,7 @@ function OldWorldCampaignMap() {
       favour: nextFavour,
       lastTourney: nextLastTourney,
       waaagh: nextWaaagh,
+      points: nextPoints,
       turn: {
         ...(c.turn || turn),
         index: -1,
@@ -8552,7 +8781,8 @@ function OldWorldCampaignMap() {
           rotted,
           favourMoves,
           calledTourneys,
-          challenges
+          challenges,
+          purse
         },
         battles: newBattles,
         claims: {},
@@ -9471,7 +9701,7 @@ function OldWorldCampaignMap() {
      why the resolved log counts as an open challenge. */
   const challengeOpen = challengeLog || (challengeAt ? (turn.challenges || []).find(c => c.generalId === challengeAt) : null) || null;
   const motiveOf = b => b && b.motive && MOTIVES[b.motive.key] ? MOTIVES[b.motive.key] : null;
-  const scenarioOf = b => scenarioFor(b, musterOf(campaign), campaign.round);
+  const scenarioOf = b => scenarioFor(b, musterOf(campaign), campaign.round, campaign);
   const whyOf = b => motiveWhy(b && b.motive, id => campaign.generals.find(g => g.id === id)?.name || null, territoryName);
 
   /* Victors hold the field; the beaten fall back. */
@@ -9701,6 +9931,26 @@ function OldWorldCampaignMap() {
         restless: 0
       };
     }
+
+    /* What the battle pays. Everyone who turned up earns; the side
+       that held the field earns more. A beaten general banking
+       something every time is the only catch-up the system has. */
+    const nextPoints = {
+      ...(campaign.points || {})
+    };
+    const battlePurse = [];
+    for (const gid of b.generals) {
+      const earned = cpEarned({
+        fought: 1,
+        won: victorIds.includes(gid) ? 1 : 0
+      });
+      nextPoints[gid] = (nextPoints[gid] || 0) + earned.total;
+      battlePurse.push({
+        generalId: gid,
+        ...earned,
+        won: victorIds.includes(gid)
+      });
+    }
     commit(c => ({
       ...c,
       armies: nextArmies,
@@ -9709,7 +9959,15 @@ function OldWorldCampaignMap() {
       waaagh: nextWaaagh,
       roll: nextRoll,
       glory: nextGlory,
-      stats: [...(c.stats || []), record],
+      points: nextPoints,
+      boost: {
+        ...(c.boost || {}),
+        ...Object.fromEntries(b.generals.map(gid => [gid, 0]))
+      },
+      stats: [...(c.stats || []), {
+        ...record,
+        purse: battlePurse
+      }],
       turn: {
         ...(c.turn || turn),
         battles: [...(c.turn?.battles || []).filter(x => battleKey(x) !== key), ...spawned]
@@ -11904,6 +12162,19 @@ function OldWorldCampaignMap() {
                           children: " · "
                         })]
                       }, k.id))
+                    }), upgradesOf(campaign, g.id).length > 0 && _jsx("div", {
+                      className: "text-xs mt-0.5",
+                      style: {
+                        color: "#6f9c57"
+                      },
+                      children: upgradesOf(campaign, g.id).map(u => (upgradeById(u.id) || {}).name).filter(Boolean).map((nm, i, all) => _jsxs("span", {
+                        children: [nm, i < all.length - 1 && _jsx("span", {
+                          style: {
+                            opacity: 0.55
+                          },
+                          children: " · "
+                        })]
+                      }, nm))
                     }), isChaos(g) && (() => {
                       const gl = gloryOf(campaign, g.id);
                       if (!gl.champion) return null;
@@ -12657,12 +12928,22 @@ function OldWorldCampaignMap() {
                     },
                     children: g?.name || "?"
                   })]
-                }), _jsx("p", {
+                }), _jsxs("p", {
                   className: "text-xs mb-2",
                   style: {
                     color: INK.muted
                   },
-                  children: g?.faction
+                  children: [g?.faction, musterFor(campaign, gid) !== musterOf(campaign) && _jsxs("span", {
+                    style: {
+                      color: "#d0a04a"
+                    },
+                    children: [" \u00b7 ", musterFor(campaign, gid), " pts"]
+                  }), hasUpgrade(campaign, gid, "kingsown") && _jsxs("span", {
+                    style: {
+                      color: "#6f9c57"
+                    },
+                    children: [" · ", "The King’s Own"]
+                  })]
                 }), r ? _jsxs("div", {
                   className: "rounded px-3 py-2",
                   style: {
@@ -13347,6 +13628,148 @@ function OldWorldCampaignMap() {
                     })]
                   })]
                 });
+              })(), (() => {
+                const gid = me || null;
+                if (!gid || draft) return null;
+                const have = cpOf(campaign, gid);
+                const put = boostOf(campaign, gid);
+                const mine = upgradesOf(campaign, gid);
+                const last = ((campaign.turn || {}).reveal || {}).purse || [];
+                const got = last.find(x => x.generalId === gid) || null;
+                const room = CP_MUSTER_CAP - put;
+                return _jsxs("div", {
+                  className: "rounded px-2 py-2",
+                  style: {
+                    border: `1px solid ${INK.rule}`,
+                    backgroundColor: "rgba(255,255,255,0.025)"
+                  },
+                  children: [_jsxs("button", {
+                    onClick: () => setShowChest(v => !v),
+                    className: "w-full bg-transparent border-none text-left flex items-baseline gap-2",
+                    style: {
+                      cursor: "pointer",
+                      padding: 0
+                    },
+                    children: [_jsx("span", {
+                      style: {
+                        ...serif,
+                        fontSize: "0.95rem",
+                        color: INK.paper
+                      },
+                      children: "War chest"
+                    }), _jsxs("span", {
+                      className: "text-xs flex-1 truncate",
+                      style: {
+                        color: have ? "#d0a04a" : INK.muted
+                      },
+                      children: [have, " point", have === 1 ? "" : "s", put ? ` · ${put * CP_MUSTER_STEP} in the muster` : "", mine.length ? ` · ${mine.length} raised` : ""]
+                    }), _jsx("span", {
+                      className: "text-xs",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: showChest ? "\u25be" : "\u25b8"
+                    })]
+                  }), showChest && _jsxs("div", {
+                    className: "mt-2 flex flex-col gap-2",
+                    children: [got ? _jsxs("p", {
+                      className: "text-xs leading-snug",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: ["Last round paid ", got.total, " \u2014 ", [got.ground && `${got.ground} for the ground you hold`, got.supply && `${got.supply} for the line home`, got.battles && `${got.battles} for the fighting`].filter(Boolean).join(", "), "."]
+                    }) : _jsx("p", {
+                      className: "text-xs leading-snug",
+                      style: {
+                        color: INK.muted
+                      },
+                      children: "Points come in at every reveal: for the ground you hold, for the line home behind your army, and for every battle you turn up to — more for winning it."
+                    }), _jsxs("div", {
+                      children: [_jsxs("div", {
+                        className: "text-xs mb-1",
+                        style: {
+                          color: INK.paper
+                        },
+                        children: ["Into the next battle", _jsxs("span", {
+                          style: {
+                            color: INK.muted
+                          },
+                          children: [" \u00b7 ", musterFor(campaign, gid), " points", put ? ` (${musterOf(campaign)} + ${put * CP_MUSTER_STEP})` : ""]
+                        })]
+                      }), _jsxs("div", {
+                        className: "flex flex-wrap gap-1 items-center",
+                        children: [[1, 5].map(n => _jsxs("button", {
+                          disabled: have < n || room < n,
+                          onClick: () => spendOnMuster(gid, n),
+                          className: "rounded px-2 py-1 text-xs",
+                          style: {
+                            ...ghost,
+                            opacity: have < n || room < n ? 0.35 : 1,
+                            cursor: have < n || room < n ? "default" : "pointer"
+                          },
+                          children: ["+", n * CP_MUSTER_STEP]
+                        }, n)), put > 0 && _jsx("button", {
+                          onClick: () => refundMuster(gid),
+                          className: "rounded px-2 py-1 text-xs",
+                          style: {
+                            ...ghost,
+                            cursor: "pointer"
+                          },
+                          children: "Take it back"
+                        }), _jsx("span", {
+                          className: "text-xs",
+                          style: {
+                            color: INK.muted
+                          },
+                          children: room ? `${room * CP_MUSTER_STEP} more allowed` : "at the limit"
+                        })]
+                      })]
+                    }), _jsxs("div", {
+                      children: [_jsx("div", {
+                        className: "text-xs mb-1",
+                        style: {
+                          color: INK.paper
+                        },
+                        children: "Raised for good"
+                      }), _jsx("div", {
+                        className: "flex flex-col gap-1",
+                        children: UPGRADES.map(up => {
+                          const owned = hasUpgrade(campaign, gid, up.id);
+                          const afford = have >= up.cost;
+                          return _jsxs("button", {
+                            disabled: owned || !afford,
+                            onClick: () => buyUpgrade(gid, up.id),
+                            className: "w-full rounded px-2 py-1.5 text-left",
+                            style: {
+                              border: `1px solid ${owned ? "#6f9c57" : INK.rule}`,
+                              backgroundColor: "transparent",
+                              opacity: owned ? 1 : afford ? 1 : 0.45,
+                              cursor: owned || !afford ? "default" : "pointer"
+                            },
+                            children: [_jsxs("span", {
+                              className: "block text-xs",
+                              style: {
+                                color: owned ? "#6f9c57" : INK.paper
+                              },
+                              children: [up.name, _jsx("span", {
+                                style: {
+                                  color: INK.muted
+                                },
+                                children: owned ? " \u00b7 raised" : ` \u00b7 ${up.cost}`
+                              })]
+                            }), _jsx("span", {
+                              className: "block text-xs leading-snug",
+                              style: {
+                                color: INK.muted
+                              },
+                              children: up.note
+                            })]
+                          }, up.id);
+                        })
+                      })]
+                    })]
+                  })]
+                });
               })(), _jsxs("div", {
                 children: [_jsx("div", {
                   className: "text-xs mb-1",
@@ -13911,7 +14334,7 @@ function OldWorldCampaignMap() {
           })(), briefAt && (() => {
             const b = battles.find(x => battleKey(x) === briefAt);
             if (!b) return null;
-            const sc = scenarioFor(b, musterOf(campaign), campaign.round);
+            const sc = scenarioFor(b, musterOf(campaign), campaign.round, campaign);
             if (!sc) return null;
             const gens = b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(Boolean);
             const bio = b.region ? biomeOf(b.region) : null;
@@ -15378,7 +15801,11 @@ function OldWorldCampaignMap() {
                           style: {
                             color: INK.muted
                           },
-                          children: [sc.points, " pts · ", sc.rounds, " rounds · ", sc.table]
+                          children: [(() => {
+                            const ms = Object.values(sc.musters || {});
+                            const level = !ms.length || ms.every(m => m === ms[0]);
+                            return level ? `${ms[0] || sc.points} pts` : "uneven muster";
+                          })(), " · ", sc.rounds, " rounds · ", sc.table]
                         }), _jsx("button", {
                           onClick: () => setBriefAt(battleKey(b)),
                           className: "ml-auto rounded px-2 py-1 text-xs bg-transparent",
