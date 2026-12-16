@@ -83,20 +83,34 @@
   @media print {
     html, body { overflow: visible !important; height: auto !important; background: #fff !important; }
     #root { height: auto !important; }
-    body > *:not(#briefing-portal) { display: none !important; }
+    body > *:not(#briefing-portal):not(#army-portal) { display: none !important; }
     /* The sheet is shown over a dark overlay on screen; on paper the
        overlay is just a black border, so it goes. */
-    #briefing-portal {
+    #briefing-portal, #army-portal {
       position: static !important; background: transparent !important;
       padding: 0 !important; overflow: visible !important;
     }
-    #briefing-portal .sheet {
+    #briefing-portal .sheet, #army-portal .sheet {
       max-height: none !important; overflow: visible !important;
       box-shadow: none !important; border: none !important;
       margin: 0 !important; width: 100% !important; max-width: none !important;
       border-radius: 0 !important; padding: 0 !important;
     }
     .no-print { display: none !important; }
+    /* The army sheet sits inside a centred fixed-width column. On paper
+       that column has to give up its width, or the right-hand edge of
+       the cards runs off the sheet. */
+    #army-portal .mx-auto { max-width: none !important; width: auto !important; margin: 0 !important; padding: 0 !important; }
+    /* The army sheet is laid out for a wide screen. On paper it has to
+       fit the page box rather than keep the viewport's width, or the
+       right-hand edge of every card is cut off. */
+    #army-portal, #army-portal .sheet { width: auto !important; max-width: 100% !important; }
+    /* A card is marked unbreakable so it does not split mid-profile on
+       screen. A character card can be a whole page on its own, though,
+       and then "unbreakable" means page one is left empty while it
+       waits for a gap it will never get. On paper, let it split. */
+    #army-portal [id^="card-"] { break-inside: auto !important; }
+
     /* A card folded shut on screen still prints whole: paper has no
        tap to open it. */
     .card-body { display: block !important; }
@@ -107,7 +121,7 @@
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=f0b08494d1"></script>
+  <script type="module" src="app.js?v=f57123fe00"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>

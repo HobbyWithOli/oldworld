@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "f0b08494d1";
+const BUILD = "f57123fe00";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -157,6 +157,30 @@ const SEED = [
   realm: "",
   d: "M 506.5 69.0 L 503.0 70.0 L 481.5 100.0 L 473.0 115.4 L 454.2 130.7 L 452.8 140.0 L 455.5 154.4 L 450.8 170.4 L 468.0 175.7 L 517.2 162.7 L 534.8 162.0 L 547.0 152.7 L 560.8 148.4 L 539.8 128.2 L 526.5 84.7 Z"
 }];
+
+/* Small text controls on a phone. The padding grows the area a finger
+   has to hit; the negative margin takes that growth back out of the
+   layout, so the row reads exactly as before but is no longer a dozen
+   pixels of target. NUDGE is for the paired reorder arrows, which sit
+   in their own column and can simply be given a size. */
+const TAP = {
+  padding: "10px 8px",
+  margin: "-10px -2px -10px 6px"
+};
+const NUDGE = {
+  minWidth: 34,
+  minHeight: 26,
+  padding: 0
+};
+
+/* Which seats stay open for re-picking when a released one is taken.
+   The release moves from the general being left to the one chosen, so
+   exactly one seat per device stays open and the host can still close
+   it. Letting go of a seat entirely (to = null) just drops it. */
+const nextReleased = (list, from, to) => {
+  const kept = (list || []).filter(x => x !== from && x !== to);
+  return to ? [...kept, to] : kept;
+};
 const VB_W = 677;
 const VB_H = 765;
 
@@ -685,7 +709,37 @@ const BIOMES = {
 
 /* A few regions are not just their biome. */
 const TERRAIN_NOTES = {
-  "t-athel-loren": "Shifting trees: the wood itself takes a hand. Woods may move between battle rounds."
+  /* One line of local colour per region, carrying a small rule both
+     sides apply. These print on the scenario sheet beside the real
+     scenario rules, so each is kept light enough not to decide a
+     game on its own. */
+  "t-athel-loren": "Shifting trees: the wood itself takes a hand. Woods may move between battle rounds.",
+  "t-averland-stirland": "Open country: nowhere to hide and everywhere to shoot. War machines re-roll failed to-hit rolls against targets in the open.",
+  "t-baersonling-moors": "Sucking ground: the moor swallows a charge. Units charging across open ground roll one fewer die for charge range.",
+  "t-bilbali-novareno": "Terraced slopes: the hills are cut into steps. Units charging uphill lose their rank bonus for that round of combat.",
+  "t-bjornling-reach": "Hard country: the Bjornling know every fold of it. Difficult terrain costs the side that holds this territory no movement penalty.",
+  "t-black-fire-pass": "The old road: armies have marched this way for a thousand years. Units moving along the length of the table ignore the first difficult terrain they cross.",
+  "t-bretonnia-south": "Tilled fields: good ground for horses. Cavalry units add 1\" to their charge range.",
+  "t-couronne-gisoreux": "Knightly country: the dukes are watching. Units with the Knight troop type may re-roll failed Break tests in the first two battle rounds.",
+  "t-crooked-moon-territory": "Old tunnels: the Crooked Moon dug deep here. One unit of infantry per side may be placed in reserve and arrive from any table edge on a roll of 4+.",
+  "t-dragonback-mountains": "Updraughts: the ridges throw the wind about. Flying units may not charge in a round in which they moved more than half their Movement.",
+  "t-estalia": "Dry scrub: the hillsides burn easily. Flaming attacks cause an extra point of damage to units in or behind scrub.",
+  "t-lyonesse": "Coastal mist: the sea fog comes in off the bay. Shooting at over 24\" suffers an additional -1 to hit.",
+  "t-mad-dog-pass": "Blind corners: nobody sees anybody coming. Units may not declare a charge against a target more than 12\" away in the first battle round.",
+  "t-middenland-talabecland": "Deep forest: the Drakwald closes behind you. Units in or behind woods may not be targeted by shooting at over 18\".",
+  "t-miragliano": "Canal city: the ground is more water than street. Cavalry and chariots treat all open ground as difficult terrain.",
+  "t-peak-pass": "The narrows: there is only so much room. Each side may deploy no more than three units in its first deployment rank.",
+  "t-praag": "The city that changed: nothing here stays the shape it was. At the end of each battle round, roll a D6 \u2014 on a 6 one terrain feature of the loser's choice becomes difficult terrain for the next round.",
+  "t-the-badlands": "Broken country: the land is all gulley and spoil. Line of sight may not be drawn over 30\", whatever the terrain between.",
+  "t-the-border-princes": "Nobody's land: every farm is a fort. Buildings and walled enclosures count as providing hard cover rather than soft.",
+  "t-the-goromadny": "Thin air: every climb tells. Units may not march in the first battle round.",
+  "t-the-graeling-spur": "Scree slopes: the Spur sheds its own stone. Any unit that ends its move on a hill takes a Strength 3 hit for every full rank it has.",
+  "t-the-sarl-coast": "Raiding shore: the Sarl beach their longships behind you. One unit per side may be held off the table and enter from any board edge from round two.",
+  "t-the-skaeling-fjords": "Fjord walls: sound and sight die between the cliffs. Units more than 12\" from their general do not benefit from his Inspiring Presence.",
+  "t-tilea": "Mercenary ground: everyone here has fought everyone else. Units may re-roll failed Panic tests caused by friends fleeing.",
+  "t-troll-country": "Troll ground: something always lives under the water. Any unit that ends its move in a marsh takes D3 Strength 3 hits with no armour save allowed.",
+  "t-westerland": "Flooded woods: the Wasteland drains badly. Units pursuing or fleeing roll one fewer die and take the highest.",
+  "t-world-s-edge-mountains-north": "Falling stone: the peaks are restless. At the start of each battle round, roll a D6 \u2014 on a 1 the nearest unit to the tallest hill takes D3 Strength 4 hits."
 };
 const BIOME_OF = {
   "t-athel-loren": "forest",
@@ -6953,6 +7007,17 @@ function OldWorldCampaignMap() {
       revert: null
     });
   };
+
+  // Taking a released seat hands the release on to whoever was picked,
+  // rather than spending it. A phone going round the table then keeps
+  // switching in one tap until the host closes the seat again.
+  const passRelease = (from, to) => commit(c => ({
+    ...c,
+    released: nextReleased(c.released, from, to)
+  }), {
+    text: null,
+    revert: null
+  });
   const release = (gid, on) => commit(c => ({
     ...c,
     released: on ? [...(c.released || []).filter(x => x !== gid), gid] : (c.released || []).filter(x => x !== gid)
@@ -12068,8 +12133,9 @@ function OldWorldCampaignMap() {
                   children: campaign.generals.map(g => _jsx("button", {
                     onClick: () => {
                       setSkipMe(false);
-                      if (released.includes(me)) release(me, false);
-                      chooseMe(me === g.id ? null : g.id);
+                      const next = me === g.id ? null : g.id;
+                      if (released.includes(me)) passRelease(me, next);
+                      chooseMe(next);
                     },
                     className: "rounded px-2 py-1 text-xs",
                     style: {
@@ -14774,7 +14840,12 @@ function OldWorldCampaignMap() {
         const g = campaign.generals.find(x => x.id === builderFor);
         if (!g) return null;
         const others = campaign.generals.filter(x => x.id !== builderFor);
-        return createPortal(_jsx("div", {
+        return createPortal(
+        /* The id is what the print rules hang on: they hide every
+           top-level node that is not a known sheet, so without one
+           this prints a blank page. */
+        _jsx("div", {
+          id: "army-portal",
           className: "fixed inset-0 overflow-y-auto",
           style: {
             zIndex: 72,
@@ -14788,7 +14859,7 @@ function OldWorldCampaignMap() {
               padding: 0
             },
             children: [_jsxs("div", {
-              className: "flex items-center gap-2 mb-3 flex-wrap",
+              className: "flex items-center gap-2 mb-3 flex-wrap no-print",
               style: {
                 padding: phone ? "0 10px" : 0
               },
@@ -14831,7 +14902,7 @@ function OldWorldCampaignMap() {
                 children: "Close"
               })]
             }), _jsx("div", {
-              className: "flex gap-1 mb-3 flex-wrap",
+              className: "flex gap-1 mb-3 flex-wrap no-print",
               style: {
                 padding: phone ? "0 10px" : 0
               },
@@ -15365,10 +15436,11 @@ function OldWorldCampaignMap() {
                       },
                       children: [(campaign.capitals || {})[g.id] ? `capital: ${territoryName((campaign.capitals || {})[g.id])}` : "no capital yet", at && (campaign.capitals || {})[g.id] !== at && _jsx("button", {
                         onClick: () => setCapital(g.id, at),
-                        className: "ml-2 bg-transparent border-none p-0 text-xs",
+                        className: "bg-transparent border-none text-xs",
                         style: {
                           color: INK.accent,
-                          cursor: "pointer"
+                          cursor: "pointer",
+                          ...TAP
                         },
                         children: "set here"
                       })]
@@ -15381,7 +15453,8 @@ function OldWorldCampaignMap() {
                       className: "text-xs bg-transparent border-none p-0 leading-none",
                       style: {
                         color: INK.muted,
-                        cursor: "pointer"
+                        cursor: "pointer",
+                        ...NUDGE
                       },
                       children: "▲"
                     }), _jsx("button", {
@@ -15390,24 +15463,27 @@ function OldWorldCampaignMap() {
                       className: "text-xs bg-transparent border-none p-0 leading-none",
                       style: {
                         color: INK.muted,
-                        cursor: "pointer"
+                        cursor: "pointer",
+                        ...NUDGE
                       },
                       children: "▼"
                     })]
                   }), heraldry[g.id] && _jsx("button", {
                     onClick: () => clearHeraldry(g.id),
-                    className: "text-xs bg-transparent border-none p-0",
+                    className: "text-xs bg-transparent border-none",
                     style: {
                       color: INK.muted,
-                      cursor: "pointer"
+                      cursor: "pointer",
+                      ...TAP
                     },
                     children: "clear"
                   }), at && _jsx("button", {
                     onClick: () => moveArmy(g.id, null),
-                    className: "text-xs bg-transparent border-none p-0",
+                    className: "text-xs bg-transparent border-none",
                     style: {
                       color: INK.accent,
-                      cursor: "pointer"
+                      cursor: "pointer",
+                      ...TAP
                     },
                     children: "withdraw"
                   })]
