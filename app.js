@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "9153f3ca79";
+const BUILD = "305ff4819f";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1547,17 +1547,38 @@ const UPGRADES = [{
   name: "Swift Annexation",
   note: "Your armies may claim a region in the round they march into it. An enemy marching into the same region still breaks the claim."
 }, {
+  id: "harbour",
+  cost: 18,
+  name: "A Harbour",
+  picks: "harbour",
+  note: "Open a sea lane between two regions you hold where ships already put in. It is a route on the map from then on: armies sail it and supply lines run along it like any other route, and whoever holds the ends has the use of it."
+}, {
   id: "road",
   cost: 20,
   name: "A Road Built",
   picks: "route",
   note: "Build a road along one route. It takes nothing off the march roll in any season, winter never shuts it, and an army that marches it suffers no ill result on the road table. It is a public work: every army may use it, yours and everyone else\u2019s. Chosen once on the map, and it cannot be moved."
+}, {
+  id: "fort",
+  cost: 24,
+  name: "A Fort Raised",
+  picks: "region",
+  note: "Raise a fort in a region you hold. It is a second seat: your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power. A fort belongs to whoever holds the ground, so if the region is taken the fort is taken with it."
 }];
 const upgradeById = id => UPGRADES.find(u => u.id === id) || null;
 /* The route a general has paid to make a road of. Who built it decides
    only who may not build another and what colour it is drawn in: a
    road is a public work, and once it is there every army uses it. */
 const builtRoad = (c, gid) => (c && c.roads || {})[gid] || null;
+/* A fort belongs to whoever holds the ground it stands in, so who
+   paid for it decides only that they may not raise another. */
+const fortIn = (c, regionId) => (c && c.forts || {})[regionId] || null;
+const fortsOf = (c, gid) => Object.keys(c && c.forts || {}).filter(rid => (c.ownership || {})[rid] === gid);
+const builtFort = (c, gid) => Object.keys(c && c.forts || {}).find(rid => c.forts[rid].by === gid) || null;
+/* Where ships already put in: a region with a sea route is a place a
+   harbour can be opened, and anywhere else is inland. */
+const isCoastal = (routes, regionId) => (routes || []).some(r => r.kind === "sea" && (r.a === regionId || r.b === regionId));
+const builtHarbour = (c, gid) => (c && c.harbours || {})[gid] || null;
 const isBuiltRoad = (c, routeId) => !!routeId && Object.values(c && c.roads || {}).includes(routeId);
 /* A march made entirely along built roads takes no ill result from the
    road table. The roll still happens and is still shown — a metalled
@@ -6083,7 +6104,7 @@ const RULES = [{
   p: ["A round is one month of the Imperial calendar and three rounds make a season, so the campaign year turns four times in twelve rounds. The round’s month and season are shown at the top of the campaign panel and on every battle briefing.", "Every season does two things at once: it shifts the going on the road, and it puts a rule on the table. Both are in addition to the Random Happenings, not instead of them — the season is the ground the campaign is fought on, the happening is the day you fought on it.", "Spring (Jahrdrung, Pflugzeit, Sigmarzeit) — the thaw. Road marches are −5 while the ground drains. In battle, mud underfoot: infantry are −1 to charge distance, and war machines may not move and fire in the same turn.", "Summer (Sommerzeit, Vorgeheim, Nachgeheim) — the campaigning season. No penalty on any road. In battle, heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or count as disordered in your following turn.", "Autumn (Erntezeit, Brauzeit, Kaldezeit) — the rains. Sea crossings are −15 once the gales are up. In battle, low cloud and rain: an extra −1 to hit at long range, and black powder weapons misfire on a 1 or a 2.", "Winter (Ulriczeit, Vorhexen, Nachexen) — winter quarters. Mountain passes are −25 and sea crossings −20. The supply bonus is halved, rounding down, and counts only the part of the line on your side of any shut pass. An army holding in a region its own general owns takes no Rot at all, because wintering is what armies are supposed to do.", "Winter also shuts the passes — but only the ones that climb out of the high country. A pass between two mountain or pass regions stays open all winter, because the people who live up there have been crossing it in the snow all their lives. A pass down to the lowlands is gone until the thaw: it is drawn faded on the map with a cross over its marker, and the road out is greyed in the panel. The one exception is a region whose every road is a lowland pass, which keeps its easiest way out open so that nobody is shut out of the campaign for three rounds.", "The effect on the board is considerable. In the open seasons any region is 2.7 roads from any other on average and 6 at the worst; in winter that becomes 3.6 and 9. The mountain chain from the Goromadny down to Mad Dog Pass stays joined and becomes a road of its own, while the lowland armies go the long way round."]
 }, {
   h: "Campaign points",
-  p: ["Campaign points are a currency, not a score. There is no table of who has the most, because the number only says who has something saved up and who has already spent it. They come in at every reveal and go out whenever you choose to spend them.", "You earn for the ground you hold: one point a region for your first three, and one for every two after that. A big empire therefore earns more than a small one, but never in proportion — the tenth province is worth half what the second was.", "You earn for the line home behind your army: one point for a supply line of three regions or more, two for six or more. Keeping an empire joined up pays; letting it be cut in half does not.", "You earn for fighting: two points for turning up to a battle and three more for holding the field. A beaten general still banks two, which is the only catch-up the campaign has. Avoiding a fight earns nothing at all.", "Spending, first: army points. One campaign point buys ten points of army for your next battle, and you may put at most fifteen in — 150 points — so a hoard cannot be dropped on one game. What you put in is spent when that battle is recorded, win or lose. You can take it back out again any time before the battle.", "Spending, second: upgrades. Twelve of them, each bought once and kept for the rest of the campaign. They fall into four groups.", "Getting there faster. Engineers’ Corps (14) shrugs off the first 10 of the going. Forced March Drill (12) rolls the Forced March table twice and keeps the better. Pathfinders (14) lets a forced march pass through a region another army is standing in. Mountain Guides (16) means winter does not shut the passes to you, and Coastal Pilots (16) makes a road of every sea crossing in every season.", "A Road Built (20) is the odd one, and the only thing in the campaign that changes the map itself. Choose a route and metal it: it takes nothing off the march roll in any season, winter never shuts it, and an army that marches the whole way along built road suffers no ill result on the road table at all — the roll is still made and still shown, but the setback does not follow it onto the field. It is chosen once, on the map, and cannot be moved afterwards.", "A road is a public work. You pay the 20 points and then everybody uses it, your enemies included, for the rest of the campaign. Think about where you put it: a road over the mountains is worth as much to the army coming the other way as it is to yours.", "Staying fed. Foragers (14) means your armies are never Stranded: a cut line is worth nothing rather than costing you 10. The Quartermaster (14) sends your wagons two regions beyond your border instead of one. Supply Depots (16) raises your supply cap from 10 to 14.", "Standing still safely. Fortified Camp (14) delays the Rot: it begins on your third round of holding rather than your second, and worsens a round later at every step. Pioneers (16) rolls the Stagnation table twice and keeps the better when the camp does rot.", "Taking ground. Swift Annexation (18) lets you claim a region in the round you march into it, where everyone else must arrive one round and claim the next. An enemy marching into the same region still breaks the claim, and the battle decides who holds it.", "Campaign points buy logistics and nothing else. They will never buy a better unit or a better character — what a model is worth on the table is earned on the table, and the Path to Glory, the Roll of Honour, the WAAAGH and the knights’ honours are all won in battle and none of them is for sale at any price.", "Everything anyone has raised is shown in the Armies panel, and a road somebody has built is drawn on the map in their colour, because knowing your neighbour has Mountain Guides or a road over the mountains is exactly the sort of thing that should change where you march in winter. A general bringing more than the campaign muster is named on the matchup card, so nobody is surprised at the table.", "A quiet round on your own ground pays four or five points. A round in which you marched, fought and won pays about twelve. That is the whole design: sitting still cannot buy you an upgrade every round, and a general who fights has to choose between saving for something permanent and spending the same points on a bigger army this weekend."]
+  p: ["Campaign points are a currency, not a score. There is no table of who has the most, because the number only says who has something saved up and who has already spent it. They come in at every reveal and go out whenever you choose to spend them.", "You earn for the ground you hold: one point a region for your first three, and one for every two after that. A big empire therefore earns more than a small one, but never in proportion — the tenth province is worth half what the second was.", "You earn for the line home behind your army: one point for a supply line of three regions or more, two for six or more. Keeping an empire joined up pays; letting it be cut in half does not.", "You earn for fighting: two points for turning up to a battle and three more for holding the field. A beaten general still banks two, which is the only catch-up the campaign has. Avoiding a fight earns nothing at all.", "Spending, first: army points. One campaign point buys ten points of army for your next battle, and you may put at most fifteen in — 150 points — so a hoard cannot be dropped on one game. What you put in is spent when that battle is recorded, win or lose. You can take it back out again any time before the battle.", "Spending, second: upgrades. Twelve of them, each bought once and kept for the rest of the campaign. They fall into four groups.", "Getting there faster. Engineers’ Corps (14) shrugs off the first 10 of the going. Forced March Drill (12) rolls the Forced March table twice and keeps the better. Pathfinders (14) lets a forced march pass through a region another army is standing in. Mountain Guides (16) means winter does not shut the passes to you, and Coastal Pilots (16) makes a road of every sea crossing in every season.", "A Road Built (20) is the odd one, and the only thing in the campaign that changes the map itself. Choose a route and metal it: it takes nothing off the march roll in any season, winter never shuts it, and an army that marches the whole way along built road suffers no ill result on the road table at all — the roll is still made and still shown, but the setback does not follow it onto the field. It is chosen once, on the map, and cannot be moved afterwards.", "Changing the map. Three upgrades put something on the ground that was not there before, and all three are chosen by clicking the map after you have paid.", "A Fort Raised (24) builds a fort in a region you hold. It is a second seat: your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power rather than for ordinary ground. It is the campaign’s only answer to losing your capital, which otherwise strands every army you have. A fort belongs to whoever holds the ground it stands in — if the region is taken, the fort is taken with it, so a forward fort is a gamble and a deep one is insurance.", "A Harbour (18) opens a sea lane between two regions you hold where ships already put in. From then on it is a route on the map like any other: armies sail it, and supply lines run along it, which is what turns two scattered coastal holdings into one empire.", "A road is a public work. You pay the 20 points and then everybody uses it, your enemies included, for the rest of the campaign. Think about where you put it: a road over the mountains is worth as much to the army coming the other way as it is to yours.", "Staying fed. Foragers (14) means your armies are never Stranded: a cut line is worth nothing rather than costing you 10. The Quartermaster (14) sends your wagons two regions beyond your border instead of one. Supply Depots (16) raises your supply cap from 10 to 14.", "Standing still safely. Fortified Camp (14) delays the Rot: it begins on your third round of holding rather than your second, and worsens a round later at every step. Pioneers (16) rolls the Stagnation table twice and keeps the better when the camp does rot.", "Taking ground. Swift Annexation (18) lets you claim a region in the round you march into it, where everyone else must arrive one round and claim the next. An enemy marching into the same region still breaks the claim, and the battle decides who holds it.", "Campaign points buy logistics and nothing else. They will never buy a better unit or a better character — what a model is worth on the table is earned on the table, and the Path to Glory, the Roll of Honour, the WAAAGH and the knights’ honours are all won in battle and none of them is for sale at any price.", "Everything anyone has raised is shown in the Armies panel, and a road somebody has built is drawn on the map in their colour, because knowing your neighbour has Mountain Guides or a road over the mountains is exactly the sort of thing that should change where you march in winter. A general bringing more than the campaign muster is named on the matchup card, so nobody is surprised at the table.", "A quiet round on your own ground pays four or five points. A round in which you marched, fought and won pays about twelve. That is the whole design: sitting still cannot buy you an upgrade every round, and a general who fights has to choose between saving for something permanent and spending the same points on a bigger army this weekend."]
 }, {
   h: "Climate",
   p: ["The same season is not the same weather everywhere. Every region sits in one of three bands, and the band shifts what the season does to it.", "The far north — the five Norscan lands, Troll Country, Praag and the Goromadny. Winter is worse here: a mountain pass with either end in the north is −35 rather than −25, and an army marching into the north in winter has its supply bonus quartered rather than halved. The other seasons are no different.", "Temperate — the Empire, Bretonnia, Athel Loren, the World’s Edge and Peak Pass. The seasons apply exactly as written.", "The south — Estalia, Tilea, Miragliano, the Badlands, the Border Princes, the Dragonback and the southern passes. The summer is the one that kills men in armour: the heat test is taken at −1 Leadership. In exchange the autumn gales never get this far, so a sea crossing with both ends in the south is the bare −5 and the rains put nothing on the table.", "The Crooked Moon Territory is southern and high at once. It takes no heat, because the heat only reaches farmland, badlands and arid hills and the Crooked Moon is none of those — the altitude does the work by itself.", "The order dialog prices the going before you commit and names what moved it, so a march into the north in winter reads “−35 to the roll for the going — winter in the far north”. Every battle briefing says which climate the ground is in and what that puts on the table."]
@@ -6982,7 +7003,10 @@ function OldWorldCampaignMap() {
   const backupRef = useRef(null);
   const [showSeason, setShowSeason] = useState(false);
   const [showChest, setShowChest] = useState(false);
-  const [layingRoad, setLayingRoad] = useState(null); // the general choosing where their road goes
+  /* Choosing where something goes on the map: { gid, kind, first }.
+     kind is route, region or harbour; first holds the end already
+     picked while a harbour is being paired up. */
+  const [placing, setPlacing] = useState(null);
   const [showCampaign, setShowCampaign] = useState(true);
   const [battleAt, setBattleAt] = useState(null); // region id being resolved
   const [tilt, setTilt] = useState(null); // the tourney being ridden, if any
@@ -7940,6 +7964,15 @@ function OldWorldCampaignMap() {
      the march, and no campaign-sized map takes long to get there. */
   const supplyLine = (regionId, generalId, ownership = campaign.ownership, capitals = campaign.capitals || {}) => {
     const capital = capitals[generalId];
+    /* Where a line may run home to. The capital, and any fort standing
+       in ground this general holds — a fort is a second seat, which is
+       the campaign's one answer to losing a capital. A fort belongs to
+       whoever holds the region it stands in, so it is read off the
+       ownership rather than off who paid for it. */
+    const homes = [];
+    if (capital && ownership[capital] === generalId) homes.push(capital);
+    for (const rid of Object.keys(campaign.forts || {})) if (ownership[rid] === generalId && rid !== capital) homes.push(rid);
+    const isHome = id => homes.includes(id);
     const miss = {
       connected: false,
       length: 0,
@@ -7948,13 +7981,13 @@ function OldWorldCampaignMap() {
       capital: capital || null
     };
     if (!regionId || !generalId || !capital) return miss;
-    if (ownership[capital] !== generalId) return miss; // the capital has fallen
-    if (regionId === capital) return {
+    if (!homes.length) return miss; // the capital has fallen and no fort stands
+    if (isHome(regionId)) return {
       connected: true,
       length: 1,
-      path: [capital],
-      fedPath: [capital],
-      capital
+      path: [regionId],
+      fedPath: [regionId],
+      capital: regionId
     };
 
     /* Standing on ground that is not yours does not cut you off by
@@ -8028,19 +8061,25 @@ function OldWorldCampaignMap() {
         const c = cut || (stepShut(here, n) ? path.length : 0);
         path.push(n);
         onPath.add(n);
-        if (n === capital) {
+        /* Reaching a home is a line, but not necessarily the best
+           one: the road may run on through a fort to the capital
+           beyond it, and that is longer. So record it and keep
+           walking. A fort must never shorten a line that would have
+           reached further without it. */
+        if (isHome(n)) {
           const score = c || path.length;
           if (!best || score > best.score) best = {
             score,
             cut: c,
             path: [...path]
           };
-          if (best.score >= SUPPLY_CAP) {
-            path.pop();
-            onPath.delete(n);
-            return true;
-          }
-        } else if (walk(n, c)) {
+        }
+        if ((!best || best.score < SUPPLY_CAP) && walk(n, c)) {
+          path.pop();
+          onPath.delete(n);
+          return true;
+        }
+        if (best && best.score >= SUPPLY_CAP) {
           path.pop();
           onPath.delete(n);
           return true;
@@ -8056,7 +8095,9 @@ function OldWorldCampaignMap() {
       length: best.score,
       path: best.path,
       fedPath: best.cut ? best.path.slice(0, best.cut) : best.path,
-      capital
+      /* Named for the end the line actually reached, which may be a
+         fort rather than the palace. */
+      capital: best.path[best.path.length - 1]
     } : {
       ...miss,
       capital
@@ -8154,7 +8195,7 @@ function OldWorldCampaignMap() {
      region the selected army stands in — and nothing at all when no
      army is picked up, which is most of the time. */
   const armyRegion = armySel ? armies[armySel] : null;
-  const visibleRoutes = routing || showRoutes || layingRoad ? routes : armyRegion ? routes.filter(r => r.a === armyRegion || r.b === armyRegion) : [];
+  const visibleRoutes = routing || showRoutes || placing && placing.kind === "route" ? routes : armyRegion ? routes.filter(r => r.a === armyRegion || r.b === armyRegion) : [];
 
   /* Where this army could march, with what it would meet there. */
   const destinations = !armyRegion ? [] : routes.filter(r => r.a === armyRegion || r.b === armyRegion).map(r => {
@@ -8299,18 +8340,22 @@ function OldWorldCampaignMap() {
     }), {
       text: `${g?.name || "A general"} raises ${up.name} for ${up.cost} campaign points`
     });
-    if (up.picks === "route") setLayingRoad(gid);
+    if (up.picks) setPlacing({
+      gid,
+      kind: up.picks,
+      first: null
+    });
   };
 
-  /* Where the road goes. Chosen on the map after it is bought, and
-     chosen once: a road is not something you move. */
-  const layRoad = (gid, routeId) => {
+  /* Where a bought thing goes on the map. Chosen after it is paid
+     for, and chosen once: none of these are things you move. */
+  const placeRoute = (gid, routeId) => {
     if (!canSpendFor(gid) || !hasUpgrade(campaign, gid, "road")) return;
-    if (builtRoad(campaign, gid)) return; // already laid
+    if (builtRoad(campaign, gid)) return;
     const r = routes.find(x => x.id === routeId);
     if (!r) return;
     const g = campaign.generals.find(x => x.id === gid);
-    setLayingRoad(null);
+    setPlacing(null);
     commit(c => ({
       ...c,
       roads: {
@@ -8319,6 +8364,86 @@ function OldWorldCampaignMap() {
       }
     }), {
       text: `${g?.name || "A general"} lays a road between ${territoryName(r.a)} and ${territoryName(r.b)}`
+    });
+  };
+  const placeFort = (gid, regionId) => {
+    if (!canSpendFor(gid) || !hasUpgrade(campaign, gid, "fort")) return;
+    if (builtFort(campaign, gid)) return;
+    if (campaign.ownership[regionId] !== gid) {
+      setMarchNote("A fort can only be raised in ground you hold.");
+      return;
+    }
+    if (fortIn(campaign, regionId)) {
+      setMarchNote(`There is already a fort at ${territoryName(regionId)}.`);
+      return;
+    }
+    const g = campaign.generals.find(x => x.id === gid);
+    setPlacing(null);
+    commit(c => ({
+      ...c,
+      forts: {
+        ...(c.forts || {}),
+        [regionId]: {
+          by: gid,
+          round: c.round
+        }
+      }
+    }), {
+      text: `${g?.name || "A general"} raises a fort at ${territoryName(regionId)}`
+    });
+  };
+
+  /* A harbour takes two ends, so the first click is remembered and
+     the second opens the lane. */
+  const placeHarbour = (gid, regionId) => {
+    if (!canSpendFor(gid) || !hasUpgrade(campaign, gid, "harbour")) return;
+    if (builtHarbour(campaign, gid)) return;
+    if (campaign.ownership[regionId] !== gid) {
+      setMarchNote("A harbour can only be opened in ground you hold.");
+      return;
+    }
+    if (!isCoastal(routes, regionId)) {
+      setMarchNote(`No ships put in at ${territoryName(regionId)}.`);
+      return;
+    }
+    const first = placing && placing.first;
+    if (!first) {
+      setPlacing({
+        gid,
+        kind: "harbour",
+        first: regionId
+      });
+      return;
+    }
+    if (first === regionId) {
+      setPlacing({
+        gid,
+        kind: "harbour",
+        first: null
+      });
+      return;
+    }
+    if (routeBetween(first, regionId)) {
+      setMarchNote("Those two are already joined.");
+      return;
+    }
+    const id = `h-${gid}`;
+    const g = campaign.generals.find(x => x.id === gid);
+    setPlacing(null);
+    commit(c => ({
+      ...c,
+      routes: [...(c.routes || []), {
+        id,
+        a: first,
+        b: regionId,
+        kind: "sea"
+      }],
+      harbours: {
+        ...(c.harbours || {}),
+        [gid]: id
+      }
+    }), {
+      text: `${g?.name || "A general"} opens a sea lane between ${territoryName(first)} and ${territoryName(regionId)}`
     });
   };
   const confirmMarch = () => {
@@ -8804,6 +8929,9 @@ function OldWorldCampaignMap() {
     }
     const seatOf = {};
     for (const [gid, tid] of Object.entries(foundedCaps)) seatOf[tid] = gid;
+    /* A fort is a seat as well, so an attack into one is fought as an
+       assault on a seat of power rather than an ordinary conquest. */
+    for (const rid of Object.keys(campaign.forts || {})) if (!seatOf[rid] && nextOwnership[rid]) seatOf[rid] = nextOwnership[rid];
     for (const b of newBattles) {
       /* On a road both armies are marching; in a region the ones that
          were already standing there are the defenders. */
@@ -10310,6 +10438,11 @@ function OldWorldCampaignMap() {
         tid: id
       });
     }
+
+    /* Something bought is waiting to be put somewhere. That comes
+       before anything else the tap would otherwise do. */
+    if (placing && placing.kind === "region") return placeFort(placing.gid, id);
+    if (placing && placing.kind === "harbour") return placeHarbour(placing.gid, id);
     if (editing) return setSelected(id);
     if (routing) return pickForRoute(id);
     if (armySel) return attemptMarch(armySel, id);
@@ -11200,6 +11333,23 @@ function OldWorldCampaignMap() {
                 heraldry: heraldry[gid],
                 initial: g.name.trim().charAt(0).toUpperCase()
               }, `cap-${gid}`);
+            }), Object.keys(campaign.forts || {}).map(tid => {
+              const holder = campaign.ownership[tid] || null;
+              const g = campaign.generals.find(x => x.id === holder);
+              const c = cent[tid];
+              if (!c) return null;
+              return _jsx("g", {
+                pointerEvents: "none",
+                children: _jsx(Keep, {
+                  uid: `fort-${tid}`,
+                  x: c[0] - u(26),
+                  y: c[1] - u(20),
+                  w: u(19),
+                  color: g ? g.color : INK.muted,
+                  heraldry: g ? heraldry[g.id] : null,
+                  initial: g ? g.name.trim().charAt(0).toUpperCase() : "\u00b7"
+                })
+              }, `fort-${tid}`);
             }), (supplyTrail.edges.length > 0 || supplyTrail.cold.length > 0) && _jsxs("g", {
               pointerEvents: "none",
               children: [supplyTrail.cold.map(([a2, b2], i) => {
@@ -11275,7 +11425,7 @@ function OldWorldCampaignMap() {
               /* A road somebody has built is drawn in their colour
                  and solid, because it is theirs and it is a road. */
               const roadOwner = campaign.generals.find(g => builtRoad(campaign, g.id) === r.id) || null;
-              const choosing = layingRoad === (roadOwner ? null : layingRoad) && !!layingRoad;
+              const choosing = !!placing && placing.kind === "route";
               return _jsxs("g", {
                 "data-route": r.id,
                 children: [_jsx("path", {
@@ -11289,8 +11439,8 @@ function OldWorldCampaignMap() {
                   },
                   onClick: e => {
                     e.stopPropagation();
-                    if (layingRoad) {
-                      layRoad(layingRoad, r.id);
+                    if (placing && placing.kind === "route") {
+                      placeRoute(placing.gid, r.id);
                       return;
                     }
                     if (armySel && armies[armySel] && (r.a === armies[armySel] || r.b === armies[armySel])) {
@@ -12240,8 +12390,13 @@ function OldWorldCampaignMap() {
                 })]
               })]
             });
-          })(), layingRoad && (() => {
-            const g = campaign.generals.find(x => x.id === layingRoad);
+          })(), placing && (() => {
+            const g = campaign.generals.find(x => x.id === placing.gid);
+            const copy = {
+              route: ["Where does the road go?", "Click any route on the map. It becomes a road for every army on the board, yours and theirs \u2014 nothing off the march roll in any season, winter never shuts it, and no ill result on the road table for an army that marches the whole way along it."],
+              region: ["Where does the fort go?", "Click a region you hold. Your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power. If the region is ever taken, the fort is taken with it."],
+              harbour: [placing.first ? "And the other end?" : "Where does the harbour go?", placing.first ? `Click a second region you hold where ships put in. The lane will run from ${territoryName(placing.first)}, and supply will run along it like any other route.` : "Click a region you hold where ships already put in, then a second one. The two are joined by a sea lane, and supply runs along it like any other route."]
+            }[placing.kind] || ["Where does it go?", "Click the map."];
             return _jsxs("div", {
               className: "absolute left-1/2 rounded px-4 py-3",
               style: {
@@ -12251,7 +12406,7 @@ function OldWorldCampaignMap() {
                 backgroundColor: INK.panel,
                 border: `1px solid ${g?.color || INK.accent}`,
                 boxShadow: "0 12px 34px rgba(0,0,0,0.5)",
-                maxWidth: 420
+                maxWidth: 440
               },
               children: [_jsx("div", {
                 style: {
@@ -12259,15 +12414,24 @@ function OldWorldCampaignMap() {
                   fontSize: "1.05rem",
                   color: INK.paper
                 },
-                children: "Where does the road go?"
+                children: copy[0]
               }), _jsxs("p", {
                 className: "text-xs mt-1 leading-snug",
                 style: {
                   color: INK.muted
                 },
-                children: ["Click any route on the map. For ", g?.name || "your", " armies it becomes a road in every season — no pass, no crossing, no snow. It is chosen once and cannot be moved afterwards."]
+                children: [copy[1], " It is chosen once and cannot be moved afterwards."]
+              }), marchNote && _jsx("p", {
+                className: "text-xs mt-1",
+                style: {
+                  color: "#c9683f"
+                },
+                children: marchNote
               }), _jsx("button", {
-                onClick: () => setLayingRoad(null),
+                onClick: () => {
+                  setPlacing(null);
+                  setMarchNote("");
+                },
                 className: "rounded px-3 py-1 text-xs mt-2",
                 style: {
                   ...ghost,
@@ -13949,10 +14113,15 @@ function OldWorldCampaignMap() {
                           /* A road bought but not yet laid is
                              still a live choice, so the card
                              stays clickable until it is. */
-                          const unlaid = owned && up.picks === "route" && !builtRoad(campaign, gid);
+                          const placed = up.picks === "route" ? !!builtRoad(campaign, gid) : up.picks === "region" ? !!builtFort(campaign, gid) : up.picks === "harbour" ? !!builtHarbour(campaign, gid) : true;
+                          const unlaid = owned && !!up.picks && !placed;
                           return _jsxs("button", {
                             disabled: owned && !unlaid || !owned && !afford,
-                            onClick: () => unlaid ? setLayingRoad(gid) : buyUpgrade(gid, up.id),
+                            onClick: () => unlaid ? setPlacing({
+                              gid,
+                              kind: up.picks,
+                              first: null
+                            }) : buyUpgrade(gid, up.id),
                             className: "w-full rounded px-2 py-1.5 text-left",
                             style: {
                               border: `1px solid ${owned ? "#6f9c57" : INK.rule}`,
@@ -13970,11 +14139,11 @@ function OldWorldCampaignMap() {
                                   color: INK.muted
                                 },
                                 children: owned ? " \u00b7 raised" : ` \u00b7 ${up.cost}`
-                              }), owned && up.picks === "route" && !builtRoad(campaign, gid) && _jsx("span", {
+                              }), unlaid && _jsx("span", {
                                 style: {
                                   color: "#d0a04a"
                                 },
-                                children: " · not laid yet"
+                                children: " · not placed yet"
                               })]
                             }), _jsx("span", {
                               className: "block text-xs leading-snug",

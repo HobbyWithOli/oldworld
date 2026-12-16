@@ -1288,14 +1288,32 @@ const UPGRADES = [
     note: "Your supply bonus caps at 14 rather than 10." },
   { id: "annex", cost: 18, name: "Swift Annexation",
     note: "Your armies may claim a region in the round they march into it. An enemy marching into the same region still breaks the claim." },
+  { id: "harbour", cost: 18, name: "A Harbour", picks: "harbour",
+    note: "Open a sea lane between two regions you hold where ships already put in. It is a route on the map from then on: armies sail it and supply lines run along it like any other route, and whoever holds the ends has the use of it." },
   { id: "road", cost: 20, name: "A Road Built", picks: "route",
     note: "Build a road along one route. It takes nothing off the march roll in any season, winter never shuts it, and an army that marches it suffers no ill result on the road table. It is a public work: every army may use it, yours and everyone else\u2019s. Chosen once on the map, and it cannot be moved." },
+  { id: "fort", cost: 24, name: "A Fort Raised", picks: "region",
+    note: "Raise a fort in a region you hold. It is a second seat: your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power. A fort belongs to whoever holds the ground, so if the region is taken the fort is taken with it." },
 ];
 const upgradeById = (id) => UPGRADES.find((u) => u.id === id) || null;
 /* The route a general has paid to make a road of. Who built it decides
    only who may not build another and what colour it is drawn in: a
    road is a public work, and once it is there every army uses it. */
 const builtRoad = (c, gid) => ((c && c.roads) || {})[gid] || null;
+/* A fort belongs to whoever holds the ground it stands in, so who
+   paid for it decides only that they may not raise another. */
+const fortIn = (c, regionId) => ((c && c.forts) || {})[regionId] || null;
+const fortsOf = (c, gid) =>
+  Object.keys((c && c.forts) || {}).filter((rid) => (c.ownership || {})[rid] === gid);
+const builtFort = (c, gid) =>
+  Object.keys((c && c.forts) || {}).find((rid) => c.forts[rid].by === gid) || null;
+/* Where ships already put in: a region with a sea route is a place a
+   harbour can be opened, and anywhere else is inland. */
+const isCoastal = (routes, regionId) =>
+  (routes || []).some((r) => r.kind === "sea" && (r.a === regionId || r.b === regionId));
+const builtHarbour = (c, gid) =>
+  ((c && c.harbours) || {})[gid] || null;
+
 const isBuiltRoad = (c, routeId) =>
   !!routeId && Object.values((c && c.roads) || {}).includes(routeId);
 /* A march made entirely along built roads takes no ill result from the
@@ -4455,6 +4473,9 @@ const RULES = [
       "Spending, second: upgrades. Twelve of them, each bought once and kept for the rest of the campaign. They fall into four groups.",
       "Getting there faster. Engineers’ Corps (14) shrugs off the first 10 of the going. Forced March Drill (12) rolls the Forced March table twice and keeps the better. Pathfinders (14) lets a forced march pass through a region another army is standing in. Mountain Guides (16) means winter does not shut the passes to you, and Coastal Pilots (16) makes a road of every sea crossing in every season.",
       "A Road Built (20) is the odd one, and the only thing in the campaign that changes the map itself. Choose a route and metal it: it takes nothing off the march roll in any season, winter never shuts it, and an army that marches the whole way along built road suffers no ill result on the road table at all — the roll is still made and still shown, but the setback does not follow it onto the field. It is chosen once, on the map, and cannot be moved afterwards.",
+      "Changing the map. Three upgrades put something on the ground that was not there before, and all three are chosen by clicking the map after you have paid.",
+      "A Fort Raised (24) builds a fort in a region you hold. It is a second seat: your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power rather than for ordinary ground. It is the campaign’s only answer to losing your capital, which otherwise strands every army you have. A fort belongs to whoever holds the ground it stands in — if the region is taken, the fort is taken with it, so a forward fort is a gamble and a deep one is insurance.",
+      "A Harbour (18) opens a sea lane between two regions you hold where ships already put in. From then on it is a route on the map like any other: armies sail it, and supply lines run along it, which is what turns two scattered coastal holdings into one empire.",
       "A road is a public work. You pay the 20 points and then everybody uses it, your enemies included, for the rest of the campaign. Think about where you put it: a road over the mountains is worth as much to the army coming the other way as it is to yours.",
       "Staying fed. Foragers (14) means your armies are never Stranded: a cut line is worth nothing rather than costing you 10. The Quartermaster (14) sends your wagons two regions beyond your border instead of one. Supply Depots (16) raises your supply cap from 10 to 14.",
       "Standing still safely. Fortified Camp (14) delays the Rot: it begins on your third round of holding rather than your second, and worsens a round later at every step. Pioneers (16) rolls the Stagnation table twice and keeps the better when the camp does rot.",
@@ -4896,7 +4917,10 @@ export default function OldWorldCampaignMap() {
   const backupRef = useRef(null);
   const [showSeason, setShowSeason] = useState(false);
   const [showChest, setShowChest] = useState(false);
-  const [layingRoad, setLayingRoad] = useState(null);   // the general choosing where their road goes
+  /* Choosing where something goes on the map: { gid, kind, first }.
+     kind is route, region or harbour; first holds the end already
+     picked while a harbour is being paired up. */
+  const [placing, setPlacing] = useState(null);
   const [showCampaign, setShowCampaign] = useState(true);
   const [battleAt, setBattleAt] = useState(null); // region id being resolved
   const [tilt, setTilt] = useState(null); // the tourney being ridden, if any
@@ -5705,11 +5729,22 @@ export default function OldWorldCampaignMap() {
      the march, and no campaign-sized map takes long to get there. */
   const supplyLine = (regionId, generalId, ownership = campaign.ownership, capitals = campaign.capitals || {}) => {
     const capital = capitals[generalId];
+    /* Where a line may run home to. The capital, and any fort standing
+       in ground this general holds — a fort is a second seat, which is
+       the campaign's one answer to losing a capital. A fort belongs to
+       whoever holds the region it stands in, so it is read off the
+       ownership rather than off who paid for it. */
+    const homes = [];
+    if (capital && ownership[capital] === generalId) homes.push(capital);
+    for (const rid of Object.keys(campaign.forts || {}))
+      if (ownership[rid] === generalId && rid !== capital) homes.push(rid);
+    const isHome = (id) => homes.includes(id);
+
     const miss = { connected: false, length: 0, path: [], fedPath: [], capital: capital || null };
     if (!regionId || !generalId || !capital) return miss;
-    if (ownership[capital] !== generalId) return miss; // the capital has fallen
-    if (regionId === capital)
-      return { connected: true, length: 1, path: [capital], fedPath: [capital], capital };
+    if (!homes.length) return miss;   // the capital has fallen and no fort stands
+    if (isHome(regionId))
+      return { connected: true, length: 1, path: [regionId], fedPath: [regionId], capital: regionId };
 
     /* Standing on ground that is not yours does not cut you off by
        itself. The wagons still reach one territory beyond the border,
@@ -5779,14 +5814,20 @@ export default function OldWorldCampaignMap() {
         const c = cut || (stepShut(here, n) ? path.length : 0);
         path.push(n);
         onPath.add(n);
-        if (n === capital) {
+        /* Reaching a home is a line, but not necessarily the best
+           one: the road may run on through a fort to the capital
+           beyond it, and that is longer. So record it and keep
+           walking. A fort must never shorten a line that would have
+           reached further without it. */
+        if (isHome(n)) {
           const score = c || path.length;
           if (!best || score > best.score) best = { score, cut: c, path: [...path] };
-          if (best.score >= SUPPLY_CAP) { path.pop(); onPath.delete(n); return true; }
-        } else if (walk(n, c)) {
+        }
+        if ((!best || best.score < SUPPLY_CAP) && walk(n, c)) {
           path.pop(); onPath.delete(n);
           return true;
         }
+        if (best && best.score >= SUPPLY_CAP) { path.pop(); onPath.delete(n); return true; }
         path.pop();
         onPath.delete(n);
       }
@@ -5796,7 +5837,10 @@ export default function OldWorldCampaignMap() {
 
     return best
       ? { connected: true, length: best.score, path: best.path,
-          fedPath: best.cut ? best.path.slice(0, best.cut) : best.path, capital }
+          fedPath: best.cut ? best.path.slice(0, best.cut) : best.path,
+          /* Named for the end the line actually reached, which may be a
+             fort rather than the palace. */
+          capital: best.path[best.path.length - 1] }
       : { ...miss, capital };
   };
 
@@ -5894,7 +5938,7 @@ export default function OldWorldCampaignMap() {
      army is picked up, which is most of the time. */
   const armyRegion = armySel ? armies[armySel] : null;
   const visibleRoutes =
-    routing || showRoutes || layingRoad
+    routing || showRoutes || (placing && placing.kind === "route")
       ? routes
       : armyRegion
         ? routes.filter((r) => r.a === armyRegion || r.b === armyRegion)
@@ -6028,21 +6072,73 @@ export default function OldWorldCampaignMap() {
       }),
       { text: `${g?.name || "A general"} raises ${up.name} for ${up.cost} campaign points` }
     );
-    if (up.picks === "route") setLayingRoad(gid);
+    if (up.picks) setPlacing({ gid, kind: up.picks, first: null });
   };
 
-  /* Where the road goes. Chosen on the map after it is bought, and
-     chosen once: a road is not something you move. */
-  const layRoad = (gid, routeId) => {
+  /* Where a bought thing goes on the map. Chosen after it is paid
+     for, and chosen once: none of these are things you move. */
+  const placeRoute = (gid, routeId) => {
     if (!canSpendFor(gid) || !hasUpgrade(campaign, gid, "road")) return;
-    if (builtRoad(campaign, gid)) return;          // already laid
+    if (builtRoad(campaign, gid)) return;
     const r = routes.find((x) => x.id === routeId);
     if (!r) return;
     const g = campaign.generals.find((x) => x.id === gid);
-    setLayingRoad(null);
+    setPlacing(null);
     commit(
       (c) => ({ ...c, roads: { ...(c.roads || {}), [gid]: routeId } }),
       { text: `${g?.name || "A general"} lays a road between ${territoryName(r.a)} and ${territoryName(r.b)}` }
+    );
+  };
+
+  const placeFort = (gid, regionId) => {
+    if (!canSpendFor(gid) || !hasUpgrade(campaign, gid, "fort")) return;
+    if (builtFort(campaign, gid)) return;
+    if (campaign.ownership[regionId] !== gid) {
+      setMarchNote("A fort can only be raised in ground you hold.");
+      return;
+    }
+    if (fortIn(campaign, regionId)) {
+      setMarchNote(`There is already a fort at ${territoryName(regionId)}.`);
+      return;
+    }
+    const g = campaign.generals.find((x) => x.id === gid);
+    setPlacing(null);
+    commit(
+      (c) => ({ ...c, forts: { ...(c.forts || {}), [regionId]: { by: gid, round: c.round } } }),
+      { text: `${g?.name || "A general"} raises a fort at ${territoryName(regionId)}` }
+    );
+  };
+
+  /* A harbour takes two ends, so the first click is remembered and
+     the second opens the lane. */
+  const placeHarbour = (gid, regionId) => {
+    if (!canSpendFor(gid) || !hasUpgrade(campaign, gid, "harbour")) return;
+    if (builtHarbour(campaign, gid)) return;
+    if (campaign.ownership[regionId] !== gid) {
+      setMarchNote("A harbour can only be opened in ground you hold.");
+      return;
+    }
+    if (!isCoastal(routes, regionId)) {
+      setMarchNote(`No ships put in at ${territoryName(regionId)}.`);
+      return;
+    }
+    const first = placing && placing.first;
+    if (!first) { setPlacing({ gid, kind: "harbour", first: regionId }); return; }
+    if (first === regionId) { setPlacing({ gid, kind: "harbour", first: null }); return; }
+    if (routeBetween(first, regionId)) {
+      setMarchNote("Those two are already joined.");
+      return;
+    }
+    const id = `h-${gid}`;
+    const g = campaign.generals.find((x) => x.id === gid);
+    setPlacing(null);
+    commit(
+      (c) => ({
+        ...c,
+        routes: [...(c.routes || []), { id, a: first, b: regionId, kind: "sea" }],
+        harbours: { ...(c.harbours || {}), [gid]: id },
+      }),
+      { text: `${g?.name || "A general"} opens a sea lane between ${territoryName(first)} and ${territoryName(regionId)}` }
     );
   };
 
@@ -6390,6 +6486,10 @@ export default function OldWorldCampaignMap() {
     }
     const seatOf = {};
     for (const [gid, tid] of Object.entries(foundedCaps)) seatOf[tid] = gid;
+    /* A fort is a seat as well, so an attack into one is fought as an
+       assault on a seat of power rather than an ordinary conquest. */
+    for (const rid of Object.keys(campaign.forts || {}))
+      if (!seatOf[rid] && nextOwnership[rid]) seatOf[rid] = nextOwnership[rid];
 
     for (const b of newBattles) {
       /* On a road both armies are marching; in a region the ones that
@@ -7462,6 +7562,11 @@ export default function OldWorldCampaignMap() {
       return setDraftChoice({ gid: whose, tid: id });
     }
 
+    /* Something bought is waiting to be put somewhere. That comes
+       before anything else the tap would otherwise do. */
+    if (placing && placing.kind === "region") return placeFort(placing.gid, id);
+    if (placing && placing.kind === "harbour") return placeHarbour(placing.gid, id);
+
     if (editing) return setSelected(id);
     if (routing) return pickForRoute(id);
     if (armySel) return attemptMarch(armySel, id);
@@ -8283,6 +8388,31 @@ export default function OldWorldCampaignMap() {
                 );
               })}
 
+              {/* --- forts ---
+                   A smaller keep than a capital, in the colour of
+                   whoever holds the ground rather than whoever paid
+                   for it, because a fort changes hands with the
+                   region it stands in. */}
+              {Object.keys(campaign.forts || {}).map((tid) => {
+                const holder = campaign.ownership[tid] || null;
+                const g = campaign.generals.find((x) => x.id === holder);
+                const c = cent[tid];
+                if (!c) return null;
+                return (
+                  <g key={`fort-${tid}`} pointerEvents="none">
+                    <Keep
+                      uid={`fort-${tid}`}
+                      x={c[0] - u(26)}
+                      y={c[1] - u(20)}
+                      w={u(19)}
+                      color={g ? g.color : INK.muted}
+                      heraldry={g ? heraldry[g.id] : null}
+                      initial={g ? g.name.trim().charAt(0).toUpperCase() : "\u00b7"}
+                    />
+                  </g>
+                );
+              })}
+
               {/* --- the supply line behind the selected army ---
                    A beaded trail along the roads joining its general's
                    unbroken run of regions, so you can see at a glance
@@ -8369,7 +8499,7 @@ export default function OldWorldCampaignMap() {
                   /* A road somebody has built is drawn in their colour
                      and solid, because it is theirs and it is a road. */
                   const roadOwner = campaign.generals.find((g) => builtRoad(campaign, g.id) === r.id) || null;
-                  const choosing = layingRoad === (roadOwner ? null : layingRoad) && !!layingRoad;
+                  const choosing = !!placing && placing.kind === "route";
                   return (
                     <g key={r.id} data-route={r.id}>
                       <path
@@ -8379,7 +8509,7 @@ export default function OldWorldCampaignMap() {
                         style={{ cursor: "pointer" }}
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (layingRoad) { layRoad(layingRoad, r.id); return; }
+                          if (placing && placing.kind === "route") { placeRoute(placing.gid, r.id); return; }
                           if (armySel && armies[armySel] && (r.a === armies[armySel] || r.b === armies[armySel])) {
                             attemptMarch(armySel, r.a === armies[armySel] ? r.b : r.a);
                             return;
@@ -9007,22 +9137,31 @@ export default function OldWorldCampaignMap() {
               );
             })()}
 
-            {layingRoad && (() => {
-              const g = campaign.generals.find((x) => x.id === layingRoad);
+            {placing && (() => {
+              const g = campaign.generals.find((x) => x.id === placing.gid);
+              const copy = {
+                route: ["Where does the road go?",
+                        "Click any route on the map. It becomes a road for every army on the board, yours and theirs \u2014 nothing off the march roll in any season, winter never shuts it, and no ill result on the road table for an army that marches the whole way along it."],
+                region: ["Where does the fort go?",
+                         "Click a region you hold. Your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power. If the region is ever taken, the fort is taken with it."],
+                harbour: [placing.first ? "And the other end?" : "Where does the harbour go?",
+                          placing.first
+                            ? `Click a second region you hold where ships put in. The lane will run from ${territoryName(placing.first)}, and supply will run along it like any other route.`
+                            : "Click a region you hold where ships already put in, then a second one. The two are joined by a sea lane, and supply runs along it like any other route."],
+              }[placing.kind] || ["Where does it go?", "Click the map."];
               return (
                 <div className="absolute left-1/2 rounded px-4 py-3"
                      style={{ top: 14, transform: "translateX(-50%)", zIndex: 58,
                               backgroundColor: INK.panel, border: `1px solid ${g?.color || INK.accent}`,
-                              boxShadow: "0 12px 34px rgba(0,0,0,0.5)", maxWidth: 420 }}>
-                  <div style={{ ...serif, fontSize: "1.05rem", color: INK.paper }}>
-                    Where does the road go?
-                  </div>
+                              boxShadow: "0 12px 34px rgba(0,0,0,0.5)", maxWidth: 440 }}>
+                  <div style={{ ...serif, fontSize: "1.05rem", color: INK.paper }}>{copy[0]}</div>
                   <p className="text-xs mt-1 leading-snug" style={{ color: INK.muted }}>
-                    Click any route on the map. For {g?.name || "your"} armies it becomes a
-                    road in every season — no pass, no crossing, no snow. It is chosen
-                    once and cannot be moved afterwards.
+                    {copy[1]} It is chosen once and cannot be moved afterwards.
                   </p>
-                  <button onClick={() => setLayingRoad(null)}
+                  {marchNote && (
+                    <p className="text-xs mt-1" style={{ color: "#c9683f" }}>{marchNote}</p>
+                  )}
+                  <button onClick={() => { setPlacing(null); setMarchNote(""); }}
                           className="rounded px-3 py-1 text-xs mt-2" style={{ ...ghost, cursor: "pointer" }}>
                     Not now
                   </button>
@@ -10268,11 +10407,16 @@ export default function OldWorldCampaignMap() {
                                     /* A road bought but not yet laid is
                                        still a live choice, so the card
                                        stays clickable until it is. */
-                                    const unlaid = owned && up.picks === "route" && !builtRoad(campaign, gid);
+                                    const placed =
+                                      up.picks === "route" ? !!builtRoad(campaign, gid)
+                                      : up.picks === "region" ? !!builtFort(campaign, gid)
+                                      : up.picks === "harbour" ? !!builtHarbour(campaign, gid)
+                                      : true;
+                                    const unlaid = owned && !!up.picks && !placed;
                                     return (
                                       <button key={up.id}
                                               disabled={(owned && !unlaid) || (!owned && !afford)}
-                                              onClick={() => (unlaid ? setLayingRoad(gid) : buyUpgrade(gid, up.id))}
+                                              onClick={() => (unlaid ? setPlacing({ gid, kind: up.picks, first: null }) : buyUpgrade(gid, up.id))}
                                               className="w-full rounded px-2 py-1.5 text-left"
                                               style={{
                                                 border: `1px solid ${owned ? "#6f9c57" : INK.rule}`,
@@ -10285,8 +10429,8 @@ export default function OldWorldCampaignMap() {
                                           <span style={{ color: INK.muted }}>
                                             {owned ? " \u00b7 raised" : ` \u00b7 ${up.cost}`}
                                           </span>
-                                          {owned && up.picks === "route" && !builtRoad(campaign, gid) && (
-                                            <span style={{ color: "#d0a04a" }}> · not laid yet</span>
+                                          {unlaid && (
+                                            <span style={{ color: "#d0a04a" }}> · not placed yet</span>
                                           )}
                                         </span>
                                         <span className="block text-xs leading-snug" style={{ color: INK.muted }}>
