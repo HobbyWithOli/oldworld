@@ -789,7 +789,7 @@ const BOONS = [
   [16, "Their Powder Is Damp", "Your opponent\u2019s war machines and black powder weapons may not fire in their first two turns, and their Wizards are \u22121 to all Casting rolls for the whole battle."],
   [17, "The Enemy Overextends", "Your opponent deploys their entire army before you place a single unit, and you take the first turn."],
   [18, "A Traitor in Their Camp", "One enemy Core unit of your choice is not deployed; it arrives at the start of their second turn. Their General is \u22121 Leadership for the battle."],
-  [19, "The Realm Is Roused", "One enemy unit of your choice fights the battle at half strength, rounding down, and you count 50 further victory points at the end of the game."],
+  [19, "The Ground Shakes", "Every cavalry, monstrous cavalry and chariot unit in your army may re-roll its charge distance, and in the first round of combat after charging is +1 Strength and re-rolls failed to-hit rolls."],
   [20, "The Whole Land Rises", "One enemy unit of your choice fights the battle at half strength, rounding down, your army re-rolls all failed break tests, and you take the first turn."],
 ].map(([n, title, effect]) => ({ n, title, effect }));
 
