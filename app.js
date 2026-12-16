@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "3bacab4f49";
+const BUILD = "3ff35738bc";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1507,11 +1507,11 @@ const CHART_PLACES = {
   },
   // the southern water
   sun: {
-    x: 600,
-    y: 124,
-    w: 96
+    x: 76,
+    y: 78,
+    w: 104
   },
-  // off the north-east coast, clear of the round plaque
+  // high in the north-western sky
   serpent: {
     x: 94,
     y: 690,

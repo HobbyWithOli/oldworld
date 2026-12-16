@@ -1154,7 +1154,7 @@ const CHART_ART = {
 const CHART_PLACES = {
   compass:  { x: 600, y: 672, w: 104 },   // the south-eastern ocean
   ships:    { x:  94, y: 690, w: 150 },   // the southern water
-  sun:      { x: 600, y: 124, w:  96 },   // off the north-east coast, clear of the round plaque
+  sun:      { x:  76, y:  78, w: 104 },   // high in the north-western sky
   serpent:  { x:  94, y: 690, w: 158 },   // the same southern water
   icebound: { x:  78, y:  74, w: 112 },   // a ship beset in the frozen north-west
 };
