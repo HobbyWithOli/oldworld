@@ -765,6 +765,142 @@ const BIOME_OF = {
 
 const biomeOf = (territoryId) => BIOMES[BIOME_OF[territoryId]] || null;
 
+/* ---- the places on the ground --------------------------------------
+   Every region has a seat and a town or two behind it. Nothing hangs
+   on them yet — they are here so the map reads as a country rather
+   than a set of coloured shapes, and so there is somewhere obvious to
+   hang sieges, buildings or garrisons later.
+
+   Where the Old World already has a name for a place, that name is
+   used. Where it does not — most of Norsca, Troll Country and the
+   passes — the name is ours, marked `ours: true`, and can be changed
+   without breaking anything. The `seat` is the one drawn on the map. */
+const SETTLEMENTS = {
+  "t-lyonesse": [
+    { name: "Lyonesse", kind: "city", seat: true },
+    { name: "Mousillon", kind: "ruin" },
+  ],
+  "t-couronne-gisoreux": [
+    { name: "Couronne", kind: "city", seat: true },
+    { name: "Gisoreux", kind: "city" },
+    { name: "L\u2019Anguille", kind: "port" },
+  ],
+  "t-bretonnia-south": [
+    { name: "Bordeleaux", kind: "port", seat: true },
+    { name: "Brionne", kind: "city" },
+    { name: "Quenelles", kind: "city" },
+  ],
+  "t-athel-loren": [
+    { name: "The King\u2019s Glade", kind: "glade", seat: true },
+    { name: "The Oak of Ages", kind: "glade" },
+    { name: "Talsyn", kind: "glade" },
+  ],
+  "t-westerland": [
+    { name: "Marienburg", kind: "port", seat: true },
+    { name: "Aarnau", kind: "town" },
+  ],
+  "t-middenland-talabecland": [
+    { name: "Middenheim", kind: "city", seat: true },
+    { name: "Talabheim", kind: "city" },
+    { name: "Carroburg", kind: "town" },
+  ],
+  "t-averland-stirland": [
+    { name: "Averheim", kind: "city", seat: true },
+    { name: "Wurtbad", kind: "city" },
+    { name: "Streissen", kind: "town" },
+  ],
+  "t-praag": [
+    { name: "Praag", kind: "city", seat: true },
+    { name: "Bolgasgrad", kind: "town" },
+  ],
+  "t-troll-country": [
+    { name: "The Lynsk Fords", kind: "town", seat: true, ours: true },
+    { name: "Vargsgard", kind: "keep", ours: true },
+  ],
+  "t-the-goromadny": [
+    { name: "Kraka Drak", kind: "hold", seat: true },
+    { name: "Sjoktraken", kind: "port" },
+  ],
+  "t-world-s-edge-mountains-north": [
+    { name: "Karak Ungor", kind: "hold", seat: true },
+    { name: "Karak Vlag", kind: "ruin" },
+  ],
+  "t-peak-pass": [
+    { name: "Karak Kadrin", kind: "hold", seat: true },
+    { name: "The Slayer\u2019s Gate", kind: "keep", ours: true },
+  ],
+  "t-crooked-moon-territory": [
+    { name: "Karak Eight Peaks", kind: "hold", seat: true },
+    { name: "Mount Gunbad", kind: "mine" },
+  ],
+  "t-black-fire-pass": [
+    { name: "Black Fire Keep", kind: "keep", seat: true, ours: true },
+    { name: "Sigmar\u2019s Cairn", kind: "ruin", ours: true },
+  ],
+  "t-mad-dog-pass": [
+    { name: "The Broken Teeth", kind: "keep", seat: true, ours: true },
+    { name: "Gnashrak\u2019s Camp", kind: "town", ours: true },
+  ],
+  "t-dragonback-mountains": [
+    { name: "Karak Azgal", kind: "hold", seat: true },
+    { name: "Black Crag", kind: "ruin" },
+  ],
+  "t-the-badlands": [
+    { name: "Barak Varr", kind: "port", seat: true },
+    { name: "The Iron Rock", kind: "keep" },
+  ],
+  "t-the-border-princes": [
+    { name: "Akendorf", kind: "town", seat: true },
+    { name: "Wusterburg", kind: "keep" },
+  ],
+  "t-miragliano": [
+    { name: "Miragliano", kind: "city", seat: true },
+    { name: "Pavona", kind: "town" },
+  ],
+  "t-tilea": [
+    { name: "Remas", kind: "city", seat: true },
+    { name: "Luccini", kind: "city" },
+    { name: "Verezzo", kind: "town" },
+  ],
+  "t-estalia": [
+    { name: "Magritta", kind: "city", seat: true },
+    { name: "Tobaro", kind: "port" },
+  ],
+  "t-bilbali-novareno": [
+    { name: "Bilbali", kind: "port", seat: true },
+    { name: "Novareno", kind: "town" },
+  ],
+  "t-the-sarl-coast": [
+    { name: "Vigsgard", kind: "hall", seat: true, ours: true },
+    { name: "Ormsfjord", kind: "port", ours: true },
+  ],
+  "t-baersonling-moors": [
+    { name: "Baerholm", kind: "hall", seat: true, ours: true },
+    { name: "The Moot Stones", kind: "ruin", ours: true },
+  ],
+  "t-the-skaeling-fjords": [
+    { name: "Icedrake Fjord", kind: "port", seat: true },
+    { name: "The Longship Graveyard", kind: "ruin" },
+  ],
+  "t-bjornling-reach": [
+    { name: "Skjold", kind: "port", seat: true },
+    { name: "Eyristaad", kind: "town" },
+  ],
+  "t-the-graeling-spur": [
+    { name: "Kraka Ravnsvake", kind: "hold", seat: true },
+    { name: "Graelsheim", kind: "hall", ours: true },
+  ],
+};
+
+const SETTLEMENT_KIND = {
+  city:  "city",      port: "port",       town: "town",
+  hold:  "dwarf hold", keep: "fortress",  hall: "mead hall",
+  glade: "glade",     ruin: "ruin",       mine: "mine",
+};
+const townsOf = (territoryId) => SETTLEMENTS[territoryId] || [];
+const seatOfTerritory = (territoryId) =>
+  townsOf(territoryId).find((x) => x.seat) || townsOf(territoryId)[0] || null;
+
 /* ---- the seasons ----------------------------------------------------
    A round is a month and three rounds make a season, so the year turns
    four times in twelve rounds. Every season leans on the road and on
@@ -7915,10 +8051,32 @@ export default function OldWorldCampaignMap() {
                 territories.map((t) => {
                   const pts = dragPts && selected === t.id ? dragPts : t.points;
                   const [cx, cy] = centroid(pts);
+                  /* The seat is written under the region in a smaller
+                     hand, the way a real map names the town inside the
+                     province. A small ring stands in for the place
+                     itself so the name has something to belong to. */
+                  const seat = seatOfTerritory(t.id);
+                  const fs = u(t.fs || 22);
                   return (
-                    <text key={`l-${t.id}`} x={cx} y={cy} textAnchor="middle" fill={INK.stroke} pointerEvents="none" style={{ ...serif, fontSize: u(t.fs || 22), letterSpacing: "0.05em" }}>
-                      {t.name}
-                    </text>
+                    <g key={`l-${t.id}`} pointerEvents="none">
+                      <text x={cx} y={cy} textAnchor="middle" fill={INK.stroke}
+                            style={{ ...serif, fontSize: fs, letterSpacing: "0.05em" }}>
+                        {t.name}
+                      </text>
+                      {seat && (
+                        <>
+                          <circle cx={cx - (seat.name.length * fs * 0.21) - u(7)} cy={cy + fs * 0.62}
+                                  r={u(3.4)} fill="none" stroke={INK.stroke}
+                                  strokeWidth={u(1.6)} strokeOpacity="0.6" />
+                          <text x={cx + u(5)} y={cy + fs * 0.78} textAnchor="middle" fill={INK.stroke}
+                                fillOpacity="0.62"
+                                style={{ ...serif, fontSize: fs * 0.62, letterSpacing: "0.08em",
+                                         fontStyle: "italic" }}>
+                            {seat.name}
+                          </text>
+                        </>
+                      )}
+                    </g>
                   );
                 })}
 
@@ -7934,10 +8092,16 @@ export default function OldWorldCampaignMap() {
                    at any zoom. */
                 const FS = u(18);
                 const SUB = u(11);
+                /* The seat goes on the plaque under the holder, so
+                   hovering a region tells you its name, whose it is
+                   and what stands in it. */
+                const seat = seatOfTerritory(activeT.id);
+                const seatLine = seat ? `${seat.name} \u00b7 ${SETTLEMENT_KIND[seat.kind] || seat.kind}` : "";
                 const nameW = activeT.name.length * FS * 0.52;
                 const holderW = holder.length * SUB * 0.55 + u(14); // swatch + gap
-                const w = Math.max(nameW, holderW) + u(22);
-                const h = u(48);
+                const seatW = seatLine.length * SUB * 0.52;
+                const w = Math.max(nameW, holderW, seatW) + u(22);
+                const h = seat ? u(63) : u(48);
                 // Armies sit at the centre too, so lift the plaque clear of them.
                 const armiesHere = Object.values(armies).filter((tid) => tid === activeT.id).length;
                 const lift = armiesHere ? u(50) : 0;
@@ -7956,6 +8120,12 @@ export default function OldWorldCampaignMap() {
                     <text x={holderStart + u(14)} y={y + u(39)} fill={INK.paper} fillOpacity={owner ? 0.9 : 0.55} style={{ ...sans, fontSize: SUB }}>
                       {holder}
                     </text>
+                    {seat && (
+                      <text x={midX} y={y + u(54)} textAnchor="middle" fill={INK.paper} fillOpacity="0.55"
+                            style={{ ...serif, fontSize: SUB, fontStyle: "italic", letterSpacing: "0.04em" }}>
+                        {seatLine}
+                      </text>
+                    )}
                   </g>
                 );
               })()}
@@ -8757,6 +8927,11 @@ export default function OldWorldCampaignMap() {
                                     {d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"}
                                     {biomeOf(d.id) ? ` · ${biomeOf(d.id).name.toLowerCase()}` : ""}
                                   </span>
+                                  {seatOfTerritory(d.id) && (
+                                    <span className="block text-xs" style={{ color: INK.muted, opacity: 0.7, fontStyle: "italic" }}>
+                                      {seatOfTerritory(d.id).name}
+                                    </span>
+                                  )}
                                   {isShut && (
                                     <span className="block text-xs mt-0.5" style={{ color: "#8fb8d8" }}>
                                       Snowed shut until the thaw
