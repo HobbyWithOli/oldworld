@@ -552,6 +552,83 @@ const shieldPath = (w, h) =>
 
 /* A general's seat: a small keep with their colours on the banner.
    Drawn at the capital so the road home is never in doubt. */
+/* The frame and the weather, laid over the map and clickable through.
+   Sized to the map's own box rather than to the viewBox, so panning
+   and zooming slide the country about underneath it and leave the
+   season where it is — which is how looking out of a window works. */
+function Surround({ round, phone }) {
+  const look = seasonLook(round);
+  const season = seasonOf(round);
+  const still = typeof window !== "undefined" && window.matchMedia &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const grains = useMemo(
+    () => (still ? [] : weatherFor(season, phone ? 14 : 40)),
+    [season, phone, still]
+  );
+  /* A transform percentage is a percentage of the thing being moved,
+     not of what it is moving across — so a snowflake told to fall
+     125% fell eight pixels and was never seen. The box measures
+     itself and hands the distance to the keyframes in pixels. */
+  const box = useRef(null);
+  const [fall, setFall] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => setFall(el.clientHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="absolute inset-0"
+         style={{ pointerEvents: "none", overflow: "hidden", zIndex: 3,
+                  ["--wxh"]: `${fall + 40}px` }}>
+      {/* the wash: a few percent, so the ground still reads */}
+      <div className="absolute inset-0" style={{ backgroundColor: look.wash }} />
+      {/* the frame: a rule just inside the edge and a glow behind it */}
+      <div className="absolute inset-0"
+           style={{ boxShadow: `inset 0 0 ${phone ? 34 : 72}px ${look.glow},
+                                inset 0 0 0 2px ${look.edge}66` }} />
+      {/* corner marks, the way a map of this sort is usually finished */}
+      {[[0, 0, 1, 1], [1, 0, -1, 1], [0, 1, 1, -1], [1, 1, -1, -1]].map(([x, y, dx, dy], i) => (
+        <svg key={i} width="26" height="26" className="absolute"
+             style={{ left: x ? undefined : 6, right: x ? 6 : undefined,
+                      top: y ? undefined : 6, bottom: y ? 6 : undefined, opacity: 0.8 }}>
+          <path d={`M ${dx > 0 ? 2 : 24} ${13}
+                    L ${dx > 0 ? 2 : 24} ${dy > 0 ? 2 : 24}
+                    L ${13} ${dy > 0 ? 2 : 24}`}
+                fill="none" stroke={look.edge} strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      ))}
+      {/* the weather */}
+      {grains.map((g) => (
+        <span
+          key={g.key}
+          className={look.drift === "motes" ? "wx-rise" : "wx-fall"}
+          style={{
+            position: "absolute",
+            left: `${g.left}%`,
+            top: look.drift === "motes" ? "100%" : -20,
+            width: g.size,
+            height: look.drift === "leaves" ? g.size * 0.7 : g.size,
+            backgroundColor: g.colour,
+            borderRadius: g.round ? "50%" : "40% 60% 45% 55%",
+            opacity: look.drift === "motes" ? 0.55 : 0.9,
+            /* A pale grain on cream paper needs an edge or it is not
+               there at all. */
+            boxShadow: look.drift === "leaves" ? "none" : "0 0 3px rgba(40,60,75,0.35)",
+            animationDuration: `${g.dur}s`,
+            animationDelay: `${g.delay}s`,
+            ["--sway"]: `${g.sway}px`,
+            ["--spin"]: `${g.spin}deg`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function Keep({ x, y, w = 26, color, heraldry, initial, uid }) {
   const t = w / 26; // the shapes below are drawn at w = 26
   const bodyW = 16 * t, bodyH = 13 * t;
@@ -1000,6 +1077,68 @@ const CLIMATE = {
 };
 const climateOf = (territoryId) => CLIMATE[territoryId] || "temperate";
 const CLIMATE_NAME = { north: "the far north", temperate: "temperate country", south: "the south" };
+
+/* ---- how the season looks ------------------------------------------
+   A frame around the map and a little weather drifting over it. The
+   map itself is never tinted hard enough to change how the ground
+   reads: the colours below sit at a few percent, and the frame does
+   the work. Everything here is decoration and nothing in it can be
+   clicked.
+
+   The motion is CSS keyframes on a dozen or so spans rather than
+   anything per-frame in JavaScript, because six people will have
+   this open on phones for an evening. It is turned off entirely for
+   anyone who has asked their system for less movement. */
+const SEASON_LOOK = {
+  Spring: {
+    edge: "#5f8c49", glow: "rgba(95,140,73,0.34)", wash: "rgba(140,180,110,0.06)",
+    drift: "blossom", speed: [13, 20], size: [5, 9], tilt: 30,
+    grains: ["#e8b9cb", "#f3dde6", "#bcd9a6"],
+  },
+  Summer: {
+    edge: "#b8891a", glow: "rgba(184,137,26,0.30)", wash: "rgba(206,170,70,0.055)",
+    drift: "motes", speed: [18, 27], size: [3, 6], tilt: 12,
+    grains: ["#e0c777", "#cdb15c", "#f1e2ac"],
+  },
+  Autumn: {
+    edge: "#9c4f14", glow: "rgba(156,79,20,0.34)", wash: "rgba(176,110,50,0.06)",
+    drift: "leaves", speed: [9, 15], size: [6, 11], tilt: 46,
+    grains: ["#b2611f", "#80411a", "#cc8532"],
+  },
+  Winter: {
+    edge: "#6f9ec4", glow: "rgba(111,158,196,0.38)", wash: "rgba(150,185,215,0.07)",
+    drift: "snow", speed: [14, 24], size: [5, 10], tilt: 18,
+    grains: ["#ffffff", "#eaf4fb", "#c3dcef"],
+  },
+};
+const seasonLook = (round) => SEASON_LOOK[seasonOf(round)] || SEASON_LOOK.Summer;
+
+/* The same weather every time a given season comes round, rather than
+   a fresh scatter on every render — a reshuffle on each keystroke is
+   the sort of thing you notice out of the corner of your eye. */
+const weatherFor = (season, count) => {
+  const look = SEASON_LOOK[season] || SEASON_LOOK.Summer;
+  let seed = 0;
+  for (let i = 0; i < season.length; i++) seed = (seed * 31 + season.charCodeAt(i)) >>> 0;
+  const rnd = () => {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    return seed / 4294967296;
+  };
+  return Array.from({ length: count }, (_, i) => {
+    const a = rnd(), b = rnd(), c = rnd(), d = rnd();
+    return {
+      key: i,
+      left: a * 100,
+      size: look.size[0] + b * (look.size[1] - look.size[0]),
+      dur: look.speed[0] + c * (look.speed[1] - look.speed[0]),
+      delay: -(d * (look.speed[1] + 6)),
+      colour: look.grains[i % look.grains.length],
+      sway: (a - 0.5) * look.tilt * 2,
+      spin: look.drift === "leaves" ? 360 * (c > 0.5 ? 1 : -1) : 0,
+      round: look.drift !== "leaves",
+    };
+  });
+};
 
 const seasonOf = (round) => dateOf(round).season;
 const seasonRule = (round) => SEASON_RULES[seasonOf(round)] || SEASON_RULES.Summer;
@@ -8877,6 +9016,9 @@ export default function OldWorldCampaignMap() {
                   />
                 ))}
             </svg>
+
+            {/* The season, over the map and clickable through it. */}
+            {!editing && !routing && <Surround round={campaign.round} phone={phone} />}
 
             {/* --- the reveal playing out ---
                  The march, then the battle cry. The detail waits for the
