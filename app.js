@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "5458440902";
+const BUILD = "c06ea08df1";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -1416,6 +1416,88 @@ const weatherFor = (season, count) => {
     };
   });
 };
+
+/* ---- the furniture an old chart carries ----------------------------
+   Engravings in the sea, where a chart engraver would have put them.
+   They live in the map's own coordinates, so they pan and zoom with
+   the country rather than floating over the window, and they sit in
+   the roomiest water on the board — found by measuring how far each
+   patch of sea is from the nearest coast rather than by eye.
+
+   The compass rose is always there, because a chart has one. The
+   rest keep the sailing season: the fleet puts to sea in spring, the
+   sun stands over summer, the serpent comes with the autumn gales
+   that cost a crossing fifteen, and the frozen north gets a bare
+   tree in winter. The whole set is public domain; see art/CREDITS.md.
+
+   They are white ink on transparency, used as masks with the
+   season's colour painted through, so one file serves every season. */
+const CHART_ART = {
+  compass: {
+    file: "art/compass.png",
+    w: 518,
+    h: 518
+  },
+  ships: {
+    file: "art/ships.png",
+    w: 860,
+    h: 708
+  },
+  sun: {
+    file: "art/sun.png",
+    w: 460,
+    h: 449
+  },
+  serpent: {
+    file: "art/serpent.png",
+    w: 673,
+    h: 480
+  },
+  baretree: {
+    file: "art/baretree.png",
+    w: 455,
+    h: 567
+  }
+};
+/* x, y and width in board units; the board is 677 by 765. */
+const CHART_PLACES = {
+  compass: {
+    x: 600,
+    y: 672,
+    w: 104
+  },
+  // the south-eastern ocean
+  ships: {
+    x: 94,
+    y: 690,
+    w: 150
+  },
+  // the southern water
+  sun: {
+    x: 600,
+    y: 124,
+    w: 96
+  },
+  // off the north-east coast, clear of the round plaque
+  serpent: {
+    x: 94,
+    y: 690,
+    w: 158
+  },
+  // the same southern water
+  baretree: {
+    x: 66,
+    y: 70,
+    w: 76
+  } // the frozen north-west
+};
+const SEASON_CHART = {
+  Spring: ["compass", "ships"],
+  Summer: ["compass", "sun"],
+  Autumn: ["compass", "serpent"],
+  Winter: ["compass", "baretree"]
+};
+const chartFor = round => SEASON_CHART[seasonOf(round)] || SEASON_CHART.Summer;
 const seasonOf = round => dateOf(round).season;
 const seasonRule = round => SEASON_RULES[seasonOf(round)] || SEASON_RULES.Summer;
 
@@ -11496,6 +11578,39 @@ function OldWorldCampaignMap() {
               opacity: backdrop.opacity,
               preserveAspectRatio: "xMidYMid meet",
               pointerEvents: "none"
+            }), backdrop && !editing && !routing && _jsxs("g", {
+              pointerEvents: "none",
+              children: [_jsx("defs", {
+                children: chartFor(campaign.round).map(k => {
+                  const a = CHART_ART[k],
+                    at = CHART_PLACES[k];
+                  const h = at.w * (a.h / a.w);
+                  return _jsx("mask", {
+                    id: `chart-${k}`,
+                    children: _jsx("image", {
+                      href: a.file,
+                      x: at.x - at.w / 2,
+                      y: at.y - h / 2,
+                      width: at.w,
+                      height: h,
+                      preserveAspectRatio: "xMidYMid meet"
+                    })
+                  }, `cm-${k}`);
+                })
+              }), chartFor(campaign.round).map(k => {
+                const at = CHART_PLACES[k];
+                const a = CHART_ART[k];
+                const h = at.w * (a.h / a.w);
+                return _jsx("rect", {
+                  x: at.x - at.w / 2,
+                  y: at.y - h / 2,
+                  width: at.w,
+                  height: h,
+                  fill: INK.seaLine,
+                  opacity: k === "compass" ? 0.5 : 0.3,
+                  mask: `url(#chart-${k})`
+                }, `cr-${k}`);
+              })]
             }), !backdrop && _jsxs(_Fragment, {
               children: [_jsx("text", {
                 x: "720",
