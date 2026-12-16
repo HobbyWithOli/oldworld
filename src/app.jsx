@@ -6973,7 +6973,12 @@ export default function OldWorldCampaignMap() {
                  The frame keeps the map's own proportions and sits in the
                  middle, rather than being a wide box with the map adrift
                  in the centre of it. */
-              flex: flow ? undefined : "1 1 auto",
+              /* On a phone the width is what runs out first, so the frame
+                 takes the width it has and lets the ratio set its height.
+                 Left to stretch it stands taller than the map inside it
+                 and leaves a band of dead border underneath. */
+              flex: flow ? undefined : phone ? "0 0 auto" : "1 1 auto",
+              width: !flow && phone ? "100%" : undefined,
               minHeight: 0,
               display: "flex",
               aspectRatio: flow ? undefined : `${VB_W} / ${VB_H}`,

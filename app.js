@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "eb19f10b9c";
+const BUILD = "f0b08494d1";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5385,13 +5385,13 @@ const LOG_CAP = 100;
    map would keep showing the old one. The paths stay put, so a campaign
    that saved a pointer to one still resolves. */
 const DEFAULT_BACKDROP = {
-  src: "assets/map.webp?v=d847c324",
+  src: "assets/map.webp?v=caa643c6",
   x: 0,
   y: 0,
   scale: 1,
   opacity: 1
 };
-const BACKDROP_HI = "assets/map-hi.webp?v=91dd57dd";
+const BACKDROP_HI = "assets/map-hi.webp?v=9c314e14";
 const SAVED_CAMPAIGN = {
   title: "The Old World Campaign",
   round: 1,
@@ -9664,7 +9664,12 @@ function OldWorldCampaignMap() {
                The frame keeps the map's own proportions and sits in the
                middle, rather than being a wide box with the map adrift
                in the centre of it. */
-            flex: flow ? undefined : "1 1 auto",
+            /* On a phone the width is what runs out first, so the frame
+               takes the width it has and lets the ratio set its height.
+               Left to stretch it stands taller than the map inside it
+               and leaves a band of dead border underneath. */
+            flex: flow ? undefined : phone ? "0 0 auto" : "1 1 auto",
+            width: !flow && phone ? "100%" : undefined,
             minHeight: 0,
             display: "flex",
             aspectRatio: flow ? undefined : `${VB_W} / ${VB_H}`,
