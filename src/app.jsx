@@ -2028,6 +2028,11 @@ const CAT_ONE = Object.fromEntries(UNIT_CATS.map((c) => [c.key, c.one]));
    reads it the same way — at 500 it still shows Characters capped at
    250 and Core needing 125. */
 const BM_SINGLE = { character: 0.25, core: 0.35, special: 0.3, rare: 0.25, mercenary: 0.25 };
+/* Swarms and war beasts never count towards the number of units an
+   army must field; war machines count in a Battle March and not in a
+   larger game. */
+const TROOP_NEVER_COUNTS = new Set(["Sw", "SC", "WB"]);
+const TROOP_WAR_MACHINE = new Set(["WM"]);
 const BM_MIN_UNITS = 2;
 const STD_MIN_UNITS = 3;
 const BATTLE_MARCH_MAX = 750;
@@ -2129,7 +2134,14 @@ const overspends = (u) =>
 /* Totals, and every limit the muster puts on them. Nothing here
    blocks a list — a warning is a warning, and six friends at a table
    can decide for themselves. */
-const musterCheck = (units, muster) => {
+const musterCheck = (units, muster, catalogue = []) => {
+  /* The roster row carries no troop type, so it is read back off the
+     catalogue by name. That way a list written before any of this
+     existed is judged by the same rule as one written today. */
+  const troopOf = (u) => {
+    const e = catalogue.find((x) => (x.name || "").toLowerCase() === (u.name || "").toLowerCase());
+    return (e && e.troop) || u.troop || null;
+  };
   const rows = (Array.isArray(units) ? units : []).filter((u) => u && u.name);
   const total = rows.reduce((n, u) => n + unitPts(u), 0);
   const byCat = {};
@@ -2138,8 +2150,19 @@ const musterCheck = (units, muster) => {
     const k = byCat[u.cat] === undefined ? "core" : u.cat;
     byCat[k] += unitPts(u);
   }
-  const nonChar = rows.filter((u) => u.cat !== "character").length;
   const bm = muster <= BATTLE_MARCH_MAX;
+  /* Not simply everything that is not a character. Swarms and war
+     beasts never count towards the minimum, and a war machine counts
+     only in a Battle March. */
+  const counts = rows.filter((u) => {
+    if (u.cat === "character") return false;
+    const t = troopOf(u);
+    if (TROOP_NEVER_COUNTS.has(t)) return false;
+    if (TROOP_WAR_MACHINE.has(t) && !bm) return false;
+    return true;
+  });
+  const nonChar = counts.length;
+  const uncounted = rows.filter((u) => u.cat !== "character" && !counts.includes(u));
   const notes = [];
   const pc = (f) => Math.round(f * 100);
 
@@ -2151,7 +2174,13 @@ const musterCheck = (units, muster) => {
 
     const minUnits = bm ? BM_MIN_UNITS : STD_MIN_UNITS;
     if (nonChar < minUnits)
-      notes.push({ bad: true, text: `${minUnits} non-character units needed; this list has ${nonChar}.` });
+      notes.push({
+        bad: true,
+        text: `${minUnits} non-character units needed; this list has ${nonChar}.`
+          + (uncounted.length
+            ? ` ${uncounted.map((u) => u.name).join(", ")} ${uncounted.length === 1 ? "does" : "do"} not count towards it.`
+            : ""),
+      });
 
     /* The Grand Army percentages, which hold at every muster. */
     for (const c of UNIT_CATS) {
@@ -4517,7 +4546,7 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
     warn: paper ? "#9c4a2b" : "#c9683f",
     accent: paper ? "#6b5a3a" : INK.accent,
   };
-  const chk = musterCheck(roster.units, muster);
+  const chk = musterCheck(roster.units, muster, catalogue);
   const listId = `cat-${general.id}`;
 
   /* The catalogue already knows what kind of unit this is and what it
@@ -4841,7 +4870,8 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
             {" "}Battle March adds a cap on any one unit — {Math.floor(BM_SINGLE.character * muster)} on a character,{" "}
             {Math.floor(BM_SINGLE.core * muster)} on a Core unit, {Math.floor(BM_SINGLE.special * muster)} on a Special,{" "}
             {Math.floor(BM_SINGLE.rare * muster)} on a Rare or Mercenary — and asks for {BM_MIN_UNITS} non-character units
-            rather than {STD_MIN_UNITS}.
+            rather than {STD_MIN_UNITS}. No unit may have a Unit Strength above 20; the catalogue does not carry
+            Unit Strength, so that one is yours to check.
           </>
         ) : (
           <> {STD_MIN_UNITS} non-character units, and a character to lead them.</>
@@ -4912,7 +4942,7 @@ function CataloguePicker({ faction, catalogue, col, editable, onAdd, onClose }) 
                       u.cat === "character" ? null
                         : num(u.max) > 0 ? `${Math.max(1, num(u.min) || 1)}–${num(u.max)} models`
                         : num(u.min) > 1 ? `${num(u.min)}+ models` : null,
-                      TROOP_TYPES[u.troop] || u.troop,
+                      TROOP_TYPES[u.troop] === undefined ? u.troop : TROOP_TYPES[u.troop],
                       plural((u.mounts || []).filter((m) => m.name !== "On foot").length, "mount"),
                       plural((u.rules || []).length, "rule"),
                       u.page,
@@ -5096,6 +5126,13 @@ const TROOP_TYPES = {
   RCa: "Regular Cavalry", HCa: "Heavy Cavalry", LCa: "Light Cavalry", MCa: "Monstrous Cavalry",
   MB: "Monstrous Beast", MCr: "Monstrous Creature", BE: "Behemoth", SC: "Swarm",
   WM: "War Machine", Ch: "Chariot", HCh: "Heavy Chariot", LCh: "Light Chariot",
+  /* The catalogue spells four of these differently from the two-letter
+     forms above, and every unit carrying one was printing its raw code
+     where its troop type should be: every Treeman in Phil's army said
+     "Be". NChar is not a troop type at all — it is how the source marks
+     a named character — so it is shown as nothing rather than as a
+     word the rulebook does not use. */
+  Be: "Behemoth", Sw: "Swarm", WB: "War Beast", NChar: "",
 };
 
 /* One statline. Nine columns is too many for a phone, so it is drawn
@@ -5378,7 +5415,8 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                       <span className="tnum" style={{ ...serif, fontSize: "0.95rem", color: col.ink }}>{unitPts(u)}</span>
                     </div>
                     <div style={{ fontSize: "0.79rem", color: col.faint }}>
-                      {[TROOP_TYPES[e.troop] || e.troop, e.page].filter(Boolean).join(" · ")}
+                      {[TROOP_TYPES[e.troop] === undefined ? e.troop : TROOP_TYPES[e.troop], e.page]
+                        .filter(Boolean).join(" · ")}
                     </div>
                     {/* A mounted model is two profiles and the books
                         print them together, so the mount goes here
