@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "88e21f718d";
+const BUILD = "4c91816d2b";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4076,96 +4076,459 @@ const deedMet = (deedId, line, ctx) => {
    number at all. Armour has no column, so an armour gift is text. */
 const GIFTS = [{
   n: 1,
+  rule: "+1 Leadership.",
   name: "A Crown of Iron Thorns",
-  effect: "+1 Leadership. What grows from his skull is not a helm, and it does not come off."
+  says: "What grows from his skull is not a helm, and it does not come off.",
+  khorne: {
+    name: "A Crown of Brass",
+    says: "It was not given. It was beaten on, and he has not asked for it to come off."
+  },
+  slaanesh: {
+    name: "The Diadem of Admirers",
+    says: "He is looked at now wherever he stands, and he has learned to stand accordingly."
+  },
+  nurgle: {
+    name: "Something Flowered on His Brow",
+    says: "It opened in the night. The lads find it strangely reassuring."
+  },
+  tzeentch: {
+    name: "A Crown of Turning Spires",
+    says: "Nine points of bone, and there were not nine of them yesterday."
+  }
 }, {
   n: 2,
+  rule: "+1 to armour value.",
   name: "Hide Like Cooling Slag",
-  effect: "+1 to armour value. Nothing grazes him twice in the same place."
+  says: "Nothing grazes him twice in the same place.",
+  khorne: {
+    name: "Hide Like Cooling Slag",
+    says: "Beaten on an anvil and quenched in something that screamed."
+  },
+  slaanesh: {
+    name: "A Skin of Lacquer",
+    says: "Flawless, cold to the touch, and well worth the looking at."
+  },
+  nurgle: {
+    name: "Rind",
+    says: "Thick and pale, and warm underneath. Very little gets through it."
+  },
+  tzeentch: {
+    name: "Plates That Were Not There",
+    says: "They arrange themselves differently each morning, and always in time."
+  }
 }, {
   n: 3,
+  rule: "+1 Attack.",
   name: "The Third Arm",
-  effect: "+1 Attack. It came out of his back, and it holds a weapon well enough."
+  says: "It came out of his back, and it holds a weapon well enough.",
+  khorne: {
+    name: "The Third Arm",
+    says: "It came out of his back and it holds an axe well enough."
+  },
+  slaanesh: {
+    name: "One Hand More",
+    says: "For the things that two hands could never quite manage at once."
+  },
+  nurgle: {
+    name: "A Helpful Limb",
+    says: "The Grandfather gives, and what he gives is useful."
+  },
+  tzeentch: {
+    name: "The Unplanned Limb",
+    says: "It was not in the design. The design has been revised around it."
+  }
 }, {
   n: 4,
+  rule: "+1 Toughness.",
   name: "Rimed Veins",
-  effect: "+1 Toughness. His blood stopped moving some time ago and he has not missed it."
+  says: "His blood stopped moving some time ago and he has not missed it.",
+  khorne: {
+    name: "Veins of Slag",
+    says: "What runs in him now will not run out of him quickly."
+  },
+  slaanesh: {
+    name: "A Higher Threshold",
+    says: "He feels every bit of it. He simply finds that he does not mind."
+  },
+  nurgle: {
+    name: "Rimed Veins",
+    says: "His blood stopped moving some time ago and he has not missed it."
+  },
+  tzeentch: {
+    name: "A Body Twice Rewritten",
+    says: "Whatever killed him last time has been edited out of him."
+  }
 }, {
   n: 5,
+  rule: "+1 Weapon Skill.",
   name: "Fingers of Glass",
-  effect: "+1 Weapon Skill. They ring when he closes his fist."
+  says: "They ring when he closes his fist.",
+  khorne: {
+    name: "Hands That Know the Weight",
+    says: "He has stopped looking at where the blade is going."
+  },
+  slaanesh: {
+    name: "Fingers of Glass",
+    says: "They ring when he closes his fist, and he closes it beautifully."
+  },
+  nurgle: {
+    name: "A Patient Grip",
+    says: "He has all the time there is, and he knows where to put a blade."
+  },
+  tzeentch: {
+    name: "Nine Joints Where There Were Three",
+    says: "The hand folds in directions the eye cannot follow."
+  }
 }, {
   n: 6,
+  rule: "+1 Initiative.",
   name: "The Long Tongue",
-  effect: "+1 Initiative. It tastes the air before he decides where to be."
+  says: "It tastes the air before he decides where to be.",
+  khorne: {
+    name: "First to the Blood",
+    says: "He is moving before the horns are."
+  },
+  slaanesh: {
+    name: "The Long Tongue",
+    says: "It tastes the air before he decides where to be."
+  },
+  nurgle: {
+    name: "The Twitch",
+    says: "Something under the skin flinches first and takes him with it."
+  },
+  tzeentch: {
+    name: "He Has Already Seen This",
+    says: "He moves the way a man does who remembers the next moment."
+  }
 }, {
   n: 7,
+  rule: "+1 Wound.",
   name: "Many Mouths",
-  effect: "+1 Wound. They argue among themselves, but they all close."
+  says: "They argue among themselves, but they all close.",
+  khorne: {
+    name: "More to Cut Through",
+    says: "There is simply more of him than there was."
+  },
+  slaanesh: {
+    name: "Many Mouths",
+    says: "They argue among themselves, but they all close, and they all sing."
+  },
+  nurgle: {
+    name: "The Grandfather's Larder",
+    says: "Generously filled, and it closes over whatever you put into it."
+  },
+  tzeentch: {
+    name: "Organs in Duplicate",
+    says: "Ask him which heart is the real one and he will ask you which day."
+  }
 }, {
   n: 8,
+  rule: "+1 Strength.",
   name: "The Hungering Blade",
-  effect: "+1 Strength. The weapon he carries has begun to feed itself."
+  says: "The weapon he carries has begun to feed itself.",
+  khorne: {
+    name: "The Hungering Blade",
+    says: "The weapon he carries has begun to feed itself."
+  },
+  slaanesh: {
+    name: "The Perfect Stroke",
+    says: "Nothing wasted anywhere in the arm."
+  },
+  nurgle: {
+    name: "Swollen Arms",
+    says: "Thick as a gatepost, and about as easy to argue with."
+  },
+  tzeentch: {
+    name: "Strength Borrowed Forward",
+    says: "From a version of himself that will not now be needed."
+  }
 }, {
   n: 9,
+  rule: "+1 Movement.",
   name: "Hooves",
-  effect: "+1 Movement. He has not walked quietly since."
+  says: "He has not walked quietly since.",
+  khorne: {
+    name: "Hooves",
+    says: "He has not walked quietly since, and he has not wanted to."
+  },
+  slaanesh: {
+    name: "A Dancer's Legs",
+    says: "He arrives early and contrives to make it look like courtesy."
+  },
+  nurgle: {
+    name: "The Long Stride",
+    says: "Unhurried, and somehow always closer than he was."
+  },
+  tzeentch: {
+    name: "Legs of a Different Beast",
+    says: "They belonged to a bird last week. Nobody has asked about it."
+  }
 }, {
   n: 10,
+  rule: "Enemies shooting at this character are −1 to hit.",
   name: "Smoke For Blood",
-  effect: "Enemies shooting at this character are \u22121 to hit. What leaks out of him hangs about and will not clear."
+  says: "What leaks out of him hangs about and will not clear.",
+  khorne: {
+    name: "Smoke For Blood",
+    says: "What leaks out of him hangs about and will not clear."
+  },
+  slaanesh: {
+    name: "A Haze of Perfume",
+    says: "Sweet, heavy, and it ruins the aim of anyone downwind."
+  },
+  nurgle: {
+    name: "A Cloud of Flies",
+    says: "They are very loyal and they will not be shooed."
+  },
+  tzeentch: {
+    name: "He Is Somewhat Elsewhere",
+    says: "Aim at where he is and you find you have aimed at where he was."
+  }
 }, {
   n: 11,
+  rule: "Enemy models in base contact are −1 to hit this character.",
   name: "Gilded Rot",
-  effect: "Enemy models in base contact are \u22121 to hit this character. The smell alone is an argument."
+  says: "The smell alone is an argument.",
+  khorne: {
+    name: "A Face Worth Flinching From",
+    says: "Men look at him and their arms go wrong."
+  },
+  slaanesh: {
+    name: "Distracting Beauty",
+    says: "It is very hard to hit a thing you have stopped wanting to."
+  },
+  nurgle: {
+    name: "Gilded Rot",
+    says: "The smell alone is an argument."
+  },
+  tzeentch: {
+    name: "A Shape That Will Not Settle",
+    says: "The eye keeps correcting itself, and the hand follows it."
+  }
 }, {
   n: 12,
+  rule: "Friendly units within 6 inches may use this character's Leadership, whether or not he is the General.",
   name: "A Voice of Brass",
-  effect: "Friendly units within 6 inches may use this character\u2019s Leadership, whether or not he is the General."
+  says: "It carries, and it does not ask twice.",
+  khorne: {
+    name: "A Voice of Brass",
+    says: "It carries, and it does not ask twice."
+  },
+  slaanesh: {
+    name: "A Voice Like Warm Wine",
+    says: "They would follow it into worse places than this one."
+  },
+  nurgle: {
+    name: "The Kindly Word",
+    says: "He calls them by name, all of them, and they stay."
+  },
+  tzeentch: {
+    name: "He Says What They Were About To",
+    says: "Being told is indistinguishable from having decided."
+  }
 }, {
   n: 13,
+  rule: "The first wound this character suffers in each battle is discarded on a 4+.",
   name: "Scales Beneath the Skin",
-  effect: "The first wound this character suffers in each battle is discarded on a 4+."
+  says: "The first blow of the day tends to find brass.",
+  khorne: {
+    name: "Scales Beneath the Skin",
+    says: "The first blow of the day tends to find brass."
+  },
+  slaanesh: {
+    name: "The First Cut Is Welcome",
+    says: "He opens his arms to it, and it does him no harm at all."
+  },
+  nurgle: {
+    name: "It Closes Over",
+    says: "Before the blood has decided to leave, the wound has decided against it."
+  },
+  tzeentch: {
+    name: "That Wound Was Reconsidered",
+    says: "It happened. Then it was agreed that it had not."
+  }
 }, {
   n: 14,
+  rule: "+1 Strength on any turn this character charges.",
   name: "Antlers of the Deep Wood",
-  effect: "+1 Strength on any turn this character charges. He lowers his head a long way before he hits."
+  says: "He lowers his head a long way before he hits.",
+  khorne: {
+    name: "The Lowered Horns",
+    says: "He does not slow down for anything, least of all a shield wall."
+  },
+  slaanesh: {
+    name: "The Breathless Approach",
+    says: "He arrives the way a thing arrives that has been looked forward to."
+  },
+  nurgle: {
+    name: "The Weight of Him",
+    says: "Slow to start, and nothing stops it once it has."
+  },
+  tzeentch: {
+    name: "Antlers of the Deep Wood",
+    says: "He lowers his head a long way before he hits, and it is longer each time."
+  }
 }, {
   n: 15,
+  rule: "Enemy units within 8 inches that are called upon to take a Panic test do so at −1 Leadership.",
   name: "He Is Spoken Of",
-  effect: "Enemy units within 8 inches that are called upon to take a Panic test do so at \u22121 Leadership."
+  says: "Nobody can say who told them, and everyone was told.",
+  khorne: {
+    name: "They Know the Banner",
+    says: "Word of what he leaves behind him arrives before he does."
+  },
+  slaanesh: {
+    name: "They Have Heard What He Does",
+    says: "And some of them, quietly, were curious. That is the worse half."
+  },
+  nurgle: {
+    name: "They Have Smelled Him",
+    says: "The line knows what is coming, and knows that it is patient."
+  },
+  tzeentch: {
+    name: "He Is Spoken Of",
+    says: "Nobody can say who told them, and everyone was told."
+  }
 }, {
   n: 16,
+  rule: "This character is set out after both armies have deployed, anywhere more than 12 inches from an enemy model.",
   name: "The Patient Shadow",
-  effect: "This character is set out after both armies have deployed, anywhere more than 12 inches from an enemy model."
+  says: "He was deployed. The question of where was left open.",
+  khorne: {
+    name: "He Finds the Fighting",
+    says: "Nobody saw where he came in. Everyone saw where he got to."
+  },
+  slaanesh: {
+    name: "The Late Arrival",
+    says: "He comes in last, and the room rearranges itself around him."
+  },
+  nurgle: {
+    name: "He Was Always in the Ditch",
+    says: "Since before you got here, if you want the truth of it."
+  },
+  tzeentch: {
+    name: "The Patient Shadow",
+    says: "He was deployed. The question of where was left open."
+  }
 }, {
   n: 17,
+  rule: "Once per battle, in place of his attacks, every enemy model in base contact suffers a Strength 4 hit with no armour save allowed.",
   name: "Lungs of the Pyre",
-  effect: "Once per battle, in place of his attacks, every enemy model in base contact suffers a Strength 4 hit with no armour save allowed."
+  says: "What he breathes out was not air when it went in.",
+  khorne: {
+    name: "The Blood Boils Over",
+    says: "Once a battle, whatever is holding him gets let go of."
+  },
+  slaanesh: {
+    name: "A Note Held Too Long",
+    says: "Something gives in the throat, and everything near it comes apart."
+  },
+  nurgle: {
+    name: "A Generous Cough",
+    says: "He shares. He has always shared."
+  },
+  tzeentch: {
+    name: "Lungs of the Pyre",
+    says: "What he breathes out was not air when it went in."
+  }
 }, {
   n: 18,
+  rule: "+1 Attack. −1 Initiative.",
   name: "The Burden of Favour",
-  effect: "+1 Attack. \u22121 Initiative. The gods give with both hands and take back with one."
+  says: "The gods give with both hands and take back with one.",
+  khorne: {
+    name: "More Arm Than Thought",
+    says: "He swings more and waits less, and both of those are true."
+  },
+  slaanesh: {
+    name: "Gorged on Favour",
+    says: "Heavy with gifts, and slower for the carrying of them."
+  },
+  nurgle: {
+    name: "The Grandfather's Generosity",
+    says: "He gives with both hands, and a man can only carry so much."
+  },
+  tzeentch: {
+    name: "The Burden of Favour",
+    says: "The gods give with both hands and take back with one."
+  }
 }, {
   n: 19,
+  rule: "The first time this character is slain, roll a D6 at the end of the phase. On a 5+ he stands up where he fell with one wound remaining.",
   name: "A Second Face",
-  effect: "The first time this character is slain, roll a D6 at the end of the phase. On a 5+ he stands up where he fell with one wound remaining, wearing a face that is not the one he had."
+  says: "He wears one that is not the one he had.",
+  khorne: {
+    name: "He Has Not Finished",
+    says: "Dying is a thing that happens to men who have run out of enemies."
+  },
+  slaanesh: {
+    name: "One More Encore",
+    says: "He could not bear for it to end there, and neither could his patron."
+  },
+  nurgle: {
+    name: "Nothing Is Wasted",
+    says: "What falls over gets up again. That is the whole of the Garden."
+  },
+  tzeentch: {
+    name: "A Second Face",
+    says: "He stands up wearing one that is not the one he had."
+  }
 }, {
   n: 20,
+  rule: "Take any gift on this table the champion does not already carry, in place of rolling.",
   name: "The Gods Look Long",
-  effect: "Take any gift on this table the champion does not already carry, in place of rolling."
+  says: "They were patient about it, which should have been the warning.",
+  khorne: {
+    name: "He Has Earned the Choosing",
+    says: "Skulls enough have gone to the throne. He may name what he is owed."
+  },
+  slaanesh: {
+    name: "He Knows What He Wants",
+    says: "He has always known. He was only waiting to be asked."
+  },
+  nurgle: {
+    name: "The Grandfather Asks What He Needs",
+    says: "And means it, which is the unsettling part."
+  },
+  tzeentch: {
+    name: "The Gods Look Long",
+    says: "This was the gift all along. The others were only the road to it."
+  }
 }];
+
+/* Which god a general answers to, as a key rather than the patron
+   itself, because the gifts are filed under the same words. */
+const patronKeyOf = g => {
+  const f = g && g.faction || "";
+  for (const k of ["khorne", "slaanesh", "nurgle", "tzeentch"]) if (new RegExp(k, "i").test(f)) return k;
+  return null; // the Ruinous Powers, undivided
+};
+
+/* One gift in its patron's own words. The rule is written once and
+   never per god, so the five wordings cannot drift apart mechanically
+   however often they are edited: only the name and the line under it
+   belong to the god. A general with no particular patron gets the
+   plain wording. */
+const giftAs = (g, key) => {
+  const v = key && g[key] || g;
+  return {
+    n: g.n,
+    rule: g.rule,
+    name: v.name,
+    effect: `${g.rule} ${v.says}`
+  };
+};
 
 /* What the gods hand over. A champion collects his gifts one at a
    time and no two of his are alike, so a roll that lands on something
    he already bears is rolled again rather than nudged along the
    table. With every gift taken the pool shrinks, which is the least
    of a champion's problems by then. */
-const giftFor = held => {
+const giftFor = (held, key) => {
   const have = new Set((held || []).map(x => x && x.gift).filter(Boolean));
   const open = GIFTS.filter(x => !have.has(x.n));
   if (!open.length) return null;
-  return open[Math.floor(Math.random() * open.length)];
+  return giftAs(open[Math.floor(Math.random() * open.length)], key);
 };
 const isChaos = g => !!g && /chaos|khorne|slaanesh|nurgle|tzeentch|undivided/i.test(g.faction || "");
 const PATRONS = {
@@ -10840,7 +11203,7 @@ function OldWorldCampaignMap() {
       });
       return;
     }
-    const given = giftFor(gl.gifts);
+    const given = giftFor(gl.gifts, patronKeyOf(g));
     setGodsLog({
       generalId: gid,
       kind: "given",
