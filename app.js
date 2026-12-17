@@ -7,8 +7,8 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    than in a file of its own, because a separate file has its own cache
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "0fc54ea058";
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "https://esm.sh/react@18.3.1/jsx-runtime";
+const BUILD = "626daa0c73";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -620,13 +620,169 @@ function Surround({
    again. A cartouche with the month written in it, the way a chart
    announces itself — four seconds and gone. It is the one moment the
    season is allowed to interrupt, which is why nothing else moves. */
-function SeasonHerald({
+/* ---- the season's cue ----------------------------------------------
+   Written here rather than loaded: four bars of anything would be a
+   bigger download than the whole map, and a recording of somebody
+   else's game would be theirs and not ours. This is an original
+   flourish in the same idiom — a struck arpeggio over a swell, the
+   way a strategy game has marked the turn of a season since the
+   nineties — built out of oscillators at the moment it is wanted.
+
+   Each season gets its own root and mode: spring bright and high,
+   summer broad, autumn fallen a minor third, winter bare fifths in a
+   bell timbre with nothing in the middle of the chord. */
+const SEASON_CUE = {
+  Spring: {
+    root: 293.66,
+    steps: [0, 4, 7, 11, 16],
+    wave: "triangle",
+    decay: 1.5,
+    cut: 3200,
+    gap: 0.10,
+    pad: [0, 7],
+    padGain: 0.055
+  },
+  Summer: {
+    root: 261.63,
+    steps: [0, 4, 7, 12, 19],
+    wave: "triangle",
+    decay: 1.9,
+    cut: 2600,
+    gap: 0.12,
+    pad: [0, 4, 7],
+    padGain: 0.07
+  },
+  Autumn: {
+    root: 220.00,
+    steps: [0, 3, 7, 10, 15],
+    wave: "triangle",
+    decay: 2.1,
+    cut: 2000,
+    gap: 0.13,
+    pad: [0, 7],
+    padGain: 0.065
+  },
+  Winter: {
+    root: 196.00,
+    steps: [0, 7, 12, 19],
+    wave: "sine",
+    decay: 2.8,
+    cut: 4200,
+    gap: 0.17,
+    pad: [0, 12],
+    padGain: 0.045
+  }
+};
+const SOUND_KEY = "oldworld-sound";
+const soundOn = () => {
+  try {
+    return window.localStorage.getItem(SOUND_KEY) !== "off";
+  } catch {
+    return true;
+  }
+};
+const setSoundOn = on => {
+  try {
+    window.localStorage.setItem(SOUND_KEY, on ? "on" : "off");
+  } catch {/* private */}
+};
+
+/* A browser will not let a page make a noise until somebody has
+   touched it, so the context is built on the first gesture and kept.
+   If nobody ever touches the page — a map left open on a side table —
+   there is simply no sound, which is the right failure. */
+let _ctx = null;
+const audio = () => {
+  const AC = typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext);
+  if (!AC) return null;
+  if (!_ctx) {
+    try {
+      _ctx = new AC();
+    } catch {
+      return null;
+    }
+  }
+  if (_ctx.state === "suspended") _ctx.resume().catch(() => {});
+  return _ctx.state === "running" ? _ctx : null;
+};
+if (typeof window !== "undefined") {
+  const wake = () => {
+    try {
+      audio();
+    } catch {/* no matter */}
+  };
+  ["pointerdown", "keydown", "touchstart"].forEach(e => window.addEventListener(e, wake, {
+    once: true,
+    passive: true
+  }));
+}
+
+/* One struck note of the cue: a fundamental with a fifth above it at
+   a quarter the weight, through a lowpass that closes as it decays, which is
+   roughly what makes a struck thing sound struck. */
+const cueNote = (ctx, out, freq, at, spec, gain) => {
+  [[1, gain], [1.5, gain * 0.26], [2, gain * 0.14]].forEach(([mult, g]) => {
+    const o = ctx.createOscillator();
+    const a = ctx.createGain();
+    o.type = spec.wave;
+    o.frequency.setValueAtTime(freq * mult, at);
+    a.gain.setValueAtTime(0.0001, at);
+    a.gain.exponentialRampToValueAtTime(Math.max(0.0002, g), at + 0.012);
+    a.gain.exponentialRampToValueAtTime(0.0001, at + spec.decay);
+    o.connect(a).connect(out);
+    o.start(at);
+    o.stop(at + spec.decay + 0.1);
+  });
+};
+const playSeasonCue = season => {
+  if (!soundOn()) return;
+  const spec = SEASON_CUE[season] || SEASON_CUE.Summer;
+  const ctx = audio();
+  if (!ctx) return;
+  const t0 = ctx.currentTime + 0.03;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.9, t0);
+  const tone = ctx.createBiquadFilter();
+  tone.type = "lowpass";
+  tone.frequency.setValueAtTime(spec.cut, t0);
+  tone.frequency.exponentialRampToValueAtTime(900, t0 + spec.decay + 0.6);
+  tone.connect(out).connect(ctx.destination);
+
+  /* the arpeggio, struck up the chord */
+  spec.steps.forEach((semi, i) => {
+    cueNote(ctx, tone, spec.root * Math.pow(2, semi / 12), t0 + i * spec.gap, spec, 0.13 - i * 0.012);
+  });
+
+  /* and a swell underneath it, an octave down, that arrives with the
+     wipe and is gone before the cartouche is */
+  const padEnd = t0 + 3.1;
+  spec.pad.forEach(semi => {
+    const o = ctx.createOscillator();
+    const a = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(spec.root * Math.pow(2, semi / 12) / 2, t0);
+    a.gain.setValueAtTime(0.0001, t0);
+    a.gain.exponentialRampToValueAtTime(spec.padGain, t0 + 0.55);
+    a.gain.exponentialRampToValueAtTime(0.0001, padEnd);
+    o.connect(a).connect(tone);
+    o.start(t0);
+    o.stop(padEnd + 0.1);
+  });
+};
+
+/* The turn of the season: a light goes across the map from the north
+   west, the new border is behind it, and the month announces itself.
+
+   One component rather than three, because it is one moment. The
+   detection lives here too — everything downstream hangs off whether
+   the season changed under somebody who was already looking. */
+function SeasonChange({
   round,
   ready
 }) {
   const season = seasonOf(round);
   const look = seasonLook(round);
-  const [showing, setShowing] = useState(false);
+  const [phase, setPhase] = useState(null); // null | "wipe" | "herald"
   useEffect(() => {
     /* Nothing until the saved campaign has actually arrived. Before
        it does the map shows round one for a moment, and heralding
@@ -643,11 +799,66 @@ function SeasonHerald({
     } catch {/* ditto */}
     if (!seen || seen === season) return; // first look, or no change
     const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setShowing(true);
-    const t = setTimeout(() => setShowing(false), still ? 2600 : 4200);
-    return () => clearTimeout(t);
+    playSeasonCue(season);
+    const ts = [];
+    if (still) {
+      /* No sweep for anyone who asked for less movement: the
+         cartouche alone, and the cue, which is not movement. */
+      setPhase("herald");
+      ts.push(setTimeout(() => setPhase(null), 2600));
+    } else {
+      setPhase("wipe");
+      /* the cartouche arrives as the light passes the middle */
+      ts.push(setTimeout(() => setPhase("herald"), 820));
+      ts.push(setTimeout(() => setPhase(null), 820 + 4200));
+    }
+    return () => ts.forEach(clearTimeout);
   }, [season, ready]);
-  if (!showing) return null;
+  if (!phase) return null;
+  return _jsxs(_Fragment, {
+    children: [phase === "wipe" && _jsx(SeasonWipe, {
+      look: look
+    }), phase === "herald" && _jsx(SeasonHerald, {
+      round: round,
+      look: look,
+      season: season
+    })]
+  });
+}
+
+/* The sweep. Two layers travelling together on the diagonal: a wash
+   in the season's colour that covers the map behind the light, and
+   the light itself — a narrow band with a white core. The wash is
+   what makes it read as a change rather than a glint, because the
+   new border is revealed out of it. */
+function SeasonWipe({
+  look
+}) {
+  return _jsxs("div", {
+    className: "absolute inset-0 season-wipe",
+    style: {
+      zIndex: 38,
+      pointerEvents: "none",
+      overflow: "hidden"
+    },
+    children: [_jsx("div", {
+      className: "season-wipe-wash",
+      style: {
+        ["--a"]: look.edge
+      }
+    }), _jsx("div", {
+      className: "season-wipe-edge",
+      style: {
+        ["--a"]: look.edge
+      }
+    })]
+  });
+}
+function SeasonHerald({
+  round,
+  look,
+  season
+}) {
   const d = dateOf(round);
   return _jsx("div", {
     className: "absolute left-1/2 season-herald",
@@ -7417,6 +7628,10 @@ function OldWorldCampaignMap() {
   const [tally, setTally] = useState({});
   const [battleNote, setBattleNote] = useState("");
   const [boardOpen, setBoardOpen] = useState(false);
+  /* Whether the season's cue is allowed to sound. Kept per device, not
+     per campaign: it is about the room you are in, and one man playing
+     on a train should not silence the table. */
+  const [sound, setSound] = useState(() => soundOn());
   const [rulesOpen, setRulesOpen] = useState(false);
   const svgRef = useRef(null);
   const stateRef = useRef(campaign);
@@ -12367,7 +12582,7 @@ function OldWorldCampaignMap() {
           }), !editing && !routing && _jsx(Surround, {
             round: campaign.round,
             phone: phone
-          }), !editing && !routing && _jsx(SeasonHerald, {
+          }), !editing && !routing && _jsx(SeasonChange, {
             round: campaign.round,
             ready: loadedSaved !== null
           }), cine && cine.phase === "battle" && _jsx("div", {
@@ -12409,6 +12624,54 @@ function OldWorldCampaignMap() {
               letterSpacing: "0.04em"
             },
             children: "Standings"
+          }), _jsx("button", {
+            onClick: () => {
+              const v = !sound;
+              setSound(v);
+              setSoundOn(v);
+              if (v) playSeasonCue(seasonOf(campaign.round));
+            },
+            "aria-label": sound ? "Season music on" : "Season music off",
+            "aria-pressed": sound,
+            title: sound ? "Season music on \u2014 click to silence" : "Season music off \u2014 click to hear it",
+            className: "absolute rounded",
+            style: {
+              top: 14,
+              right: 316,
+              zIndex: 12,
+              height: 34,
+              width: 32,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "rgba(16,26,31,0.86)",
+              color: sound ? INK.paper : INK.muted,
+              border: `1px solid ${INK.rule}`,
+              backdropFilter: "blur(2px)",
+              cursor: "pointer"
+            },
+            children: _jsxs("svg", {
+              width: "15",
+              height: "15",
+              viewBox: "0 0 16 16",
+              fill: "none",
+              stroke: "currentColor",
+              strokeWidth: "1.5",
+              strokeLinecap: "round",
+              children: [_jsx("path", {
+                d: "M3 6 h2.4 L8.6 3.2 v9.6 L5.4 10 H3 z",
+                fill: "currentColor",
+                stroke: "none"
+              }), sound ? _jsxs(_Fragment, {
+                children: [_jsx("path", {
+                  d: "M10.8 5.8 a3 3 0 0 1 0 4.4"
+                }), _jsx("path", {
+                  d: "M12.6 4.1 a5.4 5.4 0 0 1 0 7.8"
+                })]
+              }) : _jsx("path", {
+                d: "M11 6 l3.4 4 M14.4 6 l-3.4 4"
+              })]
+            })
           }), boardOpen && (() => {
             const fought = standings.some(r => r.fought > 0);
             const lead = key => {
@@ -14518,6 +14781,30 @@ function OldWorldCampaignMap() {
                         opacity: 0.75
                       },
                       children: ["These stack with the Random Happenings, not instead of them.", " ", "The far north and the south shift them again — the briefing for a battle says what applies on that ground."]
+                    }), _jsxs("button", {
+                      onClick: () => {
+                        const v = !sound;
+                        setSound(v);
+                        setSoundOn(v);
+                        if (v) playSeasonCue(seasonOf(campaign.round));
+                      },
+                      className: "text-xs text-left bg-transparent border-none mt-0.5",
+                      style: {
+                        cursor: "pointer",
+                        padding: 0,
+                        color: INK.muted
+                      },
+                      children: [_jsx("span", {
+                        style: {
+                          color: sound ? "#8fb8d8" : INK.muted
+                        },
+                        children: sound ? "\u266a Sound on" : "\u266a Sound off"
+                      }), _jsx("span", {
+                        style: {
+                          opacity: 0.75
+                        },
+                        children: sound ? " \u2014 the season sounds when it turns. Silence it." : " \u2014 the season turns quietly. Let it sound."
+                      })]
                     })]
                   })]
                 });

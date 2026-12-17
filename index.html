@@ -103,6 +103,57 @@
   }
   @media print { .season-herald { display: none !important; } }
 
+  /* The sweep that turns the season. A light crosses the map from the
+     north west and the new border is behind it.
+
+     Two layers moving as one: a wash in the season's colour lying
+     over the part not yet reached, and the light itself. Both are
+     drawn on a box twice the size of the map and slid by half of
+     themselves, which is one whole map's width — cheaper to animate
+     than a background position, and it keeps the diagonal true
+     whatever shape the window is.
+
+     Anyone who has asked for less movement never sees this: the
+     component does not render it at all, so there is nothing here to
+     switch off. */
+  .season-wipe-wash,
+  .season-wipe-edge {
+    position: absolute;
+    left: 0; top: 0; width: 200%; height: 200%;
+    pointer-events: none;
+    will-change: transform;
+    animation: wipe-sweep 1600ms cubic-bezier(0.32, 0, 0.2, 1) forwards;
+  }
+  @keyframes wipe-sweep {
+    from { transform: translate(-50%, -50%); }
+    to   { transform: translate(0, 0); }
+  }
+  .season-wipe-wash {
+    background: linear-gradient(135deg,
+      rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 47%,
+      var(--a) 55%, var(--a) 100%);
+    opacity: 0.34;
+  }
+  .season-wipe-edge {
+    background: linear-gradient(135deg,
+      rgba(255, 255, 255, 0) 42%,
+      var(--a) 48%, #ffffff 50.5%, var(--a) 53%,
+      rgba(255, 255, 255, 0) 59%);
+    filter: blur(2px);
+    mix-blend-mode: screen;
+    animation: wipe-sweep 1600ms cubic-bezier(0.32, 0, 0.2, 1) forwards,
+               wipe-glow 1600ms linear forwards;
+  }
+  @keyframes wipe-glow {
+    0%   { opacity: 0; }
+    8%   { opacity: 1; }
+    86%  { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @media print {
+    .season-wipe-wash, .season-wipe-edge { display: none !important; }
+  }
+
 
 
   @media print {
@@ -159,7 +210,7 @@
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=0fc54ea058"></script>
+  <script type="module" src="app.js?v=626daa0c73"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>
