@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "e878d08da0";
+const BUILD = "fb86060b07";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2730,6 +2730,25 @@ const DEPLOYMENTS = {
     name: "Outflank",
     note: "A 36 inch diagonal band across the table. Everything arrives at a slant and the corners decide it.",
     page: 27
+  },
+  /* The six above are the Generals Companion's, and all six are drawn
+     for two armies. The book has nothing for three: the Old World's
+     multi-player rules are about armies sharing a side as allied
+     contingents, and say nothing about laying out a table for rivals.
+     Three generals marching into the same province are not allies, so
+     the campaign draws its own. No page number, because there is no
+     page. */
+  "three-roads": {
+    name: "Three Roads Meet",
+    note: "A zone apiece, 24 inches by 16: two at one end of the table and one at the other, each about the same march from both the others. Nobody here has a friend."
+  },
+  "four-quarters": {
+    name: "The Four Quarters",
+    note: "A corner each, 24 inches by 16. The middle of the table belongs to whoever is willing to walk into it first."
+  },
+  melee: {
+    name: "A General Melee",
+    note: "A zone each along the two long edges, 20 inches by 13. With this many armies on one field the table is the least of your problems."
   }
 };
 
@@ -2746,6 +2765,9 @@ const TBL = {
   w: 72,
   h: 48
 };
+/* Zones are written as rectangles far more often than not. */
+const box = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+const MELEE_RING = [box(0.02, 0, 0.3, 0.28), box(0.36, 0, 0.64, 0.28), box(0.7, 0, 0.98, 0.28), box(0.02, 0.72, 0.3, 1), box(0.36, 0.72, 0.64, 1), box(0.7, 0.72, 0.98, 1)];
 const DEPLOY_GEOM = {
   "pitched-battle": {
     zones: [[[0, 0], [1, 0], [1, 0.25], [0, 0.25]], [[0, 0.75], [1, 0.75], [1, 1], [0, 1]]],
@@ -2834,6 +2856,56 @@ const DEPLOY_GEOM = {
       y1: 0.94,
       x2: 0.5,
       y2: 0.94
+    }]
+  },
+  /* A third of the width and a third of the depth is 24 by 16 on a six
+     by four. Three of them cannot sit evenly on a rectangle, but two at
+     one end and one at the other comes close: 48 inches between the
+     pair and 43 from either of them to the third. */
+  "three-roads": {
+    /* Pulled in from the side edges so the three sit on an even
+       triangle. Only 32 inches of depth separates the ends of a six by
+       four, so the pair at the top have to come within about 37 of each
+       other to be no further apart than either is from the third. Flush
+       to the edges they would start 48 apart and 40 from the odd one
+       out, which hands the third general the middle of the table. */
+    zones: [box(0.08, 0, 0.41, 1 / 3), box(0.59, 0, 0.92, 1 / 3), box(1 / 3, 2 / 3, 2 / 3, 1)],
+    dims: [{
+      x1: 0.08,
+      y1: 0.37,
+      x2: 0.41,
+      y2: 0.37
+    }, {
+      x1: 0.3,
+      y1: 0,
+      x2: 0.3,
+      y2: 1 / 3
+    }]
+  },
+  "four-quarters": {
+    zones: [box(0, 0, 1 / 3, 1 / 3), box(2 / 3, 0, 1, 1 / 3), box(2 / 3, 2 / 3, 1, 1), box(0, 2 / 3, 1 / 3, 1)],
+    dims: [{
+      x1: 0,
+      y1: 0.37,
+      x2: 1 / 3,
+      y2: 0.37
+    }, {
+      x1: 0.3,
+      y1: 0,
+      x2: 0.3,
+      y2: 1 / 3
+    }]
+  },
+  /* Five or six armies in one province is a thing the campaign allows
+     rather than a thing it expects, so this is a ring of six along the
+     long edges with the unused ones left off. */
+  melee: {
+    zones: MELEE_RING.slice(0, 6),
+    dims: [{
+      x1: 0.02,
+      y1: 0.32,
+      x2: 0.3,
+      y2: 0.32
     }]
   }
 };
@@ -3117,7 +3189,11 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
   if (!b || !b.motive || !MOTIVES[b.motive.key]) return null;
   const m = b.motive;
   const biome = b.region ? BIOME_OF[b.region] : null;
-  const dep = m.road ? "meeting-engagement" : DEPLOYMENT_OF_BIOME[biome] || "pitched-battle";
+  /* The country decides the ground for a duel. Three or more armies
+     decide it between them: no two-zone map can seat them, and which
+     biome it is matters less than finding everyone a corner. */
+  const sides = (b.generals || []).length;
+  const dep = sides >= 5 ? "melee" : sides === 4 ? "four-quarters" : sides === 3 ? "three-roads" : m.road ? "meeting-engagement" : DEPLOYMENT_OF_BIOME[biome] || "pitched-battle";
   const hap = m.road ? "chaos" : HAPPENING_OF_BIOME[biome] || "chaos";
   const ft = FIRST_TURN[m.key] || FIRST_TURN["lost-riches"];
   /* Whoever the motive points at, if they are actually in this fight. */
@@ -4875,6 +4951,7 @@ function DeployMap({
   objective,
   a,
   b,
+  colors,
   width = 470
 }) {
   const g = DEPLOY_GEOM[which];
@@ -4887,7 +4964,11 @@ function DeployMap({
     Y = f => f * H;
   const pad = 5;
   const pts = poly => poly.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ");
-  const fills = [a || "#8a6a3a", b || "#4a6670"];
+  /* One zone per army. The melee map carries six because that is as
+     many generals as the campaign has; a battle between five draws
+     five and leaves the sixth off the table. */
+  const fills = (Array.isArray(colors) && colors.length ? colors : [a, b]).map((c, i) => c || ["#8a6a3a", "#4a6670", "#6b7a4a", "#7a4a5a", "#4a5a7a", "#7a6a4a"][i % 6]);
+  const zones = g.zones.length > fills.length ? g.zones.slice(0, fills.length) : g.zones;
   const round = n => (Math.round(n * 2) / 2).toString().replace(/\.0$/, "");
   const Dim = ({
     x1,
@@ -5011,7 +5092,7 @@ function DeployMap({
       fill: "#efe6d2",
       stroke: "#2e2a24",
       strokeWidth: "0.45"
-    }), g.zones.map((z, i) => _jsx("polygon", {
+    }), zones.map((z, i) => _jsx("polygon", {
       points: pts(z),
       fill: fills[i],
       fillOpacity: "0.4",
@@ -17684,8 +17765,7 @@ function OldWorldCampaignMap() {
                             regionId: b.region,
                             biome: b.region ? BIOME_OF[b.region] : null,
                             objective: sc.objective,
-                            a: gens[0]?.color,
-                            b: gens[1]?.color
+                            colors: gens.map(g => g.color)
                           })
                         }), _jsx(P, {
                           children: sc.deployment.note
@@ -17694,9 +17774,13 @@ function OldWorldCampaignMap() {
                           biome: b.region ? BIOME_OF[b.region] : null,
                           deployKey: sc.deployKey,
                           objective: sc.objective
-                        }), _jsxs(P, {
+                        }), _jsx(P, {
                           muted: true,
-                          children: ["One player picks the map, the other picks their zone; the winner of a roll-off puts the first unit down and you alternate from there. Generals Companion p", sc.deployment.page, "."]
+                          children: gens.length > 2 ? _jsx(_Fragment, {
+                            children: "Roll off. Highest takes whichever zone they like, then the rest in the order they rolled; lowest puts the first unit down and you go round the table from there. The book draws every one of its maps for two armies, so this one is the campaign’s own."
+                          }) : _jsxs(_Fragment, {
+                            children: ["One player picks the map, the other picks their zone; the winner of a roll-off puts the first unit down and you alternate from there.", sc.deployment.page ? ` Generals Companion p${sc.deployment.page}.` : ""]
+                          })
                         }), _jsx("div", {
                           style: {
                             height: 10
@@ -18306,11 +18390,11 @@ function OldWorldCampaignMap() {
                         })]
                       }), _jsxs(Row, {
                         label: `Deployment · ${sc.deployment.name}`,
-                        children: [sc.deployment.note, _jsxs("span", {
+                        children: [sc.deployment.note, _jsx("span", {
                           style: {
                             color: INK.muted
                           },
-                          children: [" Generals Companion p", sc.deployment.page, "."]
+                          children: sc.deployment.page ? ` Generals Companion p${sc.deployment.page}.` : " Roll off: highest picks a zone, then the rest in order; lowest lays the first unit."
                         })]
                       }), _jsxs(Row, {
                         label: "First turn",
