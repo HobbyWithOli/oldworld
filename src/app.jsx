@@ -1520,11 +1520,18 @@ const CHART_ART = {
 };
 /* x, y and width in board units; the board is 677 by 765. */
 const CHART_PLACES = {
-  compass:  { x: 588, y: 646, w: 100 },   // the south-eastern ocean, clear of the border
-  ships:    { x: 150, y: 634, w: 142 },   // the southern water, in from the border
+  /* Measured, not judged by eye: the three roomiest pieces of water
+     that are clear of land and of the panel, with the centre kept 88
+     units in from the paper's edge. The border is NOT an obstacle —
+     it is drawn over these, and an ornament running half under a
+     frame is what a real chart looks like. Pulling them inward to
+     dodge the border was the mistake: it put the serpent across
+     Tilea and ran the fleet aground. */
+  compass:  { x: 588, y: 665, w: 100 },   // the south-eastern ocean, room 96
+  ships:    { x:  94, y: 676, w: 142 },   // the southern water, room 95
   sun:      { x:  76, y:  78, w: 104 },   // unused: the sun is in the frame now
-  serpent:  { x: 150, y: 634, w: 150 },   // the same southern water
-  icebound: { x: 132, y: 124, w: 104 },   // a ship beset in the frozen north-west
+  serpent:  { x:  94, y: 676, w: 150 },   // the same southern water
+  icebound: { x:  88, y:  88, w:  94 },   // the frozen north-west, room 65
 };
 const SEASON_CHART = {
   Spring: ["compass", "ships"],
