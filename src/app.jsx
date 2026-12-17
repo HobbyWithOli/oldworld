@@ -403,7 +403,7 @@ const supplyBonus = (line, cap = SUPPLY_CAP) =>
   line && line.connected ? Math.min(cap, line.length) : STRANDED_PENALTY;
 
 const D100 = [
-  [1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit may use its standard's re-roll in the first battle round."],
+  [1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit in your army may march in your first turn."],
   [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."],
   [3, "Powder Soaked Through", "Black powder weapons misfire on a 1 or a 2 for the first two turns."],
   [4, "The Guide Was Paid Twice", "Your opponent chooses which table edge you deploy from."],
@@ -416,8 +416,8 @@ const D100 = [
   [11, "Horses Lamed", "All cavalry are −1 Movement for the battle."],
   [12, "Rust and Rot", "Armour saves in your Core units are one worse in the first battle round."],
   [13, "Two Days Lost", "Your opponent adds +1 to the roll for first turn."],
-  [14, "Quarrelling Officers", "Your battle standard grants no re-roll in the first battle round."],
-  [15, "A Toll Too High", "You begin the first magic phase with one fewer power dice."],
+  [14, "Quarrelling Officers", "They are not listening to him. No unit may use your General's Leadership in the first battle round."],
+  [15, "A Toll Too High", "The keeper's price rose with the size of your column, and you stood there arguing it. Your opponent may redeploy one unit after both armies are set out."],
   [16, "Ravens Followed the Column", "One unit of your choice takes a panic test at the start of the battle."],
   [17, "Provisions Spoiled", "−1 to every Leadership test you take in your first turn."],
   [18, "The Wrong Valley", "Deploy one unit of your opponent's choosing after all other units."],
@@ -432,7 +432,7 @@ const D100 = [
   [27, "Rain-Rotted Fletchings", "Bows and crossbows are −1 Strength for the first turn."],
   [28, "A Missed Muster", "One unit arrives late, entering from your table edge at the start of turn two."],
   [29, "Broken Wheel Ruts", "War machines may not fire in your first turn."],
-  [30, "Grumbling in the Ranks", "Your General's Inspiring Presence has half its usual range in the first turn."],
+  [30, "Grumbling in the Ranks", "Every unit in your army is −1 Leadership for the first battle round."],
   [31, "Nightmares of the Pass", "−1 to your first break test."],
   [32, "Thin Rations", "Units of yours that flee add +1\" to their flee distance."],
   [33, "The Sergeant Never Woke", "One unit counts one rank fewer in the first round of combat."],
@@ -457,8 +457,8 @@ const D100 = [
   [52, "A Stray Dog Adopted", "No effect. Name it; it marches with you until you roll on this table again."],
   [53, "Mixed Fortune", "+1 to hit in the first round of combat, but −1 Leadership for the first turn."],
   [54, "A Costly Shortcut", "You may choose your deployment edge, but you deploy first."],
-  [55, "Fresh Horses Bought", "Cavalry gain +1\" Movement, but no standard re-rolls in your first turn."],
-  [56, "Recruits from the Villages", "One unit gains a model, but is −1 Leadership for the battle."],
+  [55, "Fresh Horses Bought", "Every cavalry and chariot unit gains +1 inch of Movement for the battle, but your infantry may not march in your first turn."],
+  [56, "Recruits from the Villages", "One Core unit of your choice is Stubborn for the first two battle rounds, and −1 Leadership for the rest of the game."],
   [57, "A Hard Pace Set", "+1 to the roll for first turn, but infantry are −1 to charge distance in turn one."],
   [58, "Plunder on the Way", "You gain a re-roll for one break test. So does your opponent."],
   [59, "Rumours Ahead", "Your opponent declares one unit's position before deployment, then deploys after you."],
@@ -482,10 +482,10 @@ const D100 = [
   [77, "Word Ran Ahead of You", "One enemy unit of your choice takes a panic test at the start of the battle."],
   [78, "A Warm Billet", "+1 Leadership for all units in the first battle round."],
   [79, "A March Stolen", "One unit may move up to 6\" before the first turn."],
-  [80, "The Standard Restitched", "Your battle standard's re-roll may be used twice in your first turn."],
+  [80, "The Standard Restitched", "One unit of your choice adds +1 to its combat result in the first round of every combat it fights."],
   [81, "A Bridge Held Open", "Your army ignores the first dangerous terrain test it is called on to take."],
   [82, "Powder from a Dwarf Trader", "Black powder weapons cannot misfire on their first shot."],
-  [83, "Veterans Rejoined", "One Core unit gains two models."],
+  [83, "Veterans Rejoined", "One Core unit of your choice re-rolls failed to-hit rolls in the first round of every combat it fights."],
   [84, "Shod Anew", "All cavalry gain +1\" Movement for the battle."],
   [85, "Bright Steel", "+1 to wound in the first round of combat, army-wide."],
   [86, "The Enemy's Courier Taken", "You may read your opponent's army list before deployment."],
@@ -494,7 +494,7 @@ const D100 = [
   [89, "Loot Enough for All", "+1 Leadership for every unit on its first break test."],
   [90, "The Ambush Turned", "One enemy unit begins the battle disordered."],
   [91, "Perfect Order", "You choose whether to deploy first or second."],
-  [92, "A Prince's Welcome", "Add one power dice to your first magic phase."],
+  [92, "A Prince's Welcome", "One Wizard of your choice adds +1 to his first casting roll of the battle."],
   [93, "A Fortified Camp", "One unit of your choice begins the battle in cover."],
   [94, "Old Rivals Reconciled", "Re-roll all failed Leadership tests in the first battle round."],
   [95, "A Gift of Horses", "One infantry unit gains +2\" Movement for the battle."],
@@ -1096,7 +1096,7 @@ const STAGNATION = [
    press anything, and they do not change if the card is reopened. */
 const BOONS = [
   [1,  "Dry Powder", "Your black powder weapons do not misfire for the whole battle."],
-  [2,  "Rested Horses", "All your cavalry are +1 Movement for the battle."],
+  [2,  "Corn for the Horses", "All your cavalry are +1 Movement for the battle."],
   [3,  "They Know the Ground", "Your army treats all difficult terrain as open ground for movement."],
   [4,  "Word From the Villages", "You may re-roll the roll for first turn, and your first failed charge of the battle."],
   [5,  "The High Ground", "You choose which table edge you deploy from, and your opponent must deploy first."],
@@ -3628,6 +3628,26 @@ const shiftStat = (v, d) => {
 const bearerOf = (c, gid, unitId) =>
   unitId || ((charactersOf(c, gid) || [])[0] || {}).id || null;
 
+/* What a mark says when the flavour is hidden. The tables are written
+   rule first and colour after, so a trailing sentence that carries no
+   modifier, permission or test is the colour. If nothing in the line
+   looks like a rule the whole thing stays: better a sentence of
+   flavour than a blank where an effect should be. */
+const RULEISH = /[+\u2212-]\s*\d|\bmay\b|\bre-?roll|\btest\b|\bcannot\b|\bmust\b|\bignores?\b|\bcounts?\b|\badds?\b|\bgains?\b|\bbegins?\b|\bsave\b|\binch|\bD6\b|\bStubborn\b|\bmarch\b/i;
+const ruleOnly = (text) => {
+  const parts = String(text || "").split(/(?<=[.!?])\s+/).filter(Boolean);
+  const kept = parts.filter((x) => RULEISH.test(x));
+  return kept.length ? kept.join(" ") : String(text || "");
+};
+
+/* The name a mark is written under. Someone who has named the model in
+   the list builder has already said what to call him, so that wins;
+   the track's own name stands in when the field is empty. */
+const bearerName = (c, gid, unitId, fallback) => {
+  const u = unitId && (charactersOf(c, gid) || []).find((x) => x.id === unitId);
+  return (u && titleOf(u)) || fallback || (u && u.name) || null;
+};
+
 const borneBy = (c, gid) => {
   const out = {};
   const g = ((c && c.generals) || []).find((x) => x.id === gid);
@@ -3646,7 +3666,7 @@ const borneBy = (c, gid) => {
      and more than one may ride, so this runs over the retinue. */
   if (isBretonnian(g)) {
     for (const k of ((c.retinue || {})[gid] || [])) {
-      add(bearerOf(c, gid, k.unitId), k.name, "in the lists", [
+      add(bearerOf(c, gid, k.unitId), bearerName(c, gid, bearerOf(c, gid, k.unitId), k.name), "in the lists", [
         ...(k.honours || []).map((n) => HONOURS[n - 1]).filter(Boolean)
           .map((h) => ({ name: h.name, effect: h.effect, kind: "gain" })),
         ...(k.disgraces || []).map((n) => DISGRACES[n - 1]).filter(Boolean)
@@ -3660,7 +3680,7 @@ const borneBy = (c, gid) => {
   if (isChaos(g)) {
     const gl = gloryOf(c, gid);
     const p = patronOf(g);
-    add(bearerOf(c, gid, gl.unitId), gl.champion, `${gl.gifts.length} ${p.gifts}`, gl.gifts.map((gf) => ({
+    add(bearerOf(c, gid, gl.unitId), bearerName(c, gid, bearerOf(c, gid, gl.unitId), gl.champion), `${gl.gifts.length} ${p.gifts}`, gl.gifts.map((gf) => ({
       name: null,
       effect: (gf.note || "").trim() || `${p.gift}, not yet written down`,
       kind: "gain",
@@ -3671,7 +3691,7 @@ const borneBy = (c, gid) => {
      standing on: they stack, and the card is where you add them up. */
   if (isGreenskin(g)) {
     const w = waaaghOf(c, gid);
-    add(bearerOf(c, gid, w.unitId), w.boss, WAAAGH_TIERS[tierIndex(w.size)].name,
+    add(bearerOf(c, gid, w.unitId), bearerName(c, gid, bearerOf(c, gid, w.unitId), w.boss), WAAAGH_TIERS[tierIndex(w.size)].name,
       WAAAGH_TIERS.slice(1, tierIndex(w.size) + 1)
         .map((t) => ({ name: t.name, effect: t.gain, kind: "gain" })));
   }
@@ -3681,7 +3701,7 @@ const borneBy = (c, gid) => {
   if (isHighElf(g)) {
     const r = rollOf(c, gid);
     const d = r.declared && DEEDS.find((x) => x.n === r.declared.deed);
-    add(bearerOf(c, gid, r.unitId), r.name, "the Roll of Honour", [
+    add(bearerOf(c, gid, r.unitId), bearerName(c, gid, bearerOf(c, gid, r.unitId), r.name), "the Roll of Honour", [
       ...r.inscribed.map((n) => DEEDS.find((x) => x.n === n)).filter(Boolean)
         .map((x) => ({ name: x.name, effect: x.gain, kind: "gain" })),
       ...r.broken.map((n) => BROKEN_WORDS[n - 1]).filter(Boolean)
@@ -5113,7 +5133,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                                                      : l.kind === "vow" ? col.faint : col.gain }}>
                             {l.name && <span style={{ fontWeight: 600 }}>{l.name}</span>}
                             {l.name && l.effect ? " · " : ""}
-                            {l.effect}
+                            {flavour ? l.effect : ruleOnly(l.effect)}
                             {/* Most marks move a column on the profile above and
                                 you can see them do it. Some read like they should
                                 and do not, so say which those are rather than
