@@ -3619,6 +3619,15 @@ const shiftStat = (v, d) => {
 
    Returned keyed by unit id and worked out from the campaign here,
    so the card component goes on knowing nothing about tracks. */
+/* Where a track's marks are written when nobody has said which model
+   carries them. A gift that moves no column is still a gift, and a
+   champion with no unit chosen would otherwise carry his whole
+   history invisibly: the card is the only place most of these are
+   ever read. Falls back to the first character on the roster, which
+   in practice is the general. */
+const bearerOf = (c, gid, unitId) =>
+  unitId || ((charactersOf(c, gid) || [])[0] || {}).id || null;
+
 const borneBy = (c, gid) => {
   const out = {};
   const g = ((c && c.generals) || []).find((x) => x.id === gid);
@@ -3637,7 +3646,7 @@ const borneBy = (c, gid) => {
      and more than one may ride, so this runs over the retinue. */
   if (isBretonnian(g)) {
     for (const k of ((c.retinue || {})[gid] || [])) {
-      add(k.unitId, k.name, "in the lists", [
+      add(bearerOf(c, gid, k.unitId), k.name, "in the lists", [
         ...(k.honours || []).map((n) => HONOURS[n - 1]).filter(Boolean)
           .map((h) => ({ name: h.name, effect: h.effect, kind: "gain" })),
         ...(k.disgraces || []).map((n) => DISGRACES[n - 1]).filter(Boolean)
@@ -3646,12 +3655,12 @@ const borneBy = (c, gid) => {
     }
   }
 
-  /* The Gaze of the Gods. What each gift did is the player's own
-     note, because the app never had that table. */
+  /* The gifts. Each arrives worded for its patron and can be edited
+     afterwards, so what is shown is whatever note the gift carries. */
   if (isChaos(g)) {
     const gl = gloryOf(c, gid);
     const p = patronOf(g);
-    add(gl.unitId, gl.champion, `${gl.gifts.length} ${p.gifts}`, gl.gifts.map((gf) => ({
+    add(bearerOf(c, gid, gl.unitId), gl.champion, `${gl.gifts.length} ${p.gifts}`, gl.gifts.map((gf) => ({
       name: null,
       effect: (gf.note || "").trim() || `${p.gift}, not yet written down`,
       kind: "gain",
@@ -3662,7 +3671,7 @@ const borneBy = (c, gid) => {
      standing on: they stack, and the card is where you add them up. */
   if (isGreenskin(g)) {
     const w = waaaghOf(c, gid);
-    add(w.unitId, w.boss, WAAAGH_TIERS[tierIndex(w.size)].name,
+    add(bearerOf(c, gid, w.unitId), w.boss, WAAAGH_TIERS[tierIndex(w.size)].name,
       WAAAGH_TIERS.slice(1, tierIndex(w.size) + 1)
         .map((t) => ({ name: t.name, effect: t.gain, kind: "gain" })));
   }
@@ -3672,7 +3681,7 @@ const borneBy = (c, gid) => {
   if (isHighElf(g)) {
     const r = rollOf(c, gid);
     const d = r.declared && DEEDS.find((x) => x.n === r.declared.deed);
-    add(r.unitId, r.name, "the Roll of Honour", [
+    add(bearerOf(c, gid, r.unitId), r.name, "the Roll of Honour", [
       ...r.inscribed.map((n) => DEEDS.find((x) => x.n === n)).filter(Boolean)
         .map((x) => ({ name: x.name, effect: x.gain, kind: "gain" })),
       ...r.broken.map((n) => BROKEN_WORDS[n - 1]).filter(Boolean)
@@ -9074,6 +9083,27 @@ export default function OldWorldCampaignMap() {
               </button>
             )}
 
+            {/* What you have to spend belongs where you can see it without
+                going looking: the bar carries the count, and opening it
+                brings the chest itself into view down the panel. */}
+            {me && !draft && (
+              <button
+                onClick={() => {
+                  setShowChest(true);
+                  setTimeout(() => {
+                    const el = document.getElementById("war-chest");
+                    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                  }, 60);
+                }}
+                aria-label="War chest"
+                title="Campaign points — what you have, and what they buy"
+                className="text-xs rounded px-2 py-1.5 shrink-0"
+                style={{ ...ghost, color: cpOf(campaign, me) ? "#d0a04a" : INK.muted }}
+              >
+                ⛁ <span className="hidden sm:inline">war chest · </span>{cpOf(campaign, me)}
+              </button>
+            )}
+
             {/* Generals, armies and admin are the host's controls. */}
             {isHost && (
               <button
@@ -11356,7 +11386,7 @@ export default function OldWorldCampaignMap() {
                       const upCost = musterUpCost(steps);
                       const canUp = canRaiseMuster(campaign, gid);
                       return (
-                        <div className="rounded px-2 py-2"
+                        <div id="war-chest" className="rounded px-2 py-2"
                              style={{ border: `1px solid ${INK.rule}`,
                                       backgroundColor: "rgba(255,255,255,0.025)" }}>
                           <button onClick={() => setShowChest((v) => !v)}
