@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "59804e9169";
+const BUILD = "88e21f718d";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4063,6 +4063,110 @@ const deedMet = (deedId, line, ctx) => {
    Both Chaos generals play by the same rules. Only the words change,
    because Khorne and Slaanesh do not ask for the same things or give
    in the same way. */
+/* The campaign's own gifts, so a Chaos general can read his whole
+   track before he decides to collect one, the way a prince reads the
+   Roll of Honour and a knight reads the honours. The rulebook's own
+   table is the rulebook's, and is not reprinted anywhere here; this
+   is written for this campaign and replaces it at these tables.
+
+   Roughly half move a column, because the card reads them: the stat
+   clause is written on its own so statDelta can find it. The other
+   half are rules to read, and are phrased so that it cannot — a
+   number that is only sometimes true is worse on a card than no
+   number at all. Armour has no column, so an armour gift is text. */
+const GIFTS = [{
+  n: 1,
+  name: "A Crown of Iron Thorns",
+  effect: "+1 Leadership. What grows from his skull is not a helm, and it does not come off."
+}, {
+  n: 2,
+  name: "Hide Like Cooling Slag",
+  effect: "+1 to armour value. Nothing grazes him twice in the same place."
+}, {
+  n: 3,
+  name: "The Third Arm",
+  effect: "+1 Attack. It came out of his back, and it holds a weapon well enough."
+}, {
+  n: 4,
+  name: "Rimed Veins",
+  effect: "+1 Toughness. His blood stopped moving some time ago and he has not missed it."
+}, {
+  n: 5,
+  name: "Fingers of Glass",
+  effect: "+1 Weapon Skill. They ring when he closes his fist."
+}, {
+  n: 6,
+  name: "The Long Tongue",
+  effect: "+1 Initiative. It tastes the air before he decides where to be."
+}, {
+  n: 7,
+  name: "Many Mouths",
+  effect: "+1 Wound. They argue among themselves, but they all close."
+}, {
+  n: 8,
+  name: "The Hungering Blade",
+  effect: "+1 Strength. The weapon he carries has begun to feed itself."
+}, {
+  n: 9,
+  name: "Hooves",
+  effect: "+1 Movement. He has not walked quietly since."
+}, {
+  n: 10,
+  name: "Smoke For Blood",
+  effect: "Enemies shooting at this character are \u22121 to hit. What leaks out of him hangs about and will not clear."
+}, {
+  n: 11,
+  name: "Gilded Rot",
+  effect: "Enemy models in base contact are \u22121 to hit this character. The smell alone is an argument."
+}, {
+  n: 12,
+  name: "A Voice of Brass",
+  effect: "Friendly units within 6 inches may use this character\u2019s Leadership, whether or not he is the General."
+}, {
+  n: 13,
+  name: "Scales Beneath the Skin",
+  effect: "The first wound this character suffers in each battle is discarded on a 4+."
+}, {
+  n: 14,
+  name: "Antlers of the Deep Wood",
+  effect: "+1 Strength on any turn this character charges. He lowers his head a long way before he hits."
+}, {
+  n: 15,
+  name: "He Is Spoken Of",
+  effect: "Enemy units within 8 inches that are called upon to take a Panic test do so at \u22121 Leadership."
+}, {
+  n: 16,
+  name: "The Patient Shadow",
+  effect: "This character is set out after both armies have deployed, anywhere more than 12 inches from an enemy model."
+}, {
+  n: 17,
+  name: "Lungs of the Pyre",
+  effect: "Once per battle, in place of his attacks, every enemy model in base contact suffers a Strength 4 hit with no armour save allowed."
+}, {
+  n: 18,
+  name: "The Burden of Favour",
+  effect: "+1 Attack. \u22121 Initiative. The gods give with both hands and take back with one."
+}, {
+  n: 19,
+  name: "A Second Face",
+  effect: "The first time this character is slain, roll a D6 at the end of the phase. On a 5+ he stands up where he fell with one wound remaining, wearing a face that is not the one he had."
+}, {
+  n: 20,
+  name: "The Gods Look Long",
+  effect: "Take any gift on this table the champion does not already carry, in place of rolling."
+}];
+
+/* What the gods hand over. A champion collects his gifts one at a
+   time and no two of his are alike, so a roll that lands on something
+   he already bears is rolled again rather than nudged along the
+   table. With every gift taken the pool shrinks, which is the least
+   of a champion's problems by then. */
+const giftFor = held => {
+  const have = new Set((held || []).map(x => x && x.gift).filter(Boolean));
+  const open = GIFTS.filter(x => !have.has(x.n));
+  if (!open.length) return null;
+  return open[Math.floor(Math.random() * open.length)];
+};
 const isChaos = g => !!g && /chaos|khorne|slaanesh|nurgle|tzeentch|undivided/i.test(g.faction || "");
 const PATRONS = {
   khorne: {
@@ -6947,7 +7051,7 @@ const RULES = [
   p: ["Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot. You may not call a tourney two rounds running.", "Up to three knights from a Bretonnian army may compete. They will participate in three jousts, three passes each, played in the app against a rival dukedom, following the rules from Full Tilt. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together.", "Up to three knights ride for you, and each one is a character on your roster who has taken a vow — the Knight's Vow, the Grail Vow, the Exile's Vow. Damsels, prophetesses and sergeants-at-arms have taken no vow and do not ride. Enter them in the lists from the Armies panel. Field fewer than three knights and fewer ride; the rival house sends the same number you do. With none entered there is no tourney to hold.", "Win the day and the knight who rode best is raised before the court and a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items is awarded. Lose and the knight who rode worst is marked with a disgrace. A draw has no effect. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from. Only one knight can be honoured or disgraced per tourney, and nobody can be honoured or disgraced more than three times."]
 }, {
   h: "Chaos · the Path to Glory",
-  p: ["Chaos grows by single combat to draw the Gaze of the Dark Gods. When one of your characters kills their opponent in a challenge you roll on the Gaze of the Gods table, but in this campaign the boon does not end with the game. Your champion keeps it permanently, accruing gifts for their service to their patron. Record the challenges you won when you write up a battle.", "For each challenge won, you may either refuse or accept a gift from your patron god. If you refuse, nothing happens. If you accept a gift you roll a D6 and compare it to the number of gifts already received. If the roll is equal to or lower than the number of gifts already received, your character is lost, either turned into a chaos spawn, or a fate much worse at the whims of their dark masters. Replace them with a new character of the same type without any gifts."]
+  p: ["Chaos grows by single combat to draw the Gaze of the Dark Gods. When one of your characters kills their opponent in a challenge, a gift is offered from the table below. It does not end with the game: your champion keeps it permanently, accruing gifts for their service to their patron. Record the challenges you won when you write up a battle.", "For each challenge won, you may either refuse or accept a gift from your patron god. If you refuse, nothing happens. If you accept a gift you roll a D6 and compare it to the number of gifts already received. If the roll is equal to or lower than the number of gifts already received, your character is lost, either turned into a chaos spawn, or a fate much worse at the whims of their dark masters. Replace them with a new character of the same type without any gifts."]
 }, {
   h: "Greenskins · Da Biggest an' Da Best",
   p: ["Greenskins grow by fighting. Every battle a Greenskin army has, its Warboss will grow in strength and stature, represented by WAAAGH points. You gain one for a scrap you lost (any scrap is a good scrap), two for a scrap you won. Every three points the Warboss grows in strength: Leadership first, then Strength, then a Wound, then an Attack. These buffs are cumulative.", "The danger is not the enemy, but your own lads. Go two rounds without a battle and somebody in the tribe starts saying he could do a better job, coming back bolder for every round you ignore it. Only an actual battle quiets them down.", "When an underling steps up you can choose either to let ’im ’ave a go, or send ’im off wiv some boyz.", "If you decide to let ’im ’ave a go, the Warboss directly confronts his mutinous underling in a fight to the death. The bigger the Warboss, the more likely you are to fight them off; while the longer you have been standing about the worse your odds. Lose, and there is a new boss, the old one is removed from your roster and a new Warboss is named, keeping only a few of the old one's WAAAGH points.", "If you send ’im off, he takes some of your army with him, which costs the boss three WAAAGH points but avoids bloodshed."]
@@ -10736,11 +10840,13 @@ function OldWorldCampaignMap() {
       });
       return;
     }
+    const given = giftFor(gl.gifts);
     setGodsLog({
       generalId: gid,
       kind: "given",
       roll: r.roll,
-      had: gl.gifts.length
+      had: gl.gifts.length,
+      given
     });
     commit(c => ({
       ...c,
@@ -10748,7 +10854,12 @@ function OldWorldCampaignMap() {
         ...(c.glory || {}),
         [gid]: {
           ...gloryOf(c, gid),
-          gifts: [...gloryOf(c, gid).gifts, {
+          /* The note is still a field anyone can edit — the gods are not
+             always literal — but it arrives filled in from the table. */
+          gifts: [...gloryOf(c, gid).gifts, given ? {
+            gift: given.n,
+            note: `${given.name} \u2014 ${given.effect}`
+          } : {
             note: ""
           }],
           pending: Math.max(0, gloryOf(c, gid).pending - 1)
@@ -16872,7 +16983,7 @@ function OldWorldCampaignMap() {
                         style: {
                           color: INK.paper
                         },
-                        children: "Roll on the Gaze of the Gods table and write down what it gave him. He keeps it for the rest of the campaign."
+                        children: "The gods choose from the table of gifts and it is written down for him. He keeps it for the rest of the campaign; the wording can be edited if the gods were not literal about it."
                       })]
                     }), lg.kind === "doomed" && _jsxs(_Fragment, {
                       children: [_jsxs("p", {
