@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "412730e0db";
+const BUILD = "d1ce058583";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5915,6 +5915,268 @@ function UnitOptions({
     })]
   });
 }
+
+/* Which drawer of the catalogue a unit sits in. The army book's own
+   categories do for five of the six; the sixth is the named
+   characters, and the catalogue tells them apart without a list of
+   names to maintain: a generic character carries an allowance of
+   magic items to spend, and a named one never does, because what he
+   carries is already decided. */
+const PICK_CATS = new Set(UNIT_CATS.map(c => c.key));
+const isNamed = u => u.cat === "character" && !(u.allowances || []).length;
+const PICK_GROUPS = [{
+  key: "named",
+  name: "Named Characters",
+  holds: isNamed
+}, {
+  key: "character",
+  name: "Characters",
+  holds: u => u.cat === "character" && !isNamed(u)
+}, {
+  key: "core",
+  name: "Core",
+  holds: u => u.cat === "core" || !PICK_CATS.has(u.cat)
+}, {
+  key: "special",
+  name: "Special",
+  holds: u => u.cat === "special"
+}, {
+  key: "rare",
+  name: "Rare",
+  holds: u => u.cat === "rare"
+}, {
+  key: "mercenary",
+  name: "Mercenaries",
+  holds: u => u.cat === "mercenary"
+}];
+
+/* What a unit costs to muster at the smallest size the book allows,
+   which is the figure the + button is about to spend. */
+const entryMin = x => Math.max(1, num(x.min) || 1);
+const entryCost = x => num(x.per) * entryMin(x);
+
+/* Everything a search should be able to find a unit by: what it is
+   called, what it can be given, and what it can do. */
+const entryHay = x => [x.name, x.troop, ...(x.rules || []).map(r => r && (r.name || r)), ...(x.options || []).map(o => o && o.label)].filter(Boolean).join(" ").toLowerCase();
+function UnitPicker({
+  catalogue,
+  roster,
+  col,
+  onAdd,
+  onClose
+}) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState({});
+  const term = q.trim().toLowerCase();
+  const groups = PICK_GROUPS.map(g => {
+    const all = catalogue.filter(g.holds);
+    return {
+      ...g,
+      all,
+      rows: term ? all.filter(x => entryHay(x).includes(term)) : all
+    };
+  }).filter(g => g.all.length);
+
+  /* A search is a question, so the answers are already open; browsing
+     is a choice, so the drawers start shut. */
+  const shown = g => term ? g.rows.length > 0 : !!open[g.key];
+  const taken = name => roster.units.filter(u => (u.name || "").toLowerCase() === (name || "").toLowerCase()).length;
+  const head = {
+    ...caps,
+    fontSize: "0.84rem",
+    color: col.ink,
+    background: "transparent",
+    border: "none",
+    cursor: "pointer",
+    width: "100%",
+    textAlign: "left",
+    padding: "11px 12px",
+    display: "flex",
+    alignItems: "center",
+    gap: 8
+  };
+  return createPortal(_jsx("div", {
+    className: "fixed inset-0 overflow-y-auto",
+    role: "dialog",
+    "aria-label": "Muster a unit",
+    style: {
+      zIndex: 75,
+      backgroundColor: "#060a0d",
+      padding: "12px 10px 28px"
+    },
+    children: _jsxs("div", {
+      className: "mx-auto",
+      style: {
+        maxWidth: 680
+      },
+      children: [_jsxs("header", {
+        className: "flex items-center gap-3",
+        style: {
+          padding: "2px 2px 12px"
+        },
+        children: [_jsx("span", {
+          style: {
+            ...caps,
+            fontSize: "1rem",
+            color: INK.paper
+          },
+          children: "Muster a unit"
+        }), _jsx("span", {
+          className: "flex-1"
+        }), _jsx("button", {
+          onClick: onClose,
+          "aria-label": "Close",
+          style: {
+            ...ghost,
+            ...caps,
+            fontSize: "0.8rem",
+            padding: "4px 12px"
+          },
+          children: "Close"
+        })]
+      }), _jsx("input", {
+        value: q,
+        onChange: e => setQ(e.target.value),
+        placeholder: "Search units, rules, wargear",
+        "aria-label": "Search the catalogue",
+        autoComplete: "off",
+        style: {
+          ...serif,
+          fontSize: "0.95rem",
+          width: "100%",
+          color: INK.paper,
+          background: "rgba(255,255,255,0.05)",
+          border: `1px solid ${INK.rule}`,
+          borderRadius: 3,
+          padding: "9px 12px",
+          marginBottom: 10
+        }
+      }), groups.every(g => !g.rows.length) && _jsx("p", {
+        style: {
+          ...serif,
+          fontSize: "0.9rem",
+          color: INK.muted,
+          padding: "18px 4px"
+        },
+        children: "Nothing in the catalogue answers to that."
+      }), groups.map(g => {
+        const on = shown(g);
+        if (term && !g.rows.length) return null;
+        return _jsxs("div", {
+          style: {
+            marginBottom: 6,
+            border: `1px solid ${INK.rule}`,
+            borderRadius: 3,
+            overflow: "hidden"
+          },
+          children: [_jsxs("button", {
+            onClick: () => setOpen(o => ({
+              ...o,
+              [g.key]: !o[g.key]
+            })),
+            "aria-expanded": on,
+            style: {
+              ...head,
+              backgroundColor: "rgba(255,255,255,0.05)"
+            },
+            children: [_jsx("span", {
+              style: {
+                color: INK.muted,
+                width: 10
+              },
+              children: on ? "\u25be" : "\u25b8"
+            }), _jsx("span", {
+              style: {
+                color: INK.paper
+              },
+              children: g.name
+            }), _jsx("span", {
+              className: "flex-1"
+            }), _jsxs("span", {
+              className: "tnum",
+              style: {
+                ...serif,
+                fontSize: "0.82rem",
+                color: INK.muted,
+                letterSpacing: 0
+              },
+              children: [g.rows.length, " ", g.rows.length === 1 ? "unit" : "units"]
+            })]
+          }), on && g.rows.map(x => {
+            const n = taken(x.name);
+            const lo = entryMin(x);
+            return _jsxs("div", {
+              className: "flex items-center gap-2",
+              style: {
+                padding: "9px 12px",
+                borderTop: `1px solid ${INK.rule}`
+              },
+              children: [_jsxs("div", {
+                className: "min-w-0 flex-1",
+                children: [_jsxs("div", {
+                  style: {
+                    ...serif,
+                    fontSize: "0.96rem",
+                    color: INK.paper,
+                    lineHeight: 1.25
+                  },
+                  children: [x.name, n > 0 && _jsxs("span", {
+                    className: "tnum ml-2",
+                    style: {
+                      fontSize: "0.8rem",
+                      color: INK.accent
+                    },
+                    children: ["(", n, ")"]
+                  })]
+                }), _jsxs("div", {
+                  style: {
+                    fontSize: "0.76rem",
+                    color: INK.muted,
+                    lineHeight: 1.4
+                  },
+                  children: [lo > 1 ? `${lo} models at ${num(x.per)} each` : `${num(x.per)} pts`, num(x.max) > 0 && `, up to ${num(x.max)}`]
+                })]
+              }), _jsx("span", {
+                className: "tnum text-right",
+                style: {
+                  ...serif,
+                  fontSize: "0.95rem",
+                  color: INK.paper,
+                  width: 56
+                },
+                children: entryCost(x)
+              }), _jsx("button", {
+                onClick: () => onAdd({
+                  name: x.name,
+                  cat: x.cat,
+                  per: num(x.per),
+                  n: lo,
+                  min: num(x.min),
+                  max: num(x.max),
+                  options: x.options || [],
+                  rules: x.rules || [],
+                  lores: x.lores || []
+                }),
+                "aria-label": `Muster ${x.name}`,
+                title: `Muster ${lo > 1 ? `${lo} ` : ""}${x.name} for ${entryCost(x)} points`,
+                style: {
+                  ...ghost,
+                  color: INK.paper,
+                  fontSize: "1.1rem",
+                  lineHeight: 1,
+                  padding: "5px 11px",
+                  borderRadius: 3,
+                  flexShrink: 0
+                },
+                children: "+"
+              })]
+            }, `${x.name}-${x.cat}`);
+          })]
+        }, g.key);
+      })]
+    })
+  }), document.body);
+}
 function MusterList({
   general,
   roster,
@@ -5937,6 +6199,10 @@ function MusterList({
     rules: [],
     lores: []
   });
+  const [picking, setPicking] = useState(false);
+  /* Typing a unit in by hand is still here for anything the catalogue
+     has never heard of, but it is no longer the way in. */
+  const [typing, setTyping] = useState(false);
   const blank = {
     name: "",
     cat: "core",
@@ -6053,6 +6319,14 @@ function MusterList({
     }), UNIT_CATS.map(c => {
       const rows = roster.units.filter(u => u.cat === c.key || c.key === "core" && !UNIT_CATS.some(x => x.key === u.cat));
       if (!rows.length) return null;
+      /* Core is the one with a floor rather than a ceiling, so it is
+         the one place the figure on the right is something to reach
+         rather than something to stay under. */
+      const lim = STD_CAT[c.key] || {};
+      const spent = chk.byCat[c.key];
+      const least = lim.max === undefined;
+      const cap = least ? Math.ceil((lim.min || 0) * muster) : Math.floor(lim.max * muster);
+      const bad = muster > 0 && (least ? spent < cap : spent > cap);
       return _jsxs("div", {
         className: "mt-2",
         children: [_jsxs("div", {
@@ -6063,10 +6337,13 @@ function MusterList({
           },
           children: [c.name, _jsx("span", {
             className: "tnum ml-2",
-            children: chk.byCat[c.key]
+            style: {
+              color: bad ? col.warn : col.faint
+            },
+            children: spent
           }), muster > 0 && _jsxs("span", {
-            className: "ml-1",
-            children: ["(", Math.round(100 * chk.byCat[c.key] / muster), "%)"]
+            className: "tnum ml-1",
+            children: ["/ ", cap, least ? " least" : ""]
           })]
         }), rows.map(u => _jsxs("div", {
           children: [_jsxs("div", {
@@ -6116,29 +6393,73 @@ function MusterList({
               },
               children: u.name
             }), editable ? _jsxs(_Fragment, {
-              children: [u.cat !== "character" && _jsxs(_Fragment, {
-                children: [_jsx("input", {
-                  value: u.n === undefined ? 1 : u.n,
-                  onChange: e => onSet(u.id, {
-                    n: e.target.value
-                  }),
-                  inputMode: "numeric",
-                  "aria-label": `How many ${u.name || "of this unit"}`,
-                  className: "tnum text-right",
+              children: [u.cat !== "character" && (() => {
+                /* The book's floor and ceiling for this unit,
+                   from the row if it carries them and from the
+                   catalogue if it does not. */
+                const e = lookup(u.name) || {};
+                const lo = Math.max(1, num(u.min) || num(e.min) || 1);
+                const hi = num(u.max) || num(e.max) || 0;
+                const n = unitN(u);
+                const step = d => {
+                  const want = n + d;
+                  onSet(u.id, {
+                    n: String(Math.max(lo, hi > 0 ? Math.min(hi, want) : want))
+                  });
+                };
+                const nub = on => ({
+                  ...serif,
+                  fontSize: "0.95rem",
+                  lineHeight: 1,
+                  padding: "0 5px",
+                  background: "transparent",
+                  border: "none",
+                  color: on ? col.accent : col.rule,
+                  cursor: on ? "pointer" : "default"
+                });
+                return _jsxs("span", {
+                  className: "inline-flex items-baseline",
                   style: {
-                    ...field,
-                    width: 34,
-                    borderBottom: "none",
-                    color: col.faint
-                  }
-                }), _jsx("span", {
-                  style: {
-                    color: col.faint,
-                    fontSize: "0.8rem"
+                    gap: 0
                   },
-                  children: "×"
-                })]
-              }), lookup(u.name) ? (
+                  children: [_jsx("button", {
+                    onClick: () => step(-1),
+                    disabled: n <= lo,
+                    "aria-label": `One fewer in ${u.name || "this unit"}`,
+                    title: n <= lo ? `${lo} is the smallest this unit may be` : "One fewer",
+                    style: nub(n > lo),
+                    children: "−"
+                  }), _jsx("input", {
+                    value: u.n === undefined ? 1 : u.n,
+                    onChange: e2 => onSet(u.id, {
+                      n: e2.target.value
+                    }),
+                    inputMode: "numeric",
+                    "aria-label": `How many ${u.name || "of this unit"}`,
+                    className: "tnum text-right",
+                    style: {
+                      ...field,
+                      width: 30,
+                      borderBottom: "none",
+                      color: col.faint
+                    }
+                  }), _jsx("button", {
+                    onClick: () => step(1),
+                    disabled: hi > 0 && n >= hi,
+                    "aria-label": `One more in ${u.name || "this unit"}`,
+                    title: hi > 0 && n >= hi ? `${hi} is the most this unit may be` : "One more",
+                    style: nub(!(hi > 0 && n >= hi)),
+                    children: "+"
+                  }), _jsx("span", {
+                    className: "ml-2",
+                    style: {
+                      color: col.faint,
+                      fontSize: "0.8rem"
+                    },
+                    children: "×"
+                  })]
+                });
+              })(), lookup(u.name) ? (
               /* For a character the cost and the total are the
                  same number, so only the total is shown. */
               u.cat !== "character" && _jsx("span", {
@@ -6195,17 +6516,23 @@ function MusterList({
                 padding: "0 3px"
               },
               children: open[u.id] ? "▾" : "▸"
-            }), editable && _jsx("button", {
+            }), editable &&
+            /* Not the same mark as the one between the models
+               and their price, which is a multiplication sign
+               and sits a couple of centimetres away. */
+            _jsx("button", {
               onClick: () => onDrop(u.id),
               "aria-label": `Remove ${u.name}`,
+              title: `Remove ${u.name}`,
               style: {
                 ...serif,
                 fontSize: "0.95rem",
-                color: col.faint,
+                color: col.warn,
+                opacity: 0.75,
                 lineHeight: 1,
                 padding: "0 2px"
               },
-              children: "×"
+              children: "✕"
             })]
           }), open[u.id] && _jsx(UnitOptions, {
             u: u,
@@ -6215,7 +6542,43 @@ function MusterList({
           })]
         }, u.id))]
       }, c.key);
-    }), editable && _jsxs("div", {
+    }), editable && catalogue.length > 0 && _jsxs("div", {
+      className: "mt-3 flex items-center gap-3 flex-wrap",
+      style: {
+        borderTop: `1px solid ${col.rule}`,
+        paddingTop: 8
+      },
+      children: [_jsx("button", {
+        onClick: () => setPicking(true),
+        "aria-label": "Muster a unit from the catalogue",
+        style: {
+          ...caps,
+          fontSize: "0.82rem",
+          color: col.ink,
+          border: `1px solid ${col.rule}`,
+          padding: "5px 14px"
+        },
+        children: "+ Muster a unit"
+      }), _jsx("button", {
+        onClick: () => setTyping(t => !t),
+        style: {
+          ...serif,
+          fontSize: "0.82rem",
+          color: col.faint,
+          background: "transparent",
+          border: "none",
+          cursor: "pointer",
+          textDecoration: "underline"
+        },
+        children: typing ? "never mind" : "or type one in"
+      })]
+    }), picking && _jsx(UnitPicker, {
+      catalogue: catalogue,
+      roster: roster,
+      col: col,
+      onAdd: onAdd,
+      onClose: () => setPicking(false)
+    }), editable && (typing || catalogue.length === 0) && _jsxs("div", {
       className: "mt-3 flex items-end gap-2 flex-wrap",
       style: {
         borderTop: `1px solid ${col.rule}`,

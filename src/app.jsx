@@ -4298,9 +4298,150 @@ function UnitOptions({ u, col, editable, onSet }) {
   );
 }
 
+/* Which drawer of the catalogue a unit sits in. The army book's own
+   categories do for five of the six; the sixth is the named
+   characters, and the catalogue tells them apart without a list of
+   names to maintain: a generic character carries an allowance of
+   magic items to spend, and a named one never does, because what he
+   carries is already decided. */
+const PICK_CATS = new Set(UNIT_CATS.map((c) => c.key));
+const isNamed = (u) => u.cat === "character" && !((u.allowances || []).length);
+const PICK_GROUPS = [
+  { key: "named", name: "Named Characters", holds: isNamed },
+  { key: "character", name: "Characters", holds: (u) => u.cat === "character" && !isNamed(u) },
+  { key: "core", name: "Core", holds: (u) => u.cat === "core" || !PICK_CATS.has(u.cat) },
+  { key: "special", name: "Special", holds: (u) => u.cat === "special" },
+  { key: "rare", name: "Rare", holds: (u) => u.cat === "rare" },
+  { key: "mercenary", name: "Mercenaries", holds: (u) => u.cat === "mercenary" },
+];
+
+/* What a unit costs to muster at the smallest size the book allows,
+   which is the figure the + button is about to spend. */
+const entryMin = (x) => Math.max(1, num(x.min) || 1);
+const entryCost = (x) => num(x.per) * entryMin(x);
+
+/* Everything a search should be able to find a unit by: what it is
+   called, what it can be given, and what it can do. */
+const entryHay = (x) => [
+  x.name, x.troop,
+  ...(x.rules || []).map((r) => r && (r.name || r)),
+  ...(x.options || []).map((o) => o && o.label),
+].filter(Boolean).join(" ").toLowerCase();
+
+function UnitPicker({ catalogue, roster, col, onAdd, onClose }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState({});
+  const term = q.trim().toLowerCase();
+
+  const groups = PICK_GROUPS.map((g) => {
+    const all = catalogue.filter(g.holds);
+    return { ...g, all, rows: term ? all.filter((x) => entryHay(x).includes(term)) : all };
+  }).filter((g) => g.all.length);
+
+  /* A search is a question, so the answers are already open; browsing
+     is a choice, so the drawers start shut. */
+  const shown = (g) => (term ? g.rows.length > 0 : !!open[g.key]);
+  const taken = (name) => roster.units.filter((u) => (u.name || "").toLowerCase() === (name || "").toLowerCase()).length;
+
+  const head = { ...caps, fontSize: "0.84rem", color: col.ink, background: "transparent",
+                 border: "none", cursor: "pointer", width: "100%", textAlign: "left",
+                 padding: "11px 12px", display: "flex", alignItems: "center", gap: 8 };
+
+  return createPortal((
+    <div className="fixed inset-0 overflow-y-auto" role="dialog" aria-label="Muster a unit"
+         style={{ zIndex: 75, backgroundColor: "#060a0d", padding: "12px 10px 28px" }}>
+      <div className="mx-auto" style={{ maxWidth: 680 }}>
+        <header className="flex items-center gap-3" style={{ padding: "2px 2px 12px" }}>
+          <span style={{ ...caps, fontSize: "1rem", color: INK.paper }}>Muster a unit</span>
+          <span className="flex-1" />
+          <button onClick={onClose} aria-label="Close" style={{ ...ghost, ...caps, fontSize: "0.8rem", padding: "4px 12px" }}>
+            Close
+          </button>
+        </header>
+
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search units, rules, wargear"
+          aria-label="Search the catalogue"
+          autoComplete="off"
+          style={{ ...serif, fontSize: "0.95rem", width: "100%", color: INK.paper,
+                   background: "rgba(255,255,255,0.05)", border: `1px solid ${INK.rule}`,
+                   borderRadius: 3, padding: "9px 12px", marginBottom: 10 }}
+        />
+
+        {groups.every((g) => !g.rows.length) && (
+          <p style={{ ...serif, fontSize: "0.9rem", color: INK.muted, padding: "18px 4px" }}>
+            Nothing in the catalogue answers to that.
+          </p>
+        )}
+
+        {groups.map((g) => {
+          const on = shown(g);
+          if (term && !g.rows.length) return null;
+          return (
+            <div key={g.key} style={{ marginBottom: 6, border: `1px solid ${INK.rule}`, borderRadius: 3, overflow: "hidden" }}>
+              <button
+                onClick={() => setOpen((o) => ({ ...o, [g.key]: !o[g.key] }))}
+                aria-expanded={on}
+                style={{ ...head, backgroundColor: "rgba(255,255,255,0.05)" }}
+              >
+                <span style={{ color: INK.muted, width: 10 }}>{on ? "\u25be" : "\u25b8"}</span>
+                <span style={{ color: INK.paper }}>{g.name}</span>
+                <span className="flex-1" />
+                <span className="tnum" style={{ ...serif, fontSize: "0.82rem", color: INK.muted, letterSpacing: 0 }}>
+                  {g.rows.length} {g.rows.length === 1 ? "unit" : "units"}
+                </span>
+              </button>
+
+              {on && g.rows.map((x) => {
+                const n = taken(x.name);
+                const lo = entryMin(x);
+                return (
+                  <div key={`${x.name}-${x.cat}`} className="flex items-center gap-2"
+                       style={{ padding: "9px 12px", borderTop: `1px solid ${INK.rule}` }}>
+                    <div className="min-w-0 flex-1">
+                      <div style={{ ...serif, fontSize: "0.96rem", color: INK.paper, lineHeight: 1.25 }}>
+                        {x.name}
+                        {n > 0 && <span className="tnum ml-2" style={{ fontSize: "0.8rem", color: INK.accent }}>({n})</span>}
+                      </div>
+                      <div style={{ fontSize: "0.76rem", color: INK.muted, lineHeight: 1.4 }}>
+                        {lo > 1 ? `${lo} models at ${num(x.per)} each` : `${num(x.per)} pts`}
+                        {num(x.max) > 0 && `, up to ${num(x.max)}`}
+                      </div>
+                    </div>
+                    <span className="tnum text-right" style={{ ...serif, fontSize: "0.95rem", color: INK.paper, width: 56 }}>
+                      {entryCost(x)}
+                    </span>
+                    <button
+                      onClick={() => onAdd({ name: x.name, cat: x.cat, per: num(x.per), n: lo,
+                                             min: num(x.min), max: num(x.max),
+                                             options: x.options || [], rules: x.rules || [], lores: x.lores || [] })}
+                      aria-label={`Muster ${x.name}`}
+                      title={`Muster ${lo > 1 ? `${lo} ` : ""}${x.name} for ${entryCost(x)} points`}
+                      style={{ ...ghost, color: INK.paper, fontSize: "1.1rem", lineHeight: 1,
+                               padding: "5px 11px", borderRadius: 3, flexShrink: 0 }}
+                    >
+                      +
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  ), document.body);
+}
+
 function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet, onDrop, onOpen, tone = "dark" }) {
   const phone = usePhone();
   const [draft, setDraft] = useState({ name: "", cat: "core", per: "", n: "", options: [], rules: [], lores: [] });
+  const [picking, setPicking] = useState(false);
+  /* Typing a unit in by hand is still here for anything the catalogue
+     has never heard of, but it is no longer the way in. */
+  const [typing, setTyping] = useState(false);
   const blank = { name: "", cat: "core", per: "", n: "", options: [], rules: [], lores: [] };
   const [open, setOpen] = useState({});
   const paper = tone === "paper";
@@ -4370,12 +4511,20 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
       {UNIT_CATS.map((c) => {
         const rows = roster.units.filter((u) => (u.cat === c.key) || (c.key === "core" && !UNIT_CATS.some((x) => x.key === u.cat)));
         if (!rows.length) return null;
+        /* Core is the one with a floor rather than a ceiling, so it is
+           the one place the figure on the right is something to reach
+           rather than something to stay under. */
+        const lim = STD_CAT[c.key] || {};
+        const spent = chk.byCat[c.key];
+        const least = lim.max === undefined;
+        const cap = least ? Math.ceil((lim.min || 0) * muster) : Math.floor(lim.max * muster);
+        const bad = muster > 0 && (least ? spent < cap : spent > cap);
         return (
           <div key={c.key} className="mt-2">
             <div style={{ ...caps, fontSize: "0.76rem", color: col.faint }}>
               {c.name}
-              <span className="tnum ml-2">{chk.byCat[c.key]}</span>
-              {muster > 0 && <span className="ml-1">({Math.round((100 * chk.byCat[c.key]) / muster)}%)</span>}
+              <span className="tnum ml-2" style={{ color: bad ? col.warn : col.faint }}>{spent}</span>
+              {muster > 0 && <span className="tnum ml-1">/ {cap}{least ? " least" : ""}</span>}
             </div>
             {rows.map((u) => (
               <div key={u.id}>
@@ -4408,19 +4557,44 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                 )}
                 {editable ? (
                   <>
-                    {u.cat !== "character" && (
-                      <>
-                        <input
-                          value={u.n === undefined ? 1 : u.n}
-                          onChange={(e) => onSet(u.id, { n: e.target.value })}
-                          inputMode="numeric"
-                          aria-label={`How many ${u.name || "of this unit"}`}
-                          className="tnum text-right"
-                          style={{ ...field, width: 34, borderBottom: "none", color: col.faint }}
-                        />
-                        <span style={{ color: col.faint, fontSize: "0.8rem" }}>×</span>
-                      </>
-                    )}
+                    {u.cat !== "character" && (() => {
+                      /* The book's floor and ceiling for this unit,
+                         from the row if it carries them and from the
+                         catalogue if it does not. */
+                      const e = lookup(u.name) || {};
+                      const lo = Math.max(1, num(u.min) || num(e.min) || 1);
+                      const hi = num(u.max) || num(e.max) || 0;
+                      const n = unitN(u);
+                      const step = (d) => {
+                        const want = n + d;
+                        onSet(u.id, { n: String(Math.max(lo, hi > 0 ? Math.min(hi, want) : want)) });
+                      };
+                      const nub = (on) => ({ ...serif, fontSize: "0.95rem", lineHeight: 1, padding: "0 5px",
+                                             background: "transparent", border: "none",
+                                             color: on ? col.accent : col.rule,
+                                             cursor: on ? "pointer" : "default" });
+                      return (
+                        <span className="inline-flex items-baseline" style={{ gap: 0 }}>
+                          <button onClick={() => step(-1)} disabled={n <= lo}
+                                  aria-label={`One fewer in ${u.name || "this unit"}`}
+                                  title={n <= lo ? `${lo} is the smallest this unit may be` : "One fewer"}
+                                  style={nub(n > lo)}>&minus;</button>
+                          <input
+                            value={u.n === undefined ? 1 : u.n}
+                            onChange={(e2) => onSet(u.id, { n: e2.target.value })}
+                            inputMode="numeric"
+                            aria-label={`How many ${u.name || "of this unit"}`}
+                            className="tnum text-right"
+                            style={{ ...field, width: 30, borderBottom: "none", color: col.faint }}
+                          />
+                          <button onClick={() => step(1)} disabled={hi > 0 && n >= hi}
+                                  aria-label={`One more in ${u.name || "this unit"}`}
+                                  title={hi > 0 && n >= hi ? `${hi} is the most this unit may be` : "One more"}
+                                  style={nub(!(hi > 0 && n >= hi))}>+</button>
+                          <span className="ml-2" style={{ color: col.faint, fontSize: "0.8rem" }}>×</span>
+                        </span>
+                      );
+                    })()}
                     {/* The cost of a catalogued unit is not the player's
                         to type - a wrong figure here would quietly pass
                         the composition check. */}
@@ -4456,12 +4630,17 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                   </button>
                 )}
                 {editable && (
+                  /* Not the same mark as the one between the models
+                     and their price, which is a multiplication sign
+                     and sits a couple of centimetres away. */
                   <button
                     onClick={() => onDrop(u.id)}
                     aria-label={`Remove ${u.name}`}
-                    style={{ ...serif, fontSize: "0.95rem", color: col.faint, lineHeight: 1, padding: "0 2px" }}
+                    title={`Remove ${u.name}`}
+                    style={{ ...serif, fontSize: "0.95rem", color: col.warn, opacity: 0.75,
+                             lineHeight: 1, padding: "0 2px" }}
                   >
-                    ×
+                    &#10005;
                   </button>
                 )}
               </div>
@@ -4472,7 +4651,36 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
         );
       })}
 
-      {editable && (
+      {editable && catalogue.length > 0 && (
+        <div className="mt-3 flex items-center gap-3 flex-wrap" style={{ borderTop: `1px solid ${col.rule}`, paddingTop: 8 }}>
+          <button
+            onClick={() => setPicking(true)}
+            aria-label="Muster a unit from the catalogue"
+            style={{ ...caps, fontSize: "0.82rem", color: col.ink, border: `1px solid ${col.rule}`, padding: "5px 14px" }}
+          >
+            + Muster a unit
+          </button>
+          <button
+            onClick={() => setTyping((t) => !t)}
+            style={{ ...serif, fontSize: "0.82rem", color: col.faint, background: "transparent",
+                     border: "none", cursor: "pointer", textDecoration: "underline" }}
+          >
+            {typing ? "never mind" : "or type one in"}
+          </button>
+        </div>
+      )}
+
+      {picking && (
+        <UnitPicker
+          catalogue={catalogue}
+          roster={roster}
+          col={col}
+          onAdd={onAdd}
+          onClose={() => setPicking(false)}
+        />
+      )}
+
+      {editable && (typing || catalogue.length === 0) && (
         <div className="mt-3 flex items-end gap-2 flex-wrap" style={{ borderTop: `1px solid ${col.rule}`, paddingTop: 8 }}>
           <datalist id={listId}>
             {catalogue.map((x) => (
