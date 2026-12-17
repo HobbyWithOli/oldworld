@@ -1836,7 +1836,8 @@ const canRaiseMuster = (c, gid) => musterFor(c, gid) < MUSTER_CEILING;
      - what you may bring to any single battle is capped, so a hoard
        cannot be dropped on one game.
 
-   Campaign points buy logistics and never anything that moves a
+   Campaign points buy logistics and the size of an army, never
+   anything that moves a
    model's profile. What a unit or a character is worth on the table
    is earned on the table — the Path to Glory, the Roll of Honour,
    the WAAAGH and the knights' honours are all won in battle, and
@@ -1891,7 +1892,7 @@ const UPGRADES = [
   { id: "guides", cost: 16, name: "Mountain Guides",
     note: "Winter does not shut the passes to your armies." },
   { id: "pioneers", cost: 16, name: "Pioneers",
-    note: "When your camp rots it rolls the Stagnation table twice and keeps the better result." },
+    note: "When your camp rots it rolls twice on The Rot table and keeps the better result." },
   { id: "depots", cost: 16, name: "Supply Depots",
     note: "Your supply bonus caps at 14 rather than 10." },
   { id: "annex", cost: 18, name: "Swift Annexation",
@@ -1899,7 +1900,7 @@ const UPGRADES = [
   { id: "harbour", cost: 18, name: "A Harbour", picks: "harbour",
     note: "Open a sea lane between two regions you hold where ships already put in. It is a route on the map from then on: armies sail it and supply lines run along it like any other route, and whoever holds the ends has the use of it." },
   { id: "road", cost: 20, name: "A Road Built", picks: "route",
-    note: "Build a road along one route. It takes nothing off the march roll in any season, winter never shuts it, and an army that marches it suffers no ill result on the road table. It is a public work: every army may use it, yours and everyone else\u2019s. Chosen once on the map, and it cannot be moved." },
+    note: "Build a road along one route. It takes nothing off the march roll in any season, winter never shuts it, and an army that marches it suffers no ill result from the March table. It is a public work: every army may use it, yours and everyone else\u2019s. Chosen once on the map, and it cannot be moved." },
   { id: "siege", cost: 20, name: "A Siege Train",
     note: "When you attack a seat of power \u2014 a capital or a fort \u2014 it is not held against you from the first turn. Neither side controls the seat at the start of the game, and it is worth double victory points to you as much as to them." },
   { id: "fort", cost: 25, name: "A Fort Raised", picks: "region",
@@ -1927,7 +1928,7 @@ const builtHarbour = (c, gid) =>
 const isBuiltRoad = (c, routeId) =>
   !!routeId && Object.values((c && c.roads) || {}).includes(routeId);
 /* A march made entirely along built roads takes no ill result from the
-   road table. The roll still happens and is still shown — a metalled
+   March table. The roll still happens and is still shown — a metalled
    road does not turn a bad day into a good one — but the setback does
    not follow the army onto the field. */
 const PAVED_NOTE = "The road held. Nothing came of it.";
@@ -1944,7 +1945,7 @@ const kindFor = (c, gid, route) => {
 };
 
 /* How long a camp may sit before it begins to rot, and how the roll
-   is made when it does. Lower is milder on the Stagnation table —
+   is made when it does. Lower is milder on The Rot table —
    the opposite of every other table in the campaign, because its
    worst results are at the bottom. */
 const rotAfter = (c, gid) => (hasUpgrade(c, gid, "camp") ? 3 : 2);
@@ -5246,7 +5247,7 @@ const RULES = [
     h: "Your order",
     p: [
       "To order your army click your army shield. The panel shows every road out of it, where each one leads and who holds it.",
-      "Each round you may perform one of three different actions:",
+      "Each round you give your army one order. There are four, though Hold and Claim are the same choice made on different ground:",
       "March: pick a destination one route away and move your army to that location. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is −5 and a mountain pass −10 for the dangers of those routes. Additional effects such as the season may also impact these rolls as described later. The order dialog shows you any modifiers that will apply before you commit to the march.",
       "Forced March: a region two routes away can be reached in one round. Both legs of the journey are rolled as with a March. Additionally a roll is made on the Forced March table. These results are all punitive, in recognition of the hardships faced on these gruelling maneuvers. A forced march is high value but risky, if an enemy army moves into your path before you complete your move, battle will be joined, and you will still suffer the ill effects of the Forced March table.",
       "Hold: stay where you are. With the perils of the road this may seem appealing, but beware, the Rot will soon set in if you remain still for too long.",
@@ -5298,7 +5299,7 @@ const RULES = [
   {
     h: "Campaign Points (CP)",
     p: [
-      "Campaign points buy logistics and nothing else. They will never buy a better unit or a better character — what a model is worth on the table is earned on the table, and the Path to Glory, the Roll of Honour, the WAAAGH and the knights’ honours are all won in battle and none of them is for sale at any price.",
+      "Campaign points buy logistics and the size of your army, never the quality of it. They will never buy a better unit or a better character — what a model is worth on the table is earned on the table, and the Path to Glory, the Roll of Honour, the WAAAGH and the knights’ honours are all won in battle and none of them is for sale at any price.",
       "## Earning CP",
       "Campaign points are a currency, not a score. They can be earned in 3 ways:",
       "Hold Territories: one point per territory for your first three, and one point for every two after that. A big empire therefore earns more than a small one, but never in proportion.",
@@ -5332,7 +5333,7 @@ const RULES = [
   {
     h: "The seasons",
     p: [
-      "A round is one month of the Imperial calendar and three rounds make a season, so the campaign year turns four times in twelve rounds. The round’s month and season are shown at the top of the campaign panel and on every battle briefing.",
+      "A round is one month of the Imperial calendar and three rounds make a season, so the season turns four times over a campaign year of twelve rounds. The round’s month and season are shown at the top of the campaign panel and on every battle briefing.",
       "Every season does two things at once: it shifts the going on the road, and it puts a rule on the table. Both are in addition to the Random Happenings, not instead of them — the season is the ground the campaign is fought on, the happening is the day you fought on it.",
       "Spring (Jahrdrung, Pflugzeit, Sigmarzeit) — the thaw. Road marches are −5 while the ground drains. In battle, mud underfoot: infantry are −1 to charge distance, and war machines may not move and fire in the same turn.",
       "Summer (Sommerzeit, Vorgeheim, Nachgeheim) — the campaigning season. No penalty on any road. In battle, heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or count as disordered in your following turn.",
@@ -7028,7 +7029,7 @@ export default function OldWorldCampaignMap() {
     /* On a forced march both legs are paid for, so two passes in a
        round is twenty off before supply is even counted. */
     const legs = legsOfMarch(march);
-    /* Every leg metalled means the road table cannot hurt this march. */
+    /* Every leg metalled means the March table cannot hurt this march. */
     const usedIds = legs.map((l) => (routeBetween(l.a, l.b) || {}).id);
     const paved = usedIds.length > 0 && usedIds.every((id) => isBuiltRoad(campaign, id));
     /* The climate that counts is the one the army is marching into:
