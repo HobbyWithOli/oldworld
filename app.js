@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "d1ce058583";
+const BUILD = "e878d08da0";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -9488,7 +9488,16 @@ function OldWorldCampaignMap() {
      their name. A mis-pick is real though, so the host can release a
      general and let that device choose again. */
   const released = campaign.released || [];
-  const canPickAgain = isHost || !me || released.includes(me);
+  /* The lock is there because orders are given in secret: picking
+     somebody else's name would be picking up their turn. The draft is
+     the one part of the campaign played in the open, in a drawn order
+     the app enforces, so there is nothing there to steal — and a group
+     round one laptop has to pass it along six times to get started.
+     Proving the host also means proving a name, so without this the
+     laptop jams on the second hand-off: the Grand Duke hands it on,
+     loses the host's seat with it, and the general now holding it
+     cannot hand it to anyone. */
+  const canPickAgain = isHost || !me || released.includes(me) || !!draft;
   /* Ask for the passphrase the moment this device claims the host's
      name without already holding it. */
   useEffect(() => {
@@ -12811,6 +12820,69 @@ function OldWorldCampaignMap() {
      broken. Say whose it is instead. */ ? `${territoryName(hover)} — already taken by ${nameOf(campaign.ownership[hover])}.` : hover ? `${territoryName(hover)} — unclaimed. ${isHost || me === draftTurn(draft) ? `Tap to raise ${nameOf(draftTurn(draft))}'s standard here.` : `${nameOf(draftTurn(draft))} is choosing.`}` : isHost || me === draftTurn(draft) ? `${nameOf(draftTurn(draft))} to choose their ground — tap an unclaimed province.` : `${nameOf(draftTurn(draft))} is choosing their ground.` : armySel && hover && forced.includes(hover) && !reachable.includes(hover)
   /* Say it before the tap, not after: this is the one move on the
      board that costs you something whatever the dice do. */ ? `${territoryName(hover)} — two regions away. A forced march, and the Forced March table is rolled on top.` : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a territory, then choose who holds it." : turn.running ? "Click an army to see where it could march. Yours moves on your turn." : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
+
+  /* Who this device belongs to. It is defined here rather than
+     written into a panel because the draft runs in a panel of its own,
+     and a group sharing one laptop has to be able to hand it round
+     while the draft is the only thing on screen. */
+  /* Who this device belongs to. Choosing is open to anyone — it is how
+     a player joins — but changing it afterwards is not, or a player
+     could take someone else's turn by picking their name. The host can
+     still switch, which is how they order for a general who has
+     stepped away. */
+  const whoPanel = _jsxs("div", {
+    children: [_jsx("div", {
+      className: "text-xs mb-1",
+      style: {
+        color: INK.muted
+      },
+      children: !me ? "Who is on this device?" : isHost ? "You are playing as — tap to change" : "You are playing as"
+    }), me && !canPickAgain ? _jsxs("div", {
+      className: "flex items-center gap-2",
+      children: [_jsx("span", {
+        className: "rounded px-2 py-1 text-xs",
+        style: {
+          backgroundColor: meGeneral?.color || INK.rule,
+          color: INK.night,
+          border: `1px solid ${meGeneral?.color || INK.rule}`
+        },
+        children: meGeneral?.name || "—"
+      }), _jsx("button", {
+        onClick: () => {
+          const ok = window.confirm(`You are signed in as ${meGeneral?.name}.`);
+          if (ok) {
+            setSkipMe(false);
+            chooseMe(null);
+          }
+        },
+        className: "text-xs bg-transparent border-none p-0",
+        style: {
+          color: INK.muted,
+          cursor: "pointer",
+          textDecoration: "underline"
+        },
+        children: "not you?"
+      })]
+    }) : _jsx("div", {
+      className: "flex gap-1 flex-wrap",
+      children: campaign.generals.map(g => _jsx("button", {
+        onClick: () => {
+          setSkipMe(false);
+          const next = me === g.id ? null : g.id;
+          if (released.includes(me)) passRelease(me, next);
+          chooseMe(next);
+        },
+        className: "rounded px-2 py-1 text-xs",
+        style: {
+          backgroundColor: me === g.id ? g.color : "transparent",
+          color: me === g.id ? INK.night : INK.muted,
+          border: `1px solid ${me === g.id ? g.color : INK.rule}`,
+          cursor: "pointer"
+        },
+        children: g.name
+      }, g.id))
+    })]
+  });
   return _jsx("div", {
     className: "w-full p-2 md:p-3",
     style: {
@@ -15855,7 +15927,7 @@ function OldWorldCampaignMap() {
                   color: INK.paper
                 },
                 children: isHost || me === draftTurn(draft) ? `${nameOf(draftTurn(draft))} to choose — tap a province on the map.` : `${nameOf(draftTurn(draft))} is choosing.`
-              })]
+              }), whoPanel]
             }), showCampaign && !draft && _jsxs("div", {
               className: "px-3 py-3 flex flex-col gap-3",
               children: [(() => {
@@ -16166,59 +16238,7 @@ function OldWorldCampaignMap() {
                     })
                   }), document.body)]
                 });
-              })(), _jsxs("div", {
-                children: [_jsx("div", {
-                  className: "text-xs mb-1",
-                  style: {
-                    color: INK.muted
-                  },
-                  children: !me ? "Who is on this device?" : isHost ? "You are playing as — tap to change" : "You are playing as"
-                }), me && !canPickAgain ? _jsxs("div", {
-                  className: "flex items-center gap-2",
-                  children: [_jsx("span", {
-                    className: "rounded px-2 py-1 text-xs",
-                    style: {
-                      backgroundColor: meGeneral?.color || INK.rule,
-                      color: INK.night,
-                      border: `1px solid ${meGeneral?.color || INK.rule}`
-                    },
-                    children: meGeneral?.name || "—"
-                  }), _jsx("button", {
-                    onClick: () => {
-                      const ok = window.confirm(`You are signed in as ${meGeneral?.name}.`);
-                      if (ok) {
-                        setSkipMe(false);
-                        chooseMe(null);
-                      }
-                    },
-                    className: "text-xs bg-transparent border-none p-0",
-                    style: {
-                      color: INK.muted,
-                      cursor: "pointer",
-                      textDecoration: "underline"
-                    },
-                    children: "not you?"
-                  })]
-                }) : _jsx("div", {
-                  className: "flex gap-1 flex-wrap",
-                  children: campaign.generals.map(g => _jsx("button", {
-                    onClick: () => {
-                      setSkipMe(false);
-                      const next = me === g.id ? null : g.id;
-                      if (released.includes(me)) passRelease(me, next);
-                      chooseMe(next);
-                    },
-                    className: "rounded px-2 py-1 text-xs",
-                    style: {
-                      backgroundColor: me === g.id ? g.color : "transparent",
-                      color: me === g.id ? INK.night : INK.muted,
-                      border: `1px solid ${me === g.id ? g.color : INK.rule}`,
-                      cursor: "pointer"
-                    },
-                    children: g.name
-                  }, g.id))
-                })]
-              }), !turn.running ? _jsxs(_Fragment, {
+              })(), whoPanel, !turn.running ? _jsxs(_Fragment, {
                 children: [_jsx("div", {
                   className: "text-xs",
                   style: {

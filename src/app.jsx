@@ -6655,7 +6655,16 @@ export default function OldWorldCampaignMap() {
      their name. A mis-pick is real though, so the host can release a
      general and let that device choose again. */
   const released = campaign.released || [];
-  const canPickAgain = isHost || !me || released.includes(me);
+  /* The lock is there because orders are given in secret: picking
+     somebody else's name would be picking up their turn. The draft is
+     the one part of the campaign played in the open, in a drawn order
+     the app enforces, so there is nothing there to steal — and a group
+     round one laptop has to pass it along six times to get started.
+     Proving the host also means proving a name, so without this the
+     laptop jams on the second hand-off: the Grand Duke hands it on,
+     loses the host's seat with it, and the general now holding it
+     cannot hand it to anyone. */
+  const canPickAgain = isHost || !me || released.includes(me) || !!draft;
   /* Ask for the passphrase the moment this device claims the host's
      name without already holding it. */
   useEffect(() => {
@@ -9218,6 +9227,75 @@ export default function OldWorldCampaignMap() {
     ? "Click an army to see where it could march. Yours moves on your turn."
     : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
 
+  /* Who this device belongs to. It is defined here rather than
+     written into a panel because the draft runs in a panel of its own,
+     and a group sharing one laptop has to be able to hand it round
+     while the draft is the only thing on screen. */
+  /* Who this device belongs to. Choosing is open to anyone — it is how
+     a player joins — but changing it afterwards is not, or a player
+     could take someone else's turn by picking their name. The host can
+     still switch, which is how they order for a general who has
+     stepped away. */
+  const whoPanel = (
+    <div>
+      <div className="text-xs mb-1" style={{ color: INK.muted }}>
+        {!me
+          ? "Who is on this device?"
+          : isHost
+          ? "You are playing as — tap to change"
+          : "You are playing as"}
+      </div>
+      {me && !canPickAgain ? (
+        <div className="flex items-center gap-2">
+          <span
+            className="rounded px-2 py-1 text-xs"
+            style={{
+              backgroundColor: meGeneral?.color || INK.rule,
+              color: INK.night,
+              border: `1px solid ${meGeneral?.color || INK.rule}`,
+            }}
+          >
+            {meGeneral?.name || "—"}
+          </span>
+          {/* There has to be a way out that does not
+              depend on the host, or a host who picked
+              the wrong name locks everyone out of their
+              own campaign: no switcher, no panel, and
+              the release control is the host's too.
+              Deliberate enough not to happen by
+              accident, which is all the lock was for. */}
+          <button
+            onClick={() => {
+              const ok = window.confirm(
+                `You are signed in as ${meGeneral?.name}.`
+              );
+              if (ok) { setSkipMe(false); chooseMe(null); }
+            }}
+            className="text-xs bg-transparent border-none p-0"
+            style={{ color: INK.muted, cursor: "pointer", textDecoration: "underline" }}
+          >
+            not you?
+          </button>
+        </div>
+      ) : (
+        <div className="flex gap-1 flex-wrap">
+          {campaign.generals.map((g) => (
+            <button key={g.id} onClick={() => { setSkipMe(false); const next = me === g.id ? null : g.id; if (released.includes(me)) passRelease(me, next); chooseMe(next); }}
+                    className="rounded px-2 py-1 text-xs"
+                    style={{
+                      backgroundColor: me === g.id ? g.color : "transparent",
+                      color: me === g.id ? INK.night : INK.muted,
+                      border: `1px solid ${me === g.id ? g.color : INK.rule}`,
+                      cursor: "pointer",
+                    }}>
+              {g.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div
       className="w-full p-2 md:p-3"
@@ -11540,6 +11618,11 @@ export default function OldWorldCampaignMap() {
                           : `${nameOf(draftTurn(draft))} is choosing.`}
                       </p>
                     )}
+
+                    {/* A group around one laptop picks their ground by
+                        passing it along, so the draft is exactly when
+                        this is needed most. */}
+                    {whoPanel}
                   </div>
                 )}
 
@@ -11777,69 +11860,7 @@ export default function OldWorldCampaignMap() {
                       );
                     })()}
 
-                    {/* Who this device belongs to. Choosing is open to
-                        anyone — it is how a player joins — but changing
-                        it afterwards is not, or a player could take
-                        someone else's turn by picking their name. The
-                        host can still switch, which is how they order
-                        for a general who has stepped away. */}
-                    <div>
-                      <div className="text-xs mb-1" style={{ color: INK.muted }}>
-                        {!me
-                          ? "Who is on this device?"
-                          : isHost
-                          ? "You are playing as — tap to change"
-                          : "You are playing as"}
-                      </div>
-                      {me && !canPickAgain ? (
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="rounded px-2 py-1 text-xs"
-                            style={{
-                              backgroundColor: meGeneral?.color || INK.rule,
-                              color: INK.night,
-                              border: `1px solid ${meGeneral?.color || INK.rule}`,
-                            }}
-                          >
-                            {meGeneral?.name || "—"}
-                          </span>
-                          {/* There has to be a way out that does not
-                              depend on the host, or a host who picked
-                              the wrong name locks everyone out of their
-                              own campaign: no switcher, no panel, and
-                              the release control is the host's too.
-                              Deliberate enough not to happen by
-                              accident, which is all the lock was for. */}
-                          <button
-                            onClick={() => {
-                              const ok = window.confirm(
-                                `You are signed in as ${meGeneral?.name}.`
-                              );
-                              if (ok) { setSkipMe(false); chooseMe(null); }
-                            }}
-                            className="text-xs bg-transparent border-none p-0"
-                            style={{ color: INK.muted, cursor: "pointer", textDecoration: "underline" }}
-                          >
-                            not you?
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex gap-1 flex-wrap">
-                          {campaign.generals.map((g) => (
-                            <button key={g.id} onClick={() => { setSkipMe(false); const next = me === g.id ? null : g.id; if (released.includes(me)) passRelease(me, next); chooseMe(next); }}
-                                    className="rounded px-2 py-1 text-xs"
-                                    style={{
-                                      backgroundColor: me === g.id ? g.color : "transparent",
-                                      color: me === g.id ? INK.night : INK.muted,
-                                      border: `1px solid ${me === g.id ? g.color : INK.rule}`,
-                                      cursor: "pointer",
-                                    }}>
-                              {g.name}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    {whoPanel}
 
                     {!turn.running ? (
                       <>
