@@ -5,15 +5,49 @@ catalogue, from the online rules index, or from the books. Nothing is
 derived or guessed: a figure this cannot source is left out rather
 than invented, and the page reference is always there so the book
 settles it."""
-import json, re, sys, html as H, datetime, pathlib
-sys.path.insert(0, "/tmp")
+import json, os, re, sys, html as H, datetime, pathlib, urllib.request
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 from gloss import GLOSS
 
-CAMP = json.loads(json.load(open("/tmp/camp.json"))) if isinstance(json.load(open("/tmp/camp.json")), str) else json.load(open("/tmp/camp.json"))
-CAT  = json.load(open("/home/claude/extract/old-world-catalogue.json"))
-RULE = json.load(open("/tmp/ruletext.json"))
-KIT  = json.load(open("/tmp/kit.json"))
-BOOK = json.load(open("/tmp/bookdata.json"))
+DB = ("https://oldworld-d81c1-default-rtdb.europe-west1.firebasedatabase.app"
+      "/campaigns/%s/oldworld-campaign-v3.json")
+
+def campaign():
+    """The live campaign, or a file named on the command line.
+
+    Sheets go stale the moment somebody edits their list, so the
+    default is to fetch rather than to read a snapshot somebody took
+    weeks ago."""
+    if len(sys.argv) > 1 and not sys.argv[1].startswith("-"):
+        raw = json.load(open(sys.argv[1], encoding="utf-8"))
+    else:
+        code = os.environ.get("CAMPAIGN", "oldworld")
+        with urllib.request.urlopen(DB % code, timeout=40) as r:
+            raw = json.load(r)
+    return json.loads(raw) if isinstance(raw, str) else raw
+
+CAMP = campaign()
+
+def catalogue_of(camp):
+    """Keyed by faction, each a list of units.
+
+    The campaign carries its own copy of everything its generals can
+    field - name, cost, minimum size, options, rules, profile, troop
+    type and page - so there is nothing to fetch from outside it. It
+    used to be read from an 845KB dump of the whole Old World Builder
+    catalogue sitting in a scratch folder, which is both more than is
+    needed and the first thing to disappear."""
+    out = {}
+    for fac, entry in (camp.get("catalogue") or {}).items():
+        units = entry if isinstance(entry, list) else (entry or {}).get("units") or []
+        out[fac] = {"units": units}
+    return out
+
+CAT  = catalogue_of(CAMP)
+KIT  = json.load(open(HERE / "kit.json", encoding="utf-8"))
+BOOK = json.load(open(HERE / "bookdata.json", encoding="utf-8"))
 TODAY = datetime.date.today().strftime("%d-%m-%Y")
 
 CATS = [("character","Characters"),("core","Core"),("special","Special"),
@@ -278,7 +312,8 @@ not shown: this sheet carries nothing it cannot source. Generated {TODAY} for th
 
 if __name__ == "__main__":
     import weasyprint
-    out=pathlib.Path("/home/claude/sheets/out"); out.mkdir(exist_ok=True)
+    out = pathlib.Path(os.environ.get("SHEETS_OUT") or (HERE / "out"))
+    out.mkdir(parents=True, exist_ok=True)
     for g in CAMP["generals"]:
         h=sheet(g["id"], g)
         if not h: print(f"  {g['name']:<6} no roster"); continue
