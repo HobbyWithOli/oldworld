@@ -7,8 +7,8 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    than in a file of its own, because a separate file has its own cache
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
-import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "086317b2a3";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
+const BUILD = "936b751fd7";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -613,6 +613,37 @@ function Surround({
         backgroundColor: look.wash
       }
     })
+  });
+}
+
+/* The sheet the map is printed on: grain, the slow unevenness of a
+   held-up sheet, the folds of something carried in a pocket, and the
+   darkening every sheet has at its edges.
+
+   Deliberately NOT inside the Surround. Multiply has to reach the map
+   to do anything, and an element only blends with what is painted
+   beneath it in its own stacking context — so the moment these sat
+   inside a div with a z-index they blended with that div's empty
+   backdrop instead, and four near-white images simply painted
+   themselves over the country. With no z-index of its own this sits
+   in the map's context, above the map because it comes after it, and
+   below everything the interface puts at a layer. */
+function Paper() {
+  return _jsxs("div", {
+    className: "absolute inset-0",
+    style: {
+      pointerEvents: "none",
+      overflow: "hidden"
+    },
+    children: [_jsx("div", {
+      className: "absolute inset-0 paper-mottle"
+    }), _jsx("div", {
+      className: "absolute inset-0 paper-grain"
+    }), _jsx("div", {
+      className: "absolute inset-0 paper-folds"
+    }), _jsx("div", {
+      className: "absolute inset-0 paper-vignette"
+    })]
   });
 }
 
@@ -12752,7 +12783,7 @@ function OldWorldCampaignMap() {
                 dropPoint(i);
               }
             }, i))]
-          }), !editing && !routing && _jsx(Surround, {
+          }), !editing && !routing && _jsx(Paper, {}), !editing && !routing && _jsx(Surround, {
             round: campaign.round,
             phone: phone
           }), !editing && !routing && _jsx(SeasonChange, {

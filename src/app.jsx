@@ -577,6 +577,29 @@ function Surround({ round, phone }) {
   );
 }
 
+/* The sheet the map is printed on: grain, the slow unevenness of a
+   held-up sheet, the folds of something carried in a pocket, and the
+   darkening every sheet has at its edges.
+
+   Deliberately NOT inside the Surround. Multiply has to reach the map
+   to do anything, and an element only blends with what is painted
+   beneath it in its own stacking context — so the moment these sat
+   inside a div with a z-index they blended with that div's empty
+   backdrop instead, and four near-white images simply painted
+   themselves over the country. With no z-index of its own this sits
+   in the map's context, above the map because it comes after it, and
+   below everything the interface puts at a layer. */
+function Paper() {
+  return (
+    <div className="absolute inset-0" style={{ pointerEvents: "none", overflow: "hidden" }}>
+      <div className="absolute inset-0 paper-mottle" />
+      <div className="absolute inset-0 paper-grain" />
+      <div className="absolute inset-0 paper-folds" />
+      <div className="absolute inset-0 paper-vignette" />
+    </div>
+  );
+}
+
 /* The herald: shown once, when the season turns under you, and not
    again. A cartouche with the month written in it, the way a chart
    announces itself — four seconds and gone. It is the one moment the
@@ -9517,6 +9540,7 @@ export default function OldWorldCampaignMap() {
             </svg>
 
             {/* The season, over the map and clickable through it. */}
+            {!editing && !routing && <Paper />}
             {!editing && !routing && <Surround round={campaign.round} phone={phone} />}
             {!editing && !routing && (
               <SeasonChange round={campaign.round} ready={loadedSaved !== null} />
