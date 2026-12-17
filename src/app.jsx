@@ -584,23 +584,52 @@ function Surround({ round, phone }) {
 /* ---- the season's cue ----------------------------------------------
    Written here rather than loaded: four bars of anything would be a
    bigger download than the whole map, and a recording of somebody
-   else's game would be theirs and not ours. This is an original
-   flourish in the same idiom — a struck arpeggio over a swell, the
-   way a strategy game has marked the turn of a season since the
-   nineties — built out of oscillators at the moment it is wanted.
+   else's game would be theirs and not ours.
 
-   Each season gets its own root and mode: spring bright and high,
-   summer broad, autumn fallen a minor third, winter bare fifths in a
-   bell timbre with nothing in the middle of the chord. */
+   The instruments are built from harmonic recipes rather than taken
+   off the shelf, because an oscillator's own sine and triangle sound
+   like a synthesiser and nothing else. A plucked gut string is rich
+   and even and loses its brightness almost at once; a reed is nasal
+   and odd-heavy and holds; a pipe is nearly pure. Those three, over
+   an open fifth that never moves, are most of what a band sounded
+   like before anyone thought to write a third into a chord.
+
+   The modes are medieval too, one to a season, which is where most
+   of the character actually comes from: Mixolydian for spring with
+   its flattened seventh, Ionian for high summer because summer is
+   the one season allowed to be plainly cheerful, Dorian for autumn,
+   and Phrygian for winter — the flattened second is the oldest and
+   coldest sound in the book. */
+const WAVES = {
+  /* partial strengths from the fundamental up */
+  gut:  [0, 1, 0.62, 0.44, 0.31, 0.22, 0.17, 0.12, 0.09, 0.07, 0.05, 0.04, 0.03],
+  reed: [0, 1, 0.16, 0.56, 0.11, 0.35, 0.08, 0.23, 0.06, 0.15, 0.04, 0.10],
+  pipe: [0, 1, 0.13, 0.05, 0.02, 0.01],
+};
+let _waves = null;
+const waveOf = (ctx, name) => {
+  if (!_waves || _waves.ctx !== ctx) {
+    _waves = { ctx };
+    for (const [k, amps] of Object.entries(WAVES)) {
+      _waves[k] = ctx.createPeriodicWave(
+        new Float32Array(amps.length), Float32Array.from(amps),
+        { disableNormalization: false });
+    }
+  }
+  return _waves[name] || _waves.gut;
+};
+
 const SEASON_CUE = {
-  Spring: { root: 293.66, steps: [0, 4, 7, 11, 16], wave: "triangle",
-            decay: 1.5, cut: 3200, gap: 0.10, pad: [0, 7], padGain: 0.055 },
-  Summer: { root: 261.63, steps: [0, 4, 7, 12, 19], wave: "triangle",
-            decay: 1.9, cut: 2600, gap: 0.12, pad: [0, 4, 7], padGain: 0.07 },
-  Autumn: { root: 220.00, steps: [0, 3, 7, 10, 15], wave: "triangle",
-            decay: 2.1, cut: 2000, gap: 0.13, pad: [0, 7], padGain: 0.065 },
-  Winter: { root: 196.00, steps: [0, 7, 12, 19], wave: "sine",
-            decay: 2.8, cut: 4200, gap: 0.17, pad: [0, 12], padGain: 0.045 },
+  /* steps are scale degrees in semitones; drone is the open fifth
+     the whole thing sits on. */
+  Spring: { root: 293.66, voice: "gut",  steps: [0, 2, 4, 7, 9, 12],
+            gap: 0.115, decay: 1.5, open: 4200, shut: 820, drone: 2.9, droneGain: 0.040 },
+  Summer: { root: 261.63, voice: "gut",  steps: [0, 4, 7, 9, 12, 16],
+            gap: 0.125, decay: 1.8, open: 3800, shut: 760, drone: 3.2, droneGain: 0.046 },
+  Autumn: { root: 220.00, voice: "gut",  steps: [0, 2, 3, 7, 10, 12],
+            gap: 0.135, decay: 2.0, open: 3200, shut: 640, drone: 3.4, droneGain: 0.050 },
+  Winter: { root: 196.00, voice: "pipe", steps: [0, 1, 5, 7, 12],
+            gap: 0.175, decay: 2.4, open: 2600, shut: 520, drone: 3.6, droneGain: 0.038 },
 };
 
 const SOUND_KEY = "oldworld-sound";
@@ -630,19 +659,30 @@ if (typeof window !== "undefined") {
     window.addEventListener(e, wake, { once: true, passive: true }));
 }
 
-/* One struck note of the cue: a fundamental with a fifth above it at
-   a quarter the weight, through a lowpass that closes as it decays, which is
-   roughly what makes a struck thing sound struck. */
-const cueNote = (ctx, out, freq, at, spec, gain) => {
-  [[1, gain], [1.5, gain * 0.26], [2, gain * 0.14]].forEach(([mult, g]) => {
+/* One plucked note. A course of two strings, a few cents apart, the
+   way a lute is actually strung — the beating between them is most of
+   why a plucked string sounds alive rather than printed. The filter
+   shuts almost at once, because that is what a plucked string does
+   and what a held oscillator conspicuously does not. */
+const cuePluck = (ctx, out, freq, at, spec, gain) => {
+  const wave = waveOf(ctx, spec.voice);
+  const tone = ctx.createBiquadFilter();
+  tone.type = "lowpass";
+  tone.Q.setValueAtTime(0.7, at);
+  tone.frequency.setValueAtTime(spec.open, at);
+  tone.frequency.exponentialRampToValueAtTime(spec.shut, at + 0.38);
+  tone.connect(out);
+  [-4.5, 4.5].forEach((cents, i) => {
     const o = ctx.createOscillator();
     const a = ctx.createGain();
-    o.type = spec.wave;
-    o.frequency.setValueAtTime(freq * mult, at);
+    o.setPeriodicWave(wave);
+    o.frequency.setValueAtTime(freq, at);
+    o.detune.setValueAtTime(cents, at);
+    const g = gain * (i ? 0.72 : 1);
     a.gain.setValueAtTime(0.0001, at);
-    a.gain.exponentialRampToValueAtTime(Math.max(0.0002, g), at + 0.012);
+    a.gain.exponentialRampToValueAtTime(Math.max(0.0002, g), at + 0.004);
     a.gain.exponentialRampToValueAtTime(0.0001, at + spec.decay);
-    o.connect(a).connect(out);
+    o.connect(a).connect(tone);
     o.start(at);
     o.stop(at + spec.decay + 0.1);
   });
@@ -657,32 +697,53 @@ const playSeasonCue = (season) => {
 
   const out = ctx.createGain();
   out.gain.setValueAtTime(0.9, t0);
-  const tone = ctx.createBiquadFilter();
-  tone.type = "lowpass";
-  tone.frequency.setValueAtTime(spec.cut, t0);
-  tone.frequency.exponentialRampToValueAtTime(900, t0 + spec.decay + 0.6);
-  tone.connect(out).connect(ctx.destination);
+  out.connect(ctx.destination);
 
-  /* the arpeggio, struck up the chord */
-  spec.steps.forEach((semi, i) => {
-    cueNote(ctx, tone, spec.root * Math.pow(2, semi / 12),
-            t0 + i * spec.gap, spec, 0.13 - i * 0.012);
-  });
-
-  /* and a swell underneath it, an octave down, that arrives with the
-     wipe and is gone before the cartouche is */
-  const padEnd = t0 + 3.1;
-  spec.pad.forEach((semi) => {
+  /* The drone: root and fifth, on a reed, with the wheel's own
+     wavering in it. It arrives before the figure and outlasts it,
+     which is the whole trick of a hurdy-gurdy. */
+  const droneEnd = t0 + spec.drone;
+  const wobble = ctx.createOscillator();
+  const wobbleAmt = ctx.createGain();
+  wobble.frequency.setValueAtTime(5.2, t0);
+  wobbleAmt.gain.setValueAtTime(5, t0);
+  wobble.connect(wobbleAmt);
+  wobble.start(t0);
+  wobble.stop(droneEnd + 0.1);
+  [0, 7].forEach((semi, i) => {
     const o = ctx.createOscillator();
     const a = ctx.createGain();
-    o.type = "sine";
+    o.setPeriodicWave(waveOf(ctx, "reed"));
     o.frequency.setValueAtTime(spec.root * Math.pow(2, semi / 12) / 2, t0);
+    wobbleAmt.connect(o.detune);
+    const g = spec.droneGain * (i ? 0.7 : 1);
     a.gain.setValueAtTime(0.0001, t0);
-    a.gain.exponentialRampToValueAtTime(spec.padGain, t0 + 0.55);
-    a.gain.exponentialRampToValueAtTime(0.0001, padEnd);
-    o.connect(a).connect(tone);
+    a.gain.exponentialRampToValueAtTime(g, t0 + 0.5);
+    a.gain.setValueAtTime(g, droneEnd - 0.9);
+    a.gain.exponentialRampToValueAtTime(0.0001, droneEnd);
+    o.connect(a).connect(out);
     o.start(t0);
-    o.stop(padEnd + 0.1);
+    o.stop(droneEnd + 0.1);
+  });
+
+  /* A tabor, struck once, under the first note. Low, short and soft:
+     it is there to give the moment a floor, not to keep time. */
+  const drum = ctx.createOscillator();
+  const drumGain = ctx.createGain();
+  drum.type = "sine";
+  drum.frequency.setValueAtTime(96, t0);
+  drum.frequency.exponentialRampToValueAtTime(48, t0 + 0.14);
+  drumGain.gain.setValueAtTime(0.0001, t0);
+  drumGain.gain.exponentialRampToValueAtTime(0.11, t0 + 0.012);
+  drumGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
+  drum.connect(drumGain).connect(out);
+  drum.start(t0);
+  drum.stop(t0 + 0.5);
+
+  /* and the figure itself, picked up the mode */
+  spec.steps.forEach((semi, i) => {
+    cuePluck(ctx, out, spec.root * Math.pow(2, semi / 12),
+             t0 + i * spec.gap, spec, 0.115 - i * 0.008);
   });
 };
 
