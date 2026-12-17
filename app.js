@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "3884963b54";
+const BUILD = "d94b837666";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2332,11 +2332,6 @@ const UPGRADES = [{
   name: "Swift Annexation",
   note: "Your armies may claim a region in the round they march into it. An enemy marching into the same region still breaks the claim."
 }, {
-  id: "siege",
-  cost: 20,
-  name: "A Siege Train",
-  note: "When you attack a seat of power \u2014 a capital or a fort \u2014 it is not held against you from the first turn. Neither side controls the seat at the start of the game, and it is worth double victory points to you as much as to them."
-}, {
   id: "harbour",
   cost: 18,
   name: "A Harbour",
@@ -2348,6 +2343,11 @@ const UPGRADES = [{
   name: "A Road Built",
   picks: "route",
   note: "Build a road along one route. It takes nothing off the march roll in any season, winter never shuts it, and an army that marches it suffers no ill result on the road table. It is a public work: every army may use it, yours and everyone else\u2019s. Chosen once on the map, and it cannot be moved."
+}, {
+  id: "siege",
+  cost: 20,
+  name: "A Siege Train",
+  note: "When you attack a seat of power \u2014 a capital or a fort \u2014 it is not held against you from the first turn. Neither side controls the seat at the start of the game, and it is worth double victory points to you as much as to them."
 }, {
   id: "fort",
   cost: 25,
