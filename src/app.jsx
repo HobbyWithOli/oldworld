@@ -2602,6 +2602,10 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
   const musters = Object.fromEntries(
     (b.generals || []).map((gid) => [gid, c ? musterFor(c, gid) : muster])
   );
+  /* The battle, not the ground. Seeded on the province alone, Praag
+     fought in the first round and in the twelfth under exactly the same
+     weather, for the whole campaign — the table says a roll stands for
+     the game it was rolled in, not for ever. */
   const boonSeed = `${b.region || `road:${b.road}`}:${round}`;
   return {
     motive: MOTIVES[m.key],
@@ -2625,7 +2629,7 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
     climate: b.region ? climateOf(b.region) : "temperate",
     date: dateLabel(round),
     happening: HAPPENINGS[hap],
-    rolled: rolledOnce(HAPPENINGS[hap], b.region || `road:${b.road}`),
+    rolled: rolledOnce(HAPPENINGS[hap], boonSeed),
     rounds: roundsFor(),
     points: muster,
     table: tableFor(muster),

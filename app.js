@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "9713c312e6";
+const BUILD = "d6ac6dd3e8";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -3227,6 +3227,10 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
   const first = pick.filter(id => (m.generals || []).includes(id));
   const decisive = first.length > 0 && first.length < (m.generals || []).length;
   const musters = Object.fromEntries((b.generals || []).map(gid => [gid, c ? musterFor(c, gid) : muster]));
+  /* The battle, not the ground. Seeded on the province alone, Praag
+     fought in the first round and in the twelfth under exactly the same
+     weather, for the whole campaign — the table says a roll stands for
+     the game it was rolled in, not for ever. */
   const boonSeed = `${b.region || `road:${b.road}`}:${round}`;
   return {
     motive: MOTIVES[m.key],
@@ -3248,7 +3252,7 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
     climate: b.region ? climateOf(b.region) : "temperate",
     date: dateLabel(round),
     happening: HAPPENINGS[hap],
-    rolled: rolledOnce(HAPPENINGS[hap], b.region || `road:${b.road}`),
+    rolled: rolledOnce(HAPPENINGS[hap], boonSeed),
     rounds: roundsFor(),
     points: muster,
     table: tableFor(muster),
