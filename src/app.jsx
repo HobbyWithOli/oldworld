@@ -369,7 +369,7 @@ const FORCED_MARCH = [
   [3, "The Column Came Apart", "Two units of your opponent's choice arrive at the start of your second turn."],
   [4, "Spent Before the First Blow", "The army is −1 Leadership for the first two battle rounds."],
   [5, "Stragglers All Down the Road", "One Core unit of your opponent's choice fights two models short."],
-  [6, "The Baggage Never Caught Up", "No unit may use a standard's re-roll, and your battle standard grants none this battle."],
+  [6, "The Baggage Never Caught Up", "The colours are still on the road. No unit in your army may claim a combat result bonus for a standard, and your Battle Standard grants none either."],
   [7, "Foundered", "One cavalry unit of your opponent's choice fights the battle two models short."],
   [8, "No Time to Scout", "You may make no scouting, vanguard or other pre-battle moves, and you deploy first."],
   [9, "Arrived Piecemeal", "Two units of your choice must be deployed after all other units on the table."],
@@ -1071,7 +1071,7 @@ const STAGNATION = [
   [13, "Pay Long Overdue", "No unit may be given a re-roll from any source in the first two battle rounds."],
   [14, "Beastmen in the Treeline", "One Core unit of your opponent's choice is caught on the road. It is not deployed, and instead arrives as reinforcements at the start of your second turn."],
   [15, "Warpstone in the Water", "Your General fights at −1 Leadership and −1 Attack for the battle."],
-  [16, "The Camp Burns", "Your battle standard grants no re-roll this battle, and the army is −1 Leadership throughout."],
+  [16, "The Camp Burns", "Your Battle Standard claims no combat result bonus this battle, and the army is −1 Leadership throughout."],
   [17, "Mutiny in the Ranks", "Your General may not use Inspiring Presence this battle, and one Core unit of your opponent's choice will not move in your first turn."],
   [18, "Plague Pits", "Two Core units each fight the battle two models short."],
   [19, "The Land Rises", "The territory your army sits in throws off your banner. It is lost, and you fight your next battle at −1 Leadership army-wide."],
@@ -2548,7 +2548,7 @@ const draftTurn = (draft) =>
 const draftLeft = (draft) =>
   !draft || !draft.order ? 0 : Math.max(0, draft.order.length - draft.index);
 const LANDMARK_PROPS = [
-  { name: "Magic in the Air", effect: "The landmark and everything within 6\" of it has Magic Resistance (-2)." },
+  { name: "Magic in the Air", effect: "The landmark and everything within 6\" of it has Magic Resistance (−2)." },
   { name: "Righteous Zeal", effect: "Units wholly within 6\" of the landmark have Frenzy." },
   { name: "We're Not Leaving", effect: "Units wholly within 6\" of the landmark are Stubborn." },
 ];
