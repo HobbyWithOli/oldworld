@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "9062a7eeb4";
+const BUILD = "0fc54ea058";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -600,45 +600,19 @@ function Surround({
   phone
 }) {
   const look = seasonLook(round);
-  return _jsxs("div", {
+  return _jsx("div", {
     className: "absolute inset-0",
     style: {
       pointerEvents: "none",
       overflow: "hidden",
       zIndex: 3
     },
-    children: [_jsx("div", {
+    children: _jsx("div", {
       className: "absolute inset-0",
       style: {
         backgroundColor: look.wash
       }
-    }), _jsx("div", {
-      className: "absolute inset-0",
-      style: {
-        boxShadow: `inset 0 0 ${phone ? 34 : 72}px ${look.glow},
-                                inset 0 0 0 2px ${look.edge}66`
-      }
-    }), [[0, 0, 1, 1], [1, 0, -1, 1], [0, 1, 1, -1], [1, 1, -1, -1]].map(([x, y, dx, dy], i) => _jsx("svg", {
-      width: "26",
-      height: "26",
-      className: "absolute",
-      style: {
-        left: x ? undefined : 6,
-        right: x ? 6 : undefined,
-        top: y ? undefined : 6,
-        bottom: y ? 6 : undefined,
-        opacity: 0.8
-      },
-      children: _jsx("path", {
-        d: `M ${dx > 0 ? 2 : 24} ${13}
-                    L ${dx > 0 ? 2 : 24} ${dy > 0 ? 2 : 24}
-                    L ${13} ${dy > 0 ? 2 : 24}`,
-        fill: "none",
-        stroke: look.edge,
-        strokeWidth: "2.5",
-        strokeLinecap: "round"
-      })
-    }, i))]
+    })
   });
 }
 
@@ -1545,41 +1519,73 @@ const CHART_ART = {
 /* x, y and width in board units; the board is 677 by 765. */
 const CHART_PLACES = {
   compass: {
-    x: 600,
-    y: 672,
-    w: 104
+    x: 588,
+    y: 646,
+    w: 100
   },
-  // the south-eastern ocean
+  // the south-eastern ocean, clear of the border
   ships: {
-    x: 94,
-    y: 690,
-    w: 150
+    x: 150,
+    y: 634,
+    w: 142
   },
-  // the southern water
+  // the southern water, in from the border
   sun: {
     x: 76,
     y: 78,
     w: 104
   },
-  // high in the north-western sky
+  // unused: the sun is in the frame now
   serpent: {
-    x: 94,
-    y: 690,
-    w: 158
+    x: 150,
+    y: 634,
+    w: 150
   },
   // the same southern water
   icebound: {
-    x: 78,
-    y: 74,
-    w: 112
+    x: 132,
+    y: 124,
+    w: 104
   } // a ship beset in the frozen north-west
 };
 const SEASON_CHART = {
   Spring: ["compass", "ships"],
-  Summer: ["compass", "sun"],
+  Summer: ["compass"],
+  // the sun has gone to the corner
   Autumn: ["compass", "serpent"],
   Winter: ["compass", "icebound"]
 };
+
+/* The border the chart carries, one per season, in the plants of the
+   month. The Imperial calendar is a farming calendar — Pflugzeit is
+   plough-time and Erntezeit is harvest — so the frame keeps the same
+   year the rounds do: roses budding in spring, the sun at its height
+   in summer, wheat cut in autumn, bare stems in winter.
+
+   Each is composed as a finished plate at the board's own proportions,
+   because the nine-slicing, tiling and mirroring that make a border
+   out of a printer’s ornament are not things SVG will do at runtime.
+   White ink, painted through with the season’s colour, exactly as the
+   compass and the sea creatures are. */
+const FRAME_ART = {
+  Spring: {
+    file: "art/frame-spring.png",
+    note: "rose corners"
+  },
+  Summer: {
+    file: "art/frame-summer.png",
+    note: "the sun, and a rule"
+  },
+  Autumn: {
+    file: "art/frame-autumn.png",
+    note: "wheat and roses"
+  },
+  Winter: {
+    file: "art/frame-winter.png",
+    note: "a bare trellis"
+  }
+};
+const frameFor = round => FRAME_ART[seasonOf(round)] || FRAME_ART.Summer;
 const chartFor = round => SEASON_CHART[seasonOf(round)] || SEASON_CHART.Summer;
 
 /* What to call the size of a battle in one phrase. Two armies that
@@ -11698,6 +11704,29 @@ function OldWorldCampaignMap() {
                   opacity: k === "compass" ? 0.5 : 0.3,
                   mask: `url(#chart-${k})`
                 }, `cr-${k}`);
+              })]
+            }), backdrop && !editing && !routing && _jsxs("g", {
+              pointerEvents: "none",
+              children: [_jsx("defs", {
+                children: _jsx("mask", {
+                  id: "season-frame",
+                  children: _jsx("image", {
+                    href: frameFor(campaign.round).file,
+                    x: "0",
+                    y: "0",
+                    width: VB_W,
+                    height: VB_H,
+                    preserveAspectRatio: "none"
+                  })
+                })
+              }), _jsx("rect", {
+                x: "0",
+                y: "0",
+                width: VB_W,
+                height: VB_H,
+                fill: seasonLook(campaign.round).edge,
+                opacity: "0.72",
+                mask: "url(#season-frame)"
               })]
             }), !backdrop && _jsxs(_Fragment, {
               children: [_jsx("text", {

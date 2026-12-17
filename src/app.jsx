@@ -565,23 +565,14 @@ function Surround({ round, phone }) {
   const look = seasonLook(round);
   return (
     <div className="absolute inset-0" style={{ pointerEvents: "none", overflow: "hidden", zIndex: 3 }}>
-      {/* the wash: a few percent, so the ground still reads */}
+      {/* The wash, and only the wash. The rule, the glow and the four
+          corner marks all went when the seasonal borders came in: the
+          border is drawn with the chart itself, in board coordinates,
+          so it belongs to the map and not to the window. What stays
+          here is the tint, which is the one part of the season that
+          should still read when somebody has zoomed in past the edge
+          of the paper. */}
       <div className="absolute inset-0" style={{ backgroundColor: look.wash }} />
-      {/* the frame: a rule just inside the edge and a glow behind it */}
-      <div className="absolute inset-0"
-           style={{ boxShadow: `inset 0 0 ${phone ? 34 : 72}px ${look.glow},
-                                inset 0 0 0 2px ${look.edge}66` }} />
-      {/* corner marks, the way a map of this sort is usually finished */}
-      {[[0, 0, 1, 1], [1, 0, -1, 1], [0, 1, 1, -1], [1, 1, -1, -1]].map(([x, y, dx, dy], i) => (
-        <svg key={i} width="26" height="26" className="absolute"
-             style={{ left: x ? undefined : 6, right: x ? 6 : undefined,
-                      top: y ? undefined : 6, bottom: y ? 6 : undefined, opacity: 0.8 }}>
-          <path d={`M ${dx > 0 ? 2 : 24} ${13}
-                    L ${dx > 0 ? 2 : 24} ${dy > 0 ? 2 : 24}
-                    L ${13} ${dy > 0 ? 2 : 24}`}
-                fill="none" stroke={look.edge} strokeWidth="2.5" strokeLinecap="round" />
-        </svg>
-      ))}
     </div>
   );
 }
@@ -1219,18 +1210,37 @@ const CHART_ART = {
 };
 /* x, y and width in board units; the board is 677 by 765. */
 const CHART_PLACES = {
-  compass:  { x: 600, y: 672, w: 104 },   // the south-eastern ocean
-  ships:    { x:  94, y: 690, w: 150 },   // the southern water
-  sun:      { x:  76, y:  78, w: 104 },   // high in the north-western sky
-  serpent:  { x:  94, y: 690, w: 158 },   // the same southern water
-  icebound: { x:  78, y:  74, w: 112 },   // a ship beset in the frozen north-west
+  compass:  { x: 588, y: 646, w: 100 },   // the south-eastern ocean, clear of the border
+  ships:    { x: 150, y: 634, w: 142 },   // the southern water, in from the border
+  sun:      { x:  76, y:  78, w: 104 },   // unused: the sun is in the frame now
+  serpent:  { x: 150, y: 634, w: 150 },   // the same southern water
+  icebound: { x: 132, y: 124, w: 104 },   // a ship beset in the frozen north-west
 };
 const SEASON_CHART = {
   Spring: ["compass", "ships"],
-  Summer: ["compass", "sun"],
+  Summer: ["compass"],            // the sun has gone to the corner
   Autumn: ["compass", "serpent"],
   Winter: ["compass", "icebound"],
 };
+
+/* The border the chart carries, one per season, in the plants of the
+   month. The Imperial calendar is a farming calendar — Pflugzeit is
+   plough-time and Erntezeit is harvest — so the frame keeps the same
+   year the rounds do: roses budding in spring, the sun at its height
+   in summer, wheat cut in autumn, bare stems in winter.
+
+   Each is composed as a finished plate at the board's own proportions,
+   because the nine-slicing, tiling and mirroring that make a border
+   out of a printer’s ornament are not things SVG will do at runtime.
+   White ink, painted through with the season’s colour, exactly as the
+   compass and the sea creatures are. */
+const FRAME_ART = {
+  Spring: { file: "art/frame-spring.png", note: "rose corners" },
+  Summer: { file: "art/frame-summer.png", note: "the sun, and a rule" },
+  Autumn: { file: "art/frame-autumn.png", note: "wheat and roses" },
+  Winter: { file: "art/frame-winter.png", note: "a bare trellis" },
+};
+const frameFor = (round) => FRAME_ART[seasonOf(round)] || FRAME_ART.Summer;
 const chartFor = (round) => SEASON_CHART[seasonOf(round)] || SEASON_CHART.Summer;
 
 /* What to call the size of a battle in one phrase. Two armies that
@@ -8629,6 +8639,25 @@ export default function OldWorldCampaignMap() {
                             mask={`url(#chart-${k})`} />
                     );
                   })}
+                </g>
+              )}
+
+              {/* The season's border. Drawn over the sea and the land
+                  both, because a chart's border sits on the paper
+                  rather than in the water, and last of the backdrop so
+                  nothing of the map is laid on top of it. */}
+              {backdrop && !editing && !routing && (
+                <g pointerEvents="none">
+                  <defs>
+                    <mask id="season-frame">
+                      <image href={frameFor(campaign.round).file}
+                             x="0" y="0" width={VB_W} height={VB_H}
+                             preserveAspectRatio="none" />
+                    </mask>
+                  </defs>
+                  <rect x="0" y="0" width={VB_W} height={VB_H}
+                        fill={seasonLook(campaign.round).edge}
+                        opacity="0.72" mask="url(#season-frame)" />
                 </g>
               )}
 
