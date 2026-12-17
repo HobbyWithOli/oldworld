@@ -2576,13 +2576,17 @@ const FAVOUR_LAND = {
 /* Seven moods, and the forest changes its mind by one step a round, so
    a Wood Elf can feel it turning and has time to answer. */
 const FAVOUR_STEPS = [
-  { n: 3, name: "The Hunt Rides", table: "The forest sends its own. Field tree spirits up to a tenth of the muster, free and over and above your points." },
-  { n: 2, name: "The Groves Stir", table: "Field tree spirits up to a twentieth of the muster, free and over and above your points." },
-  { n: 1, name: "Watched Kindly", table: "Once terrain is placed, add one more wood anywhere outside a deployment zone." },
+  /* Nothing here asks a general to field a model he does not own.
+     The forest is terrain, and terrain is what the favour moves: woods
+     appear, shift, shelter or turn on him, and his bows and his feet
+     feel it. Phil's muster is elves to the last man. */
+  { n: 3, name: "The Forest Marches", table: "After terrain is placed and before anyone deploys, move every wood on the table up to 6 inches, so long as none finishes in a deployment zone or on top of another feature. For the rest of the battle every wood is open ground to your units and dangerous terrain to your enemy\u2019s." },
+  { n: 2, name: "The Wild Hunt Stirs", table: "Your units wholly within a wood cannot be chosen as the target of shooting at all, not merely given cover. Your own bows ignore cover for the whole battle." },
+  { n: 1, name: "Watched Kindly", table: "Once terrain is placed, add one more wood anywhere outside a deployment zone. One unit of yours may begin the battle inside any wood on the table, wherever it stands." },
   { n: 0, name: "The Forest Is Silent", table: "Athel Loren is neither with you nor against you. Nothing changes." },
-  { n: -1, name: "Branches Turn", table: "You place no woods when terrain is set. What grows here does not grow for you." },
-  { n: -2, name: "The Wood Withdraws", table: "No tree spirits may be mustered. You fight with elves alone." },
-  { n: -3, name: "Forsaken", table: "No tree spirits, and every wood on the table is dangerous terrain to your units as well as to theirs." },
+  { n: -1, name: "Branches Turn", table: "You place no woods when terrain is set, and no unit of yours may claim cover from a wood for the whole battle. What grows here does not grow for you." },
+  { n: -2, name: "The Wood Withdraws", table: "Every wood is difficult terrain to your units as much as to anyone else\u2019s, and for this battle your units lose Move Through Cover. The paths have closed." },
+  { n: -3, name: "Forsaken", table: "Every wood is dangerous terrain to your units. Any unit of yours that begins your turn within 3 inches of a wood is \u22121 Leadership, and none of your units may claim cover from a wood at all." },
 ];
 const FAVOUR_MIN = -3;
 const FAVOUR_MAX = 3;
