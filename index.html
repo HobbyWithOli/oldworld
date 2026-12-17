@@ -177,7 +177,11 @@
   .paper-mottle {
     background-image: url("art/paper-mottle.png");
     background-size: 100% 100%;
-    opacity: 0.85;
+    /* Light. Over engraved land you can barely pick it out, but the
+       sea is a flat tint with nothing to hide behind, and anything
+       stronger than this stops reading as an uneven sheet and starts
+       reading as a stain. */
+    opacity: 0.30;
   }
   .paper-grain {
     background-image: url("art/paper-grain.png");
@@ -269,7 +273,7 @@
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=936b751fd7"></script>
+  <script type="module" src="app.js?v=0e3aba89af"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>
