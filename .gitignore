@@ -3,3 +3,7 @@ _shot_*.png
 _cine_*.png
 _play_*.png
 .DS_Store
+tools/handbook/rules.json
+tools/handbook/_rules.mjs
+tools/handbook/handbook.md
+tools/handbook/md/
