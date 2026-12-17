@@ -346,9 +346,14 @@ section(story, "Why You Are Fighting",
 story.append(pair_table([(m["name"], m["table"]) for m in D["MOTIVES"].values()]))
 
 section(story, "Deployments",
-        "Chosen by the ground you are fighting over. Page numbers are the Generals Companion.")
-story.append(pair_table([(f'{d["name"]}<br/><font size="7.6" color="#6d6454">p{d["page"]}</font>',
-                          d["note"]) for d in D["DEPLOYMENTS"].values()]))
+        "Chosen by the ground you are fighting over, or by the number of armies on it. "
+        "Page numbers are the Generals Companion; the last three have none, because every "
+        "map in the book is drawn for two armies and these are the campaign's own.")
+def dep_head(d):
+    """The book's page, or a note that there is no book to send them to."""
+    tag = (f'p{d["page"]}' if d.get("page") else "this campaign")
+    return f'{d["name"]}<br/><font size="7.6" color="#6d6454">{tag}</font>'
+story.append(pair_table([(dep_head(d), d["note"]) for d in D["DEPLOYMENTS"].values()]))
 
 section(story, "In Play",
         "One of these is loose on the field in every battle, chosen by the ground.", newpage=True)
