@@ -3127,12 +3127,18 @@ const DEEDS = [
     met: (l) => !!l.warlord,
   },
   {
+    /* Was "Burn their banners! — take two standards in a single game",
+       which asked for something most armies do not carry: of the five
+       a prince can meet, three field no standard at all and one
+       fields a single standard. It was unmeetable against four
+       opponents in five, and a deed is spent for good once it is
+       named. A margin of victory is on the sheet whoever he fights. */
     n: 2,
-    name: "Burn their banners!",
-    says: "I will take their standards from them.",
-    needs: "Take two standards in a single game.",
+    name: "Let none doubt it!",
+    says: "They will not merely lose. They will know that they were beaten.",
+    needs: "Win with at least twice the victory points of every other army.",
     gain: "+1 Wound.",
-    met: (l) => tnum(l.banners) >= 2,
+    met: (l, ctx) => ctx.won && tnum(l.vp) > 0 && tnum(l.vp) >= 2 * tnum(ctx.foeVp),
   },
   {
     n: 3,
@@ -3143,12 +3149,20 @@ const DEEDS = [
     met: (l, ctx) => ctx.won && tnum(l.lost) <= 2,
   },
   {
+    /* Five units was more than some armies bring at all. Half of what
+       stands in front of him asks the same of a prince whoever he
+       faces: two of Alex's three, four of Jonny's seven. */
     n: 4,
     name: "Drive them back!",
-    says: "I will break five of their companies before the day is out.",
-    needs: "Slay five units in a single game.",
+    says: "I will break half their army before the day is out.",
+    needs: "Slay half the enemy\u2019s units, rounding up, in a single game.",
     gain: "+1 Attack.",
-    met: (l) => tnum(l.slain) >= 5,
+    met: (l, ctx) => {
+      const foe = tnum(ctx.foeUnits);
+      /* Nobody has typed a list in? Fall back to the old flat bar
+         rather than giving the deed away for nothing. */
+      return tnum(l.slain) >= (foe > 0 ? Math.ceil(foe / 2) : 3);
+    },
   },
   {
     n: 5,
@@ -8031,7 +8045,17 @@ export default function OldWorldCampaignMap() {
       const repaid = (campaign.stats || []).some(
         (st) => (st.victors || []).some((v) => v !== gid && b.generals.includes(v)) && st.lines && st.lines[gid]
       );
-      const met = deedMet(r.declared.deed, (sheet || {})[gid], { won, repaid });
+      /* What the prince was up against: how much army the others
+         brought, and the best score among them. Both are wanted by
+         deeds that ask for a share of the enemy rather than a count
+         the enemy may not be able to supply. */
+      const foes = b.generals.filter((x) => x !== gid);
+      const foeUnits = foes.reduce(
+        (n, x) => n + (rosterOf(campaign, x).units || []).length, 0);
+      const foeVp = foes.reduce(
+        (m, x) => Math.max(m, tnum(((sheet || {})[x] || {}).vp)), 0);
+      const met = deedMet(r.declared.deed, (sheet || {})[gid],
+                          { won, repaid, foeUnits, foeVp });
       const d = DEEDS.find((x) => x.n === r.declared.deed);
       let next = { ...r, declared: null };
       let kind;
