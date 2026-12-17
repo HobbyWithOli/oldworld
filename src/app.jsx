@@ -1805,7 +1805,7 @@ const musterOf = (c) =>
    runaway in check is not the price but the Boons table, which pays
    out once for every step anybody has over the man opposite. */
 const MUSTER_UP = 250;
-const MUSTER_UP_BASE = 100;
+const MUSTER_UP_BASE = 50;
 const MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
 const musterStepsOf = (c, gid) =>
   Math.max(0, ((c && c.musterSteps) || {})[gid] || 0);
@@ -1896,11 +1896,13 @@ const UPGRADES = [
     note: "Your supply bonus caps at 14 rather than 10." },
   { id: "annex", cost: 18, name: "Swift Annexation",
     note: "Your armies may claim a region in the round they march into it. An enemy marching into the same region still breaks the claim." },
+  { id: "siege", cost: 20, name: "A Siege Train",
+    note: "When you attack a seat of power \u2014 a capital or a fort \u2014 it is not held against you from the first turn. Neither side controls the seat at the start of the game, and it is worth double victory points to you as much as to them." },
   { id: "harbour", cost: 18, name: "A Harbour", picks: "harbour",
     note: "Open a sea lane between two regions you hold where ships already put in. It is a route on the map from then on: armies sail it and supply lines run along it like any other route, and whoever holds the ends has the use of it." },
   { id: "road", cost: 20, name: "A Road Built", picks: "route",
     note: "Build a road along one route. It takes nothing off the march roll in any season, winter never shuts it, and an army that marches it suffers no ill result on the road table. It is a public work: every army may use it, yours and everyone else\u2019s. Chosen once on the map, and it cannot be moved." },
-  { id: "fort", cost: 24, name: "A Fort Raised", picks: "region",
+  { id: "fort", cost: 25, name: "A Fort Raised", picks: "region",
     note: "Raise a fort in a region you hold. It is a second seat: your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power. A fort belongs to whoever holds the ground, so if the region is taken the fort is taken with it." },
 ];
 const upgradeById = (id) => UPGRADES.find((u) => u.id === id) || null;
@@ -2507,6 +2509,9 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
   const boonSeed = `${b.region || `road:${b.road}`}:${round}`;
   return {
     motive: MOTIVES[m.key],
+    /* Property Damage reads differently when somebody brought a siege
+       train, so the briefing has to know. */
+    siege: !!m.siege && m.key === "property-damage",
     deployKey: dep,
     objective: objectiveFor(b.region),
     deployment: DEPLOYMENTS[dep],
@@ -5023,30 +5028,75 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
    rather than in a message somewhere, so there is one copy and it is
    the one everybody is looking at. */
 const RULES = [
+  /* Part one is Oli's own wording, lifted from the handbook so the
+     app, the doc and the printed pack all say the same thing. A
+     paragraph beginning "## " is a sub-heading. */
   {
     h: "Signing in",
     p: [
-      "Open the link and select your name. If you choose incorrectly, message the Grand Duke, who can release you.",
-      "The Grand Duke runs the campaign: starting and ending rounds, placing armies, and settling anything that needs a hand. He can also give orders on anyone's behalf if someone cannot get to a screen.",
+      "Open the link and select your name. If you choose incorrectly, message Oli (henceforth referred to as the Grand Duke), who can release you.",
+      "The Grand Duke acts as the moderator and administrator of the campaign: starting and ending rounds and settling anything that needs a hand. He can also give orders on anyone's behalf if someone cannot get to a screen.",
     ],
   },
   {
-    h: "A round",
+    h: "Getting around the map",
     p: [
-      "Generals are called in turn. When it is your turn you give one order for your one army.",
+      "Drag the map to move it. Zoom with the control at the top left. The button in the header switches between the full-width map and a view of the whole thing at once.",
+      "Hovering a territory names it and says who holds it. Roads stay hidden until you pick up an army, so the map stays legible.",
+    ],
+  },
+  {
+    h: "Standings",
+    p: [
+      "The button by the round card opens the table: territories held, battles won, units slain, kill ratio, victory points and enemy generals felled. The leader in each column is picked out in gold.",
+    ],
+  },
+  {
+    h: "The round",
+    p: [
+      "Generals are called in turn. When it is your turn you give one order for your army.",
       "Nothing you do is visible to anyone else until the round is revealed.",
-      "When everyone has ordered, the Grand Duke reveals the round. Armies march, ground changes hands, and any battles are laid out for everyone to see.",
+      "When everyone has ordered, the Grand Duke reveals the round. Armies march, ground changes hands, and any battles are presented to the entire group.",
     ],
   },
   {
     h: "Your order",
     p: [
-      "Click the territory your army is standing in. The panel shows every road out of it, where each one leads and who holds it. You may perform one of three different actions:",
-      "March: pick a destination and give the order. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is −5 and a mountain pass −10 for the dangers of those routes. The season shifts these again — see below.",
-      "A word used throughout: the going. It is whatever the terrain and the season take off your march roll before your supply line is added — a road is nothing, a sea crossing −5, a mountain pass −10, and the season and climate move those again. The order dialog shows you the figure, and what caused it, before you commit to the march.",
-      "Forced March: a region two roads away can be reached in one round. It lights amber on the map, and the order says so before you give it. Both legs of the going are paid for, and a second table is rolled on top of the ordinary one. Nothing on the Forced March table is good; the roll decides only how dearly the speed was bought. The way through must be a region you could have stopped in, so you cannot slip past an army standing in the road.",
-      "Hold: stay where you are. This may seem appealing, but beware, the Rot will soon set in if you remain still for too long.",
-      "Claim: Replaces Hold if you are standing on ground that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it.",
+      "To order your army click your army shield. The panel shows every road out of it, where each one leads and who holds it.",
+      "Each round you may perform one of three different actions:",
+      "March: pick a destination one route away and move your army to that location. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is −5 and a mountain pass −10 for the dangers of those routes. Additional effects such as the season may also impact these rolls as described later. The order dialog shows you any modifiers that will apply before you commit to the march.",
+      "Forced March: a region two routes away can be reached in one round. Both legs of the journey are rolled as with a March. Additionally a roll is made on the Forced March table. These results are all punitive, in recognition of the hardships faced on these gruelling maneuvers. A forced march is high value but risky, if an enemy army moves into your path before you complete your move, battle will be joined, and you will still suffer the ill effects of the Forced March table.",
+      "Hold: stay where you are. With the perils of the road this may seem appealing, but beware, the Rot will soon set in if you remain still for too long.",
+      "Claim: Replaces Hold if you are standing in a territory that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it.",
+    ],
+  },
+  {
+    h: "Battles",
+    p: [
+      "When two armies meet in a territory at the reveal of a round, or when two armies take the same road in opposite directions, a battle follows. In a territory, the battle decides who claims the territory; on the road they meet in the middle and fight there, and no territory changes hands.",
+      "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March, the Rot or any other effect has taken on both armies.",
+      "Every battle is given a reason for being fought, worked out from the position on the map as explained in Why You Are Fighting.",
+      "The campaign musters to a common figure which rises as the war does. We open at 500 — Battle March skirmishes between vanguards. A general who has spent campaign points on his own muster brings more than that, so the two sides need not be level; the matchup card and the briefing both name what each army is bringing, and the smaller one rolls for Boons.",
+      "The table and the format follow the campaign muster rather than any one general's. Battle March rules apply up to 750 points and the standard game above it.",
+      "Open a battle and press Open at the table. This is a tracker for your games of Warhammer: The Old World. This is designed for your mobile device and has 3 sections:",
+      "Scenario has everything you need to set up: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table with what each result does, the victory points, and whatever each side is carrying out of the campaign. There is still a print button on it if you would rather have paper.",
+      "The game is where the victory points go in as they are scored, round by round, with a button for each of the usual ones — a trove held, a standard taken, their general down — and a box for anything else. Both of you can be adding to the same battle from different phones. Nothing is tallied at the end, because the record is already made: press who held the field and the battle is filed exactly as it was played.",
+      "Finally there is the army viewer, where you can view yours and your opponents army, complete with any buffs or debuffs applied to your units by various effects.",
+    ],
+  },
+  {
+    h: "Post-battle",
+    p: [
+      "Say who emerged victorious, and who must slink away in shame. When defeated, your army falls back the way they came. If they cannot (for example due to a rear offensive from another army) then dire consequences may follow for your next battle.",
+      "Units slain and units lost are needed for every army. Victory points, banners taken and whether a general was felled are there if you tracked them, and there is a line for any heroic deeds worthy of tapestries or tales.",
+    ],
+  },
+  {
+    h: "The Rot",
+    p: [
+      "The first round an army holds is free — you need it to claim ground you have just marched onto.",
+      "From the second round running in the same place, The Rot sets in: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the territory outright as it throws off your banner and devolves into anarchy.",
+      "The army card tells you how long you have been camped.",
     ],
   },
   {
@@ -5054,11 +5104,46 @@ const RULES = [
     p: [
       "Every general has a capital, the territory you started in, marked by a keep flying your colours. This cannot be moved by any means.",
       "An army is fed down a supply line of your own territories running back to the capital. The longer the line, the larger the bonus to your marching rolls, up to +10.",
-      "The wagons reach one territory beyond your border. An army standing on ground that is not yours is still supplied if it is next to one of your own regions that has a line home, and it draws the bonus that region draws. Push a second territory out and there is nothing behind you.",
-      "A shut pass does not cut a line, but nothing comes over it either. If your line home runs through a pass winter has closed, only the run of regions on your own side of the pass is counted towards the bonus — the rest of the country is still yours and the line is still there, it is simply not reaching you until the thaw. The map beads the part that feeds you in your colour and greys the rest. Where you have a choice of lines, the app takes the one that feeds you best, which in winter is not always the longest.",
-      "If a supply line is cut, an army will be Stranded. You are stranded if no unbroken run of your territories reaches home from where you stand or from the region beside you, or if your capital has fallen. Losing your capital strands every army you have. A Stranded army is more likely to start its next battle at a disadvantage.",
-      "A fort is the one exception to all of this. A general who has raised one has a second place a line may run home to, so his armies are not all strung back to the one keep and losing the capital no longer strands every one of them at a stroke.",
+      "Supply lines reach one territory beyond your border. An army standing on ground that is not yours is still supplied if it is next to one of your own regions that has an unbroken line of territories back to your capital. If you stray more than one territory away from your supply lines, or if a supply line is cut by an enemy claiming a territory along its path, your army will be Stranded. Losing your capital also leaves every army you have Stranded. A Stranded army is more likely to start its next battle at a disadvantage.",
+      "Notes on Winter, Mountain Passes and Supply lines:",
+      "As explained in The Seasons, Mountain Passes are closed in Winter. A closed pass does not cut your supply line, but nothing comes over it either. If your line home runs through a pass winter has closed, only the run of regions on your army’s side of the pass is counted towards the bonus. The line is still there, but outposts have been established on one side of the pass, as the residents of the capital hunker down until the thaw. The map beads the part that feeds you in your colour and greys the rest. Where you have a choice of lines, the app takes the one that feeds you best, which in winter is not always the longest.",
+      "Forts:",
+      "A fort is the one exception to all of this. A general who has raised one has a second place a line may run home to, so his armies are not all strung back to the capital.",
       "Think carefully, you must expand your empire, but do not leave your supply lines exposed. Taking one territory out of the middle of someone's holdings severs everything beyond it, and leaving your capital undefended can have serious consequences.",
+    ],
+  },
+  {
+    h: "Campaign Points (CP)",
+    p: [
+      "Campaign points buy logistics and nothing else. They will never buy a better unit or a better character — what a model is worth on the table is earned on the table, and the Path to Glory, the Roll of Honour, the WAAAGH and the knights’ honours are all won in battle and none of them is for sale at any price.",
+      "## Earning CP",
+      "Campaign points are a currency, not a score. They can be earned in 3 ways:",
+      "Hold Territories: one point per territory for your first three, and one point for every two after that. A big empire therefore earns more than a small one, but never in proportion.",
+      "Supply Line: one point for a supply line of three regions or more, two for six or more. Keeping your empire connected pays dividends; letting yourself be outflanked does not.",
+      "Combat: two points for turning up to a battle and three more for holding the field. A defeated general still earns Campaign Points, but avoiding a fight earns nothing at all.",
+      "## Spending CP",
+      "There are two ways to spend your Campaign Points:",
+      "## Increase Muster",
+      "50 campaign points raises the muster you bring to every battle for the rest of the campaign by 250. You may do it as often as you can afford it.",
+      "That makes armies uneven, which nothing else in the campaign does. Meet a general who musters more than you and you roll on the Boons table once for every full 250 points less you have than the largest army on the field (a 500 point army against a 1000 point army would roll twice). Each Boon may only be taken once per battle, so duplicates are rerolled. A boon makes your army better, makes theirs worse, or bends the terms of the battle.",
+      "## Upgrades",
+      "Bought once and kept for the rest of the campaign. They fall into five groups.",
+      "## Getting there faster",
+      "Engineers’ Corps, Forced March Drill, Pathfinders, Mountain Guides, Coastal Pilots",
+      "These upgrades make it easier to get around the Map without suffering ill effects",
+      "## Changing the map",
+      "A Fort Raised, A Harbour, A Road Built",
+      "These upgrades place something on the map that was not there before, all three are chosen by clicking the map after you have paid. These are powerful but risky. If an enemy claims your territory they also claim any of these upgrades, and roads are as much of an advantage to an advancing enemy.",
+      "If a piece ends up in the wrong place the Grand Duke can take it off the map again from the admin panel. That does not refund the points, because you still own the upgrade; it simply lets you place it a second time.",
+      "## Staying fed",
+      "Foragers, The Quartermaster, Supply Depots",
+      "These all make your army more survivable when stranded, or increase the efficacy of your supply lines.",
+      "## Avoiding The Rot",
+      "Fortified Camp, Pioneers",
+      "Help to allow your army to rest without fear of The Rot.",
+      "## Taking ground",
+      "Swift Annexation, A Siege Train",
+      "Swift Annexation takes ground faster; a Siege Train takes ground that is being held against you. Between them they cover both ways a region changes hands.",
     ],
   },
   {
@@ -5075,31 +5160,6 @@ const RULES = [
     ],
   },
   {
-    h: "Campaign points",
-    p: [
-      "Campaign points are a currency, not a score. There is no table of who has the most, because the number only says who has something saved up and who has already spent it. They come in at every reveal and go out whenever you choose to spend them.",
-      "You earn for the ground you hold: one point a region for your first three, and one for every two after that. A big empire therefore earns more than a small one, but never in proportion — the tenth province is worth half what the second was.",
-      "You earn for the line home behind your army: one point for a supply line of three regions or more, two for six or more. Keeping an empire joined up pays; letting it be cut in half does not.",
-      "You earn for fighting: two points for turning up to a battle and three more for holding the field. A beaten general still banks two, which is the only catch-up the campaign has. Avoiding a fight earns nothing at all.",
-      "Spending, first: your own muster. A hundred campaign points raises the muster you bring to every battle for the rest of the campaign by 250. You may do it as often as you can afford it and the price never goes up, but it is a purchase and not a deposit: there is no taking it back out again.",
-      "That makes armies uneven, which nothing else in the campaign does, so the smaller one is owed something. Meet a general who musters more than you and you roll on the Boons table once for every full 250 points you are giving away to the largest army on the field — two steps behind is two rolls, not one better one — and no two results in the same battle are alike. A boon makes your army better, makes theirs worse, or bends the terms of the battle. Not one of them asks you to put a model on the table you did not bring, because the man giving away 250 points is exactly the man who has not got them. The boons are rolled from the battle itself, so both sides see the same results without anybody pressing anything.",
-      "Spending, second: upgrades. Fourteen of them, each bought once and kept for the rest of the campaign. They fall into five groups.",
-      "Getting there faster. Engineers’ Corps (14) shrugs off the first 10 of the going. Forced March Drill (12) rolls the Forced March table twice and keeps the better. Pathfinders (14) lets a forced march pass through a region another army is standing in. Mountain Guides (16) means winter does not shut the passes to you, and Coastal Pilots (16) makes a road of every sea crossing in every season.",
-      "A Road Built (20) is the odd one, and the only thing in the campaign that changes the map itself. Choose a route and metal it: it takes nothing off the march roll in any season, winter never shuts it, and an army that marches the whole way along built road suffers no ill result on the road table at all — the roll is still made and still shown, but the setback does not follow it onto the field. It is chosen once, on the map, and cannot be moved afterwards.",
-      "Changing the map. Three upgrades put something on the ground that was not there before, and all three are chosen by clicking the map after you have paid.",
-      "A Fort Raised (24) builds a fort in a region you hold. It is a second seat: your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power rather than for ordinary ground. It is the campaign’s only answer to losing your capital, which otherwise strands every army you have. A fort belongs to whoever holds the ground it stands in — if the region is taken, the fort is taken with it, so a forward fort is a gamble and a deep one is insurance.",
-      "A Harbour (18) opens a sea lane between two regions you hold where ships already put in. From then on it is a route on the map like any other: armies sail it, and supply lines run along it, which is what turns two scattered coastal holdings into one empire.",
-      "If a piece ends up in the wrong place — and on a phone, at a table, it will — the Grand Duke can take it off the map again from the admin panel. That does not refund the points, because you still own the upgrade; it simply lets you place it a second time. He can also place one on your behalf if you cannot get to a screen.",
-      "A road is a public work. You pay the 20 points and then everybody uses it, your enemies included, for the rest of the campaign. Think about where you put it: a road over the mountains is worth as much to the army coming the other way as it is to yours.",
-      "Staying fed. Foragers (14) means your armies are never Stranded: a cut line is worth nothing rather than costing you 10. The Quartermaster (14) sends your wagons two regions beyond your border instead of one. Supply Depots (16) raises your supply cap from 10 to 14.",
-      "Standing still safely. Fortified Camp (14) delays the Rot: it begins on your third round of holding rather than your second, and worsens a round later at every step. Pioneers (16) rolls the Stagnation table twice and keeps the better when the camp does rot.",
-      "Taking ground. Swift Annexation (18) lets you claim a region in the round you march into it, where everyone else must arrive one round and claim the next. An enemy marching into the same region still breaks the claim, and the battle decides who holds it.",
-      "Campaign points buy logistics and nothing else. They will never buy a better unit or a better character — what a model is worth on the table is earned on the table, and the Path to Glory, the Roll of Honour, the WAAAGH and the knights’ honours are all won in battle and none of them is for sale at any price.",
-      "Everything anyone has raised is shown in the Armies panel, and a road somebody has built is drawn on the map in their colour, because knowing your neighbour has Mountain Guides or a road over the mountains is exactly the sort of thing that should change where you march in winter. A general bringing more than the campaign muster is named on the matchup card, so nobody is surprised at the table.",
-      "A quiet round on your own ground pays four or five points. A round in which you marched, fought and won pays about twelve. That is the whole design: sitting still cannot buy you an upgrade every round, and a general who fights must still choose between a year of upgrades and the hundred points that makes his army permanently bigger — which is about what a year of fighting earns.",
-    ],
-  },
-  {
     h: "Climate",
     p: [
       "The same season is not the same weather everywhere. Every region sits in one of three bands, and the band shifts what the season does to it.",
@@ -5108,29 +5168,6 @@ const RULES = [
       "The south — Estalia, Tilea, Miragliano, the Badlands, the Border Princes, the Dragonback and the southern passes. The summer is the one that kills men in armour: the heat test is taken at −1 Leadership. In exchange the autumn gales never get this far, so a sea crossing with both ends in the south is the bare −5 and the rains put nothing on the table.",
       "The Crooked Moon Territory is southern and high at once. It takes no heat, because the heat only reaches farmland, badlands and arid hills and the Crooked Moon is none of those — the altitude does the work by itself.",
       "The order dialog prices the going before you commit and names what moved it, so a march into the north in winter reads “−35 to the roll for the going — winter in the far north”. Every battle briefing says which climate the ground is in and what that puts on the table.",
-    ],
-  },
-  {
-    h: "The Rot sets in",
-    p: [
-      "The first round an army holds is free — you need it to claim ground you have just marched onto.",
-      "From the second round running in the same place, the camp begins to rot: short rations, sickness in the lines, desertion, mutiny. The longer you sit, the worse it gets. The worst results cost you the territory outright as it throws off your banner and devolves into anarchy.",
-      "The army card tells you how long you have been camped before you order another hold.",
-    ],
-  },
-  {
-    h: "Battles",
-    p: [
-      "When two armies meet in a territory at the reveal of a round, or when two armies take the same road in opposite directions, a battle follows. In a territory, the battle decides who claims the territory; on the road they meet in the middle and fight there, and no territory changes hands.",
-      "When the round is revealed, everyone sees the matchups: who is fighting whom, and what toll the March, the Rot or any other effect has taken on both armies.",
-      "Every battle is given a reason for being fought, worked out from the position rather than rolled for: a march into ground somebody else holds is a war of conquest, a fight in a capital is an assault on the seat of power, a pass is a fight over the only way through, and an army that set out with no line home has nowhere left to run.",
-      "Open the battle and you get the whole scenario: the muster everyone is building to, how many rounds it runs, the table size, how victory is decided, what the ground looks like, which deployment map to use, who takes the first turn, and which of the Random Happenings tables is loose on the field.",
-      "The campaign musters to a common figure which rises as the war does. We open at 500 — Battle March skirmishes between vanguards — and the Grand Duke raises it as the campaign escalates, through 750, 1000 and on up to 2000. A general who has spent campaign points on his own muster brings more than that, so the two sides need not be level; the matchup card and the briefing both name what each army is bringing, and the smaller one rolls for boons.",
-      "The table and the format follow the campaign muster rather than any one general's: up to 600 points it is 30″ × 44″, to 750 it is 36″ × 48″, and above that 6′ × 4′. Battle March rules apply up to 750 points and the standard game above it.",
-      "Open a battle and press Open at the table. This is a tracker for your games of Warhammer: The Old World. This is designed for your mobile device and has 3 sections:",
-      "Scenario has everything you need to set up: the points, the rounds, why you are fighting and how it is won, what the ground looks like, what is being fought over, who takes the first turn, a scale diagram of the deployment map with its measurements and a suggested terrain layout, the full Random Happenings table with what each result does, the victory points, and whatever each side is carrying out of the campaign. There is still a print button on it if you would rather have paper.",
-      "The game is where the victory points go in as they are scored, round by round, with a button for each of the usual ones — a trove held, a standard taken, their general down — and a box for anything else. Both of you can be adding to the same battle from different phones. Nothing is tallied at the end, because the record is already made: press who held the field and the battle is filed exactly as it was played.",
-      "Lists is for army lists, and is not built yet. COMING SOON",
     ],
   },
   {
@@ -5184,26 +5221,6 @@ const RULES = [
       "Where the favour stands shows on the army card and on every battle sheet you fight under.",
     ],
     rows: FAVOUR_STEPS.map((s) => [`${s.n > 0 ? "+" : s.n < 0 ? "−" : ""}${Math.abs(s.n)} · ${s.name}`, s.table]),
-  },
-  {
-    h: "After the game",
-    p: [
-      "Say who emerged victorious, and who must slink away in shame. When defeated, your army falls back the way they came. If they cannot (for example due to a rear offensive from another army) then dire consequences may follow for your next battle.",
-      "Units slain and units lost are needed for every army. Victory points, banners taken and whether a general was felled are there if you tracked them, and there is a line for any heroic deeds worthy of tapestries or tales.",
-    ],
-  },
-  {
-    h: "Standings",
-    p: [
-      "The button by the round card opens the table: territories held, battles won, units slain, kill ratio, victory points and enemy generals felled. The leader in each column is picked out in gold. A general who has raised his own muster has it named under his name, so everybody can see who is bringing more than the campaign musters to.",
-    ],
-  },
-  {
-    h: "Getting around the map",
-    p: [
-      "Drag the map to move it. Zoom with the control at the top left. The button in the header switches between the full-width map and a view of the whole thing at once.",
-      "Hovering a territory names it and says who holds it. Roads stay hidden until you pick up an army, so the map stays legible.",
-    ],
   },
 ];
 
@@ -7183,6 +7200,13 @@ export default function OldWorldCampaignMap() {
         claimant: broke ? broke.generalId : null,
         attackers: marched,
         defenders: b.generals.filter((gid) => !marched.includes(gid)),
+        /* A siege train takes the seat's advantage away. It counts only
+           for an attacker who does not already hold the seat: nobody
+           besieges their own keep. */
+        siege: b.region && seatOf[b.region]
+          ? marched.some((gid) => gid !== seatOf[b.region]
+                                  && hasUpgrade(campaign, gid, "siege"))
+          : false,
       };
       b.motive = { ...facts, key: motiveKeyFor(facts) };
     }
@@ -10522,7 +10546,15 @@ export default function OldWorldCampaignMap() {
                       <section key={sec.h} className="mb-6">
                         <h3 style={{ ...serif, fontSize: "1.25rem", color: INK.accent, marginBottom: 6 }}>{sec.h}</h3>
                         {sec.p.map((line, i) => (
-                          <p key={i} className="text-sm leading-relaxed mb-2" style={{ color: INK.paper }}>{line}</p>
+                          /* A paragraph that opens "## " is a sub-heading,
+                             which is how the longer sections carry their
+                             own structure through from the handbook. */
+                          line.startsWith("## ") ? (
+                            <h4 key={i} style={{ ...serif, fontSize: "1.02rem", color: INK.accent,
+                                                 margin: "14px 0 4px" }}>{line.slice(3)}</h4>
+                          ) : (
+                            <p key={i} className="text-sm leading-relaxed mb-2" style={{ color: INK.paper }}>{line}</p>
+                          )
                         ))}
                         {/* A named list belonging to the section — the
                             Roll of Honour's six deeds, so a player can
@@ -12190,6 +12222,7 @@ export default function OldWorldCampaignMap() {
                         <H>Why they are fighting · {sc.motive.name}</H>
                         {whyOf(b) && <P muted>{whyOf(b)}</P>}
                         <P>{sc.motive.table}</P>
+                        {sc.siege && <P>{"A siege train stands with the attackers. Neither side controls the seat at the start of the game, and it is worth double victory points to both of you."}</P>}
 
                         <div style={{ height: 10 }} />
                         <H>The ground{bio ? ` · ${bio.name}` : ""}</H>
@@ -12621,7 +12654,10 @@ export default function OldWorldCampaignMap() {
                                   <p className="text-sm leading-snug mt-1" style={{ color: INK.paper, opacity: 0.8 }}>{whyOf(b)}</p>
                                 )}
 
-                                <Row label="Victory">{sc.motive.table}</Row>
+                                <Row label="Victory">
+                                  {sc.motive.table}
+                                  {sc.siege && <span> {"A siege train stands with the attackers. Neither side controls the seat at the start of the game, and it is worth double victory points to both of you."}</span>}
+                                </Row>
 
                                 {b.region && biomeOf(b.region) && (
                                   <Row label={`Set-up · ${biomeOf(b.region).name}${landClass(b.region) ? ` · ${landClass(b.region)}` : ""}`}>
