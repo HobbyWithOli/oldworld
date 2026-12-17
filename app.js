@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "01ae064e3c";
+const BUILD = "a7e9aad8c5";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2360,17 +2360,24 @@ const upgradeById = id => UPGRADES.find(u => u.id === id) || null;
 /* The route a general has paid to make a road of. Who built it decides
    only who may not build another and what colour it is drawn in: a
    road is a public work, and once it is there every army uses it. */
-const builtRoad = (c, gid) => (c && c.roads || {})[gid] || null;
+/* A general may build as many roads, harbours and forts as he can pay
+   for, so each of these is a list. Campaigns begun before that was
+   true hold a single id, which reads as a list of one. */
+const asList = v => Array.isArray(v) ? v.filter(Boolean) : v ? [v] : [];
+const roadsOf = (c, gid) => asList((c && c.roads || {})[gid]);
+const builtRoad = (c, gid) => roadsOf(c, gid)[0] || null;
 /* A fort belongs to whoever holds the ground it stands in, so who
    paid for it decides only that they may not raise another. */
 const fortIn = (c, regionId) => (c && c.forts || {})[regionId] || null;
 const fortsOf = (c, gid) => Object.keys(c && c.forts || {}).filter(rid => (c.ownership || {})[rid] === gid);
-const builtFort = (c, gid) => Object.keys(c && c.forts || {}).find(rid => c.forts[rid].by === gid) || null;
+const fortsBuiltBy = (c, gid) => Object.keys(c && c.forts || {}).filter(rid => c.forts[rid].by === gid);
+const builtFort = (c, gid) => fortsBuiltBy(c, gid)[0] || null;
 /* Where ships already put in: a region with a sea route is a place a
    harbour can be opened, and anywhere else is inland. */
 const isCoastal = (routes, regionId) => (routes || []).some(r => r.kind === "sea" && (r.a === regionId || r.b === regionId));
-const builtHarbour = (c, gid) => (c && c.harbours || {})[gid] || null;
-const isBuiltRoad = (c, routeId) => !!routeId && Object.values(c && c.roads || {}).includes(routeId);
+const harboursOf = (c, gid) => asList((c && c.harbours || {})[gid]);
+const builtHarbour = (c, gid) => harboursOf(c, gid)[0] || null;
+const isBuiltRoad = (c, routeId) => !!routeId && Object.values(c && c.roads || {}).some(v => asList(v).includes(routeId));
 /* A march made entirely along built roads takes no ill result from the
    March table. The roll still happens and is still shown — a metalled
    road does not turn a bad day into a good one — but the setback does
@@ -9632,7 +9639,8 @@ function OldWorldCampaignMap() {
     const g = campaign.generals.find(x => x.id === gid);
     const who = g?.name || "A general";
     if (kind === "fort") {
-      const rid = builtFort(campaign, gid);
+      const built = fortsBuiltBy(campaign, gid);
+      const rid = built[built.length - 1];
       if (!rid) return;
       commit(c => {
         const forts = {
@@ -9649,13 +9657,15 @@ function OldWorldCampaignMap() {
       return;
     }
     if (kind === "harbour") {
-      const id = builtHarbour(campaign, gid);
+      const mine = harboursOf(campaign, gid);
+      const id = mine[mine.length - 1];
       if (!id) return;
       commit(c => {
+        const left = harboursOf(c, gid).filter(x => x !== id);
         const harbours = {
           ...(c.harbours || {})
         };
-        delete harbours[gid];
+        if (left.length) harbours[gid] = left;else delete harbours[gid];
         return {
           ...c,
           harbours,
@@ -9667,12 +9677,15 @@ function OldWorldCampaignMap() {
       return;
     }
     if (kind === "road") {
-      if (!builtRoad(campaign, gid)) return;
+      const mine = roadsOf(campaign, gid);
+      const last = mine[mine.length - 1];
+      if (!last) return;
       commit(c => {
+        const left = roadsOf(c, gid).filter(x => x !== last);
         const roads = {
           ...(c.roads || {})
         };
-        delete roads[gid];
+        if (left.length) roads[gid] = left;else delete roads[gid];
         return {
           ...c,
           roads
@@ -9685,7 +9698,10 @@ function OldWorldCampaignMap() {
   const buyUpgrade = (gid, id) => {
     if (!canSpendFor(gid)) return;
     const up = upgradeById(id);
-    if (!up || hasUpgrade(campaign, gid, id)) return;
+    /* The three that put something on the map may be bought as often
+       as a general can pay: each purchase is another fort, another
+       road, another harbour. Everything else is a thing you own once. */
+    if (!up || !up.picks && hasUpgrade(campaign, gid, id)) return;
     if (cpOf(campaign, gid) < up.cost) return;
     const g = campaign.generals.find(x => x.id === gid);
     commit(c => ({
@@ -9715,7 +9731,6 @@ function OldWorldCampaignMap() {
      for, and chosen once: none of these are things you move. */
   const placeRoute = (gid, routeId) => {
     if (!canSpendFor(gid) || !hasUpgrade(campaign, gid, "road")) return;
-    if (builtRoad(campaign, gid)) return;
     const r = routes.find(x => x.id === routeId);
     if (!r) return;
     const g = campaign.generals.find(x => x.id === gid);
@@ -9724,7 +9739,7 @@ function OldWorldCampaignMap() {
       ...c,
       roads: {
         ...(c.roads || {}),
-        [gid]: routeId
+        [gid]: [...roadsOf(c, gid), routeId]
       }
     }), {
       text: `${g?.name || "A general"} lays a road between ${territoryName(r.a)} and ${territoryName(r.b)}`
@@ -9732,7 +9747,6 @@ function OldWorldCampaignMap() {
   };
   const placeFort = (gid, regionId) => {
     if (!canSpendFor(gid) || !hasUpgrade(campaign, gid, "fort")) return;
-    if (builtFort(campaign, gid)) return;
     if (campaign.ownership[regionId] !== gid) {
       setMarchNote("A fort can only be raised in ground you hold.");
       return;
@@ -9761,7 +9775,6 @@ function OldWorldCampaignMap() {
      the second opens the lane. */
   const placeHarbour = (gid, regionId) => {
     if (!canSpendFor(gid) || !hasUpgrade(campaign, gid, "harbour")) return;
-    if (builtHarbour(campaign, gid)) return;
     if (campaign.ownership[regionId] !== gid) {
       setMarchNote("A harbour can only be opened in ground you hold.");
       return;
@@ -9791,7 +9804,9 @@ function OldWorldCampaignMap() {
       setMarchNote("Those two are already joined.");
       return;
     }
-    const id = `h-${gid}`;
+    /* One id per lane, not one per general: a second harbour must not
+       overwrite the first. */
+    const id = `h-${gid}-${harboursOf(campaign, gid).length + 1}`;
     const g = campaign.generals.find(x => x.id === gid);
     setPlacing(null);
     commit(c => ({
@@ -9804,7 +9819,7 @@ function OldWorldCampaignMap() {
       }],
       harbours: {
         ...(c.harbours || {}),
-        [gid]: id
+        [gid]: [...harboursOf(c, gid), id]
       }
     }), {
       text: `${g?.name || "A general"} opens a sea lane between ${territoryName(first)} and ${territoryName(regionId)}`
@@ -12912,7 +12927,7 @@ function OldWorldCampaignMap() {
               const isShut = !routing && shut(r);
               /* A road somebody has built is drawn in their colour
                  and solid, because it is theirs and it is a road. */
-              const roadOwner = campaign.generals.find(g => builtRoad(campaign, g.id) === r.id) || null;
+              const roadOwner = campaign.generals.find(g => roadsOf(campaign, g.id).includes(r.id)) || null;
               const choosing = !!placing && placing.kind === "route";
               return _jsxs("g", {
                 "data-route": r.id,
@@ -15636,117 +15651,157 @@ function OldWorldCampaignMap() {
                       },
                       children: showChest ? "\u25be" : "\u25b8"
                     })]
-                  }), showChest && _jsxs("div", {
-                    className: "mt-2 flex flex-col gap-2",
-                    children: [got ? _jsxs("p", {
-                      className: "text-xs leading-snug",
+                  }), showChest && createPortal(_jsx("div", {
+                    className: "fixed inset-0 overflow-y-auto",
+                    style: {
+                      zIndex: 70,
+                      backgroundColor: "rgba(6,10,13,0.97)",
+                      padding: "12px 10px 28px"
+                    },
+                    children: _jsxs("div", {
+                      className: "mx-auto",
                       style: {
-                        color: INK.muted
+                        maxWidth: 820
                       },
-                      children: ["Last round paid ", got.total, " \u2014 ", [got.ground && `${got.ground} for the ground you hold`, got.supply && `${got.supply} for the line home`, got.battles && `${got.battles} for the fighting`].filter(Boolean).join(", "), "."]
-                    }) : _jsx("p", {
-                      className: "text-xs leading-snug",
-                      style: {
-                        color: INK.muted
-                      },
-                      children: "Points come in at every reveal: for the ground you hold, for the line home behind your army, and for every battle you turn up to — more for winning it."
-                    }), _jsxs("div", {
                       children: [_jsxs("div", {
-                        className: "text-xs mb-1",
-                        style: {
-                          color: INK.paper
-                        },
-                        children: ["Your muster", _jsxs("span", {
+                        className: "flex items-baseline gap-2 mb-3",
+                        children: [_jsx("span", {
                           style: {
-                            color: INK.muted
+                            ...serif,
+                            fontSize: "1.5rem",
+                            color: INK.paper
                           },
-                          children: [" \u00b7 ", musterFor(campaign, gid), " points", steps ? ` (${musterOf(campaign)} + ${steps * MUSTER_UP})` : ""]
+                          children: "War chest"
+                        }), _jsxs("span", {
+                          className: "flex-1 text-sm",
+                          style: {
+                            color: have ? "#d0a04a" : INK.muted
+                          },
+                          children: [have, " point", have === 1 ? "" : "s", steps ? ` \u00b7 ${musterFor(campaign, gid)} muster` : ""]
+                        }), _jsx("button", {
+                          onClick: () => setShowChest(false),
+                          className: "rounded py-1.5 px-3 text-sm",
+                          style: ghost,
+                          children: "Close"
                         })]
                       }), _jsxs("div", {
-                        className: "flex flex-wrap gap-2 items-center",
-                        children: [canUp ? _jsxs("button", {
-                          disabled: have < upCost,
-                          onClick: () => raiseMuster(gid),
-                          className: "rounded px-2 py-1 text-xs",
-                          style: {
-                            ...ghost,
-                            opacity: have < upCost ? 0.35 : 1,
-                            cursor: have < upCost ? "default" : "pointer"
-                          },
-                          children: ["Raise to ", musterFor(campaign, gid) + MUSTER_UP, " · ", upCost]
-                        }) : _jsx("span", {
-                          className: "text-xs",
+                        className: "flex flex-col gap-2",
+                        children: [got ? _jsxs("p", {
+                          className: "text-xs leading-snug",
                           style: {
                             color: INK.muted
                           },
-                          children: "At the top of the ladder."
-                        }), _jsx("span", {
-                          className: "text-xs leading-snug flex-1",
+                          children: ["Last round paid ", got.total, " \u2014 ", [got.ground && `${got.ground} for the ground you hold`, got.supply && `${got.supply} for the line home`, got.battles && `${got.battles} for the fighting`].filter(Boolean).join(", "), "."]
+                        }) : _jsx("p", {
+                          className: "text-xs leading-snug",
                           style: {
                             color: INK.muted
                           },
-                          children: "Permanent. Anyone who meets you below your muster rolls a boon for every 250 they give away."
-                        })]
-                      })]
-                    }), _jsxs("div", {
-                      children: [_jsx("div", {
-                        className: "text-xs mb-1",
-                        style: {
-                          color: INK.paper
-                        },
-                        children: "Raised for good"
-                      }), _jsx("div", {
-                        className: "flex flex-col gap-1",
-                        children: UPGRADES.map(up => {
-                          const owned = hasUpgrade(campaign, gid, up.id);
-                          const afford = have >= up.cost;
-                          /* A road bought but not yet laid is
-                             still a live choice, so the card
-                             stays clickable until it is. */
-                          const placed = up.picks === "route" ? !!builtRoad(campaign, gid) : up.picks === "region" ? !!builtFort(campaign, gid) : up.picks === "harbour" ? !!builtHarbour(campaign, gid) : true;
-                          const unlaid = owned && !!up.picks && !placed;
-                          return _jsxs("button", {
-                            disabled: owned && !unlaid || !owned && !afford,
-                            onClick: () => unlaid ? setPlacing({
-                              gid,
-                              kind: up.picks,
-                              first: null
-                            }) : buyUpgrade(gid, up.id),
-                            className: "w-full rounded px-2 py-1.5 text-left",
+                          children: "Points come in at every reveal: for the ground you hold, for the line home behind your army, and for every battle you turn up to — more for winning it."
+                        }), _jsxs("div", {
+                          children: [_jsxs("div", {
+                            className: "text-xs mb-1",
                             style: {
-                              border: `1px solid ${owned ? "#6f9c57" : INK.rule}`,
-                              backgroundColor: "transparent",
-                              opacity: owned || afford ? 1 : 0.45,
-                              cursor: unlaid || !owned && afford ? "pointer" : "default"
+                              color: INK.paper
                             },
-                            children: [_jsxs("span", {
-                              className: "block text-xs",
-                              style: {
-                                color: owned ? "#6f9c57" : INK.paper
-                              },
-                              children: [up.name, _jsx("span", {
-                                style: {
-                                  color: INK.muted
-                                },
-                                children: owned ? " \u00b7 raised" : ` \u00b7 ${up.cost}`
-                              }), unlaid && _jsx("span", {
-                                style: {
-                                  color: "#d0a04a"
-                                },
-                                children: " · not placed yet"
-                              })]
-                            }), _jsx("span", {
-                              className: "block text-xs leading-snug",
+                            children: ["Your muster", _jsxs("span", {
                               style: {
                                 color: INK.muted
                               },
-                              children: up.note
+                              children: [" \u00b7 ", musterFor(campaign, gid), " points", steps ? ` (${musterOf(campaign)} + ${steps * MUSTER_UP})` : ""]
                             })]
-                          }, up.id);
-                        })
+                          }), _jsxs("div", {
+                            className: "flex flex-wrap gap-2 items-center",
+                            children: [canUp ? _jsxs("button", {
+                              disabled: have < upCost,
+                              onClick: () => raiseMuster(gid),
+                              className: "rounded px-2 py-1 text-xs",
+                              style: {
+                                ...ghost,
+                                opacity: have < upCost ? 0.35 : 1,
+                                cursor: have < upCost ? "default" : "pointer"
+                              },
+                              children: ["Raise to ", musterFor(campaign, gid) + MUSTER_UP, " · ", upCost]
+                            }) : _jsx("span", {
+                              className: "text-xs",
+                              style: {
+                                color: INK.muted
+                              },
+                              children: "At the top of the ladder."
+                            }), _jsx("span", {
+                              className: "text-xs leading-snug flex-1",
+                              style: {
+                                color: INK.muted
+                              },
+                              children: "Permanent. Anyone who meets you below your muster rolls a boon for every 250 they give away."
+                            })]
+                          })]
+                        }), _jsxs("div", {
+                          children: [_jsx("div", {
+                            className: "text-xs mb-1",
+                            style: {
+                              color: INK.paper
+                            },
+                            children: "Raised for good"
+                          }), _jsx("div", {
+                            className: "flex flex-col gap-1",
+                            children: UPGRADES.map(up => {
+                              /* The three that go on the map may be
+                                 bought again and again, so what
+                                 matters is how many were paid for
+                                 against how many are standing. */
+                              const bought = upgradesOf(campaign, gid).filter(u => u.id === up.id).length;
+                              const owned = bought > 0;
+                              const afford = have >= up.cost;
+                              const standing = up.picks === "route" ? roadsOf(campaign, gid).length : up.picks === "region" ? fortsBuiltBy(campaign, gid).length : up.picks === "harbour" ? harboursOf(campaign, gid).length : bought;
+                              /* Bought but not yet put down: the card
+                                 stays live until it is placed. */
+                              const unlaid = !!up.picks && bought > standing;
+                              const again = !!up.picks;
+                              return _jsxs("button", {
+                                disabled: unlaid ? false : again ? !afford : owned || !afford,
+                                onClick: () => unlaid ? setPlacing({
+                                  gid,
+                                  kind: up.picks,
+                                  first: null
+                                }) : buyUpgrade(gid, up.id),
+                                className: "w-full rounded px-2 py-1.5 text-left",
+                                style: {
+                                  border: `1px solid ${owned ? "#6f9c57" : INK.rule}`,
+                                  backgroundColor: "transparent",
+                                  opacity: unlaid || afford || owned && !again ? 1 : 0.45,
+                                  cursor: unlaid || afford ? "pointer" : "default"
+                                },
+                                children: [_jsxs("span", {
+                                  className: "block text-xs",
+                                  style: {
+                                    color: owned ? "#6f9c57" : INK.paper
+                                  },
+                                  children: [up.name, _jsx("span", {
+                                    style: {
+                                      color: INK.muted
+                                    },
+                                    children: again ? `${standing ? ` · ${standing} standing` : ""} · ${up.cost} for another` : owned ? " \u00b7 raised" : ` \u00b7 ${up.cost}`
+                                  }), unlaid && _jsx("span", {
+                                    style: {
+                                      color: "#d0a04a"
+                                    },
+                                    children: " · not placed yet"
+                                  })]
+                                }), _jsx("span", {
+                                  className: "block text-xs leading-snug",
+                                  style: {
+                                    color: INK.muted
+                                  },
+                                  children: up.note
+                                })]
+                              }, up.id);
+                            })
+                          })]
+                        })]
                       })]
-                    })]
-                  })]
+                    })
+                  }), document.body)]
                 });
               })(), _jsxs("div", {
                 children: [_jsx("div", {
@@ -18839,38 +18894,40 @@ function OldWorldCampaignMap() {
         }), (() => {
           const rows = [];
           for (const g of campaign.generals) {
-            const r = builtRoad(campaign, g.id);
-            const f = builtFort(campaign, g.id);
-            const h = builtHarbour(campaign, g.id);
-            const lane = h ? routes.find(x => x.id === h) : null;
-            if (r) rows.push({
-              g,
-              kind: "road",
-              label: "Road",
-              where: (() => {
-                const x = routes.find(y => y.id === r);
-                return x ? `${territoryName(x.a)} \u2194 ${territoryName(x.b)}` : r;
-              })()
-            });
-            if (f) rows.push({
+            /* Every one of them, not the first of each: a general
+               may have three forts and two roads standing. */
+            for (const rid of roadsOf(campaign, g.id)) {
+              const x = routes.find(y => y.id === rid);
+              rows.push({
+                g,
+                kind: "road",
+                label: "Road",
+                where: x ? `${territoryName(x.a)} \u2194 ${territoryName(x.b)}` : rid
+              });
+            }
+            for (const fid of fortsBuiltBy(campaign, g.id)) rows.push({
               g,
               kind: "fort",
               label: "Fort",
-              where: territoryName(f),
-              held: campaign.ownership[f] || null
+              where: territoryName(fid),
+              held: campaign.ownership[fid] || null
             });
-            if (h) rows.push({
-              g,
-              kind: "harbour",
-              label: "Harbour",
-              where: lane ? `${territoryName(lane.a)} \u2194 ${territoryName(lane.b)}` : "at sea"
-            });
+            for (const hid of harboursOf(campaign, g.id)) {
+              const lane = routes.find(x => x.id === hid);
+              rows.push({
+                g,
+                kind: "harbour",
+                label: "Harbour",
+                where: lane ? `${territoryName(lane.a)} \u2194 ${territoryName(lane.b)}` : "at sea"
+              });
+            }
             /* Bought but never put down: the host can start the
                picker on their behalf. */
             for (const up of UPGRADES) {
-              if (!up.picks || !hasUpgrade(campaign, g.id, up.id)) continue;
-              const done = up.id === "road" ? r : up.id === "fort" ? f : h;
-              if (!done) rows.push({
+              if (!up.picks) continue;
+              const bought = upgradesOf(campaign, g.id).filter(u => u.id === up.id).length;
+              const standing = up.id === "road" ? roadsOf(campaign, g.id).length : up.id === "fort" ? fortsBuiltBy(campaign, g.id).length : harboursOf(campaign, g.id).length;
+              for (let k = 0; k < bought - standing; k++) rows.push({
                 g,
                 kind: up.picks,
                 up,
