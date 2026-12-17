@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "e2fd2a8b18";
+const BUILD = "591574fe12";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -645,6 +645,54 @@ const WAVES = {
   reed: [0, 1, 0.16, 0.56, 0.11, 0.35, 0.08, 0.23, 0.06, 0.15, 0.04, 0.10],
   pipe: [0, 1, 0.13, 0.05, 0.02, 0.01]
 };
+/* What makes a synthesised note sound synthesised is not its
+   waveshape. It is that it begins in perfect silence, has no body
+   around it and ends in a vacuum. Three things fix most of that: a
+   room for it to sound in, a scrape of noise at the attack where the
+   finger leaves the string, and a resonance where the instrument's
+   own box would be. */
+let _room = null;
+const room = ctx => {
+  if (_room && _room.ctx === ctx) return _room.node;
+  const secs = 1.5,
+    n = Math.floor(ctx.sampleRate * secs);
+  const buf = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    /* noise under an exponential decay, thinned as it goes: a small
+       stone room rather than a cathedral, which would swamp a map */
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      const white = Math.random() * 2 - 1;
+      lp += (white - lp) * (0.34 - 0.24 * t); // darker as it dies
+      d[i] = lp * Math.pow(1 - t, 2.6) * (i < 90 ? i / 90 : 1);
+    }
+  }
+  const node = ctx.createConvolver();
+  node.buffer = buf;
+  _room = {
+    ctx,
+    node
+  };
+  return node;
+};
+let _noise = null;
+const noiseBurst = ctx => {
+  if (!_noise || _noise.ctx !== ctx) {
+    const n = Math.floor(ctx.sampleRate * 0.08);
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    _noise = {
+      ctx,
+      buf
+    };
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = _noise.buf;
+  return src;
+};
 let _waves = null;
 const waveOf = (ctx, name) => {
   if (!_waves || _waves.ctx !== ctx) {
@@ -670,6 +718,7 @@ const SEASON_CUE = {
     decay: 1.5,
     open: 4200,
     shut: 820,
+    body: 268,
     drone: 2.9,
     droneGain: 0.040
   },
@@ -681,6 +730,7 @@ const SEASON_CUE = {
     decay: 1.8,
     open: 3800,
     shut: 760,
+    body: 244,
     drone: 3.2,
     droneGain: 0.046
   },
@@ -692,6 +742,7 @@ const SEASON_CUE = {
     decay: 2.0,
     open: 3200,
     shut: 640,
+    body: 210,
     drone: 3.4,
     droneGain: 0.050
   },
@@ -703,6 +754,7 @@ const SEASON_CUE = {
     decay: 2.4,
     open: 2600,
     shut: 520,
+    body: 186,
     drone: 3.6,
     droneGain: 0.038
   }
@@ -740,9 +792,18 @@ const audio = () => {
   return _ctx.state === "running" ? _ctx : null;
 };
 if (typeof window !== "undefined") {
+  /* Build the room and the instruments here, on the first touch,
+     rather than when a season turns. Filling an impulse response is a
+     hundred thousand random numbers; done at the cue it stalls the
+     very frame the sweep is meant to start on, which is how the first
+     version of this managed to drop the animation entirely. */
   const wake = () => {
     try {
-      audio();
+      const ctx = audio();
+      if (!ctx) return;
+      room(ctx);
+      Object.keys(WAVES).forEach(k => waveOf(ctx, k));
+      noiseBurst(ctx);
     } catch {/* no matter */}
   };
   ["pointerdown", "keydown", "touchstart"].forEach(e => window.addEventListener(e, wake, {
@@ -762,8 +823,36 @@ const cuePluck = (ctx, out, freq, at, spec, gain) => {
   tone.type = "lowpass";
   tone.Q.setValueAtTime(0.7, at);
   tone.frequency.setValueAtTime(spec.open, at);
-  tone.frequency.exponentialRampToValueAtTime(spec.shut, at + 0.38);
-  tone.connect(out);
+  /* Two stages. The quick one is the string shedding the brightness
+     it only had at the moment it was let go; the slow one runs under
+     the whole decay, because a real note keeps getting darker the
+     whole time it rings rather than settling and staying. */
+  tone.frequency.exponentialRampToValueAtTime(spec.shut, at + 0.30);
+  tone.frequency.exponentialRampToValueAtTime(spec.shut * 0.45, at + spec.decay);
+
+  /* The instrument's own box: one resonance low and broad. */
+  const body = ctx.createBiquadFilter();
+  body.type = "peaking";
+  body.frequency.setValueAtTime(spec.body || 240, at);
+  body.Q.setValueAtTime(1.1, at);
+  body.gain.setValueAtTime(5.5, at);
+  tone.connect(body).connect(out);
+
+  /* The pluck itself: a scrape of noise, bandpassed around the note
+     and gone in twelve milliseconds. Almost inaudible alone; without
+     it every note begins out of nothing, which is the single most
+     synthetic thing a synthesised note does. */
+  const scrape = noiseBurst(ctx);
+  const sBand = ctx.createBiquadFilter();
+  sBand.type = "bandpass";
+  sBand.frequency.setValueAtTime(freq * 2.6, at);
+  sBand.Q.setValueAtTime(0.9, at);
+  const sGain = ctx.createGain();
+  sGain.gain.setValueAtTime(gain * 0.5, at);
+  sGain.gain.exponentialRampToValueAtTime(0.0001, at + 0.012);
+  scrape.connect(sBand).connect(sGain).connect(body);
+  scrape.start(at);
+  scrape.stop(at + 0.09);
   [-4.5, 4.5].forEach((cents, i) => {
     const o = ctx.createOscillator();
     const a = ctx.createGain();
@@ -785,9 +874,18 @@ const playSeasonCue = season => {
   const ctx = audio();
   if (!ctx) return;
   const t0 = ctx.currentTime + 0.03;
+
+  /* Dry and wet together: most of the sound direct, a quarter of it
+     through the room, which is what stops the whole thing sounding
+     as though it were played inside a chip. */
   const out = ctx.createGain();
-  out.gain.setValueAtTime(0.9, t0);
+  out.gain.setValueAtTime(0.78, t0);
   out.connect(ctx.destination);
+  const wet = ctx.createGain();
+  wet.gain.setValueAtTime(0.26, t0);
+  try {
+    out.connect(room(ctx)).connect(wet).connect(ctx.destination);
+  } catch {/* no convolver: dry is still music */}
 
   /* The drone: root and fifth, on a reed, with the wheel's own
      wavering in it. It arrives before the figure and outlasts it,
@@ -865,7 +963,6 @@ function SeasonChange({
     } catch {/* ditto */}
     if (!seen || seen === season) return; // first look, or no change
     const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    playSeasonCue(season);
     const ts = [];
     if (still) {
       /* No sweep for anyone who asked for less movement: the
@@ -878,6 +975,9 @@ function SeasonChange({
       ts.push(setTimeout(() => setPhase("herald"), 820));
       ts.push(setTimeout(() => setPhase(null), 820 + 4200));
     }
+    /* The sound after the picture, always. Whatever the audio has to
+       build, it must not be built in the frame the sweep begins. */
+    ts.push(setTimeout(() => playSeasonCue(season), 0));
     return () => ts.forEach(clearTimeout);
   }, [season, ready]);
   if (!phase) return null;
@@ -954,11 +1054,11 @@ function SeasonHerald({
           })
         })
       }), _jsx("rect", {
-        x: "166",
-        y: "104",
-        width: "584",
+        x: "157",
+        y: "171",
+        width: "597",
         height: "208",
-        rx: "6",
+        rx: "5",
         fill: INK.paper,
         opacity: "0.95"
       }), _jsx("rect", {
@@ -977,25 +1077,25 @@ function SeasonHerald({
         opacity: "0.55",
         mask: "url(#herald-frame)"
       }), _jsx("text", {
-        x: "458",
-        y: "204",
+        x: "456",
+        y: "268",
         textAnchor: "middle",
         fill: INK.night,
         style: {
           ...serif,
-          fontSize: 62,
+          fontSize: 86,
           letterSpacing: "0.05em"
         },
         children: season
       }), _jsxs("text", {
-        x: "458",
-        y: "262",
+        x: "456",
+        y: "338",
         textAnchor: "middle",
         fill: INK.night,
         fillOpacity: "0.68",
         style: {
           ...serif,
-          fontSize: 33,
+          fontSize: 40,
           fontStyle: "italic"
         },
         children: [d.name, " ", d.year, " IC"]
