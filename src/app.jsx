@@ -410,7 +410,7 @@ const D100 = [
   [5, "Sleepless Nights", "−1 Leadership for every unit in the first battle round."],
   [6, "A Mired Column", "Your army may not march in its first turn."],
   [7, "Bowstrings Slack with Damp", "−1 to hit with all missile fire in your first turn."],
-  [8, "The Ford Ran High", "One unit of your opponent's choice begins the battle disordered."],
+  [8, "The Ford Ran High", "One unit of your opponent's choice is Disrupted until the end of the first battle round, and so may claim no Rank Bonus."],
   [9, "Bad Water", "Your General is −1 Leadership for the battle."],
   [10, "The Scouts Never Returned", "You may make no scouting or vanguard deployments this battle."],
   [11, "Horses Lamed", "All cavalry are −1 Movement for the battle."],
@@ -492,7 +492,7 @@ const D100 = [
   [87, "A Legend Marches With You", "One character gains +1 Attack in the first round of combat."],
   [88, "The Sky Cleared", "Ignore long range penalties for shooting in your first turn."],
   [89, "Loot Enough for All", "+1 Leadership for every unit on its first break test."],
-  [90, "The Ambush Turned", "One enemy unit begins the battle disordered."],
+  [90, "The Ambush Turned", "One enemy unit of your choice is Disrupted until the end of the first battle round, and so may claim no Rank Bonus."],
   [91, "Perfect Order", "You choose whether to deploy first or second."],
   [92, "A Prince's Welcome", "One Wizard of your choice adds +1 to his first casting roll of the battle."],
   [93, "A Fortified Camp", "One unit of your choice begins the battle in cover."],
@@ -1104,11 +1104,11 @@ const BOONS = [
   [7,  "Scouts Already Out", "Up to two of your units are deployed after all others, and may not be charged in the first battle round."],
   [8,  "The Lie of the Land", "After both armies are deployed, and before the roll for first turn, you may redeploy any three of your units."],
   [9,  "Powder and Shot Aplenty", "Your missile troops and war machines re-roll failed to-hit rolls for the first two of your turns."],
-  [10, "A Hedge Wizard\u2019s Help", "You have one extra Power die and one extra Dispel die each turn, and may re-roll one failed Casting roll."],
+  [10, "A Hedge Wizard\u2019s Help", "Once in each of your turns you may re-roll a failed Casting roll, and once in each of your opponent\u2019s turns a failed dispel attempt."],
   [11, "Stragglers in Their Column", "One enemy Core unit of your choice fights the battle two models short."],
   [12, "A Sympathetic Priest", "Your army is +1 Leadership for the whole battle."],
   [13, "Righteous Fury", "Your army is Stubborn for the first three battle rounds."],
-  [14, "The Ground Is Ours", "Place two further pieces of terrain anywhere outside your opponent\u2019s deployment zone, and one enemy unit of your choice begins the battle disordered."],
+  [14, "The Ground Is Ours", "Place two further pieces of terrain anywhere outside your opponent\u2019s deployment zone, and one enemy unit of your choice is Disrupted until the end of the first battle round."],
   [15, "Hatred of the Oppressor", "Your whole army has Hatred for the first two rounds of combat."],
   [16, "Their Powder Is Damp", "Your opponent\u2019s war machines and black powder weapons may not fire in their first two turns, and their Wizards are \u22121 to all Casting rolls for the whole battle."],
   [17, "The Enemy Overextends", "Your opponent deploys their entire army before you place a single unit, and you take the first turn."],
@@ -1416,7 +1416,7 @@ const SEASON_RULES = {
     going: {},
     road: "Nothing. This is the season armies were made for.",
     battle: [
-      "Heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or count as disordered in your following turn.",
+      "Heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or, in your following turn, any charge it makes counts as a disordered charge.",
     ],
   },
   Autumn: {
@@ -1666,7 +1666,7 @@ const seasonBattle = (round, regionId = null) => {
   const season = seasonOf(round);
   const climate = climateOf(regionId);
   if (season === "Summer" && climate === "south" && HEAT_GROUND.has(BIOME_OF[regionId]))
-    return ["Heat and dust, and the southern sun behind it: a unit that marches must pass a Leadership test at −1 or count as disordered in your following turn."];
+    return ["Heat and dust, and the southern sun behind it: a unit that marches must pass a Leadership test at −1 or, in your following turn, any charge it makes counts as a disordered charge."];
   if (season === "Autumn" && climate === "south")
     return ["The autumn gales never reach this far south. The season puts nothing extra on the table here."];
   if (season === "Winter" && climate === "north")
@@ -5371,7 +5371,7 @@ const RULES = [
       "A round is one month of the Imperial calendar and three rounds make a season, so the season turns four times over a campaign year of twelve rounds. The round’s month and season are shown at the top of the campaign panel and on every battle briefing.",
       "Every season does two things at once: it shifts the going on the road, and it puts a rule on the table. Both are in addition to the Random Happenings, not instead of them — the season is the ground the campaign is fought on, the happening is the day you fought on it.",
       "Spring (Jahrdrung, Pflugzeit, Sigmarzeit) — the thaw. Road marches are −5 while the ground drains. In battle, mud underfoot: infantry are −1 to charge distance, and war machines may not move and fire in the same turn.",
-      "Summer (Sommerzeit, Vorgeheim, Nachgeheim) — the campaigning season. No penalty on any road. In battle, heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or count as disordered in your following turn.",
+      "Summer (Sommerzeit, Vorgeheim, Nachgeheim) — the campaigning season. No penalty on any road. In battle, heat and dust: in farmland, badlands or arid hills, a unit that marches must pass a Leadership test or, in your following turn, any charge it makes counts as a disordered charge.",
       "Autumn (Erntezeit, Brauzeit, Kaldezeit) — the rains. Sea crossings are −15 once the gales are up. In battle, low cloud and rain: an extra −1 to hit at long range, and black powder weapons misfire on a 1 or a 2.",
       "Winter (Ulriczeit, Vorhexen, Nachexen) — winter quarters. Mountain passes are −25 and sea crossings −20. The supply bonus is halved, rounding down, and counts only the part of the line on your side of any shut pass. An army holding in a region its own general owns takes no Rot at all, because wintering is what armies are supposed to do.",
       "Winter also shuts the passes — but only the ones that climb out of the high country. A pass between two mountain or pass regions stays open all winter, because the people who live up there have been crossing it in the snow all their lives. A pass down to the lowlands is gone until the thaw: it is drawn faded on the map with a cross over its marker, and the road out is greyed in the panel. The one exception is a region whose every road is a lowland pass, which keeps its easiest way out open so that nobody is shut out of the campaign for three rounds.",
