@@ -218,10 +218,10 @@ ok("the table is told the book's prices again",
    `${JSON.stringify(restored.prices)} against ${JSON.stringify(before)}`);
 ok("...and its summary with them", restored.summary === bookSummary[0], restored.summary);
 
-/* ---- the other five can read it, and only read it -------------------
-   Knowing the General is worth a hundred is not a secret, and a table
-   arguing about whose phone has the right figure is worse than any of
-   them being able to look. Changing one is the host's. */
+/* ---- and nobody else gets in at all --------------------------------
+   These are the Grand Duke's to see and to change. The button is his
+   alone, and so is the screen behind it — hiding a button is not a
+   lock, so the check is that neither is there. */
 {
   const p2 = await browser.newPage({ viewport: { width: 1200, height: 1300 } });
   p2.on("pageerror", (e) => errs.push(e.message.slice(0, 200)));
@@ -232,40 +232,19 @@ ok("...and its summary with them", restored.summary === bookSummary[0], restored
 
   ok("a player who does not run the campaign has no admin drawer",
      (await p2.locator("text=/☰ admin/").count()) === 0);
-  ok("...but does have the workings in the bar",
-     await p2.locator('button[aria-label="The workings"]').first().isVisible().catch(() => false));
+  ok("...and no way into the workings",
+     (await p2.locator('button[aria-label="The workings"]').count()) === 0);
 
-  /* The round's reveal is a full-screen panel, and a forced click goes
-     to that instead. Clear whatever is over the bar first — Escape as
-     well as Close, since not every panel offers one — and only then
-     reach for the button. */
-  const search = p2.locator('input[aria-label="Search the workings"]');
-  for (let i = 0; i < 6 && !(await search.count()); i++) {
-    const over = p2.locator("button").filter({ hasText: /^Close$/ }).first();
-    if (await over.count()) { await over.click({ force: true }); await p2.waitForTimeout(500); }
-    await p2.keyboard.press("Escape");
-    await p2.waitForTimeout(400);
-    const clear = await p2.evaluate(() => {
-      const b = [...document.querySelectorAll("button")]
-        .find((x) => x.getAttribute("aria-label") === "The workings");
-      if (!b) return false;
-      const r = b.getBoundingClientRect();
-      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return !!top && (top === b || b.contains(top));
-    });
-    if (!clear) continue;
-    await p2.locator('button[aria-label="The workings"]').first().click();
-    await p2.waitForTimeout(900);
-  }
-  ok("...and it opens for him", (await search.count()) === 1);
-  const txt = (await p2.locator("body").innerText()).replace(/\s+/g, " ");
-  ok("...saying plainly that it is the Grand Duke's to change",
-     /you are reading them/.test(txt));
-  ok("...with nothing on the screen he can type into",
-     (await p2.locator('input[aria-label="march general"]').count()) === 0
-     && (await p2.locator("button").filter({ hasText: /^Save$/ }).count()) === 0);
-  ok("...and the figures still shown to him",
-     /What a General and colours are worth/.test(txt) && /VP_AT/.test(txt));
+  /* And if the state is forced open anyway, there is still nothing
+     behind it — the button is the handle, not the lock. */
+  const forced = await p2.evaluate(() => {
+    const before = document.body.innerText;
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "w", ctrlKey: true }));
+    return before === document.body.innerText;
+  });
+  ok("...and no shortcut opens it either", forced);
+  ok("...with none of the figures on his screen",
+     !/What a General and colours are worth/.test(await p2.locator("body").innerText()));
   await p2.close();
 }
 

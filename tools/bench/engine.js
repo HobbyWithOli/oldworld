@@ -11609,7 +11609,7 @@ function OldWorldCampaignMap() {
       minHeight: flow ? undefined : "100%",
       overflow: flow ? "visible" : "hidden"
     },
-    children: [showHub && _jsx(TuningHub, {
+    children: [showHub && isHost && _jsx(TuningHub, {
       tuning: campaign.tuning,
       canEdit: isHost,
       onSet: tuneSet,
@@ -11738,7 +11738,7 @@ function OldWorldCampaignMap() {
               className: "hidden sm:inline",
               children: "war chest · "
             }), cpOf(campaign, me)]
-          }), _jsxs("button", {
+          }), isHost && _jsxs("button", {
             onClick: () => setShowHub(true),
             "aria-label": "The workings",
             title: "Every figure and table the campaign runs on",

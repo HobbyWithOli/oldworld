@@ -9937,7 +9937,10 @@ const drawRetreat = (opt, picked) => {
           It sat inside the battle's branch before, which is not drawn
           unless a battle is open — so the button worked, the state
           flipped, and nothing appeared. */}
-      {showHub && (
+      {/* Host-gated here as well as on the button. Hiding a button is
+          not a lock — this is the one that holds if the state is ever
+          set some other way. */}
+      {showHub && isHost && (
         <TuningHub
           tuning={campaign.tuning}
           canEdit={isHost}
@@ -10062,21 +10065,23 @@ const drawRetreat = (opt, picked) => {
               </button>
             )}
 
-            {/* Open to everyone. A table arguing about whose phone has
-                the right number is worse than any of them being able to
-                look it up, and the host's drawer is not somewhere the
-                other five can go — nor somewhere a phone can, since the
-                narrow layout keeps its panel in the page instead. */}
-            <button
-              onClick={() => setShowHub(true)}
-              aria-label="The workings"
-              title="Every figure and table the campaign runs on"
-              className="text-xs rounded px-2 py-1.5 shrink-0"
-              style={{ ...ghost, color: tuneCount ? "#d0a04a" : INK.muted }}
-            >
-              {"\u2699"} <span className="hidden sm:inline">workings</span>
-              {tuneCount ? ` · ${tuneCount}` : ""}
-            </button>
+            {/* The host's, and nobody else's. It sits in the bar rather
+                than in the drawer because the drawer is not somewhere a
+                phone can go — the narrow layout keeps its panel in the
+                page — and the Grand Duke runs the campaign from a phone
+                like everyone else. */}
+            {isHost && (
+              <button
+                onClick={() => setShowHub(true)}
+                aria-label="The workings"
+                title="Every figure and table the campaign runs on"
+                className="text-xs rounded px-2 py-1.5 shrink-0"
+                style={{ ...ghost, color: tuneCount ? "#d0a04a" : INK.muted }}
+              >
+                {"\u2699"} <span className="hidden sm:inline">workings</span>
+                {tuneCount ? ` · ${tuneCount}` : ""}
+              </button>
+            )}
 
             {/* Generals, armies and admin are the host's controls. */}
             {isHost && (
@@ -15919,6 +15924,10 @@ function TuningHub({ tuning, canEdit, onSet, onReset, onResetAll, onClose }) {
           <button onClick={onClose} style={btnOff}>Close</button>
         </div>
         <p style={{ fontSize: "0.82rem", color: INK.muted, margin: "4px 0 10px", maxWidth: "62ch" }}>
+          {/* The second line is not reachable through the interface —
+              only the host has a way in. It stays because the gate that
+              matters is the one on the controls, not the one on the
+              door, and if a way in ever opens this still reads right. */}
           {canEdit
             ? "Every number and table the campaign runs on. Change one and it reaches every phone at once — so this is for between games, not during one. Each says what the book had, and goes back to it on a tap."
             : "Every number and table the campaign runs on. The Grand Duke can change these; you are reading them."}

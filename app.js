@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "fd91959cf7";
+const BUILD = "7ac18ba68c";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -13741,7 +13741,7 @@ function OldWorldCampaignMap() {
       minHeight: flow ? undefined : "100%",
       overflow: flow ? "visible" : "hidden"
     },
-    children: [showHub && _jsx(TuningHub, {
+    children: [showHub && isHost && _jsx(TuningHub, {
       tuning: campaign.tuning,
       canEdit: isHost,
       onSet: tuneSet,
@@ -13870,7 +13870,7 @@ function OldWorldCampaignMap() {
               className: "hidden sm:inline",
               children: "war chest · "
             }), cpOf(campaign, me)]
-          }), _jsxs("button", {
+          }), isHost && _jsxs("button", {
             onClick: () => setShowHub(true),
             "aria-label": "The workings",
             title: "Every figure and table the campaign runs on",
