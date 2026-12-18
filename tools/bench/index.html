@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The scenario bench</title>
+<style>
+  :root {
+    --paper: #efe6d2; --ink: #23201b; --faint: #6d6454; --rule: #c9bda2;
+    --gold: #8a6a3a; --bad: #9c2b2f; --ok: #4a6b3a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: Cardo, "Crimson Text", Georgia, serif; font-size: 16px; line-height: 1.5;
+  }
+  header { padding: 18px 20px 10px; border-bottom: 1px solid var(--rule); }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; font-weight: normal; letter-spacing: 0.02em; }
+  .sub { color: var(--faint); font-size: 0.88rem; max-width: 62ch; }
+  main { display: grid; grid-template-columns: 300px 1fr; gap: 0; align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .controls { padding: 16px 20px; border-right: 1px solid var(--rule); position: sticky; top: 0; }
+  .out { padding: 16px 20px; min-width: 0; }
+  label { display: block; margin: 0 0 10px; font-size: 0.82rem; color: var(--faint); }
+  label span { display: block; margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.72rem; }
+  select, input[type=number] {
+    width: 100%; padding: 6px 8px; font: inherit; font-size: 0.92rem; color: var(--ink);
+    background: #fffaf0; border: 1px solid var(--rule); border-radius: 3px;
+  }
+  .row { display: flex; gap: 8px; }
+  .row > label { flex: 1; }
+  button {
+    font: inherit; font-size: 0.86rem; padding: 7px 14px; cursor: pointer;
+    background: var(--ink); color: var(--paper); border: none; border-radius: 3px;
+  }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--rule); }
+  h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em;
+       color: var(--faint); margin: 20px 0 8px; font-weight: normal; }
+  h2:first-child { margin-top: 0; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0; }
+  dt { color: var(--faint); font-size: 0.82rem; }
+  dd { margin: 0; }
+  .note { color: var(--faint); font-size: 0.86rem; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.8rem; }
+  th, td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid rgba(201,189,162,0.5); vertical-align: top; }
+  th { color: var(--faint); font-weight: normal; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.68rem; }
+  tr.bad td { background: rgba(156,43,47,0.09); }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 0.74rem;
+          border: 1px solid var(--rule); color: var(--faint); margin-right: 4px; }
+  .pill.bad { border-color: var(--bad); color: var(--bad); }
+  .pill.ok { border-color: var(--ok); color: var(--ok); }
+  .big { font-size: 1.6rem; }
+  .scroll { max-height: 60vh; overflow: auto; border: 1px solid var(--rule); border-radius: 3px; padding: 8px 10px; background: #fffaf0; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.86em; }
+  .fail { color: var(--bad); }
+  .muted { color: var(--faint); }
+</style>
+</head>
+<body>
+<header>
+  <h1>The scenario bench</h1>
+  <p class="sub">
+    Every briefing the campaign can produce, from the app&rsquo;s own
+    <code>scenarioFor</code> — not a copy of it. Pick a situation and read what the
+    table would be told; or sweep every combination at once and let the checks
+    find what is wrong with it.
+  </p>
+</header>
+
+<main>
+  <div class="controls">
+    <label><span>Motive</span><select id="motive"></select></label>
+    <label><span>Where</span><select id="region"></select></label>
+    <div class="row">
+      <label><span>Armies</span><select id="sides"></select></label>
+      <label><span>Muster</span><select id="muster"></select></label>
+    </div>
+    <div class="row">
+      <label><span>Round</span><select id="round"></select></label>
+      <label><span>Siege train</span><select id="siege">
+        <option value="">no</option><option value="1">yes</option>
+      </select></label>
+    </div>
+    <p class="note" id="situation"></p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">
+      <button id="sweep">Sweep everything</button>
+      <button class="ghost" id="random">Surprise me</button>
+    </div>
+    <p class="note" id="built" style="margin-top:14px"></p>
+  </div>
+
+  <div class="out">
+    <div id="checks"></div>
+    <div id="one"></div>
+    <div id="sweepout"></div>
+  </div>
+</main>
+
+<script type="module">
+import * as E from "./engine.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+/* ---- the situations the bench can put together ---------------------
+   Six generals is the campaign's own limit, and the motives need to be
+   told who is who: an attacker, a defender, somebody cornered. These
+   are built the way the app builds them at reveal, so the scenario
+   gets what it would really get. */
+const GENERALS = ["oli", "josh", "jonny", "nick", "phil", "alex"];
+const REGIONS = E.SEED.map((t) => ({ id: t.id, name: t.name }));
+const MOTIVES = Object.keys(E.MOTIVES);
+const MUSTERS = E.MUSTER_LADDER;
+
+const battleFor = ({ motive, region, sides, siege }) => {
+  const generals = GENERALS.slice(0, sides);
+  const onRoad = region === "__road__";
+  return {
+    region: onRoad ? null : region,
+    road: onRoad ? "r-012" : null,
+    generals,
+    motive: {
+      key: motive,
+      generals,
+      road: onRoad ? "r-012" : null,
+      owner: generals[0],
+      capitalOf: motive === "nowhere-to-run" ? generals[0] : null,
+      cornered: motive === "nowhere-to-run" ? [generals[0]] : [],
+      disputed: motive === "border-dispute",
+      claimant: motive === "conquer-new-lands" ? generals[1] : null,
+      attackers: generals.slice(1),
+      defenders: [generals[0]],
+      siege: !!siege,
+    },
+  };
+};
+
+/* ---- what has to be true of every scenario -------------------------
+   This is the part worth having. A bench that only shows you things
+   needs you to notice; these notice for you, and each one is here
+   because it is a mistake the campaign has actually made or could. */
+const CHECKS = [
+  ["a scenario comes out at all", (s) => !!s],
+  ["the deployment is a real one",
+   (s) => !!E.DEPLOYMENTS[s.deployKey] && !!E.DEPLOY_GEOM[s.deployKey]],
+  ["every army has a zone to deploy in",
+   (s, b) => E.DEPLOY_GEOM[s.deployKey].zones.length >= b.generals.length],
+  ["two armies are never sent to a multi-way map",
+   (s, b) => b.generals.length > 2
+     || !["three-roads", "four-quarters", "melee"].includes(s.deployKey)],
+  ["three or more never get a two-zone map",
+   (s, b) => b.generals.length < 3 || E.DEPLOY_GEOM[s.deployKey].zones.length >= 3],
+  ["the ground is troves or a landmark, not both and not neither",
+   (s) => s.objective && ["troves", "landmark"].includes(s.objective.kind)],
+  ["a map from the book cites its page, and one of ours does not",
+   (s) => ["three-roads", "four-quarters", "melee"].includes(s.deployKey)
+     ? !s.deployment.page : !!s.deployment.page],
+  ["there is a Random Happenings table", (s) => !!s.happening],
+  ["a table the book settles in advance has been settled",
+   (s) => !s.happening.once || (s.rolled && s.rolled.n >= 1 && s.rolled.n <= 6)],
+  ["a table it does not is left for the table",
+   (s) => s.happening.once || s.rolled === null],
+  ["the game is as long as a game that size should be",
+   (s) => s.rounds === (s.points > E.BATTLE_MARCH_MAX ? E.STANDARD_ROUNDS : E.BATTLE_MARCH_ROUNDS)],
+  ["the victory points are the ones for a game that size",
+   (s) => E.vpScale(s.points) === (s.points > E.BATTLE_MARCH_MAX ? E.VP_AT.field : E.VP_AT.march)],
+  ["the first turn is either decided or rolled for, never half of each",
+   (s, b) => s.first === null
+     || (s.first.length > 0 && s.first.length < b.generals.length
+         && s.first.every((id) => b.generals.includes(id)))],
+  ["whoever is given the first turn is in the battle",
+   (s, b) => s.first === null || s.first.every((id) => b.generals.includes(id))],
+  ["there is a reason for the first turn either way", (s) => !!s.firstWhy],
+  ["the season belongs to the round", (s) => !!s.season && !!s.date],
+  ["the season rule reads as prose, the way the brief prints it",
+   (s) => typeof s.seasonRule.blurb === "string" && s.seasonRule.blurb.length > 0],
+  ["the season's battle rules are separate lines, not one run-on",
+   (s) => Array.isArray(s.seasonBattle)
+     && s.seasonBattle.every((l) => typeof l === "string" && l.trim().length > 0)],
+  ["every army is mustered at something", (s, b) =>
+    b.generals.every((g) => Number(s.musters[g]) > 0)],
+  ["the scenario pays what its own table says",
+   (s, b) => {
+     const prize = E.PRIZE[b.motive.key];
+     if (!prize) return true;
+     const says = (JSON.stringify(E.MOTIVES[b.motive.key]).match(/(\d+) victory points/) || [])[1];
+     return !says || Number(says) === prize.vp;
+   }],
+  ["a siege is only read into the motive that has one",
+   (s, b) => !s.siege || b.motive.key === "property-damage"],
+];
+
+const runChecks = (s, b) => CHECKS.map(([what, fn]) => {
+  let pass = false, err = null;
+  try { pass = !!fn(s, b); } catch (e) { err = e.message; }
+  return { what, pass, err };
+});
+
+/* ---- the single scenario ------------------------------------------ */
+const read = () => ({
+  motive: $("motive").value,
+  region: $("region").value,
+  sides: Number($("sides").value),
+  muster: Number($("muster").value),
+  round: Number($("round").value),
+  siege: !!$("siege").value,
+});
+
+const line = (k, v) => `<dt>${esc(k)}</dt><dd>${v}</dd>`;
+
+function showOne() {
+  const cfg = read();
+  const b = battleFor(cfg);
+  const s = E.scenarioFor(b, cfg.muster, cfg.round, null);
+  $("situation").innerHTML = s
+    ? `${esc(E.MOTIVES[cfg.motive].name)} — ${esc(s.firstWhy)}`
+    : '<span class="fail">no scenario produced</span>';
+  if (!s) { $("one").innerHTML = ""; $("checks").innerHTML = ""; return; }
+
+  const results = runChecks(s, b);
+  const failed = results.filter((r) => !r.pass);
+  $("checks").innerHTML =
+    `<h2>Checks</h2>` +
+    (failed.length
+      ? failed.map((r) => `<div class="fail">✗ ${esc(r.what)}${r.err ? " — " + esc(r.err) : ""}</div>`).join("")
+      : `<span class="pill ok">all ${results.length} hold</span>`);
+
+  const vp = E.vpScale(s.points);
+  const prize = E.PRIZE[cfg.motive];
+  $("one").innerHTML = `
+    <h2>What the table is told</h2>
+    <dl>
+      ${line("Motive", esc(s.motive.name))}
+      ${line("Deployment", esc(s.deployment.name) + (s.deployment.page
+        ? ` <span class="muted">Companion p${s.deployment.page}</span>`
+        : ` <span class="muted">the campaign's own</span>`)
+        + ` <span class="muted">· ${E.DEPLOY_GEOM[s.deployKey].zones.length} zones</span>`)}
+      ${line("Objective", esc(s.objective.name) + ` <span class="muted">· ${
+        E.vpPerTurnHeld(s.objective)} a turn each</span>`)}
+      ${line("Happening", esc(s.happening.name) + (s.rolled
+        ? ` <span class="muted">· rolled ${s.rolled.n}: ${esc(s.rolled.name)}</span>`
+        : ` <span class="muted">· rolled at the table</span>`))}
+      ${line("Length", `${s.rounds} rounds <span class="muted">· ${esc(s.format)}</span>`)}
+      ${line("Season", `${esc(s.season)} <span class="muted">· ${esc(s.date)} · ${esc(s.climate)}</span>`)}
+      ${line("First turn", s.first
+        ? esc(s.first.join(", ")) + ` <span class="muted">· ${esc(s.firstWhy)}</span>`
+        : `<span class="muted">roll for it — ${esc(s.firstWhy)}</span>`)}
+      ${line("Musters", Object.entries(s.musters).map(([g, m]) => `${esc(g)} ${m}`).join(" · "))}
+      ${line("Victory points", `general +${vp.general} · colours +${vp.banner}`
+        + (prize ? ` · ${esc(prize.label.toLowerCase())} +${prize.vp}` : " · no prize but the ground"))}
+      ${s.siege ? line("Siege", "a siege train is on the field") : ""}
+    </dl>
+    <h2>Season rule</h2>
+    <p class="note">${esc(s.seasonRule.blurb || "none")}</p>
+    ${(s.seasonBattle || []).length
+      ? `<ul class="note" style="margin:6px 0 0;padding-left:18px">${
+          s.seasonBattle.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`
+      : `<p class="note muted">nothing extra on the battlefield this season</p>`}`;
+}
+
+/* ---- the sweep ------------------------------------------------------
+   Every motive, in every province, with every number of armies, at both
+   sizes of game and in all four seasons. It is a few thousand
+   scenarios, which is nothing, and it is the only way to be sure the
+   odd combination is not the broken one. */
+function sweep() {
+  const started = performance.now();
+  const rows = [];
+  const tally = { n: 0, bad: 0 };
+  const byCheck = Object.fromEntries(CHECKS.map(([w]) => [w, 0]));
+  const places = [...REGIONS.map((r) => r.id), "__road__"];
+  for (const motive of MOTIVES)
+    for (const region of places)
+      for (const sides of [2, 3, 4, 5, 6])
+        for (const muster of MUSTERS)
+          for (const round of [1, 4, 7, 10]) {
+            const cfg = { motive, region, sides, muster, round, siege: false };
+            const b = battleFor(cfg);
+            let s = null, blew = null;
+            try { s = E.scenarioFor(b, muster, round, null); }
+            catch (e) { blew = e.message; }
+            tally.n++;
+            const results = s ? runChecks(s, b) : [{ what: "a scenario comes out at all", pass: false, err: blew }];
+            const failed = results.filter((r) => !r.pass);
+            if (failed.length) {
+              tally.bad++;
+              failed.forEach((r) => { byCheck[r.what] = (byCheck[r.what] || 0) + 1; });
+              if (rows.length < 300) rows.push({ cfg, s, failed });
+            }
+          }
+  const ms = Math.round(performance.now() - started);
+  const place = (id) => id === "__road__" ? "on the road"
+    : (REGIONS.find((r) => r.id === id) || {}).name || id;
+
+  $("sweepout").innerHTML = `
+    <h2>Sweep</h2>
+    <p>
+      <span class="big tnum">${tally.n.toLocaleString()}</span> scenarios,
+      <span class="pill ${tally.bad ? "bad" : "ok"}">${tally.bad ? tally.bad + " with a problem" : "none with a problem"}</span>
+      <span class="muted tnum">${ms} ms</span>
+    </p>
+    ${tally.bad === 0 ? `<p class="note">
+       Every motive, in every province and on the road, with two to six armies,
+       at every muster on the ladder, in all four seasons.</p>` : ""}
+    ${tally.bad ? `<h2>What failed, and how often</h2>
+      <table><tbody>${Object.entries(byCheck).filter(([, n]) => n)
+        .sort((a, b2) => b2[1] - a[1])
+        .map(([w, n]) => `<tr><td class="tnum fail">${n}</td><td>${esc(w)}</td></tr>`).join("")}
+      </tbody></table>` : ""}
+    ${rows.length ? `<h2>The first ${rows.length}</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Motive</th><th>Where</th><th>Armies</th><th>Muster</th><th>Round</th><th>What failed</th></tr></thead>
+        <tbody>${rows.map((r) => `<tr class="bad">
+          <td>${esc(r.cfg.motive)}</td><td>${esc(place(r.cfg.region))}</td>
+          <td class="tnum">${r.cfg.sides}</td><td class="tnum">${r.cfg.muster}</td>
+          <td class="tnum">${r.cfg.round}</td>
+          <td>${r.failed.map((f) => esc(f.what)).join("; ")}</td></tr>`).join("")}
+        </tbody></table></div>` : ""}
+
+    <h2>What comes out, across the whole campaign</h2>
+    ${spread()}`;
+}
+
+/* A sweep that passes every check can still be lopsided — one
+   deployment that never comes up, a happening nobody ever sees. */
+function spread() {
+  const dep = {}, obj = {}, hap = {};
+  for (const r of REGIONS)
+    for (const sides of [2, 3, 4]) {
+      const b = battleFor({ motive: "border-dispute", region: r.id, sides, siege: false });
+      const s = E.scenarioFor(b, 500, 1, null);
+      dep[s.deployment.name] = (dep[s.deployment.name] || 0) + 1;
+      if (sides === 2) {
+        obj[s.objective.name] = (obj[s.objective.name] || 0) + 1;
+        hap[s.happening.name] = (hap[s.happening.name] || 0) + 1;
+      }
+    }
+  const bar = (o) => `<table><tbody>${Object.entries(o).sort((a, b) => b[1] - a[1])
+    .map(([k, n]) => `<tr><td class="tnum" style="width:3em">${n}</td><td>${esc(k)}</td></tr>`)
+    .join("")}</tbody></table>`;
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px">
+    <div><h2>Deployments · 2–4 armies</h2>${bar(dep)}
+      <p class="note muted">Three or more armies are sent to their own map by
+      rule, so those two counts are just the 27 provinces twice over. The rest
+      is how the two-army battles fall.</p></div>
+    <div><h2>Objectives · by province</h2>${bar(obj)}</div>
+    <div><h2>Happenings · by province</h2>${bar(hap)}</div>
+  </div>`;
+}
+
+/* ---- wiring --------------------------------------------------------- */
+const fill = (el, items, labelOf = (x) => x, valueOf = (x) => x) => {
+  el.innerHTML = items.map((x) => `<option value="${esc(valueOf(x))}">${esc(labelOf(x))}</option>`).join("");
+};
+fill($("motive"), MOTIVES, (k) => E.MOTIVES[k].name, (k) => k);
+fill($("region"),
+  [{ id: "__road__", name: "— on the road —" }, ...REGIONS],
+  (r) => r.name, (r) => r.id);
+fill($("sides"), [2, 3, 4, 5, 6], (n) => `${n} armies`);
+fill($("muster"), MUSTERS, (n) => `${n} pts`);
+fill($("round"), Array.from({ length: 12 }, (_, i) => i + 1), (n) => `Round ${n}`);
+$("muster").value = String(E.DEFAULT_MUSTER);
+
+for (const id of ["motive", "region", "sides", "muster", "round", "siege"])
+  $(id).addEventListener("change", showOne);
+$("sweep").addEventListener("click", sweep);
+$("random").addEventListener("click", () => {
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  $("motive").value = pick(MOTIVES);
+  $("region").value = pick([...REGIONS.map((r) => r.id), "__road__"]);
+  $("sides").value = String(pick([2, 3, 4, 5, 6]));
+  $("muster").value = String(pick(MUSTERS));
+  $("round").value = String(1 + Math.floor(Math.random() * 12));
+  showOne();
+});
+
+$("built").textContent =
+  `${MOTIVES.length} motives · ${REGIONS.length} provinces · ${CHECKS.length} checks`;
+showOne();
+</script>
+</body>
+</html>

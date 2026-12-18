@@ -123,3 +123,19 @@ if (stamped !== html) writeFileSync(htmlPath, stamped);
 writeFileSync(new URL("./version.json", import.meta.url), JSON.stringify({ build: stamp }) + "\n");
 
 console.log(`built app.js — ${(out.length / 1024).toFixed(0)} KB, stamped ${stamp}`);
+
+/* The scenario bench runs the app's own code, which it can only do if
+   its engine is rebuilt from the same source. Left to a separate
+   command that nobody remembers to run, it would quietly drift until
+   it was testing last month's app and agreeing with itself. So it is
+   rebuilt here, every time, and it is deliberately loud: the bench
+   build throws if a helper it tests has been renamed away, which is
+   precisely the moment somebody needs to know. app.js is already
+   written by this point, so the app itself is fine either way. */
+try {
+  await import("./tools/bench/build.mjs");
+} catch (err) {
+  console.error("\n  the scenario bench did not rebuild:\n  " + err.message);
+  console.error("  app.js is built and fine — but the bench is now stale.\n");
+  process.exitCode = 1;
+}
