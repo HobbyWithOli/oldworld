@@ -3976,6 +3976,35 @@ const bountyMark = (c, gid, u) =>
 
    Everything is scattered from the region's own hash, so a province
    draws the same table every time it is opened. */
+/* A crown drawn as lobes rather than a circle. A circle on a stick is
+   a lollipop; the scalloped outline is what makes a broadleaf read as
+   foliage, and it survives being 20 pixels across on a phone. */
+const lobedCrown = (cx, cy, r, lobes, turn) => {
+  let d = "";
+  for (let i = 0; i <= lobes; i++) {
+    const a = turn + (i / lobes) * Math.PI * 2;
+    const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.92;
+    d += i === 0 ? `M${x.toFixed(2)},${y.toFixed(2)}`
+                 : ` A${(r * 0.56).toFixed(2)},${(r * 0.56).toFixed(2)} 0 0 1 ${x.toFixed(2)},${y.toFixed(2)}`;
+  }
+  return `${d} Z`;
+};
+
+/* A fir drawn as stepped boughs rather than one triangle, which is
+   the difference between a tree and a road sign. Down the right side
+   from the apex, across the bottom, back up the left. */
+const firOutline = (cx, cy, r) => {
+  const w = [r * 0.52, r * 0.78, r * 1.02];
+  const y = [cy - r * 0.22, cy + r * 0.32, cy + r * 0.92];
+  const right = w.map((wi, i) => ` L${(cx + wi).toFixed(2)},${y[i].toFixed(2)}`
+    + ` L${(cx + wi * 0.52).toFixed(2)},${y[i].toFixed(2)}`).join("");
+  const left = [...w].reverse().map((wi, i) => {
+    const yi = [...y].reverse()[i];
+    return ` L${(cx - wi * 0.52).toFixed(2)},${yi.toFixed(2)} L${(cx - wi).toFixed(2)},${yi.toFixed(2)}`;
+  }).join("");
+  return `M${cx.toFixed(2)},${(cy - r).toFixed(2)}${right}${left} Z`;
+};
+
 const sprinkle = (seed, n) => {
   const out = [];
   for (let i = 0; i < n; i++) {
@@ -4038,19 +4067,29 @@ function DeployMap({ which, regionId, biome, objective, a, b, colors, width = 47
     <g>
       <ellipse cx={cx} cy={cy} rx={rw} ry={rh} fill="#6f8f5f" fillOpacity="0.22"
                stroke="#4e6b42" strokeWidth="0.26" />
-      {sprinkle(seed, 7).map(([u, v, k], i) => {
-        const x = cx + u * rw * 0.62, y = cy + v * rh * 0.58;
-        const r = 0.9 + (k % 3) * 0.22;
-        return (
-          <g key={i}>
-            <line x1={x} y1={y + r * 0.5} x2={x} y2={y + r * 1.5} stroke="#4e6b42" strokeWidth="0.22" />
-            {k % 2
-              ? <circle cx={x} cy={y} r={r} fill="#5f8050" fillOpacity="0.75" stroke="#3f5836" strokeWidth="0.18" />
-              : <path d={`M${x - r},${y + r * 0.6} L${x},${y - r} L${x + r},${y + r * 0.6} Z`}
-                      fill="#5f8050" fillOpacity="0.75" stroke="#3f5836" strokeWidth="0.18" />}
-          </g>
-        );
-      })}
+      {sprinkle(seed, 7)
+        /* Back to front, so the nearer trees overlap the further ones
+           and the wood has some depth instead of lying flat. */
+        .sort((p, q) => p[1] - q[1])
+        .map(([u, v, k], i) => {
+          const x = cx + u * rw * 0.6, y = cy + v * rh * 0.54;
+          const r = 1.05 + (k % 3) * 0.26;
+          const fir = k % 2 === 0;
+          return (
+            <g key={i}>
+              <ellipse cx={x} cy={y + r * 1.5} rx={r * 0.8} ry={r * 0.22}
+                       fill="#3f5836" fillOpacity="0.18" />
+              <line x1={x} y1={y + r * 0.5} x2={x} y2={y + r * 1.45}
+                    stroke="#4a3d2c" strokeWidth="0.26" strokeLinecap="round" />
+              {/* Lit from the upper left, like everything else on the
+                  sheet. One gradient does every tree: it is in object
+                  units, so it fits whatever crown it is given. */}
+              <path d={fir ? firOutline(x, y, r) : lobedCrown(x, y, r, 6, (k % 6) * 0.5)}
+                    fill={`url(#${uid}leaf)`} stroke="#3f5836" strokeWidth="0.2"
+                    strokeLinejoin="round" />
+            </g>
+          );
+        })}
     </g>
   );
 
@@ -4086,17 +4125,48 @@ function DeployMap({ which, regionId, biome, objective, a, b, colors, width = 47
     </g>
   );
 
+  /* Boulders, not grey paper scraps. Each one gets a top face in the
+     light and a side face in shadow, sharing the ridge between them,
+     with the shaded face hatched and a shadow cast on the ground.
+     That is what makes a rock read as solid rather than as a hole in
+     the paper, and it holds at the size this is looked at. */
   const Rocks = ({ cx, cy, rw, rh, seed }) => (
     <g>
-      {sprinkle(seed, 4).map(([u, v, k], i) => {
-        const x = cx + u * rw * 0.45, y = cy + v * rh * 0.4;
-        const s = (0.5 + (k % 4) * 0.12) * Math.min(rw, rh);
-        return (
-          <path key={i}
-                d={`M${x - s},${y + s * 0.6} L${x - s * 0.4},${y - s} L${x + s * 0.6},${y - s * 0.3} L${x + s},${y + s * 0.7} Z`}
-                fill="#8c8276" fillOpacity="0.55" stroke="#5f584f" strokeWidth="0.22" strokeLinejoin="round" />
-        );
-      })}
+      {sprinkle(seed, 4)
+        .sort((p, q) => p[1] - q[1])
+        .map(([u, v, k], i) => {
+          const x = cx + u * rw * 0.46, y = cy + v * rh * 0.42;
+          const s = (0.46 + (k % 4) * 0.13) * Math.min(rw, rh);
+          const tilt = ((k % 5) - 2) * 0.1;
+          const peak = [x + s * (0.1 + tilt), y - s];
+          const lft = [x - s, y + s * 0.3];
+          const rgt = [x + s, y + s * 0.1];
+          const base = [x + s * 0.45, y + s * 0.85];
+          const low = [x - s * 0.5, y + s * 0.95];
+          return (
+            <g key={i} strokeLinejoin="round">
+              <ellipse cx={x + s * 0.2} cy={y + s * 1.05} rx={s * 0.95} ry={s * 0.24}
+                       fill="#4a443c" fillOpacity="0.16" />
+              {/* the face in the light */}
+              <path d={`M${lft[0]},${lft[1]} L${peak[0]},${peak[1]} L${rgt[0]},${rgt[1]} L${base[0]},${base[1]} L${low[0]},${low[1]} Z`}
+                    fill="#b9b0a2" stroke="#5f584f" strokeWidth="0.24" />
+              {/* the face turned away from it */}
+              <path d={`M${peak[0]},${peak[1]} L${rgt[0]},${rgt[1]} L${base[0]},${base[1]} Z`}
+                    fill="#7d7468" stroke="#5f584f" strokeWidth="0.2" />
+              <line x1={peak[0]} y1={peak[1]} x2={base[0]} y2={base[1]}
+                    stroke="#5f584f" strokeWidth="0.2" />
+              {/* Both ends at the same distance along the two edges
+                  that meet at the peak, so a hatch line can never run
+                  off the facet it is shading. */}
+              {[0.34, 0.56, 0.78].map((f, j) => (
+                <line key={j}
+                      x1={peak[0] + (rgt[0] - peak[0]) * f} y1={peak[1] + (rgt[1] - peak[1]) * f}
+                      x2={peak[0] + (base[0] - peak[0]) * f} y2={peak[1] + (base[1] - peak[1]) * f}
+                      stroke="#5f584f" strokeWidth="0.14" opacity="0.75" />
+              ))}
+            </g>
+          );
+        })}
     </g>
   );
 
@@ -4171,8 +4241,15 @@ function DeployMap({ which, regionId, biome, objective, a, b, colors, width = 47
           <circle cx="3.1" cy="6.2" r="0.09" fill="#9a8c6e" opacity="0.18" />
           <circle cx="7.6" cy="0.4" r="0.11" fill="#9a8c6e" opacity="0.12" />
         </pattern>
-        {/* Impassable ground: cross-hatched, the way a plan says "not
-            through here". */}
+        {/* Foliage, lit from the upper left. In object units, so one
+            gradient serves every crown whatever size it is drawn. */}
+        <radialGradient id={`${uid}leaf`} cx="0.36" cy="0.3" r="0.78">
+          <stop offset="0" stopColor="#8aa872" />
+          <stop offset="0.55" stopColor="#6f9159" />
+          <stop offset="1" stopColor="#47633a" />
+        </radialGradient>
+        {/* Impassable ground: cross-hatched, the way a plan marks
+            ground nobody is getting through. */}
         <pattern id={`${uid}crag`} width="1.8" height="1.8" patternUnits="userSpaceOnUse"
                  patternTransform="rotate(45)">
           <rect width="1.8" height="1.8" fill="#5f5a53" fillOpacity="0.3" />
@@ -4218,8 +4295,8 @@ function DeployMap({ which, regionId, biome, objective, a, b, colors, width = 47
                   fill="#efe6d2" stroke={INKMAP} strokeWidth="0.42" strokeLinejoin="round" />
             <path d={`M${x + 0.35},${y - 3.1} L${x + 1.5},${y - 2.5} L${x + 1.7},${y + 2.8} L${x + 0.5},${y + 2.8} Z`}
                   fill={INKMAP} fillOpacity="0.22" stroke="none" />
-            <ellipse cx={x + 0.1} cy={y + 3} rx="3" ry="0.7" fill="none"
-                     stroke={INKMAP} strokeWidth="0.3" strokeDasharray="1.1 0.8" />
+            <ellipse cx={x + 0.5} cy={y + 3} rx="2.9" ry="0.65"
+                     fill={INKMAP} fillOpacity="0.17" stroke="none" />
           </g>
         ) : (
           <g key={i}>

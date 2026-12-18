@@ -3962,6 +3962,26 @@ const scoresFor = (gens, me, isHost, actingAs) => {
   return pick ? [pick] : [];
 };
 const bountyMark = (c, gid, u) => (isTheGeneral(c, gid, u) ? "\u2605" : "") + (carriesBattleStandard(u) || carriesStandard(u) ? "\u2691" : "");
+const lobedCrown = (cx, cy, r, lobes, turn) => {
+  let d = "";
+  for (let i = 0; i <= lobes; i++) {
+    const a = turn + i / lobes * Math.PI * 2;
+    const x = cx + Math.cos(a) * r,
+      y = cy + Math.sin(a) * r * 0.92;
+    d += i === 0 ? `M${x.toFixed(2)},${y.toFixed(2)}` : ` A${(r * 0.56).toFixed(2)},${(r * 0.56).toFixed(2)} 0 0 1 ${x.toFixed(2)},${y.toFixed(2)}`;
+  }
+  return `${d} Z`;
+};
+const firOutline = (cx, cy, r) => {
+  const w = [r * 0.52, r * 0.78, r * 1.02];
+  const y = [cy - r * 0.22, cy + r * 0.32, cy + r * 0.92];
+  const right = w.map((wi, i) => ` L${(cx + wi).toFixed(2)},${y[i].toFixed(2)}` + ` L${(cx + wi * 0.52).toFixed(2)},${y[i].toFixed(2)}`).join("");
+  const left = [...w].reverse().map((wi, i) => {
+    const yi = [...y].reverse()[i];
+    return ` L${(cx - wi * 0.52).toFixed(2)},${yi.toFixed(2)} L${(cx - wi).toFixed(2)},${yi.toFixed(2)}`;
+  }).join("");
+  return `M${cx.toFixed(2)},${(cy - r).toFixed(2)}${right}${left} Z`;
+};
 const sprinkle = (seed, n) => {
   const out = [];
   for (let i = 0; i < n; i++) {
@@ -4072,32 +4092,33 @@ function DeployMap({
       fillOpacity: "0.22",
       stroke: "#4e6b42",
       strokeWidth: "0.26"
-    }), sprinkle(seed, 7).map(([u, v, k], i) => {
-      const x = cx + u * rw * 0.62,
-        y = cy + v * rh * 0.58;
-      const r = 0.9 + k % 3 * 0.22;
+    }), sprinkle(seed, 7).sort((p, q) => p[1] - q[1]).map(([u, v, k], i) => {
+      const x = cx + u * rw * 0.6,
+        y = cy + v * rh * 0.54;
+      const r = 1.05 + k % 3 * 0.26;
+      const fir = k % 2 === 0;
       return _jsxs("g", {
-        children: [_jsx("line", {
+        children: [_jsx("ellipse", {
+          cx: x,
+          cy: y + r * 1.5,
+          rx: r * 0.8,
+          ry: r * 0.22,
+          fill: "#3f5836",
+          fillOpacity: "0.18"
+        }), _jsx("line", {
           x1: x,
           y1: y + r * 0.5,
           x2: x,
-          y2: y + r * 1.5,
-          stroke: "#4e6b42",
-          strokeWidth: "0.22"
-        }), k % 2 ? _jsx("circle", {
-          cx: x,
-          cy: y,
-          r: r,
-          fill: "#5f8050",
-          fillOpacity: "0.75",
+          y2: y + r * 1.45,
+          stroke: "#4a3d2c",
+          strokeWidth: "0.26",
+          strokeLinecap: "round"
+        }), _jsx("path", {
+          d: fir ? firOutline(x, y, r) : lobedCrown(x, y, r, 6, k % 6 * 0.5),
+          fill: `url(#${uid}leaf)`,
           stroke: "#3f5836",
-          strokeWidth: "0.18"
-        }) : _jsx("path", {
-          d: `M${x - r},${y + r * 0.6} L${x},${y - r} L${x + r},${y + r * 0.6} Z`,
-          fill: "#5f8050",
-          fillOpacity: "0.75",
-          stroke: "#3f5836",
-          strokeWidth: "0.18"
+          strokeWidth: "0.2",
+          strokeLinejoin: "round"
         })]
       }, i);
     })]
@@ -4188,17 +4209,51 @@ function DeployMap({
     rh,
     seed
   }) => _jsx("g", {
-    children: sprinkle(seed, 4).map(([u, v, k], i) => {
-      const x = cx + u * rw * 0.45,
-        y = cy + v * rh * 0.4;
-      const s = (0.5 + k % 4 * 0.12) * Math.min(rw, rh);
-      return _jsx("path", {
-        d: `M${x - s},${y + s * 0.6} L${x - s * 0.4},${y - s} L${x + s * 0.6},${y - s * 0.3} L${x + s},${y + s * 0.7} Z`,
-        fill: "#8c8276",
-        fillOpacity: "0.55",
-        stroke: "#5f584f",
-        strokeWidth: "0.22",
-        strokeLinejoin: "round"
+    children: sprinkle(seed, 4).sort((p, q) => p[1] - q[1]).map(([u, v, k], i) => {
+      const x = cx + u * rw * 0.46,
+        y = cy + v * rh * 0.42;
+      const s = (0.46 + k % 4 * 0.13) * Math.min(rw, rh);
+      const tilt = (k % 5 - 2) * 0.1;
+      const peak = [x + s * (0.1 + tilt), y - s];
+      const lft = [x - s, y + s * 0.3];
+      const rgt = [x + s, y + s * 0.1];
+      const base = [x + s * 0.45, y + s * 0.85];
+      const low = [x - s * 0.5, y + s * 0.95];
+      return _jsxs("g", {
+        strokeLinejoin: "round",
+        children: [_jsx("ellipse", {
+          cx: x + s * 0.2,
+          cy: y + s * 1.05,
+          rx: s * 0.95,
+          ry: s * 0.24,
+          fill: "#4a443c",
+          fillOpacity: "0.16"
+        }), _jsx("path", {
+          d: `M${lft[0]},${lft[1]} L${peak[0]},${peak[1]} L${rgt[0]},${rgt[1]} L${base[0]},${base[1]} L${low[0]},${low[1]} Z`,
+          fill: "#b9b0a2",
+          stroke: "#5f584f",
+          strokeWidth: "0.24"
+        }), _jsx("path", {
+          d: `M${peak[0]},${peak[1]} L${rgt[0]},${rgt[1]} L${base[0]},${base[1]} Z`,
+          fill: "#7d7468",
+          stroke: "#5f584f",
+          strokeWidth: "0.2"
+        }), _jsx("line", {
+          x1: peak[0],
+          y1: peak[1],
+          x2: base[0],
+          y2: base[1],
+          stroke: "#5f584f",
+          strokeWidth: "0.2"
+        }), [0.34, 0.56, 0.78].map((f, j) => _jsx("line", {
+          x1: peak[0] + (rgt[0] - peak[0]) * f,
+          y1: peak[1] + (rgt[1] - peak[1]) * f,
+          x2: peak[0] + (base[0] - peak[0]) * f,
+          y2: peak[1] + (base[1] - peak[1]) * f,
+          stroke: "#5f584f",
+          strokeWidth: "0.14",
+          opacity: "0.75"
+        }, j))]
       }, i);
     })
   });
@@ -4410,6 +4465,21 @@ function DeployMap({
           fill: "#9a8c6e",
           opacity: "0.12"
         })]
+      }), _jsxs("radialGradient", {
+        id: `${uid}leaf`,
+        cx: "0.36",
+        cy: "0.3",
+        r: "0.78",
+        children: [_jsx("stop", {
+          offset: "0",
+          stopColor: "#8aa872"
+        }), _jsx("stop", {
+          offset: "0.55",
+          stopColor: "#6f9159"
+        }), _jsx("stop", {
+          offset: "1",
+          stopColor: "#47633a"
+        })]
       }), _jsxs("pattern", {
         id: `${uid}crag`,
         width: "1.8",
@@ -4486,14 +4556,13 @@ function DeployMap({
           fillOpacity: "0.22",
           stroke: "none"
         }), _jsx("ellipse", {
-          cx: x + 0.1,
+          cx: x + 0.5,
           cy: y + 3,
-          rx: "3",
-          ry: "0.7",
-          fill: "none",
-          stroke: INKMAP,
-          strokeWidth: "0.3",
-          strokeDasharray: "1.1 0.8"
+          rx: "2.9",
+          ry: "0.65",
+          fill: INKMAP,
+          fillOpacity: "0.17",
+          stroke: "none"
         })]
       }, i) : _jsxs("g", {
         children: [_jsx("rect", {
