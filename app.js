@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "36a900022e";
+const BUILD = "2bd88db82f";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5005,13 +5005,28 @@ const isTheGeneral = (c, gid, u) => {
   return !!(g && u && g.id === u.id);
 };
 
-/* What a Battle March pays for, beyond the ground itself — Generals
-   Companion p27. None of it is claimed by hand any more: killing the
-   thing is the claim, and what the thing was worth is read off the
-   roster it came from. */
-const VP_GENERAL = 50;
-const VP_BANNER = 25;
-const VP_BSB = 25;
+/* What killing the right thing pays, beyond its points.
+
+   These are not one set of numbers. The rules say so themselves —
+   "there are some subtle differences in VP scoring between games of
+   Battle Companies and games of Warhammer: the Old World played using
+   larger armies" — and a Battle March is fought up to 750 points,
+   which this campaign climbs past. Below that line the Generals
+   Companion pays 50 for the enemy General and 25 for a standard
+   claimed; above it the rulebook pays 100 and 50 (p200). The Battle
+   Standard is a bonus on top of the standard he carries, the same size
+   as the standard either way. */
+const VP_AT = {
+  march: {
+    general: 50,
+    banner: 25
+  },
+  field: {
+    general: 100,
+    banner: 50
+  }
+};
+const vpScale = muster => (muster || 0) > BATTLE_MARCH_MAX ? VP_AT.field : VP_AT.march;
 const vpPerTurnHeld = objective => (objective || {}).kind === "landmark" ? 25 : 10;
 
 /* What each scenario pays out at the end, over and above the fighting.
@@ -5034,13 +5049,18 @@ const PRIZE = {
   }
 };
 
-/* Everything killing one unit is worth: what it cost, plus the
-   General if he was in it, plus its colours if it carried any. */
-const bountyOn = (c, gid, u) => unitPts(u) + (isTheGeneral(c, gid, u) ? VP_GENERAL : 0) + (carriesBattleStandard(u) ? VP_BSB : carriesStandard(u) ? VP_BANNER : 0);
-const bountyParts = (c, gid, u) => {
+/* Everything killing one unit is worth: what it cost, plus the General
+   if he was in it, plus its colours if it carried any — at whatever
+   the figures are for a game this size. */
+const bountyOn = (c, gid, u, muster) => {
+  const vp = vpScale(muster);
+  return unitPts(u) + (isTheGeneral(c, gid, u) ? vp.general : 0) + (carriesBattleStandard(u) ? vp.banner * 2 : carriesStandard(u) ? vp.banner : 0);
+};
+const bountyParts = (c, gid, u, muster) => {
+  const vp = vpScale(muster);
   const bits = [];
-  if (isTheGeneral(c, gid, u)) bits.push(`general +${VP_GENERAL}`);
-  if (carriesBattleStandard(u)) bits.push(`battle standard +${VP_BSB}`);else if (carriesStandard(u)) bits.push(`standard +${VP_BANNER}`);
+  if (isTheGeneral(c, gid, u)) bits.push(`general +${vp.general}`);
+  if (carriesBattleStandard(u)) bits.push(`battle standard +${vp.banner * 2}`);else if (carriesStandard(u)) bits.push(`standard +${vp.banner}`);
   return bits;
 };
 /* One mark meant two things and people read it as the louder of the
@@ -16987,6 +17007,8 @@ function OldWorldCampaignMap() {
             const b = battles.find(x => battleKey(x) === briefAt);
             if (!b) return null;
             const sc = scenarioFor(b, musterOf(campaign), campaign.round, campaign);
+            /* Which set of figures a game this size is scored by. */
+            const muster = musterOf(campaign);
             if (!sc) return null;
             const gens = b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(Boolean);
             const bio = b.region ? biomeOf(b.region) : null;
@@ -17352,7 +17374,7 @@ function OldWorldCampaignMap() {
                       gid: g.id,
                       unitId: u.id,
                       slain: 1,
-                      vp: bountyOn(campaign, u.owner, u),
+                      vp: bountyOn(campaign, u.owner, u, muster),
                       banners: carriesStandard(u) || carriesBattleStandard(u) ? 1 : 0,
                       warlord: isTheGeneral(campaign, u.owner, u),
                       label: `${callOf(u)} destroyed`
@@ -17459,11 +17481,11 @@ function OldWorldCampaignMap() {
                             color: FAINT,
                             marginBottom: 4
                           },
-                          children: ["Destroyed this battle", theirs.some(u => bountyMark(campaign, u.owner, u)) && _jsx("span", {
+                          children: ["Destroyed this battle", theirs.some(u => bountyMark(campaign, u.owner, u)) && _jsxs("span", {
                             style: {
                               color: "#8a6a3a"
                             },
-                            children: "  \u2605 their General +50   \u2691 colours +25"
+                            children: [`  \u2605 their General +${vpScale(muster).general}`, `   \u2691 colours +${vpScale(muster).banner}`]
                           })]
                         }), theirs.length === 0 ? _jsx("div", {
                           style: {
@@ -17478,8 +17500,8 @@ function OldWorldCampaignMap() {
                           },
                           children: theirs.map(u => {
                             const dead = killedIds.has(u.id);
-                            const worth = bountyOn(campaign, u.owner, u);
-                            const extra = bountyParts(campaign, u.owner, u);
+                            const worth = bountyOn(campaign, u.owner, u, muster);
+                            const extra = bountyParts(campaign, u.owner, u, muster);
                             const mark = bountyMark(campaign, u.owner, u);
                             return _jsxs("button", {
                               onClick: () => {
