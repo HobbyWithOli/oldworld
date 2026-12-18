@@ -12760,9 +12760,16 @@ const drawRetreat = (opt, picked) => {
                               </div>
 
                               <div className="flex flex-wrap" style={{ gap: 5 }}>
-                                <Quick onClick={() => liveAdd(briefAt, { gid: g.id, vp: troveVP, label: "Treasure trove held" })}>
-                                  Trove +{troveVP}
-                                </Quick>
+                                {/* A battle has troves or a landmark, never
+                                    both — the trove button used to be offered
+                                    whatever was on the table, so a third of
+                                    all battles invited generals to claim
+                                    treasure that was not there. */}
+                                {sc.objective.kind === "troves" && (
+                                  <Quick onClick={() => liveAdd(briefAt, { gid: g.id, vp: troveVP, label: "Treasure trove held" })}>
+                                    Trove +{troveVP}
+                                  </Quick>
+                                )}
                                 {sc.objective.kind === "landmark" && (
                                   <Quick onClick={() => liveAdd(briefAt, { gid: g.id, vp: markVP, label: "Landmark held" })}>
                                     Landmark +{markVP}
@@ -13193,14 +13200,23 @@ const drawRetreat = (opt, picked) => {
                             Riches, so the numbers come from the same
                             place the scoring buttons take them. */}
                         {[
-                          ["The King is Dead", "+50 if the enemy General is slain, fled or fleeing at the end."],
-                          ["Trophies of War", "+25 a standard claimed, and +25 if their Battle Standard Bearer is slain, fled or fleeing."],
-                          ["Treasure troves", `+${troveVP} each at the end of each of your turns.`],
-                          ["Strategic landmark", `+${markVP} at the end of each of your turns.`],
+                          ["The King is Dead",
+                           `+${vpScale(muster).general} if the enemy General is slain, fled or fleeing at the end.`],
+                          ["Trophies of War",
+                           `+${vpScale(muster).banner} a standard claimed, and +${vpScale(muster).banner} more if their `
+                           + "Battle Standard Bearer is slain, fled or fleeing."],
+                          /* One or the other is on the table, never both. */
+                          ...(sc.objective.kind === "troves"
+                            ? [["Treasure troves", `+${troveVP} each at the end of each of your turns.`]]
+                            : [["Strategic landmark", `+${markVP} at the end of each of your turns.`]]),
                         ].map(([what, award]) => (
                           <P key={what}><strong>{what}</strong> {award}</P>
                         ))}
-                        <P muted>Generals Companion p27.</P>
+                        <P muted>
+                          {muster > BATTLE_MARCH_MAX
+                            ? "Warhammer: the Old World rulebook p200 — above 750 points this is no longer a Battle March."
+                            : "Generals Companion p27."}
+                        </P>
                       </div>
                     </div>
 

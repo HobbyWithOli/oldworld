@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "2bd88db82f";
+const BUILD = "d1c24762fd";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -17442,7 +17442,7 @@ function OldWorldCampaignMap() {
                         style: {
                           gap: 5
                         },
-                        children: [_jsxs(Quick, {
+                        children: [sc.objective.kind === "troves" && _jsxs(Quick, {
                           onClick: () => liveAdd(briefAt, {
                             gid: g.id,
                             vp: troveVP,
@@ -18032,13 +18032,14 @@ function OldWorldCampaignMap() {
                           }
                         }), _jsx(H, {
                           children: "Victory points"
-                        }), [["The King is Dead", "+50 if the enemy General is slain, fled or fleeing at the end."], ["Trophies of War", "+25 a standard claimed, and +25 if their Battle Standard Bearer is slain, fled or fleeing."], ["Treasure troves", `+${troveVP} each at the end of each of your turns.`], ["Strategic landmark", `+${markVP} at the end of each of your turns.`]].map(([what, award]) => _jsxs(P, {
+                        }), [["The King is Dead", `+${vpScale(muster).general} if the enemy General is slain, fled or fleeing at the end.`], ["Trophies of War", `+${vpScale(muster).banner} a standard claimed, and +${vpScale(muster).banner} more if their ` + "Battle Standard Bearer is slain, fled or fleeing."], /* One or the other is on the table, never both. */
+                        ...(sc.objective.kind === "troves" ? [["Treasure troves", `+${troveVP} each at the end of each of your turns.`]] : [["Strategic landmark", `+${markVP} at the end of each of your turns.`]])].map(([what, award]) => _jsxs(P, {
                           children: [_jsx("strong", {
                             children: what
                           }), " ", award]
                         }, what)), _jsx(P, {
                           muted: true,
-                          children: "Generals Companion p27."
+                          children: muster > BATTLE_MARCH_MAX ? "Warhammer: the Old World rulebook p200 — above 750 points this is no longer a Battle March." : "Generals Companion p27."
                         })]
                       })]
                     }), gens.some(g => notesFor(g).length) && _jsxs(_Fragment, {
