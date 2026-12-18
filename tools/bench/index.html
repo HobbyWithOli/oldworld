@@ -85,7 +85,7 @@
      army's colour legible without changing what colour it is. */
   .sw { display: inline-block; width: 0.72em; height: 0.72em; border-radius: 2px;
         border: 1px solid var(--faint); vertical-align: -0.04em; margin-right: 4px; }
-  #claimant { width: auto; min-width: 9em; display: inline-block; }
+  #viewer, #actingAs { width: auto; min-width: 8em; display: inline-block; }
 </style>
 </head>
 <body>
@@ -145,6 +145,10 @@
 
 <script type="module">
 import * as E from "./engine.js";
+/* Straight from net.js, not through the engine: the rule that decides
+   whether a write stands down lives there, and a copy of it here
+   would pass whatever it was given. */
+import { movedUnderUs } from "../../src/net.js";
 /* The same specifiers engine.js uses, so the app's components run on
    the very React instance they were compiled against. */
 import React from "https://esm.sh/react@18.3.1";
@@ -438,7 +442,8 @@ const resetScoring = (b) => {
     rosters: Object.fromEntries(b.generals.map((g) => [g, freshRoster(g)])),
     events: [],
     gens: b.generals.slice(),
-    claimant: b.generals[0],
+    viewer: b.generals[0],
+    actingAs: null,
   };
 };
 const scoringCampaign = () => ({
@@ -467,35 +472,49 @@ function showScoring() {
   const leader = b.generals.slice().sort((x, y) => tot[y].vp - tot[x].vp)[0];
   const level = b.generals.filter((g) => tot[g].vp === tot[leader].vp).length > 1;
 
-  const army = (owner) => {
-    const foes = b.generals.filter((g) => g !== owner);
+  /* Which sheets this phone may write to — the app's own rule, run
+     here on the bench's armies. scoresFor takes generals as objects,
+     the way the brief has them. */
+  const asHost = S.viewer === "__host__";
+  const objs = b.generals.map((id) => ({ id, name: Cap(id) }));
+  const sheets = E.scoresFor(objs, asHost ? b.generals[0] : S.viewer,
+                             asHost, asHost ? S.actingAs : null).map((g) => g.id);
+
+  /* The sheet of whoever is holding the phone: the OTHER armies'
+     regiments, which are the things he can have destroyed. The app's
+     brief is built the same way round — your panel lists your enemy,
+     not your own men — and a bench that had it the other way was
+     offering Jonny his own knights to kill. */
+  const panel = (scorer) => {
+    const foes = b.generals.filter((g) => g !== scorer);
     return `<div>
-      <h2 style="margin-top:0"><span class="sw" style="background:${COLOR[owner]}"></span>${esc(Cap(owner))}'s army
-        <span class="muted">— ${foes.map(Cap).map(esc).join(" / ")} claim${foes.length > 1 ? "" : "s"} these</span></h2>
-      ${S.rosters[owner].map((u, i) => {
+      <h2 style="margin-top:0"><span class="sw" style="background:${COLOR[scorer]}"></span>${esc(Cap(scorer))}
+        <span class="muted">— what ${esc(Cap(scorer))} can claim</span></h2>
+      ${foes.flatMap((owner) => S.rosters[owner].map((u, i) => {
         const dead = killed.has(u.id);
         const worth = E.bountyOn(c, owner, u, muster);
         const parts = E.bountyParts(c, owner, u, muster);
         const mark = E.bountyMark(c, owner, u);
         return `<div style="display:flex;align-items:center;gap:4px">
           <button class="unit" ${dead ? "disabled" : ""}
-                  data-kill="${esc(owner)}|${i}" title="${esc(parts.join(" · "))}">
+                  data-kill="${esc(scorer)}|${esc(owner)}|${i}"
+                  title="${esc([`${E.callOf(u) || u.name} — ${worth}`, ...parts].join(" \u00b7 "))}">
             <span class="mark">${mark}</span>
-            <span>${esc(E.callOf(u) || u.name)}</span>
+            <span><span class="sw" style="background:${COLOR[owner]}"></span>${esc(E.callOf(u) || u.name)}</span>
             <span class="pts">${worth}</span>
           </button>
           <span class="marks">
             ${u.cat === "character"
               ? `<button data-mark="${esc(owner)}|${i}|general" aria-pressed="${!!u.general}"
-                         title="Lead the army">★</button>`
+                         title="Lead the army">\u2605</button>`
               : `<span style="width:1.9em" title="Only a character can be the General"></span>`}
-            <button data-mark="${esc(owner)}|${i}|std" aria-pressed="${!!u.opts[0]}" title="Standard bearer">⚑</button>
-            <button data-mark="${esc(owner)}|${i}|bsb" aria-pressed="${!!u.opts[1]}" title="Battle Standard">⚑⚑</button>
+            <button data-mark="${esc(owner)}|${i}|std" aria-pressed="${!!u.opts[0]}" title="Standard bearer">\u2691</button>
+            <button data-mark="${esc(owner)}|${i}|bsb" aria-pressed="${!!u.opts[1]}" title="Battle Standard">\u2691\u2691</button>
           </span>
         </div>`;
-      }).join("")}
+      })).join("")}
       <p class="note muted" style="margin:4px 0 0">
-        ${esc(Cap(owner))} has lost ${tot[owner].lost} ${tot[owner].lost === 1 ? "unit" : "units"}.</p>
+        ${esc(Cap(scorer))} has lost ${tot[scorer].lost} ${tot[scorer].lost === 1 ? "unit" : "units"}.</p>
     </div>`;
   };
 
@@ -515,11 +534,18 @@ function showScoring() {
         </div></td>`).join("")}
     </tr></tbody></table>
 
-    ${b.generals.length > 2 ? `<p class="note">
-      Claiming kills: <select id="claimant">${b.generals.map((g) =>
-        `<option value="${esc(g)}" ${g === S.claimant ? "selected" : ""}>${esc(Cap(g))}</option>`).join("")}</select>
-      <span class="muted">— with three or more armies on the field, who struck the blow
-      is a question, and the loss is charged only to the regiment's owner.</span></p>` : ""}
+    <p class="note">
+      This phone belongs to
+      <select id="viewer">${b.generals.map((g) =>
+        `<option value="${esc(g)}" ${g === S.viewer ? "selected" : ""}>${esc(Cap(g))}</option>`).join("")}
+        <option value="__host__" ${S.viewer === "__host__" ? "selected" : ""}>the host</option>
+      </select>
+      ${asHost ? `entering for
+      <select id="actingAs">${b.generals.map((g) =>
+        `<option value="${esc(g)}" ${g === (S.actingAs || b.generals[0]) ? "selected" : ""}>${esc(Cap(g))}</option>`).join("")}</select>` : ""}
+      <span class="muted">— everyone plays on their own phone, so a player gets his own
+      sheet and nobody else's. The host can switch to anyone, one at a time.</span>
+    </p>
 
     <div class="quick">
       ${b.generals.map((g) => `<button data-hold="${esc(g)}">${esc(Cap(g))} holds the
@@ -529,7 +555,11 @@ function showScoring() {
       `<button data-prize="${esc(g)}">${esc(Cap(g))}: ${esc(prize.label.toLowerCase())} +${prize.vp}</button>`).join("")}
       </div>` : `<p class="note muted">This scenario pays no end-of-game prize — the ground is the whole of it.</p>`}
 
-    <div class="armies" style="margin-top:14px">${b.generals.map(army).join("")}</div>
+    <div class="armies" style="margin-top:14px">${sheets.map(panel).join("")}</div>
+    ${sheets.length < b.generals.length ? `<p class="note muted">
+      ${b.generals.filter((g) => !sheets.includes(g)).map(Cap).map(esc).join(", ")}
+      ${b.generals.length - sheets.length > 1 ? "are" : "is"} scoring on
+      ${b.generals.length - sheets.length > 1 ? "their own phones" : "his own phone"}.</p>` : ""}
 
     <h2>The ledger</h2>
     ${S.events.length
@@ -548,12 +578,8 @@ function showScoring() {
     </p>`;
 
   $("scoring").querySelectorAll("[data-kill]").forEach((el) => el.addEventListener("click", () => {
-    const [owner, i] = el.dataset.kill.split("|");
+    const [foe, owner, i] = el.dataset.kill.split("|");
     const u = S.rosters[owner][Number(i)];
-    /* The chosen claimant, unless it is the owner's own regiment —
-       nobody claims a bounty on their own, so it falls to the next. */
-    const foe = S.claimant && S.claimant !== owner
-      ? S.claimant : b.generals.find((g) => g !== owner);
     addEvent({
       gid: foe, unitId: u.id, foe: owner, slain: 1,
       vp: E.bountyOn(c, owner, u, muster),
@@ -583,8 +609,12 @@ function showScoring() {
     addEvent({ gid: el.dataset.prize, vp: prize.vp, label: prize.label.toLowerCase() })));
   $("scoring").querySelectorAll("[data-undo]").forEach((el) =>
     el.addEventListener("click", () => undoEvent(el.dataset.undo)));
-  const claim = $("claimant");
-  if (claim) claim.addEventListener("change", () => { S.claimant = claim.value; showScoring(); });
+  const viewer = $("viewer");
+  if (viewer) viewer.addEventListener("change", () => {
+    S.viewer = viewer.value; S.actingAs = null; showScoring();
+  });
+  const acting = $("actingAs");
+  if (acting) acting.addEventListener("change", () => { S.actingAs = acting.value; showScoring(); });
   $("rescore").addEventListener("click", () => { resetScoring(b); showScoring(); });
 }
 
@@ -636,6 +666,36 @@ function scoringSweep() {
     out.push({ ...k, pts, got, ok: got === k.want && pts === k.base });
   }
 
+  /* Whose sheet is on the phone, and whose write wins. Both are one
+     short rule apiece, and both were wrong in a way that only showed
+     up with more than two people in the room. */
+  const who = ["oli", "josh", "jonny"].map((id) => ({ id, name: id }));
+  const ids = (r) => r.map((g) => g.id);
+  const rules = [
+    { what: "a player gets his own sheet and nobody else's",
+      ok: JSON.stringify(ids(E.scoresFor(who, "josh", false, null))) === '["josh"]' },
+    { what: "...even if something hands him another name to act as",
+      ok: JSON.stringify(ids(E.scoresFor(who, "josh", false, "oli"))) === '["josh"]' },
+    { what: "a player not in the battle gets no sheet at all",
+      ok: E.scoresFor(who, "phil", false, null).length === 0 },
+    { what: "the host starts on his own sheet",
+      ok: JSON.stringify(ids(E.scoresFor(who, "oli", true, null))) === '["oli"]' },
+    { what: "the host switches to one other, not to all of them",
+      ok: JSON.stringify(ids(E.scoresFor(who, "oli", true, "jonny"))) === '["jonny"]' },
+    { what: "switching to somebody who is not in the battle falls back to his own",
+      ok: JSON.stringify(ids(E.scoresFor(who, "oli", true, "nick"))) === '["oli"]' },
+    { what: "a write on a copy nobody has touched goes through",
+      ok: movedUnderUs(JSON.stringify({ updatedAt: 500 }), 500) === false },
+    { what: "a write on a copy that has changed stands down",
+      ok: movedUnderUs(JSON.stringify({ updatedAt: 900 }), 500) === true },
+    { what: "...and stands down even when our own clock reads later",
+      ok: movedUnderUs(JSON.stringify({ updatedAt: 501 }), 500) === true },
+    { what: "a restore, which passes no base, overwrites whatever is there",
+      ok: movedUnderUs(JSON.stringify({ updatedAt: 900 }), undefined) === false },
+    { what: "the first write of all, with nothing stored, goes through",
+      ok: movedUnderUs(null, 0) === false },
+  ];
+
   /* The ledger itself: that a kill is charged to the army that owned
      the unit, and to no one else. Between two armies this is the same
      either way, which is how it went unnoticed; with three it is not. */
@@ -673,7 +733,7 @@ function scoringSweep() {
         return !!g && g.id === "b";
       })() },
   ];
-  return { out, ledger };
+  return { out, ledger, rules };
 }
 
 function sweep() {
@@ -739,10 +799,11 @@ function sweep() {
 }
 
 function scoringTable() {
-  const { out, ledger } = scoringSweep();
-  const bad = out.filter((r) => !r.ok).length + ledger.filter((r) => !r.ok).length;
+  const { out, ledger, rules } = scoringSweep();
+  const bad = out.filter((r) => !r.ok).length + ledger.filter((r) => !r.ok).length
+            + rules.filter((r) => !r.ok).length;
   return `
-    <p><span class="pill ${bad ? "bad" : "ok"}">${bad ? bad + " wrong" : "all " + (out.length + ledger.length) + " hold"}</span>
+    <p><span class="pill ${bad ? "bad" : "ok"}">${bad ? bad + " wrong" : "all " + (out.length + ledger.length + rules.length) + " hold"}</span>
       <span class="muted">checked against figures worked out on paper, not against the formula</span></p>
     <table>
       <thead><tr><th>Game</th><th>The unit</th><th>Costs</th><th>Worth</th><th>Wanted</th><th></th></tr></thead>
@@ -757,6 +818,9 @@ function scoringTable() {
       </tbody>
     </table>
     <table style="margin-top:10px"><tbody>${ledger.map((r) => `<tr class="${r.ok ? "" : "bad"}">
+      <td style="width:1.6em">${r.ok ? "✓" : "✗"}</td><td>${esc(r.what)}</td></tr>`).join("")}</tbody></table>
+    <h2>Whose sheet, and whose write</h2>
+    <table><tbody>${rules.map((r) => `<tr class="${r.ok ? "" : "bad"}">
       <td style="width:1.6em">${r.ok ? "✓" : "✗"}</td><td>${esc(r.what)}</td></tr>`).join("")}</tbody></table>`;
 }
 

@@ -41,6 +41,12 @@ what the campaign hands it to make up the difference, and the Grand Army
 percentages at that size. Armies are level by default — raise the first
 army's muster to put the others behind and bring the boons out.
 
+**Whose phone** matters, because everyone plays on their own and none
+gets passed around. Pick a player and you get his sheet and nobody else's;
+pick the host and you get a switch, because somebody has to be able to put
+right what a player got wrong or enter for a phone that has gone flat. The
+bench runs the app's own `scoresFor` for this, not a copy of the rule.
+
 **Scoring** is a sandbox for victory points without fighting for them. Each
 army gets a roster covering every case a bounty can be — a plain regiment,
 one with colours, the Battle Standard, the General — and the marks beside each
@@ -88,6 +94,14 @@ game sizes, plus the ledger: that the killer banks the points, that the loss
 is charged to the regiment's owner **and to nobody else**, that a regiment
 flagged as General is still only worth its points, and that an event filed
 before owners were recorded still reads correctly.
+
+Two more rules are pinned there, both of which were wrong in ways that only
+showed with more than two people in the room: whose sheet a phone may write
+to (`scoresFor` — a player gets his own and only his own, the host switches
+to one other at a time), and whether a write stands down (`movedUnderUs`,
+imported straight from `net.js` — it stands down whenever the stored copy
+has changed, including when our own clock reads later, which is the case
+that used to lose a player's claim).
 
 If you add an invariant, add it to the `CHECKS` list in `index.html` — the
 sweep, the single-scenario view and `qa-bench.mjs` all read from that one list.

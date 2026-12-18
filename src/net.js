@@ -100,13 +100,23 @@ export function subscribe(key, cb) {
    whether the stored copy is still the one we built on — so that is
    what is compared, and any change since we read makes us stand down
    and work from theirs instead. */
+/* Has the stored copy changed since the one we built on?
+
+   Exported so it can be tried on its own. The whole of the fix is in
+   this one comparison, it is three lines, and three lines inside a
+   Firebase transaction inside a running campaign is not somewhere a
+   rule can be checked. A write that passes no baseStamp — a restore —
+   is saying it means to overwrite whatever is there. */
+export function movedUnderUs(current, baseStamp) {
+  if (!current || baseStamp === undefined) return false;
+  let theirs = 0;
+  try { theirs = JSON.parse(current).updatedAt || 0; } catch { return false; }
+  return theirs !== baseStamp;
+}
+
 async function sharedSet(key, value, baseStamp) {
   const res = await runTransaction(ref(db, path(key)), (current) => {
-    if (current && baseStamp !== undefined) {
-      let theirs = 0;
-      try { theirs = JSON.parse(current).updatedAt || 0; } catch {}
-      if (theirs !== baseStamp) return current; // moved under us — leave theirs
-    }
+    if (movedUnderUs(current, baseStamp)) return current; // leave theirs
     return value;
   });
   const committed = res.snapshot.val();

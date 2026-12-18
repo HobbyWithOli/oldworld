@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "5b37ef08cf";
+const BUILD = "6cb178afdc";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5075,6 +5075,30 @@ const bountyParts = (c, gid, u, muster) => {
    two: a regiment that had bought a standard bearer wore the same star
    as the enemy General, so Josh's Chaos Knights looked like Chaos
    itself had turned up. A star is the General and a flag is colours. */
+/* Whose scoring sheet is on this phone.
+
+   Everyone plays on their own, and no phone gets passed around, so
+   the answer is almost always "yours and nobody else's" — a player
+   cannot enter a kill against another man's name, by accident or
+   otherwise. The host is the exception, because somebody has to be
+   able to put right what a player got wrong or enter for a player
+   whose phone is flat; he switches to them and the sheet says so.
+
+   One at a time either way. Stacking six sheets on a phone would be
+   unreadable, and it was never the point: the host wants to be
+   Jonny for a moment, not to see all six at once.
+
+   A rule with a name, rather than a filter written where it is used,
+   because it answers "may I enter this?" and that deserves one place
+   to ask. It is also the only way the bench can try the real rule
+   instead of a copy that agrees with itself. */
+const scoresFor = (gens, me, isHost, actingAs) => {
+  const list = (gens || []).filter(Boolean);
+  if (!isHost) return list.filter(g => g.id === me);
+  const wanted = actingAs || me;
+  const pick = list.find(g => g.id === wanted) || list.find(g => g.id === me) || list[0];
+  return pick ? [pick] : [];
+};
 const bountyMark = (c, gid, u) => (isTheGeneral(c, gid, u) ? "\u2605" : "") + (carriesBattleStandard(u) || carriesStandard(u) ? "\u2691" : "");
 function DeployMap({
   which,
@@ -8945,6 +8969,9 @@ function OldWorldCampaignMap() {
   const [challengeAt, setChallengeAt] = useState(null); // whose challenge is open, if any
   const [godsAt, setGodsAt] = useState(null); // whose champion is answering the gods
   const [briefAt, setBriefAt] = useState(null); // which battle is open at the table
+  /* Which player's sheet the host is entering. Null is himself, and
+     it is null for everybody else because they have no switch. */
+  const [actingAs, setActingAs] = useState(null);
   const [briefTab, setBriefTab] = useState("scenario");
   const phone = usePhone(); // a finger, not a pointer
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
@@ -17411,7 +17438,35 @@ function OldWorldCampaignMap() {
                       margin: "8px 0 0"
                     },
                     children: ["That is the ", sc.rounds, " rounds gone. Settle it below — or play on if Drawn-out Conflict came up, and the recap will keep counting."]
-                  }), gens.filter(g => g.id === me || isHost).map(g => {
+                  }), isHost && gens.length > 1 && _jsxs("div", {
+                    style: {
+                      marginTop: 12,
+                      fontSize: "0.82rem",
+                      color: FAINT
+                    },
+                    children: ["Entering for", " ", _jsx("select", {
+                      value: actingAs || me,
+                      onChange: e => setActingAs(e.target.value === me ? null : e.target.value),
+                      style: {
+                        font: "inherit",
+                        fontSize: "0.86rem",
+                        color: INKD,
+                        background: "#fffaf0",
+                        border: `1px solid ${RULE}`,
+                        borderRadius: 3,
+                        padding: "3px 6px"
+                      },
+                      children: gens.map(g => _jsx("option", {
+                        value: g.id,
+                        children: g.id === me ? `${g.name} (you)` : g.name
+                      }, g.id))
+                    }), _jsx("span", {
+                      style: {
+                        marginLeft: 7
+                      },
+                      children: "— you run the campaign, so you can enter for anyone."
+                    })]
+                  }), scoresFor(gens, me, isHost, actingAs).map(g => {
                     const forOther = g.id !== me;
                     const t = tot[g.id];
                     const mineRound = lv.events.filter(e => e.gid === g.id && e.round === lv.round);
@@ -17472,11 +17527,11 @@ function OldWorldCampaignMap() {
                             children: "■"
                           }), " ", g.name, forOther && _jsx("span", {
                             style: {
-                              fontSize: "0.72rem",
-                              color: FAINT,
+                              fontSize: "0.74rem",
+                              color: "#d0a04a",
                               marginLeft: 7
                             },
-                            children: "you are entering this as host"
+                            children: "· as host"
                           })]
                         }), _jsxs("div", {
                           style: {
