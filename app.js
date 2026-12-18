@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "e059a05215";
+const BUILD = "cdd5637075";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4976,108 +4976,52 @@ const takeGift = held => {
 /* The deployment map, drawn to scale on paper colours so it prints
    the same as it looks: zones shaded, terrain laid out, objectives
    marked, and every dimension worked out from the drawing itself. */
+/* What a unit is worth to whoever kills it, beyond its points.
+
+   The roster row carries its own copy of the options it was built
+   with, so both of these can simply be read: a regiment that paid for
+   a standard bearer is carrying colours, and a character upgraded to
+   Battle Standard Bearer is carrying the army's. Neither needs to be
+   claimed separately at the table — killing the thing is the claim. */
+const optionTaken = (u, re) => {
+  const taken = u && u.opts || {};
+  const list = u && u.options || [];
+  return Object.entries(taken).some(([k, v]) => v && re.test((list[Number(k)] || {}).label || ""));
+};
+const carriesBattleStandard = u => optionTaken(u, /^Battle Standard Bearer/i);
+const carriesStandard = u => optionTaken(u, /^Standard bearer/i);
+
+/* Which character leads the army. Nothing used to say, so the first
+   character stands in for one that was never nominated — that is the
+   row the muster list opens with, and in practice the one everybody
+   writes at the top. */
+const generalOf = (c, gid) => {
+  const chars = charactersOf(c, gid);
+  return chars.find(u => u && u.general) || chars[0] || null;
+};
+const isTheGeneral = (c, gid, u) => {
+  const g = generalOf(c, gid);
+  return !!(g && u && g.id === u.id);
+};
+
 /* What a Battle March pays for, beyond the ground itself — Generals
-   Companion p27. These were added up on paper and typed into the tally
-   sheet, which is two chances to be wrong and no record of where the
-   number came from. Tapped now, and summed here. */
+   Companion p27. None of it is claimed by hand any more: killing the
+   thing is the claim, and what the thing was worth is read off the
+   roster it came from. */
 const VP_GENERAL = 50;
 const VP_BANNER = 25;
 const VP_BSB = 25;
 const vpPerTurnHeld = objective => (objective || {}).kind === "landmark" ? 25 : 10;
 
-/* Dead or Fled is the points value of what you destroyed, and the app
-   already knows what every unit in the campaign cost. */
-const deadOrFledPts = (line, foes) => {
-  const k = line && line.kills || {};
-  return (foes || []).filter(u => k[u.id]).reduce((n, u) => n + unitPts(u), 0);
+/* Everything killing one unit is worth: what it cost, plus the
+   General if he was in it, plus its colours if it carried any. */
+const bountyOn = (c, gid, u) => unitPts(u) + (isTheGeneral(c, gid, u) ? VP_GENERAL : 0) + (carriesBattleStandard(u) ? VP_BSB : carriesStandard(u) ? VP_BANNER : 0);
+const bountyParts = (c, gid, u) => {
+  const bits = [];
+  if (isTheGeneral(c, gid, u)) bits.push(`general +${VP_GENERAL}`);
+  if (carriesBattleStandard(u)) bits.push(`battle standard +${VP_BSB}`);else if (carriesStandard(u)) bits.push(`standard +${VP_BANNER}`);
+  return bits;
 };
-const vpFrom = (line, foes, objective) => {
-  const l = line || {};
-  return deadOrFledPts(l, foes) + (l.warlord ? VP_GENERAL : 0) + tnum(l.banners) * VP_BANNER + (l.bsb ? VP_BSB : 0) + tnum(l.held) * vpPerTurnHeld(objective);
-};
-
-/* Two controls for things that used to be typed: a yes-or-no, and a
-   small count with what each one is worth beside it. */
-function Tick({
-  on,
-  onClick,
-  label
-}) {
-  return _jsxs("button", {
-    onClick: onClick,
-    "aria-pressed": on,
-    className: "rounded px-3 py-2 text-sm bg-transparent",
-    style: {
-      border: `1px solid ${on ? "#d0a04a" : INK.rule}`,
-      color: on ? "#d0a04a" : INK.muted,
-      cursor: "pointer"
-    },
-    children: [on ? "\u2611" : "\u2610", " ", label]
-  });
-}
-function Step({
-  label,
-  each,
-  value,
-  onSet
-}) {
-  const nub = live => ({
-    ...serif,
-    fontSize: "1.05rem",
-    lineHeight: 1,
-    padding: "0 7px",
-    background: "transparent",
-    border: "none",
-    color: live ? "#d0a04a" : INK.rule,
-    cursor: live ? "pointer" : "default"
-  });
-  return _jsxs("div", {
-    className: "rounded flex items-center",
-    style: {
-      border: `1px solid ${value > 0 ? "#d0a04a" : INK.rule}`,
-      padding: "3px 6px"
-    },
-    children: [_jsx("span", {
-      className: "text-sm",
-      style: {
-        color: value > 0 ? INK.paper : INK.muted
-      },
-      children: label
-    }), _jsxs("span", {
-      className: "ml-2 inline-flex items-baseline",
-      style: {
-        gap: 0
-      },
-      children: [_jsx("button", {
-        onClick: () => onSet(Math.max(0, value - 1)),
-        disabled: value <= 0,
-        "aria-label": `One fewer: ${label}`,
-        style: nub(value > 0),
-        children: "−"
-      }), _jsx("span", {
-        className: "tnum",
-        style: {
-          ...serif,
-          color: INK.paper,
-          minWidth: 14,
-          textAlign: "center"
-        },
-        children: value
-      }), _jsx("button", {
-        onClick: () => onSet(value + 1),
-        "aria-label": `One more: ${label}`,
-        style: nub(true),
-        children: "+"
-      })]
-    }), _jsxs("span", {
-      className: "tnum ml-1 text-xs",
-      style: {
-        color: INK.muted
-      },
-      children: ["×", each]
-    })]
-  });
-}
 function DeployMap({
   which,
   regionId,
@@ -6608,7 +6552,34 @@ function MusterList({
               },
               children: u.name
             }), editable ? _jsxs(_Fragment, {
-              children: [u.cat !== "character" && (() => {
+              children: [editable && u.cat === "character" && (() => {
+                const leads = isTheGeneral(campaign, general.id, u);
+                return _jsx("button", {
+                  onClick: () => {
+                    const chars = charactersOf(campaign, general.id);
+                    chars.forEach(x => {
+                      if (x.general && x.id !== u.id) onSet(x.id, {
+                        general: false
+                      });
+                    });
+                    onSet(u.id, {
+                      general: !leads
+                    });
+                  },
+                  "aria-pressed": leads,
+                  title: leads ? "Leads the army" : "Make this character the General",
+                  className: "rounded text-xs",
+                  style: {
+                    border: `1px solid ${leads ? "#d0a04a" : col.rule}`,
+                    color: leads ? "#d0a04a" : col.faint,
+                    background: "transparent",
+                    padding: "2px 7px",
+                    cursor: "pointer",
+                    flexShrink: 0
+                  },
+                  children: leads ? "\u2605 General" : "General?"
+                });
+              })(), u.cat !== "character" && (() => {
                 /* The book's floor and ceiling for this unit,
                    from the row if it carries them and from the
                    catalogue if it does not. */
@@ -8941,6 +8912,11 @@ function OldWorldCampaignMap() {
   const [browsing, setBrowsing] = useState(false); // the army list, not the roster
   const [previewing, setPreviewing] = useState(false); // the muster as cards, read only
   const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
+  /* Who held the field, once the rounds are done. It starts as whoever
+     leads on points, because that is usually the answer, but the
+     campaign cares about the ground rather than the arithmetic and the
+     two can differ. null means a draw. */
+  const [victorPick, setVictorPick] = useState(undefined);
   const [godsLog, setGodsLog] = useState(null); // what the gods just said
   const [victors, setVictors] = useState([]);
   const [retreatPick, setRetreatPick] = useState({}); // generalId -> chosen region
@@ -8949,7 +8925,6 @@ function OldWorldCampaignMap() {
   /* The result of the game that was actually played on the table.
      Settling a battle happens in two steps: who held the field, then
      what it cost. tally is keyed by general id. */
-  const [tallyStep, setTallyStep] = useState(false);
   const [tally, setTally] = useState({});
   const [battleNote, setBattleNote] = useState("");
   const [boardOpen, setBoardOpen] = useState(false);
@@ -11187,8 +11162,6 @@ function OldWorldCampaignMap() {
     held: ""
   });
   const num = v => v === "" || v === null || v === undefined ? 0 : Number(v) || 0;
-  const lineDone = l => l && l.slain !== "" && l.lost !== "" && Number.isFinite(+l.slain) && Number.isFinite(+l.lost);
-  const tallyDone = b => !!b && b.generals.every(gid => lineDone(tally[gid]));
   const battleKey = b => b.region || `road:${b.road}`;
   /* The tourney is done when the last joust is ridden. What it leaves
      behind is written onto the knight it happened to, and stays there
@@ -16601,7 +16574,6 @@ function OldWorldCampaignMap() {
                     setVictors([]);
                     setRetreatPick({});
                     setTakeRegion(true);
-                    setTallyStep(false);
                     setBattleNote("");
                     setTally(Object.fromEntries(b.generals.map(gid => [gid, blankLine()])));
                   },
@@ -16615,7 +16587,7 @@ function OldWorldCampaignMap() {
                   children: [battleLabel(b), " — ", b.generals.length, " armies"]
                 }, battleKey(b)))]
               }) : turn.reveal ? _jsxs(_Fragment, {
-                children: [turn.reveal.moves.map(m => {
+                children: [(turn.reveal.moves || []).map(m => {
                   const g = campaign.generals.find(x => x.id === m.generalId);
                   if (!g) return null;
                   return _jsxs("div", {
@@ -17054,6 +17026,10 @@ function OldWorldCampaignMap() {
             const rich = b.motive && b.motive.key === "lost-riches";
             const troveVP = rich ? 20 : 10;
             const markVP = rich ? 50 : 25;
+            /* A unit dies once, whoever killed it, so what is already
+               down is read off the whole record rather than one
+               general's share of it. */
+            const killedIds = new Set(lv.events.filter(e => e.unitId).map(e => e.unitId));
             const leader = [...b.generals].sort((x, y) => tot[y].vp - tot[x].vp);
             const drawn = tot[leader[0]].vp === tot[leader[1] || leader[0]].vp;
 
@@ -17342,19 +17318,23 @@ function OldWorldCampaignMap() {
                         [g.id]: ""
                       }));
                     };
-                    const addKill = () => {
-                      const n = parseInt(draft, 10);
-                      liveAdd(briefAt, {
-                        gid: g.id,
-                        vp: Number.isFinite(n) ? n : 0,
-                        slain: 1,
-                        label: "Enemy unit destroyed"
-                      });
-                      setVpDraft(d => ({
-                        ...d,
-                        [g.id]: ""
-                      }));
-                    };
+                    /* Everything this general could still kill: the
+                       other armies' rosters, with what is already
+                       dead left in place and struck through. A unit
+                       dies once. */
+                    const theirs = b.generals.filter(x => x !== g.id).flatMap(x => ((rosterOf(campaign, x) || {}).units || []).map(u => ({
+                      ...u,
+                      owner: x
+                    })));
+                    const kill = u => liveAdd(briefAt, {
+                      gid: g.id,
+                      unitId: u.id,
+                      slain: 1,
+                      vp: bountyOn(campaign, u.owner, u),
+                      banners: carriesStandard(u) || carriesBattleStandard(u) ? 1 : 0,
+                      warlord: isTheGeneral(campaign, u.owner, u),
+                      label: `${callOf(u)} destroyed`
+                    });
                     const Quick = ({
                       onClick,
                       children
@@ -17432,22 +17412,6 @@ function OldWorldCampaignMap() {
                             label: "Landmark held"
                           }),
                           children: ["Landmark +", markVP]
-                        }), _jsx(Quick, {
-                          onClick: () => liveAdd(briefAt, {
-                            gid: g.id,
-                            vp: 25,
-                            banners: 1,
-                            label: "Standard taken"
-                          }),
-                          children: "Standard +25"
-                        }), !t.warlord && _jsx(Quick, {
-                          onClick: () => liveAdd(briefAt, {
-                            gid: g.id,
-                            vp: 50,
-                            warlord: true,
-                            label: "The King is Dead"
-                          }),
-                          children: "Their general +50"
                         }), isChaos(g) && _jsx(Quick, {
                           onClick: () => liveAdd(briefAt, {
                             gid: g.id,
@@ -17457,10 +17421,70 @@ function OldWorldCampaignMap() {
                           children: "Challenge won"
                         })]
                       }), _jsxs("div", {
+                        style: {
+                          marginTop: 8
+                        },
+                        children: [_jsx("div", {
+                          style: {
+                            fontSize: "0.76rem",
+                            color: FAINT,
+                            marginBottom: 4
+                          },
+                          children: "Destroyed this battle"
+                        }), theirs.length === 0 ? _jsx("div", {
+                          style: {
+                            fontSize: "0.8rem",
+                            color: FAINT
+                          },
+                          children: "No muster list for the other side, so points go in below."
+                        }) : _jsx("div", {
+                          className: "flex flex-wrap",
+                          style: {
+                            gap: 5
+                          },
+                          children: theirs.map(u => {
+                            const dead = killedIds.has(u.id);
+                            const worth = bountyOn(campaign, u.owner, u);
+                            const extra = bountyParts(campaign, u.owner, u);
+                            return _jsxs("button", {
+                              onClick: () => {
+                                if (!dead) kill(u);
+                              },
+                              disabled: dead,
+                              "aria-pressed": dead,
+                              "aria-label": `${callOf(u)}, ${worth} points`,
+                              title: dead ? `${callOf(u)} is already down` : [`${callOf(u)} — ${worth}`, ...extra].join(" \u00b7 "),
+                              className: "rounded text-sm",
+                              style: {
+                                border: `1px solid ${dead ? RULE : INKD}`,
+                                color: dead ? FAINT : INKD,
+                                background: dead ? "transparent" : "#fffaf0",
+                                textDecoration: dead ? "line-through" : "none",
+                                cursor: dead ? "default" : "pointer",
+                                padding: "6px 9px",
+                                lineHeight: 1.25
+                              },
+                              children: [callOf(u), _jsxs("span", {
+                                className: "tnum",
+                                style: {
+                                  color: FAINT
+                                },
+                                children: [" ", worth]
+                              }), extra.length > 0 && !dead && _jsxs("span", {
+                                style: {
+                                  color: "#8a6a3a",
+                                  fontSize: "0.72rem"
+                                },
+                                children: [" ", "\u2605"]
+                              })]
+                            }, u.id);
+                          })
+                        })]
+                      }), _jsxs("div", {
                         className: "flex flex-wrap items-center",
                         style: {
                           gap: 5,
-                          marginTop: 5
+                          marginTop: 6
                         },
                         children: [_jsx("input", {
                           value: draft,
@@ -17470,7 +17494,7 @@ function OldWorldCampaignMap() {
                             ...d,
                             [g.id]: e.target.value.replace(/[^0-9-]/g, "")
                           })),
-                          "aria-label": `Victory points for ${g.name}`,
+                          "aria-label": `Any other points for ${g.name}`,
                           style: {
                             width: 74,
                             padding: "9px 8px",
@@ -17481,11 +17505,8 @@ function OldWorldCampaignMap() {
                             borderRadius: 3
                           }
                         }), _jsx(Quick, {
-                          onClick: addKill,
-                          children: "Unit destroyed"
-                        }), _jsx(Quick, {
                           onClick: addFree,
-                          children: "Add points"
+                          children: "Anything else"
                         })]
                       }), mineRound.length > 0 && _jsx("div", {
                         style: {
@@ -17615,42 +17636,81 @@ function OldWorldCampaignMap() {
                     }), byRound.some(r => r.round > sc.rounds) && _jsx(P, {
                       muted: true,
                       children: "Rounds marked · were played past the limit."
-                    }), _jsx(H, {
-                      children: "Settle it"
-                    }), _jsxs(P, {
-                      muted: true,
-                      children: ["Remember the end-of-game points before you do:", b.motive && b.motive.key === "conquer-new-lands" && " 25 a quarter held,", b.motive && b.motive.key === "access-rights" && " 50 for holding the passage,", b.motive && b.motive.key === "border-dispute" && " 10 a unit in their half,", " ", "and 25 if their Battle Standard Bearer is down."]
-                    }), _jsxs(P, {
-                      children: [drawn ? "Level on points." : `${campaign.generals.find(g => g.id === leader[0])?.name} leads on points, ${tot[leader[0]].vp} to ${tot[leader[1]].vp}.`, " ", "Who held the field?"]
-                    }), _jsxs("div", {
-                      className: "flex flex-wrap",
-                      style: {
-                        gap: 5
-                      },
-                      children: [gens.map(g => _jsxs("button", {
-                        onClick: () => settleLive(briefAt, b, [g.id], true),
-                        className: "rounded px-3 py-2 text-sm",
-                        style: {
-                          backgroundColor: g.color,
-                          color: INK.night,
-                          border: "none",
-                          cursor: "pointer",
-                          flex: "1 1 auto"
-                        },
-                        children: [g.name, " did"]
-                      }, g.id)), _jsx("button", {
-                        onClick: () => settleLive(briefAt, b, b.generals, false),
-                        className: "rounded px-3 py-2 text-sm",
-                        style: {
-                          backgroundColor: "transparent",
-                          border: `1px solid ${RULE}`,
-                          color: INKD,
-                          cursor: "pointer",
-                          flex: "1 1 auto"
-                        },
-                        children: "Nobody — a draw"
-                      })]
-                    })]
+                    }), (() => {
+                      const champ = campaign.generals.find(g => g.id === leader[0]);
+                      const pick = victorPick === undefined ? drawn ? null : leader[0] : victorPick;
+                      const picked = campaign.generals.find(g => g.id === pick);
+                      return _jsxs(_Fragment, {
+                        children: [_jsx(H, {
+                          children: drawn ? "Level on points" : `${champ?.name} wins it`
+                        }), _jsx(P, {
+                          children: drawn ? `Both armies on ${tot[leader[0]].vp} victory points.` : `${tot[leader[0]].vp} victory points to ${tot[leader[1]].vp}.`
+                        }), _jsxs(P, {
+                          muted: true,
+                          children: ["Anything still unclaimed goes in above:", b.motive && b.motive.key === "conquer-new-lands" && " 25 a quarter held,", b.motive && b.motive.key === "access-rights" && " 50 for holding the passage,", b.motive && b.motive.key === "border-dispute" && " 10 a unit in their half,", " ", "and whatever the Chaos of War paid out. Standards, their General and every unit you destroyed are already counted."]
+                        }), _jsx("div", {
+                          style: {
+                            fontSize: "0.78rem",
+                            color: FAINT,
+                            margin: "10px 0 4px"
+                          },
+                          children: "Who was left holding the ground?"
+                        }), _jsxs("div", {
+                          className: "flex flex-wrap",
+                          style: {
+                            gap: 5
+                          },
+                          children: [gens.map(g => {
+                            const on = pick === g.id;
+                            return _jsx("button", {
+                              onClick: () => setVictorPick(g.id),
+                              "aria-pressed": on,
+                              className: "rounded px-3 py-2 text-sm",
+                              style: {
+                                backgroundColor: on ? g.color : "transparent",
+                                border: `1px solid ${on ? g.color : RULE}`,
+                                color: on ? INK.night : INKD,
+                                cursor: "pointer",
+                                flex: "1 1 auto"
+                              },
+                              children: g.name
+                            }, g.id);
+                          }), _jsx("button", {
+                            onClick: () => setVictorPick(null),
+                            "aria-pressed": pick === null,
+                            className: "rounded px-3 py-2 text-sm",
+                            style: {
+                              backgroundColor: pick === null ? INKD : "transparent",
+                              border: `1px solid ${RULE}`,
+                              color: pick === null ? "#fffaf0" : INKD,
+                              cursor: "pointer",
+                              flex: "1 1 auto"
+                            },
+                            children: "Nobody — a draw"
+                          })]
+                        }), _jsx("button", {
+                          onClick: () => {
+                            if (pick === null) settleLive(briefAt, b, b.generals, false);else settleLive(briefAt, b, [pick], true);
+                            setVictorPick(undefined);
+                          },
+                          className: "rounded w-full",
+                          style: {
+                            marginTop: 12,
+                            padding: "12px 10px",
+                            ...caps,
+                            fontSize: "0.92rem",
+                            backgroundColor: INKD,
+                            color: "#fffaf0",
+                            border: "none",
+                            cursor: "pointer"
+                          },
+                          children: "Record result"
+                        }), _jsx(P, {
+                          muted: true,
+                          children: pick === null ? "Nobody takes the province, and the map will say so." : `${picked?.name} takes the province. The map is updated when you press it.`
+                        })]
+                      });
+                    })()]
                   })]
                 }), briefTab === "scenario" && _jsxs(_Fragment, {
                   children: [_jsx("div", {
@@ -18373,7 +18433,6 @@ function OldWorldCampaignMap() {
               setBattleAt(null);
               setVictors([]);
               setRetreatPick({});
-              setTallyStep(false);
               setTally({});
               setBattleNote("");
             };
@@ -18387,44 +18446,6 @@ function OldWorldCampaignMap() {
               ...sans,
               fontSize: 14
             };
-            const duel = b.generals.length === 2;
-            /* In a duel every unit one side killed is a unit the other
-               side lost, so the two numbers are the same number typed
-               once. With three armies on the table they are not. */
-            const objHere = objectiveFor(b.region);
-            const VP_OBJ = vpPerTurnHeld(objHere);
-            const foesOf = gid => b.generals.filter(x => x !== gid).flatMap(x => ((rosterOf(campaign, x) || {}).units || []).map(u => ({
-              ...u,
-              owner: x
-            })));
-            const deadOrFled = (gid, l) => deadOrFledPts(l, foesOf(gid));
-            const vpOf = (gid, l) => vpFrom(l, foesOf(gid), objHere);
-            const VP_KEYS = ["kills", "warlord", "banners", "bsb", "held"];
-            const setLine = (gid, k, v) => setTally(t => {
-              const next = {
-                ...t,
-                [gid]: {
-                  ...(t[gid] || blankLine()),
-                  [k]: v
-                }
-              };
-              /* Units slain follows what was ticked off the enemy's
-                 roster rather than being counted twice, and in a
-                 duel one general's slain is the other's lost. */
-              if (k === "kills") next[gid].slain = String(Object.values(v).filter(Boolean).length);
-              if (VP_KEYS.includes(k)) next[gid].vp = String(vpOf(gid, next[gid]));
-              const mirrored = k === "slain" || k === "lost" || k === "kills";
-              if (duel && mirrored) {
-                const other = b.generals.find(x => x !== gid);
-                const mirror = k === "lost" ? "slain" : "lost";
-                next[other] = {
-                  ...(next[other] || blankLine()),
-                  [mirror]: next[gid].slain
-                };
-                if (k === "lost") next[other].slain = v;
-              }
-              return next;
-            });
             return _jsx("div", {
               className: `fixed inset-0 flex items-center justify-center ${phone ? "" : "px-4 py-5"}`,
               style: {
@@ -18465,7 +18486,7 @@ function OldWorldCampaignMap() {
                       style: {
                         color: INK.muted
                       },
-                      children: tallyStep ? "Write down how the game actually went. Slain and lost are needed; the rest if you tracked them." : !b.region ? "They met head-on. Choose who holds the field — the victor finishes the march, the beaten turn back." : "Choose who holds the field. The rest fall back the way they came."
+                      children: !b.region ? "They met head-on. Open it at the table and the result is filed from there." : "Open it at the table. What happens there decides who holds the ground."
                     })]
                   }), _jsx("button", {
                     onClick: close,
@@ -18477,13 +18498,13 @@ function OldWorldCampaignMap() {
                     },
                     children: "×"
                   })]
-                }), !tallyStep && _jsxs("div", {
+                }), _jsxs("div", {
                   className: "px-4 py-3 overflow-y-auto",
                   style: {
                     flex: "1 1 auto",
                     minHeight: 0
                   },
-                  children: [!tallyStep && scenarioOf(b) && (() => {
+                  children: [scenarioOf(b) && (() => {
                     const sc = scenarioOf(b);
                     const names = ids => (ids || []).map(id => campaign.generals.find(g => g.id === id)?.name).filter(Boolean).join(" and ");
                     const Row = ({
@@ -18944,279 +18965,17 @@ function OldWorldCampaignMap() {
                     },
                     children: [takeRegion ? "☑" : "☐", " The victor takes ", territoryName(b.region)]
                   })]
-                }), tallyStep && _jsxs("div", {
-                  className: "px-4 py-3 overflow-y-auto",
-                  style: {
-                    flex: "1 1 auto",
-                    minHeight: 0
-                  },
-                  children: [b.generals.map(gid => {
-                    const g = campaign.generals.find(x => x.id === gid);
-                    if (!g) return null;
-                    const l = tally[gid] || blankLine();
-                    const won = victors.includes(gid);
-                    return _jsxs("div", {
-                      className: "rounded px-3 py-3 mb-2",
-                      style: {
-                        border: `1px solid ${won ? g.color : INK.rule}`,
-                        backgroundColor: won ? INK.panelHi : "transparent"
-                      },
-                      children: [_jsxs("div", {
-                        className: "flex items-center gap-3 mb-3",
-                        children: [_jsx("svg", {
-                          width: "26",
-                          height: "32",
-                          viewBox: "0 0 46 56",
-                          className: "shrink-0",
-                          children: _jsx(Shield, {
-                            uid: `tally-${gid}`,
-                            x: 23,
-                            y: 28,
-                            w: 44,
-                            color: g.color,
-                            heraldry: heraldry[gid],
-                            initial: g.name.trim().charAt(0).toUpperCase()
-                          })
-                        }), _jsxs("span", {
-                          style: {
-                            ...serif,
-                            fontSize: "1.15rem",
-                            color: INK.paper
-                          },
-                          children: [g.name, won && _jsx("span", {
-                            style: {
-                              color: g.color
-                            },
-                            children: " — victor"
-                          })]
-                        })]
-                      }), _jsxs("div", {
-                        className: "flex flex-wrap items-end gap-4",
-                        children: [_jsxs("label", {
-                          className: "block",
-                          children: [_jsx("span", {
-                            className: "block text-xs mb-1",
-                            style: {
-                              color: INK.paper
-                            },
-                            children: "Units slain *"
-                          }), _jsx("input", {
-                            type: "number",
-                            min: "0",
-                            value: l.slain,
-                            style: field,
-                            onChange: e => setLine(gid, "slain", e.target.value)
-                          })]
-                        }), _jsxs("label", {
-                          className: "block",
-                          children: [_jsx("span", {
-                            className: "block text-xs mb-1",
-                            style: {
-                              color: INK.paper
-                            },
-                            children: "Units lost *"
-                          }), _jsx("input", {
-                            type: "number",
-                            min: "0",
-                            value: l.lost,
-                            style: field,
-                            onChange: e => setLine(gid, "lost", e.target.value)
-                          })]
-                        }), _jsxs("div", {
-                          className: "block",
-                          children: [_jsx("span", {
-                            className: "block text-xs mb-1",
-                            style: {
-                              color: INK.muted
-                            },
-                            children: "Victory points"
-                          }), _jsx("div", {
-                            className: "tnum",
-                            style: {
-                              ...serif,
-                              fontSize: "1.45rem",
-                              color: "#d0a04a",
-                              lineHeight: 1.1,
-                              padding: "2px 0"
-                            },
-                            children: vpOf(gid, l)
-                          })]
-                        }), isChaos(campaign.generals.find(x => x.id === gid)) && _jsxs("label", {
-                          className: "block",
-                          children: [_jsx("span", {
-                            className: "block text-xs mb-1",
-                            style: {
-                              color: "#b0478f"
-                            },
-                            children: "Challenges won"
-                          }), _jsx("input", {
-                            type: "number",
-                            min: "0",
-                            value: l.challenges,
-                            placeholder: "—",
-                            style: field,
-                            onChange: e => setLine(gid, "challenges", e.target.value)
-                          })]
-                        })]
-                      }), _jsxs("div", {
-                        className: "mt-3",
-                        style: {
-                          borderTop: `1px solid ${INK.rule}`,
-                          paddingTop: 10
-                        },
-                        children: [_jsxs("div", {
-                          className: "flex flex-wrap gap-2 mb-3",
-                          children: [_jsx(Tick, {
-                            on: l.warlord,
-                            onClick: () => setLine(gid, "warlord", !l.warlord),
-                            label: `Their General felled  +${VP_GENERAL}`
-                          }), _jsx(Tick, {
-                            on: l.bsb,
-                            onClick: () => setLine(gid, "bsb", !l.bsb),
-                            label: `Their Battle Standard  +${VP_BSB}`
-                          }), _jsx(Step, {
-                            label: "Standards taken",
-                            each: VP_BANNER,
-                            value: num(l.banners),
-                            onSet: n => setLine(gid, "banners", String(n))
-                          }), _jsx(Step, {
-                            label: objHere.kind === "landmark" ? "Landmark, turns held" : "Troves, turns held",
-                            each: VP_OBJ,
-                            value: num(l.held),
-                            onSet: n => setLine(gid, "held", String(n))
-                          })]
-                        }), _jsxs("span", {
-                          className: "block text-xs mb-1",
-                          style: {
-                            color: INK.muted
-                          },
-                          children: ["Enemy units destroyed, routed or run down", deadOrFled(gid, l) > 0 && _jsxs("span", {
-                            className: "tnum",
-                            style: {
-                              color: "#d0a04a"
-                            },
-                            children: [" \xA0+", deadOrFled(gid, l)]
-                          })]
-                        }), _jsxs("div", {
-                          className: "flex flex-wrap gap-1.5",
-                          children: [foesOf(gid).length === 0 && _jsx("span", {
-                            className: "text-xs",
-                            style: {
-                              color: INK.muted
-                            },
-                            children: "No roster mustered for the other side, so this one is yours to agree at the table."
-                          }), foesOf(gid).map(u => {
-                            const on = !!(l.kills || {})[u.id];
-                            const owner = campaign.generals.find(x => x.id === u.owner);
-                            return _jsxs("button", {
-                              onClick: () => setLine(gid, "kills", {
-                                ...(l.kills || {}),
-                                [u.id]: !on
-                              }),
-                              className: "rounded text-xs bg-transparent",
-                              "aria-pressed": on,
-                              "aria-label": `${titleOf(u) || u.name}, ${unitPts(u)} points`,
-                              title: `${titleOf(u) || u.name} — ${unitPts(u)} points`,
-                              style: {
-                                border: `1px solid ${on ? (owner || {}).color || "#d0a04a" : INK.rule}`,
-                                color: on ? INK.paper : INK.muted,
-                                cursor: "pointer",
-                                padding: "4px 8px",
-                                lineHeight: 1.3,
-                                backgroundColor: on ? "rgba(208,160,74,0.12)" : "transparent"
-                              },
-                              children: [on ? "\u2713 " : "", titleOf(u) || u.name, _jsxs("span", {
-                                className: "tnum",
-                                style: {
-                                  color: INK.muted
-                                },
-                                children: [" ", unitPts(u)]
-                              })]
-                            }, u.id);
-                          })]
-                        })]
-                      })]
-                    }, gid);
-                  }), duel && _jsx("p", {
-                    className: "text-xs mb-2",
-                    style: {
-                      color: INK.muted
-                    },
-                    children: "Two armies, so what one of you destroyed is what the other lost: tick one side’s losses off and the other fills itself in."
-                  }), _jsxs("label", {
-                    className: "block mt-1",
-                    children: [_jsx("span", {
-                      className: "block text-xs mb-1",
-                      style: {
-                        color: INK.muted
-                      },
-                      children: "Anything worth remembering (optional)"
-                    }), _jsx("input", {
-                      value: battleNote,
-                      onChange: e => setBattleNote(e.target.value),
-                      placeholder: "A Grail Knight charge broke the line on turn four…",
-                      className: "w-full rounded",
-                      style: {
-                        ...field,
-                        width: "100%"
-                      }
-                    })]
-                  })]
-                }), tallyStep && !tallyDone(b) && _jsx("p", {
-                  className: "px-4 pb-1 text-xs",
-                  style: {
-                    color: "#d0a04a"
-                  },
-                  children: "Units slain and units lost are needed for every army before this can be settled."
-                }), _jsxs("div", {
+                }), _jsx("div", {
                   className: "p-3 flex gap-2 shrink-0 flex-wrap",
                   style: {
                     borderTop: `1px solid ${INK.rule}`
                   },
-                  children: [!tallyStep ? _jsx("button", {
-                    onClick: () => setTallyStep(true),
-                    disabled: victors.length === 0,
-                    className: "flex-1 rounded py-2 text-sm",
-                    style: victors.length === 0 ? {
-                      ...ghost,
-                      opacity: 0.5,
-                      cursor: "default"
-                    } : {
-                      backgroundColor: "#9c2b2f",
-                      color: INK.paper,
-                      border: "none",
-                      cursor: "pointer"
-                    },
-                    children: "Record the result"
-                  }) : _jsx("button", {
-                    onClick: () => {
-                      resolveBattle(battleKey(b), victors, takeRegion, tally);
-                      close();
-                    },
-                    disabled: !tallyDone(b),
-                    className: "flex-1 rounded py-2 text-sm",
-                    style: !tallyDone(b) ? {
-                      ...ghost,
-                      opacity: 0.5,
-                      cursor: "default"
-                    } : {
-                      backgroundColor: "#9c2b2f",
-                      color: INK.paper,
-                      border: "none",
-                      cursor: "pointer"
-                    },
-                    children: "Settle it"
-                  }), tallyStep && _jsx("button", {
-                    onClick: () => setTallyStep(false),
-                    className: "rounded py-2 px-4 text-sm",
-                    style: ghost,
-                    children: "Back"
-                  }), _jsx("button", {
+                  children: _jsx("button", {
                     onClick: close,
-                    className: "rounded py-2 px-4 text-sm",
+                    className: "flex-1 rounded py-2 px-4 text-sm",
                     style: ghost,
                     children: "Later"
-                  })]
+                  })
                 })]
               })
             });
