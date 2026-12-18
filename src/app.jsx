@@ -8546,6 +8546,18 @@ export default function OldWorldCampaignMap() {
     motiveWhy(b && b.motive, (id) => campaign.generals.find((g) => g.id === id)?.name || null, territoryName);
 
   /* Victors hold the field; the beaten fall back. */
+/* Where a beaten army falls back to. The options are equal, so it is
+   drawn rather than chosen, and drawn here rather than relying on a
+   pick made somewhere else — the battle is settled from the table now,
+   and nothing there sets one. Written twice before this, identically,
+   which is one place too many for a rule about chance. */
+const drawRetreat = (opt, picked) => {
+  const options = (opt && opt.options) || [];
+  if (!options.length) return null;
+  if (picked && options.includes(picked)) return picked;
+  return options[Math.floor(Math.random() * options.length)];
+};
+
   const resolveBattle = (key, victorIds, takeRegion, sheet) => {
     const region = key && !String(key).startsWith("road:") ? key : null;
     const beforeArmies = { ...armies };
@@ -8592,9 +8604,7 @@ export default function OldWorldCampaignMap() {
         }
         /* Its destination is barred: it was beaten on the way there. */
         const opt = retreatOptions(gid, back, victorIds, [b.home[b.generals.find((x) => x !== gid)]]);
-        const chosen = opt.options.includes(retreatPick[gid])
-          ? retreatPick[gid]
-          : opt.options[Math.floor(Math.random() * opt.options.length)];
+        const chosen = drawRetreat(opt, retreatPick[gid]);
         nextArmies[gid] = chosen;
         if (opt.penalty) nextEffects[gid] = rollPenalty(opt.penalty, chosen);
         else delete nextEffects[gid];
@@ -8603,9 +8613,7 @@ export default function OldWorldCampaignMap() {
       }
 
       const opt = retreatOptions(gid, region, victorIds);
-      const chosen = opt.options.includes(retreatPick[gid])
-        ? retreatPick[gid]
-        : opt.options[Math.floor(Math.random() * opt.options.length)];
+      const chosen = drawRetreat(opt, retreatPick[gid]);
 
       nextArmies[gid] = chosen;
       if (opt.penalty) nextEffects[gid] = rollPenalty(opt.penalty, chosen);
