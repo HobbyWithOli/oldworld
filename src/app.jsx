@@ -3910,6 +3910,13 @@ const bountyParts = (c, gid, u) => {
   else if (carriesStandard(u)) bits.push(`standard +${VP_BANNER}`);
   return bits;
 };
+/* One mark meant two things and people read it as the louder of the
+   two: a regiment that had bought a standard bearer wore the same star
+   as the enemy General, so Josh's Chaos Knights looked like Chaos
+   itself had turned up. A star is the General and a flag is colours. */
+const bountyMark = (c, gid, u) =>
+  (isTheGeneral(c, gid, u) ? "\u2605" : "") +
+  (carriesBattleStandard(u) || carriesStandard(u) ? "\u2691" : "");
 
 function DeployMap({ which, regionId, biome, objective, a, b, colors, width = 470 }) {
   const g = DEPLOY_GEOM[which];
@@ -12771,6 +12778,12 @@ const drawRetreat = (opt, picked) => {
                               <div style={{ marginTop: 8 }}>
                                 <div style={{ fontSize: "0.76rem", color: FAINT, marginBottom: 4 }}>
                                   Destroyed this battle
+                                  {/* A mark is no use if it has to be guessed at. */}
+                                  {theirs.some((u) => bountyMark(campaign, u.owner, u)) && (
+                                    <span style={{ color: "#8a6a3a" }}>
+                                      {"  \u2605 their General +50   \u2691 colours +25"}
+                                    </span>
+                                  )}
                                 </div>
                                 {theirs.length === 0 ? (
                                   <div style={{ fontSize: "0.8rem", color: FAINT }}>
@@ -12782,6 +12795,7 @@ const drawRetreat = (opt, picked) => {
                                       const dead = killedIds.has(u.id);
                                       const worth = bountyOn(campaign, u.owner, u);
                                       const extra = bountyParts(campaign, u.owner, u);
+                                      const mark = bountyMark(campaign, u.owner, u);
                                       return (
                                         <button
                                           key={u.id}
@@ -12801,8 +12815,8 @@ const drawRetreat = (opt, picked) => {
                                         >
                                           {callOf(u)}
                                           <span className="tnum" style={{ color: FAINT }}> {worth}</span>
-                                          {extra.length > 0 && !dead && (
-                                            <span style={{ color: "#8a6a3a", fontSize: "0.72rem" }}> {"\u2605"}</span>
+                                          {mark && !dead && (
+                                            <span style={{ color: "#8a6a3a", fontSize: "0.78rem" }}> {mark}</span>
                                           )}
                                         </button>
                                       );

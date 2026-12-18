@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "54c0b41ce0";
+const BUILD = "36a900022e";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5043,6 +5043,11 @@ const bountyParts = (c, gid, u) => {
   if (carriesBattleStandard(u)) bits.push(`battle standard +${VP_BSB}`);else if (carriesStandard(u)) bits.push(`standard +${VP_BANNER}`);
   return bits;
 };
+/* One mark meant two things and people read it as the louder of the
+   two: a regiment that had bought a standard bearer wore the same star
+   as the enemy General, so Josh's Chaos Knights looked like Chaos
+   itself had turned up. A star is the General and a flag is colours. */
+const bountyMark = (c, gid, u) => (isTheGeneral(c, gid, u) ? "\u2605" : "") + (carriesBattleStandard(u) || carriesStandard(u) ? "\u2691" : "");
 function DeployMap({
   which,
   regionId,
@@ -17448,13 +17453,18 @@ function OldWorldCampaignMap() {
                         style: {
                           marginTop: 8
                         },
-                        children: [_jsx("div", {
+                        children: [_jsxs("div", {
                           style: {
                             fontSize: "0.76rem",
                             color: FAINT,
                             marginBottom: 4
                           },
-                          children: "Destroyed this battle"
+                          children: ["Destroyed this battle", theirs.some(u => bountyMark(campaign, u.owner, u)) && _jsx("span", {
+                            style: {
+                              color: "#8a6a3a"
+                            },
+                            children: "  \u2605 their General +50   \u2691 colours +25"
+                          })]
                         }), theirs.length === 0 ? _jsx("div", {
                           style: {
                             fontSize: "0.8rem",
@@ -17470,6 +17480,7 @@ function OldWorldCampaignMap() {
                             const dead = killedIds.has(u.id);
                             const worth = bountyOn(campaign, u.owner, u);
                             const extra = bountyParts(campaign, u.owner, u);
+                            const mark = bountyMark(campaign, u.owner, u);
                             return _jsxs("button", {
                               onClick: () => {
                                 if (!dead) kill(u);
@@ -17494,12 +17505,12 @@ function OldWorldCampaignMap() {
                                   color: FAINT
                                 },
                                 children: [" ", worth]
-                              }), extra.length > 0 && !dead && _jsxs("span", {
+                              }), mark && !dead && _jsxs("span", {
                                 style: {
                                   color: "#8a6a3a",
-                                  fontSize: "0.72rem"
+                                  fontSize: "0.78rem"
                                 },
-                                children: [" ", "\u2605"]
+                                children: [" ", mark]
                               })]
                             }, u.id);
                           })
