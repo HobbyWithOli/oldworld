@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "6cb178afdc";
+const BUILD = "6c41932cda";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -17488,6 +17488,21 @@ function OldWorldCampaignMap() {
                       warlord: isTheGeneral(campaign, u.owner, u),
                       label: `${callOf(u)} destroyed`
                     });
+                    /* The ground on the table, one entry per piece
+                       of it, and whether this general is holding
+                       each one at this moment in this round. */
+                    const heldKinds = sc.objective.kind === "troves" ? Array.from({
+                      length: sc.objective.n || 1
+                    }, (_, i) => ({
+                      i,
+                      vp: troveVP,
+                      word: "Trove"
+                    })) : [{
+                      i: 0,
+                      vp: markVP,
+                      word: "Landmark"
+                    }];
+                    const heldThisRound = i => lv.events.find(e => e.gid === g.id && e.round === lv.round && e.objIdx === i);
                     const Quick = ({
                       onClick,
                       children
@@ -17558,20 +17573,31 @@ function OldWorldCampaignMap() {
                         style: {
                           gap: 5
                         },
-                        children: [sc.objective.kind === "troves" && _jsxs(Quick, {
-                          onClick: () => liveAdd(briefAt, {
-                            gid: g.id,
-                            vp: troveVP,
-                            label: "Treasure trove held"
-                          }),
-                          children: ["Trove +", troveVP]
-                        }), sc.objective.kind === "landmark" && _jsxs(Quick, {
-                          onClick: () => liveAdd(briefAt, {
-                            gid: g.id,
-                            vp: markVP,
-                            label: "Landmark held"
-                          }),
-                          children: ["Landmark +", markVP]
+                        children: [heldKinds.map(({
+                          i,
+                          vp,
+                          word
+                        }) => {
+                          const got = heldThisRound(i);
+                          return _jsxs("button", {
+                            onClick: () => got ? liveUndo(briefAt, got.id) : liveAdd(briefAt, {
+                              gid: g.id,
+                              vp,
+                              objIdx: i,
+                              label: `${word} held, round ${lv.round}`
+                            }),
+                            "aria-pressed": !!got,
+                            className: "rounded px-2 py-2 text-sm",
+                            style: {
+                              backgroundColor: got ? INKD : "transparent",
+                              border: `1px solid ${got ? INKD : RULE}`,
+                              color: got ? PAPER : INKD,
+                              cursor: "pointer",
+                              flex: "1 1 auto",
+                              minWidth: 104
+                            },
+                            children: [word, heldKinds.length > 1 ? ` ${i + 1}` : "", " +", vp]
+                          }, i);
                         }), PRIZE[(b.motive || {}).key] && _jsxs(Quick, {
                           onClick: () => liveAdd(briefAt, {
                             gid: g.id,
@@ -17616,24 +17642,38 @@ function OldWorldCampaignMap() {
                           },
                           children: theirs.map(u => {
                             const dead = killedIds.has(u.id);
+                            /* Tapping the wrong regiment is the
+                               easiest mistake to make on a phone
+                               in a pub, and hunting the entry
+                               down in the list below to undo it
+                               is no good when the regiment you
+                               tapped is right there in front of
+                               you. Tap it again and it stands
+                               back up — but only if the claim
+                               was yours. One you can see struck
+                               through because somebody else
+                               killed it is their entry to
+                               correct, not yours. */
+                            const myClaim = lv.events.find(e => e.unitId === u.id && e.gid === g.id);
+                            const theirClaim = dead && !myClaim;
                             const worth = bountyOn(campaign, u.owner, u, muster);
                             const extra = bountyParts(campaign, u.owner, u, muster);
                             const mark = bountyMark(campaign, u.owner, u);
                             return _jsxs("button", {
                               onClick: () => {
-                                if (!dead) kill(u);
+                                if (myClaim) liveUndo(briefAt, myClaim.id);else if (!dead) kill(u);
                               },
-                              disabled: dead,
+                              disabled: theirClaim,
                               "aria-pressed": dead,
                               "aria-label": `${callOf(u)}, ${worth} points`,
-                              title: dead ? `${callOf(u)} is already down` : [`${callOf(u)} — ${worth}`, ...extra].join(" \u00b7 "),
+                              title: theirClaim ? `${callOf(u)} was claimed by somebody else` : myClaim ? `Tap again to put ${callOf(u)} back up` : [`${callOf(u)} — ${worth}`, ...extra].join(" \u00b7 "),
                               className: "rounded text-sm",
                               style: {
                                 border: `1px solid ${dead ? RULE : INKD}`,
                                 color: dead ? FAINT : INKD,
                                 background: dead ? "transparent" : "#fffaf0",
                                 textDecoration: dead ? "line-through" : "none",
-                                cursor: dead ? "default" : "pointer",
+                                cursor: theirClaim ? "default" : "pointer",
                                 padding: "6px 9px",
                                 lineHeight: 1.25
                               },

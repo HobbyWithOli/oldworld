@@ -65,7 +65,8 @@
     color: var(--ink); cursor: pointer;
   }
   .unit:hover:not(:disabled) { background: #fff; border-color: var(--gold); }
-  .unit:disabled { cursor: default; opacity: 0.5; text-decoration: line-through; background: transparent; }
+  .unit[data-down] { opacity: 0.55; text-decoration: line-through; background: transparent; }
+  .unit:disabled { cursor: default; opacity: 0.4; }
   .unit .pts { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--faint); }
   .unit .mark { color: var(--gold); width: 2.2em; flex: none; }
   .marks { display: flex; gap: 3px; margin-left: 4px; }
@@ -444,6 +445,7 @@ const resetScoring = (b) => {
     gens: b.generals.slice(),
     viewer: b.generals[0],
     actingAs: null,
+    round: 1,
   };
 };
 const scoringCampaign = () => ({
@@ -451,7 +453,8 @@ const scoringCampaign = () => ({
 });
 
 const addEvent = (ev) => {
-  S.events.push({ id: `e-${S.events.length}-${Math.random().toString(36).slice(2, 6)}`, ...ev });
+  S.events.push({ id: `e-${S.events.length}-${Math.random().toString(36).slice(2, 6)}`,
+                  round: S.round, ...ev });
   showScoring();
 };
 const undoEvent = (id) => { S.events = S.events.filter((e) => e.id !== id); showScoring(); };
@@ -468,6 +471,12 @@ function showScoring() {
   const killed = new Set(S.events.filter((e) => e.unitId).map((e) => e.unitId));
   const prize = E.PRIZE[cfg.motive];
   const held = E.vpPerTurnHeld(s.objective);
+  /* One entry per piece of ground on the table, scored round by round:
+     hold it at the end of your turn and it pays, hold it next round
+     and it pays again. */
+  const ground = s.objective.kind === "troves"
+    ? Array.from({ length: s.objective.n || 1 }, (_, i) => ({ i, word: "trove" }))
+    : [{ i: 0, word: "landmark" }];
 
   const leader = b.generals.slice().sort((x, y) => tot[y].vp - tot[x].vp)[0];
   const level = b.generals.filter((g) => tot[g].vp === tot[leader].vp).length > 1;
@@ -492,11 +501,14 @@ function showScoring() {
         <span class="muted">— what ${esc(Cap(scorer))} can claim</span></h2>
       ${foes.flatMap((owner) => S.rosters[owner].map((u, i) => {
         const dead = killed.has(u.id);
+        const myClaim = S.events.find((e) => e.unitId === u.id && e.gid === scorer);
+        const theirClaim = dead && !myClaim;
         const worth = E.bountyOn(c, owner, u, muster);
         const parts = E.bountyParts(c, owner, u, muster);
         const mark = E.bountyMark(c, owner, u);
         return `<div style="display:flex;align-items:center;gap:4px">
-          <button class="unit" ${dead ? "disabled" : ""}
+          <button class="unit" ${theirClaim ? "disabled" : ""}
+                  ${dead ? 'data-down="1"' : ""}
                   data-kill="${esc(scorer)}|${esc(owner)}|${i}"
                   title="${esc([`${E.callOf(u) || u.name} — ${worth}`, ...parts].join(" \u00b7 "))}">
             <span class="mark">${mark}</span>
@@ -509,7 +521,10 @@ function showScoring() {
                          title="Lead the army">\u2605</button>`
               : `<span style="width:1.9em" title="Only a character can be the General"></span>`}
             <button data-mark="${esc(owner)}|${i}|std" aria-pressed="${!!u.opts[0]}" title="Standard bearer">\u2691</button>
-            <button data-mark="${esc(owner)}|${i}|bsb" aria-pressed="${!!u.opts[1]}" title="Battle Standard">\u2691\u2691</button>
+            ${u.cat === "character"
+              ? `<button data-mark="${esc(owner)}|${i}|bsb" aria-pressed="${!!u.opts[1]}"
+                         title="Battle Standard Bearer">\u2691\u2691</button>`
+              : `<span style="width:2.4em" title="Only a character carries the Battle Standard"></span>`}
           </span>
         </div>`;
       })).join("")}
@@ -547,11 +562,21 @@ function showScoring() {
       sheet and nobody else's. The host can switch to anyone, one at a time.</span>
     </p>
 
+    <p class="note muted" style="margin:10px 0 4px">
+      Round <span class="tnum">${S.round}</span> —
+      <button class="ghost" data-round="-1" ${S.round <= 1 ? "disabled" : ""}>back</button>
+      <button class="ghost" data-round="1">next round</button>
+      · the ground is scored every round, so these come back up empty when the round moves on.
+    </p>
     <div class="quick">
-      ${b.generals.map((g) => `<button data-hold="${esc(g)}">${esc(Cap(g))} holds the
-        ${s.objective.kind === "landmark" ? "landmark" : "trove"} +${held}</button>`).join("")}
+      ${sheets.flatMap((g) => ground.map(({ i, word }) => {
+        const got = S.events.find((e) => e.gid === g && e.round === S.round && e.objIdx === i);
+        return `<button data-hold="${esc(g)}|${i}" aria-pressed="${!!got}"
+                  style="${got ? "background:var(--ink);color:var(--paper);border-color:var(--ink)" : ""}">
+          ${esc(Cap(g))}: ${esc(word)}${ground.length > 1 ? ` ${i + 1}` : ""} +${held}</button>`;
+      })).join("")}
     </div>
-    ${prize ? `<div class="quick">${b.generals.map((g) =>
+    ${prize ? `<div class="quick">${sheets.map((g) =>
       `<button data-prize="${esc(g)}">${esc(Cap(g))}: ${esc(prize.label.toLowerCase())} +${prize.vp}</button>`).join("")}
       </div>` : `<p class="note muted">This scenario pays no end-of-game prize — the ground is the whole of it.</p>`}
 
@@ -580,6 +605,10 @@ function showScoring() {
   $("scoring").querySelectorAll("[data-kill]").forEach((el) => el.addEventListener("click", () => {
     const [foe, owner, i] = el.dataset.kill.split("|");
     const u = S.rosters[owner][Number(i)];
+    /* Tapped again: the regiment stands back up. Only your own claim,
+       so one struck through by somebody else is theirs to correct. */
+    const mine = S.events.find((e) => e.unitId === u.id && e.gid === foe);
+    if (mine) { undoEvent(mine.id); return; }
     addEvent({
       gid: foe, unitId: u.id, foe: owner, slain: 1,
       vp: E.bountyOn(c, owner, u, muster),
@@ -603,8 +632,16 @@ function showScoring() {
     if (which === "bsb") u.opts = { ...u.opts, 1: !u.opts[1] };
     showScoring();
   }));
-  $("scoring").querySelectorAll("[data-hold]").forEach((el) => el.addEventListener("click", () =>
-    addEvent({ gid: el.dataset.hold, vp: held, label: `held the ${s.objective.kind === "landmark" ? "landmark" : "trove"} a turn` })));
+  $("scoring").querySelectorAll("[data-hold]").forEach((el) => el.addEventListener("click", () => {
+    const [g, i] = el.dataset.hold.split("|");
+    const got = S.events.find((e) => e.gid === g && e.round === S.round && e.objIdx === Number(i));
+    if (got) { undoEvent(got.id); return; }
+    const word = s.objective.kind === "landmark" ? "landmark" : "trove";
+    addEvent({ gid: g, vp: held, objIdx: Number(i), label: `${word} held, round ${S.round}` });
+  }));
+  $("scoring").querySelectorAll("[data-round]").forEach((el) => el.addEventListener("click", () => {
+    S.round = Math.max(1, S.round + Number(el.dataset.round)); showScoring();
+  }));
   $("scoring").querySelectorAll("[data-prize]").forEach((el) => el.addEventListener("click", () =>
     addEvent({ gid: el.dataset.prize, vp: prize.vp, label: prize.label.toLowerCase() })));
   $("scoring").querySelectorAll("[data-undo]").forEach((el) =>

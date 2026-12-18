@@ -47,6 +47,12 @@ pick the host and you get a switch, because somebody has to be able to put
 right what a player got wrong or enter for a phone that has gone flat. The
 bench runs the app's own `scoresFor` for this, not a copy of the rule.
 
+**The ground** is scored round by round, which is its own control: one
+button per trove actually on the table (or the single landmark), each
+showing whether this player is holding it *this* round. They come back up
+empty when the round moves on, and hold again next round for more. Tap one
+twice and you have taken it back, not scored it twice.
+
 **Scoring** is a sandbox for victory points without fighting for them. Each
 army gets a roster covering every case a bounty can be — a plain regiment,
 one with colours, the Battle Standard, the General — and the marks beside each
