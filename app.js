@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "1a91fe1579";
+const BUILD = "21eb701c78";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4995,10 +4995,11 @@ const carriesStandard = u => optionTaken(u, /^Standard bearer/i);
    character stands in for one that was never nominated — that is the
    row the muster list opens with, and in practice the one everybody
    writes at the top. */
-const generalOf = (c, gid) => {
-  const chars = charactersOf(c, gid);
-  return chars.find(u => u && u.general) || chars[0] || null;
+const generalIn = units => {
+  const chars = (units || []).filter(u => u && u.cat === "character" && u.name);
+  return chars.find(u => u.general) || chars[0] || null;
 };
+const generalOf = (c, gid) => generalIn(rosterOf(c, gid).units);
 const isTheGeneral = (c, gid, u) => {
   const g = generalOf(c, gid);
   return !!(g && u && g.id === u.id);
@@ -6553,11 +6554,11 @@ function MusterList({
               children: u.name
             }), editable ? _jsxs(_Fragment, {
               children: [editable && u.cat === "character" && (() => {
-                const leads = isTheGeneral(campaign, general.id, u);
+                const lead = generalIn(roster.units);
+                const leads = !!(lead && lead.id === u.id);
                 return _jsx("button", {
                   onClick: () => {
-                    const chars = charactersOf(campaign, general.id);
-                    chars.forEach(x => {
+                    (roster.units || []).forEach(x => {
                       if (x.general && x.id !== u.id) onSet(x.id, {
                         general: false
                       });

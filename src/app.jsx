@@ -3867,10 +3867,11 @@ const carriesStandard = (u) => optionTaken(u, /^Standard bearer/i);
    character stands in for one that was never nominated — that is the
    row the muster list opens with, and in practice the one everybody
    writes at the top. */
-const generalOf = (c, gid) => {
-  const chars = charactersOf(c, gid);
-  return chars.find((u) => u && u.general) || chars[0] || null;
+const generalIn = (units) => {
+  const chars = (units || []).filter((u) => u && u.cat === "character" && u.name);
+  return chars.find((u) => u.general) || chars[0] || null;
 };
+const generalOf = (c, gid) => generalIn(rosterOf(c, gid).units);
 const isTheGeneral = (c, gid, u) => {
   const g = generalOf(c, gid);
   return !!(g && u && g.id === u.id);
@@ -4717,12 +4718,14 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                         Until somebody says, it is the first character on
                         the roster. */}
                     {editable && u.cat === "character" && (() => {
-                      const leads = isTheGeneral(campaign, general.id, u);
+                      const lead = generalIn(roster.units);
+                      const leads = !!(lead && lead.id === u.id);
                       return (
                         <button
                           onClick={() => {
-                            const chars = charactersOf(campaign, general.id);
-                            chars.forEach((x) => { if (x.general && x.id !== u.id) onSet(x.id, { general: false }); });
+                            (roster.units || []).forEach((x) => {
+                              if (x.general && x.id !== u.id) onSet(x.id, { general: false });
+                            });
                             onSet(u.id, { general: !leads });
                           }}
                           aria-pressed={leads}
