@@ -2371,14 +2371,17 @@ const TERRAIN_KIT = {
   "chaos-waste": [["rocks", 2], ["ruin", 1]],
   farmland: [["field", 2], ["wood", 1], ["hill", 1]],
 };
+/* What each kind of ground is called. It used to carry a fill as well,
+   from when terrain was drawn as coloured blobs; the map draws symbols
+   now and each one owns its own ink, so only the name is left. */
 const TERRAIN_LOOK = {
-  wood: { label: "Wood", fill: "#6f8f5f" },
-  hill: { label: "Hill", fill: "#c2a86a" },
-  rocks: { label: "Rocky ground", fill: "#8c8276" },
-  marsh: { label: "Marsh", fill: "#7d8f86" },
-  field: { label: "Field or farmstead", fill: "#c6b183" },
-  ruin: { label: "Ruin", fill: "#9a8e86" },
-  ridge: { label: "Impassable", fill: "#5f5a53" },
+  wood: { label: "Wood" },
+  hill: { label: "Hill" },
+  rocks: { label: "Rocky ground" },
+  marsh: { label: "Marsh" },
+  field: { label: "Field or farmstead" },
+  ruin: { label: "Ruin" },
+  ridge: { label: "Impassable" },
 };
 /* Candidate spots, in fractions. The centre is left for a landmark. */
 const TERRAIN_SLOTS = [
@@ -3963,6 +3966,25 @@ const bountyMark = (c, gid, u) =>
   (isTheGeneral(c, gid, u) ? "\u2605" : "") +
   (carriesBattleStandard(u) || carriesStandard(u) ? "\u2691" : "");
 
+/* The table, drawn the way a scenario plan is drawn.
+
+   This used to be coloured blobs: a green ellipse meant a wood and a
+   tan one meant a hill, and you had to read the key to tell them
+   apart. Terrain on a plan is drawn with symbols — trees, contours,
+   tufts, furrows — and at the size this is read, a symbol you
+   recognise beats a colour you have to look up.
+
+   Everything is scattered from the region's own hash, so a province
+   draws the same table every time it is opened. */
+const sprinkle = (seed, n) => {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const h = hashOf(`${seed}:${i}`);
+    out.push([((h % 1000) / 500) - 1, (((h >> 10) % 1000) / 500) - 1, (h >> 20) % 100]);
+  }
+  return out;
+};
+
 function DeployMap({ which, regionId, biome, objective, a, b, colors, width = 470 }) {
   const g = DEPLOY_GEOM[which];
   if (!g) return null;
@@ -3970,13 +3992,16 @@ function DeployMap({ which, regionId, biome, objective, a, b, colors, width = 47
   const X = (f) => f * W, Y = (f) => f * H;
   const pad = 5;
   const pts = (poly) => poly.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ");
-  /* One zone per army. The melee map carries six because that is as
-     many generals as the campaign has; a battle between five draws
-     five and leaves the sixth off the table. */
+  const INKMAP = "#2e2a24";
+  /* Ids have to be unique per drawing or two maps on one page share
+     each other's clips and gradients. */
+  const uid = `dm${hashOf(`${which}:${regionId || "road"}:${biome || ""}`)}`;
+
   const fills = (Array.isArray(colors) && colors.length ? colors : [a, b])
     .map((c, i) => c || ["#8a6a3a", "#4a6670", "#6b7a4a", "#7a4a5a", "#4a5a7a", "#7a6a4a"][i % 6]);
   const zones = g.zones.length > fills.length ? g.zones.slice(0, fills.length) : g.zones;
   const round = (n) => (Math.round(n * 2) / 2).toString().replace(/\.0$/, "");
+
   const Dim = ({ x1, y1, x2, y2, label }) => {
     const ax = X(x1), ay = Y(y1), bx = X(x2), by = Y(y2);
     const mx = (ax + bx) / 2, my = (ay + by) / 2;
@@ -3984,19 +4009,18 @@ function DeployMap({ which, regionId, biome, objective, a, b, colors, width = 47
     const text = label || `${round(vertical ? Math.abs(by - ay) : Math.abs(bx - ax))}\u2033`;
     return (
       <g>
-        <line x1={ax} y1={ay} x2={bx} y2={by} stroke="#2e2a24" strokeWidth="0.32"
-              markerStart="url(#dstart)" markerEnd="url(#dend)" />
+        <line x1={ax} y1={ay} x2={bx} y2={by} stroke={INKMAP} strokeWidth="0.32"
+              markerStart={`url(#${uid}s)`} markerEnd={`url(#${uid}e)`} />
         <rect x={vertical ? mx + 0.6 : mx - 3.1} y={vertical ? my - 1.7 : my - 3.6}
-              width="6.2" height="3.4" fill="#efe6d2" opacity="0.88" />
+              width="6.2" height="3.4" fill="#efe6d2" opacity="0.9" />
         <text x={vertical ? mx + 1.4 : mx} y={vertical ? my + 0.9 : my - 1.1}
-              fontSize="2.7" fill="#2e2a24" textAnchor={vertical ? "start" : "middle"}
+              fontSize="2.7" fill={INKMAP} textAnchor={vertical ? "start" : "middle"}
               style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>{text}</text>
       </g>
     );
   };
+
   const terrain = terrainFor(regionId, biome, which);
-  /* Troves go out in the open ground, away from either zone; a
-     landmark stands in the middle, which is the point of it. */
   const marks = [];
   if (objective) {
     if (objective.kind === "landmark") marks.push({ kind: "landmark", x: 0.5, y: 0.5 });
@@ -4005,100 +4029,249 @@ function DeployMap({ which, regionId, biome, objective, a, b, colors, width = 47
       for (const [x, y] of spots) marks.push({ kind: "trove", x, y });
     }
   }
+
+  /* ---- the symbols ---------------------------------------------------
+     Each takes the patch it has to fill and draws inside it. Line, not
+     wash: the wash is there to say "something is here", the line says
+     what. */
+  const Wood = ({ cx, cy, rw, rh, seed }) => (
+    <g>
+      <ellipse cx={cx} cy={cy} rx={rw} ry={rh} fill="#6f8f5f" fillOpacity="0.22"
+               stroke="#4e6b42" strokeWidth="0.26" />
+      {sprinkle(seed, 7).map(([u, v, k], i) => {
+        const x = cx + u * rw * 0.62, y = cy + v * rh * 0.58;
+        const r = 0.9 + (k % 3) * 0.22;
+        return (
+          <g key={i}>
+            <line x1={x} y1={y + r * 0.5} x2={x} y2={y + r * 1.5} stroke="#4e6b42" strokeWidth="0.22" />
+            {k % 2
+              ? <circle cx={x} cy={y} r={r} fill="#5f8050" fillOpacity="0.75" stroke="#3f5836" strokeWidth="0.18" />
+              : <path d={`M${x - r},${y + r * 0.6} L${x},${y - r} L${x + r},${y + r * 0.6} Z`}
+                      fill="#5f8050" fillOpacity="0.75" stroke="#3f5836" strokeWidth="0.18" />}
+          </g>
+        );
+      })}
+    </g>
+  );
+
+  /* Contours, closing inward, with hachures on the outer ring — the
+     way a hill is drawn on a plan rather than a brown smear. */
+  const Hill = ({ cx, cy, rw, rh }) => (
+    <g fill="none" stroke="#9a7c3f" strokeWidth="0.26">
+      <ellipse cx={cx} cy={cy} rx={rw} ry={rh} fill="#c2a86a" fillOpacity="0.2" />
+      <ellipse cx={cx} cy={cy} rx={rw * 0.64} ry={rh * 0.62} />
+      <ellipse cx={cx} cy={cy} rx={rw * 0.3} ry={rh * 0.28} />
+      {Array.from({ length: 12 }, (_, i) => {
+        const t = (i / 12) * Math.PI * 2;
+        const x = cx + Math.cos(t) * rw, y = cy + Math.sin(t) * rh;
+        return <line key={i} x1={x} y1={y} x2={cx + Math.cos(t) * rw * 0.84}
+                     y2={cy + Math.sin(t) * rh * 0.84} strokeWidth="0.2" />;
+      })}
+    </g>
+  );
+
+  const Marsh = ({ cx, cy, rw, rh, seed }) => (
+    <g>
+      <ellipse cx={cx} cy={cy} rx={rw} ry={rh} fill="#7d8f86" fillOpacity="0.22"
+               stroke="#5e7268" strokeWidth="0.24" strokeDasharray="1.4 1" />
+      {sprinkle(seed, 9).map(([u, v], i) => {
+        const x = cx + u * rw * 0.64, y = cy + v * rh * 0.6;
+        return (
+          <g key={i} stroke="#4f6358" strokeWidth="0.22" fill="none">
+            <line x1={x - 1} y1={y} x2={x + 1} y2={y} />
+            <line x1={x} y1={y} x2={x} y2={y - 0.9} />
+          </g>
+        );
+      })}
+    </g>
+  );
+
+  const Rocks = ({ cx, cy, rw, rh, seed }) => (
+    <g>
+      {sprinkle(seed, 4).map(([u, v, k], i) => {
+        const x = cx + u * rw * 0.45, y = cy + v * rh * 0.4;
+        const s = (0.5 + (k % 4) * 0.12) * Math.min(rw, rh);
+        return (
+          <path key={i}
+                d={`M${x - s},${y + s * 0.6} L${x - s * 0.4},${y - s} L${x + s * 0.6},${y - s * 0.3} L${x + s},${y + s * 0.7} Z`}
+                fill="#8c8276" fillOpacity="0.55" stroke="#5f584f" strokeWidth="0.22" strokeLinejoin="round" />
+        );
+      })}
+    </g>
+  );
+
+  /* Ploughed lines and a steading at the corner. */
+  const Field = ({ cx, cy, rw, rh }) => (
+    <g>
+      <rect x={cx - rw} y={cy - rh} width={rw * 2} height={rh * 2}
+            fill="#c6b183" fillOpacity="0.2" stroke="#9c8a5e" strokeWidth="0.24" />
+      {Array.from({ length: 5 }, (_, i) => {
+        const y = cy - rh + ((i + 1) / 6) * rh * 2;
+        return <line key={i} x1={cx - rw * 0.9} y1={y} x2={cx + rw * 0.9} y2={y}
+                     stroke="#9c8a5e" strokeWidth="0.18" />;
+      })}
+      {/* The steading, inside its own fields where it belongs. */}
+      <g stroke="#7a6a4a" strokeWidth="0.24" fill="#efe6d2">
+        <rect x={cx - rw + 0.5} y={cy + rh - 2.1} width="2.1" height="1.6" />
+        <path d={`M${cx - rw + 0.35},${cy + rh - 2.1} L${cx - rw + 1.55},${cy + rh - 2.9} L${cx - rw + 2.75},${cy + rh - 2.1} Z`}
+              strokeLinejoin="round" />
+      </g>
+    </g>
+  );
+
+  /* Broken wall, not a dashed box. */
+  const Ruin = ({ cx, cy, rw, rh, seed }) => (
+    <g stroke="#7d7169" strokeWidth="0.3" fill="#9a8e86">
+      {sprinkle(seed, 5).map(([u, v, k], i) => {
+        const x = cx + u * rw * 0.6, y = cy + v * rh * 0.55;
+        const w = 0.8 + (k % 3) * 0.5, h = 0.9 + (k % 2) * 0.8;
+        return <rect key={i} x={x - w / 2} y={y - h / 2} width={w} height={h}
+                     fillOpacity="0.5" />;
+      })}
+    </g>
+  );
+
+  const Patch = ({ t, i }) => {
+    const cx = X(t.x), cy = Y(t.y), rw = X(t.w) / 2, rh = Y(t.h) / 2;
+    const seed = `${regionId || "road"}:${which}:${i}:${t.type}`;
+    if (t.shape === "band")
+      return (
+        <g>
+          <rect x={cx - X(t.w) / 2} y={cy - Y(t.h) / 2} width={X(t.w)} height={Y(t.h)}
+                fill={`url(#${uid}crag)`} stroke="#4f4a44" strokeWidth="0.3" />
+        </g>
+      );
+    if (t.type === "wood") return <Wood cx={cx} cy={cy} rw={rw} rh={rh} seed={seed} />;
+    if (t.type === "hill") return <Hill cx={cx} cy={cy} rw={rw} rh={rh} />;
+    if (t.type === "marsh") return <Marsh cx={cx} cy={cy} rw={rw} rh={rh} seed={seed} />;
+    if (t.type === "rocks") return <Rocks cx={cx} cy={cy} rw={rw} rh={rh} seed={seed} />;
+    if (t.type === "field") return <Field cx={cx} cy={cy} rw={rw} rh={rh} />;
+    if (t.type === "ruin") return <Ruin cx={cx} cy={cy} rw={rw} rh={rh} seed={seed} />;
+    return <ellipse cx={cx} cy={cy} rx={rw} ry={rh} fill="#8c8276" fillOpacity="0.4"
+                    stroke={INKMAP} strokeWidth="0.24" />;
+  };
+
   return (
     <svg viewBox={`${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2}`} width={width}
          style={{ maxWidth: "100%", height: "auto", display: "block" }}>
       <defs>
-        <marker id="dstart" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
-          <path d="M5,0.6 L1.4,2.5 L5,4.4" fill="none" stroke="#2e2a24" strokeWidth="0.8" />
+        <marker id={`${uid}s`} markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
+          <path d="M5,0.6 L1.4,2.5 L5,4.4" fill="none" stroke={INKMAP} strokeWidth="0.8" />
         </marker>
-        <marker id="dend" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
-          <path d="M0,0.6 L3.6,2.5 L0,4.4" fill="none" stroke="#2e2a24" strokeWidth="0.8" />
+        <marker id={`${uid}e`} markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
+          <path d="M0,0.6 L3.6,2.5 L0,4.4" fill="none" stroke={INKMAP} strokeWidth="0.8" />
         </marker>
-        <pattern id="hatch" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <line x1="0" y1="0" x2="0" y2="2.4" stroke="#2e2a24" strokeWidth="0.5" opacity="0.5" />
+        {/* Paper tooth. A pattern rather than a filter: this is read on
+            a phone, and a turbulence filter over the whole table costs
+            more than the speckle is worth. */}
+        <pattern id={`${uid}tooth`} width="8.3" height="7.1" patternUnits="userSpaceOnUse">
+          <circle cx="1.2" cy="5.4" r="0.13" fill="#9a8c6e" opacity="0.2" />
+          <circle cx="4.9" cy="1.1" r="0.1" fill="#9a8c6e" opacity="0.16" />
+          <circle cx="6.8" cy="4.3" r="0.15" fill="#9a8c6e" opacity="0.14" />
+          <circle cx="3.1" cy="6.2" r="0.09" fill="#9a8c6e" opacity="0.18" />
+          <circle cx="7.6" cy="0.4" r="0.11" fill="#9a8c6e" opacity="0.12" />
+        </pattern>
+        {/* Impassable ground: cross-hatched, the way a plan says "not
+            through here". */}
+        <pattern id={`${uid}crag`} width="1.8" height="1.8" patternUnits="userSpaceOnUse"
+                 patternTransform="rotate(45)">
+          <rect width="1.8" height="1.8" fill="#5f5a53" fillOpacity="0.3" />
+          <line x1="0" y1="0" x2="0" y2="1.8" stroke="#3f3b36" strokeWidth="0.45" />
         </pattern>
       </defs>
 
-      <rect x="0" y="0" width={W} height={H} fill="#efe6d2" stroke="#2e2a24" strokeWidth="0.45" />
+      <rect x="0" y="0" width={W} height={H} fill="#efe6d2" />
+      <rect x="0" y="0" width={W} height={H} fill={`url(#${uid}tooth)`} />
+
+      {/* Deployment zones. A flat wash over the whole zone buried the
+          terrain underneath it, so the colour now sits at the edge it
+          belongs to and fades off the table edge inward — you can see
+          whose end it is and still read the ground. */}
       {zones.map((z, i) => (
-        <polygon key={i} points={pts(z)} fill={fills[i]} fillOpacity="0.4" stroke="#2e2a24" strokeWidth="0.26" />
+        <polygon key={i} points={pts(z)} fill={fills[i]} fillOpacity="0.09"
+                 stroke={fills[i]} strokeWidth="0.5" strokeOpacity="0.85"
+                 strokeDasharray="1.8 1.1" />
       ))}
+
       {g.circle && (
         <>
-          <circle cx={X(g.circle.cx)} cy={Y(g.circle.cy)} r={Y(g.circle.r)} fill="#efe6d2" fillOpacity="0.92"
-                  stroke="#2e2a24" strokeWidth="0.35" />
+          <circle cx={X(g.circle.cx)} cy={Y(g.circle.cy)} r={Y(g.circle.r)} fill="#efe6d2"
+                  fillOpacity="0.55" stroke={INKMAP} strokeWidth="0.35" strokeDasharray="1.8 1.2" />
           <Dim x1={g.circle.cx - g.circle.r * 0.71 * (H / W)} y1={g.circle.cy + g.circle.r * 0.71}
                x2={g.circle.cx + g.circle.r * 0.71 * (H / W)} y2={g.circle.cy - g.circle.r * 0.71}
                label={`${round(Y(g.circle.r) * 2)}\u2033`} />
         </>
       )}
 
-      {terrain.map((t, i) => {
-        const look = TERRAIN_LOOK[t.type];
-        const cx = X(t.x), cy = Y(t.y), rw = X(t.w) / 2, rh = Y(t.h) / 2;
-        if (t.shape === "band")
-          return (
-            <rect key={i} x={cx - X(t.w) / 2} y={cy - Y(t.h) / 2} width={X(t.w)} height={Y(t.h)}
-                  fill={look.fill} fillOpacity="0.55" stroke="#2e2a24" strokeWidth="0.26" />
-          );
-        if (t.type === "field" || t.type === "ruin")
-          return (
-            <rect key={i} x={cx - rw} y={cy - rh} width={rw * 2} height={rh * 2}
-                  fill={look.fill} fillOpacity="0.5" stroke="#2e2a24" strokeWidth="0.24"
-                  strokeDasharray={t.type === "ruin" ? "1.6 1.1" : undefined} />
-          );
-        if (t.type === "rocks") {
-          const p = `${cx - rw},${cy + rh * 0.4} ${cx - rw * 0.5},${cy - rh} ${cx + rw * 0.3},${cy - rh * 0.6} ${cx + rw},${cy + rh * 0.5} ${cx},${cy + rh}`;
-          return <polygon key={i} points={p} fill={look.fill} fillOpacity="0.6" stroke="#2e2a24" strokeWidth="0.24" />;
-        }
-        return (
-          <ellipse key={i} cx={cx} cy={cy} rx={rw} ry={rh} fill={look.fill} fillOpacity="0.5"
-                   stroke="#2e2a24" strokeWidth="0.24"
-                   strokeDasharray={t.type === "marsh" ? "1.4 1" : undefined} />
-        );
-      })}
+      {terrain.map((t, i) => <Patch key={i} t={t} i={i} />)}
 
-      {marks.map((m, i) =>
-        m.kind === "landmark" ? (
+      {/* A chest and a standing stone. Letters needed the key to mean
+          anything; these are the things themselves. */}
+      {marks.map((m, i) => {
+        const x = X(m.x), y = Y(m.y);
+        return m.kind === "landmark" ? (
           <g key={i}>
-            <rect x={X(m.x) - 2.6} y={Y(m.y) - 2.6} width="5.2" height="5.2" fill="#efe6d2"
-                  stroke="#2e2a24" strokeWidth="0.5" />
-            <text x={X(m.x)} y={Y(m.y) + 1.1} fontSize="3" textAnchor="middle" fill="#2e2a24"
-                  style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>L</text>
+            {/* A standing stone: tall, leaning a little, with its
+                shaded face — not the trapezoid on legs that the first
+                attempt produced, which everybody read as a cone. */}
+            <path d={`M${x - 1.5},${y + 2.8} L${x - 1.1},${y - 2.9} L${x + 0.2},${y - 3.2} L${x + 1.5},${y - 2.5} L${x + 1.7},${y + 2.8} Z`}
+                  fill="#efe6d2" stroke={INKMAP} strokeWidth="0.42" strokeLinejoin="round" />
+            <path d={`M${x + 0.35},${y - 3.1} L${x + 1.5},${y - 2.5} L${x + 1.7},${y + 2.8} L${x + 0.5},${y + 2.8} Z`}
+                  fill={INKMAP} fillOpacity="0.22" stroke="none" />
+            <ellipse cx={x + 0.1} cy={y + 3} rx="3" ry="0.7" fill="none"
+                     stroke={INKMAP} strokeWidth="0.3" strokeDasharray="1.1 0.8" />
           </g>
         ) : (
           <g key={i}>
-            <circle cx={X(m.x)} cy={Y(m.y)} r="2.3" fill="#efe6d2" stroke="#2e2a24" strokeWidth="0.5" />
-            <text x={X(m.x)} y={Y(m.y) + 1.05} fontSize="2.9" textAnchor="middle" fill="#2e2a24"
-                  style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>T</text>
+            <rect x={x - 2.3} y={y - 1.3} width="4.6" height="3.2" rx="0.3"
+                  fill="#efe6d2" stroke={INKMAP} strokeWidth="0.42" />
+            <path d={`M${x - 2.3},${y - 1.3} Q${x},${y - 3.1} ${x + 2.3},${y - 1.3} Z`}
+                  fill="#efe6d2" stroke={INKMAP} strokeWidth="0.42" strokeLinejoin="round" />
+            <line x1={x - 2.3} y1={y + 0.1} x2={x + 2.3} y2={y + 0.1} stroke={INKMAP} strokeWidth="0.3" />
+            <rect x={x - 0.5} y={y - 0.5} width="1" height="1.2" fill={INKMAP} />
           </g>
-        )
-      )}
+        );
+      })}
 
       {(g.dims || []).map((d, i) => <Dim key={i} {...d} />)}
 
-      <text x={W / 2} y={-1.6} fontSize="2.7" fill="#6b6050" textAnchor="middle" style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>
+      {/* A double rule with corner ticks: the edge of the table, drawn
+          the way a plan draws one. */}
+      <rect x="0" y="0" width={W} height={H} fill="none" stroke={INKMAP} strokeWidth="0.5" />
+      <rect x="-1.1" y="-1.1" width={W + 2.2} height={H + 2.2} fill="none"
+            stroke={INKMAP} strokeWidth="0.22" strokeOpacity="0.6" />
+      {[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y], i) => (
+        <g key={i} stroke={INKMAP} strokeWidth="0.45">
+          <line x1={x - 1.6} y1={y} x2={x + 1.6} y2={y} />
+          <line x1={x} y1={y - 1.6} x2={x} y2={y + 1.6} />
+        </g>
+      ))}
+
+      <text x={W / 2} y={-2.4} fontSize="2.7" fill="#6b6050" textAnchor="middle"
+            style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>
         {W / 12}&prime;
       </text>
-      <text x={-1.9} y={H / 2} fontSize="2.7" fill="#6b6050" textAnchor="middle"
-            transform={`rotate(-90 ${-1.9} ${H / 2})`} style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>
+      <text x={-2.7} y={H / 2} fontSize="2.7" fill="#6b6050" textAnchor="middle"
+            transform={`rotate(-90 ${-2.7} ${H / 2})`}
+            style={{ fontFamily: "'IM Fell English', Georgia, serif" }}>
         {H / 12}&prime;
       </text>
     </svg>
   );
 }
-
-/* The legend under the map, naming only what is actually on it. */
 function TerrainKey({ regionId, biome, deployKey, objective }) {
   const kinds = [...new Set(terrainFor(regionId, biome, deployKey).map((t) => t.type))];
   const bits = kinds.map((k) => TERRAIN_LOOK[k].label);
   return (
     <p style={{ fontSize: "0.74rem", lineHeight: 1.4, color: "#6b6050", margin: "2px 0 0" }}>
       {bits.length > 0 && <>Suggested terrain: {bits.join(", ").toLowerCase()}. </>}
+      {/* The map used to mark these with the letters L and T, which
+          needed this line to mean anything. They are drawn as the
+          things themselves now, so the line says what they are rather
+          than decoding them. */}
       {objective && (objective.kind === "landmark"
-        ? "L is the strategic landmark. "
-        : `T marks a treasure trove (${objective.n}). `)}
+        ? "The standing stone is the strategic landmark. "
+        : `Each chest is a treasure trove \u2014 there are ${objective.n}. `)}
       Move it about as you like — the zones and the measurements are what matter.
     </p>
   );

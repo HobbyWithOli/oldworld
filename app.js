@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "8f1d2c9b19";
+const BUILD = "24a3f2c2c7";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2950,34 +2950,30 @@ const TERRAIN_KIT = {
   "chaos-waste": [["rocks", 2], ["ruin", 1]],
   farmland: [["field", 2], ["wood", 1], ["hill", 1]]
 };
+/* What each kind of ground is called. It used to carry a fill as well,
+   from when terrain was drawn as coloured blobs; the map draws symbols
+   now and each one owns its own ink, so only the name is left. */
 const TERRAIN_LOOK = {
   wood: {
-    label: "Wood",
-    fill: "#6f8f5f"
+    label: "Wood"
   },
   hill: {
-    label: "Hill",
-    fill: "#c2a86a"
+    label: "Hill"
   },
   rocks: {
-    label: "Rocky ground",
-    fill: "#8c8276"
+    label: "Rocky ground"
   },
   marsh: {
-    label: "Marsh",
-    fill: "#7d8f86"
+    label: "Marsh"
   },
   field: {
-    label: "Field or farmstead",
-    fill: "#c6b183"
+    label: "Field or farmstead"
   },
   ruin: {
-    label: "Ruin",
-    fill: "#9a8e86"
+    label: "Ruin"
   },
   ridge: {
-    label: "Impassable",
-    fill: "#5f5a53"
+    label: "Impassable"
   }
 };
 /* Candidate spots, in fractions. The centre is left for a landmark. */
@@ -5100,6 +5096,25 @@ const scoresFor = (gens, me, isHost, actingAs) => {
   return pick ? [pick] : [];
 };
 const bountyMark = (c, gid, u) => (isTheGeneral(c, gid, u) ? "\u2605" : "") + (carriesBattleStandard(u) || carriesStandard(u) ? "\u2691" : "");
+
+/* The table, drawn the way a scenario plan is drawn.
+
+   This used to be coloured blobs: a green ellipse meant a wood and a
+   tan one meant a hill, and you had to read the key to tell them
+   apart. Terrain on a plan is drawn with symbols — trees, contours,
+   tufts, furrows — and at the size this is read, a symbol you
+   recognise beats a colour you have to look up.
+
+   Everything is scattered from the region's own hash, so a province
+   draws the same table every time it is opened. */
+const sprinkle = (seed, n) => {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const h = hashOf(`${seed}:${i}`);
+    out.push([h % 1000 / 500 - 1, (h >> 10) % 1000 / 500 - 1, (h >> 20) % 100]);
+  }
+  return out;
+};
 function DeployMap({
   which,
   regionId,
@@ -5120,9 +5135,10 @@ function DeployMap({
     Y = f => f * H;
   const pad = 5;
   const pts = poly => poly.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ");
-  /* One zone per army. The melee map carries six because that is as
-     many generals as the campaign has; a battle between five draws
-     five and leaves the sixth off the table. */
+  const INKMAP = "#2e2a24";
+  /* Ids have to be unique per drawing or two maps on one page share
+     each other's clips and gradients. */
+  const uid = `dm${hashOf(`${which}:${regionId || "road"}:${biome || ""}`)}`;
   const fills = (Array.isArray(colors) && colors.length ? colors : [a, b]).map((c, i) => c || ["#8a6a3a", "#4a6670", "#6b7a4a", "#7a4a5a", "#4a5a7a", "#7a6a4a"][i % 6]);
   const zones = g.zones.length > fills.length ? g.zones.slice(0, fills.length) : g.zones;
   const round = n => (Math.round(n * 2) / 2).toString().replace(/\.0$/, "");
@@ -5147,22 +5163,22 @@ function DeployMap({
         y1: ay,
         x2: bx,
         y2: by,
-        stroke: "#2e2a24",
+        stroke: INKMAP,
         strokeWidth: "0.32",
-        markerStart: "url(#dstart)",
-        markerEnd: "url(#dend)"
+        markerStart: `url(#${uid}s)`,
+        markerEnd: `url(#${uid}e)`
       }), _jsx("rect", {
         x: vertical ? mx + 0.6 : mx - 3.1,
         y: vertical ? my - 1.7 : my - 3.6,
         width: "6.2",
         height: "3.4",
         fill: "#efe6d2",
-        opacity: "0.88"
+        opacity: "0.9"
       }), _jsx("text", {
         x: vertical ? mx + 1.4 : mx,
         y: vertical ? my + 0.9 : my - 1.1,
         fontSize: "2.7",
-        fill: "#2e2a24",
+        fill: INKMAP,
         textAnchor: vertical ? "start" : "middle",
         style: {
           fontFamily: "'IM Fell English', Georgia, serif"
@@ -5172,8 +5188,6 @@ function DeployMap({
     });
   };
   const terrain = terrainFor(regionId, biome, which);
-  /* Troves go out in the open ground, away from either zone; a
-     landmark stands in the middle, which is the point of it. */
   const marks = [];
   if (objective) {
     if (objective.kind === "landmark") marks.push({
@@ -5189,6 +5203,301 @@ function DeployMap({
       });
     }
   }
+
+  /* ---- the symbols ---------------------------------------------------
+     Each takes the patch it has to fill and draws inside it. Line, not
+     wash: the wash is there to say "something is here", the line says
+     what. */
+  const Wood = ({
+    cx,
+    cy,
+    rw,
+    rh,
+    seed
+  }) => _jsxs("g", {
+    children: [_jsx("ellipse", {
+      cx: cx,
+      cy: cy,
+      rx: rw,
+      ry: rh,
+      fill: "#6f8f5f",
+      fillOpacity: "0.22",
+      stroke: "#4e6b42",
+      strokeWidth: "0.26"
+    }), sprinkle(seed, 7).map(([u, v, k], i) => {
+      const x = cx + u * rw * 0.62,
+        y = cy + v * rh * 0.58;
+      const r = 0.9 + k % 3 * 0.22;
+      return _jsxs("g", {
+        children: [_jsx("line", {
+          x1: x,
+          y1: y + r * 0.5,
+          x2: x,
+          y2: y + r * 1.5,
+          stroke: "#4e6b42",
+          strokeWidth: "0.22"
+        }), k % 2 ? _jsx("circle", {
+          cx: x,
+          cy: y,
+          r: r,
+          fill: "#5f8050",
+          fillOpacity: "0.75",
+          stroke: "#3f5836",
+          strokeWidth: "0.18"
+        }) : _jsx("path", {
+          d: `M${x - r},${y + r * 0.6} L${x},${y - r} L${x + r},${y + r * 0.6} Z`,
+          fill: "#5f8050",
+          fillOpacity: "0.75",
+          stroke: "#3f5836",
+          strokeWidth: "0.18"
+        })]
+      }, i);
+    })]
+  });
+
+  /* Contours, closing inward, with hachures on the outer ring — the
+     way a hill is drawn on a plan rather than a brown smear. */
+  const Hill = ({
+    cx,
+    cy,
+    rw,
+    rh
+  }) => _jsxs("g", {
+    fill: "none",
+    stroke: "#9a7c3f",
+    strokeWidth: "0.26",
+    children: [_jsx("ellipse", {
+      cx: cx,
+      cy: cy,
+      rx: rw,
+      ry: rh,
+      fill: "#c2a86a",
+      fillOpacity: "0.2"
+    }), _jsx("ellipse", {
+      cx: cx,
+      cy: cy,
+      rx: rw * 0.64,
+      ry: rh * 0.62
+    }), _jsx("ellipse", {
+      cx: cx,
+      cy: cy,
+      rx: rw * 0.3,
+      ry: rh * 0.28
+    }), Array.from({
+      length: 12
+    }, (_, i) => {
+      const t = i / 12 * Math.PI * 2;
+      const x = cx + Math.cos(t) * rw,
+        y = cy + Math.sin(t) * rh;
+      return _jsx("line", {
+        x1: x,
+        y1: y,
+        x2: cx + Math.cos(t) * rw * 0.84,
+        y2: cy + Math.sin(t) * rh * 0.84,
+        strokeWidth: "0.2"
+      }, i);
+    })]
+  });
+  const Marsh = ({
+    cx,
+    cy,
+    rw,
+    rh,
+    seed
+  }) => _jsxs("g", {
+    children: [_jsx("ellipse", {
+      cx: cx,
+      cy: cy,
+      rx: rw,
+      ry: rh,
+      fill: "#7d8f86",
+      fillOpacity: "0.22",
+      stroke: "#5e7268",
+      strokeWidth: "0.24",
+      strokeDasharray: "1.4 1"
+    }), sprinkle(seed, 9).map(([u, v], i) => {
+      const x = cx + u * rw * 0.64,
+        y = cy + v * rh * 0.6;
+      return _jsxs("g", {
+        stroke: "#4f6358",
+        strokeWidth: "0.22",
+        fill: "none",
+        children: [_jsx("line", {
+          x1: x - 1,
+          y1: y,
+          x2: x + 1,
+          y2: y
+        }), _jsx("line", {
+          x1: x,
+          y1: y,
+          x2: x,
+          y2: y - 0.9
+        })]
+      }, i);
+    })]
+  });
+  const Rocks = ({
+    cx,
+    cy,
+    rw,
+    rh,
+    seed
+  }) => _jsx("g", {
+    children: sprinkle(seed, 4).map(([u, v, k], i) => {
+      const x = cx + u * rw * 0.45,
+        y = cy + v * rh * 0.4;
+      const s = (0.5 + k % 4 * 0.12) * Math.min(rw, rh);
+      return _jsx("path", {
+        d: `M${x - s},${y + s * 0.6} L${x - s * 0.4},${y - s} L${x + s * 0.6},${y - s * 0.3} L${x + s},${y + s * 0.7} Z`,
+        fill: "#8c8276",
+        fillOpacity: "0.55",
+        stroke: "#5f584f",
+        strokeWidth: "0.22",
+        strokeLinejoin: "round"
+      }, i);
+    })
+  });
+
+  /* Ploughed lines and a steading at the corner. */
+  const Field = ({
+    cx,
+    cy,
+    rw,
+    rh
+  }) => _jsxs("g", {
+    children: [_jsx("rect", {
+      x: cx - rw,
+      y: cy - rh,
+      width: rw * 2,
+      height: rh * 2,
+      fill: "#c6b183",
+      fillOpacity: "0.2",
+      stroke: "#9c8a5e",
+      strokeWidth: "0.24"
+    }), Array.from({
+      length: 5
+    }, (_, i) => {
+      const y = cy - rh + (i + 1) / 6 * rh * 2;
+      return _jsx("line", {
+        x1: cx - rw * 0.9,
+        y1: y,
+        x2: cx + rw * 0.9,
+        y2: y,
+        stroke: "#9c8a5e",
+        strokeWidth: "0.18"
+      }, i);
+    }), _jsxs("g", {
+      stroke: "#7a6a4a",
+      strokeWidth: "0.24",
+      fill: "#efe6d2",
+      children: [_jsx("rect", {
+        x: cx - rw + 0.5,
+        y: cy + rh - 2.1,
+        width: "2.1",
+        height: "1.6"
+      }), _jsx("path", {
+        d: `M${cx - rw + 0.35},${cy + rh - 2.1} L${cx - rw + 1.55},${cy + rh - 2.9} L${cx - rw + 2.75},${cy + rh - 2.1} Z`,
+        strokeLinejoin: "round"
+      })]
+    })]
+  });
+
+  /* Broken wall, not a dashed box. */
+  const Ruin = ({
+    cx,
+    cy,
+    rw,
+    rh,
+    seed
+  }) => _jsx("g", {
+    stroke: "#7d7169",
+    strokeWidth: "0.3",
+    fill: "#9a8e86",
+    children: sprinkle(seed, 5).map(([u, v, k], i) => {
+      const x = cx + u * rw * 0.6,
+        y = cy + v * rh * 0.55;
+      const w = 0.8 + k % 3 * 0.5,
+        h = 0.9 + k % 2 * 0.8;
+      return _jsx("rect", {
+        x: x - w / 2,
+        y: y - h / 2,
+        width: w,
+        height: h,
+        fillOpacity: "0.5"
+      }, i);
+    })
+  });
+  const Patch = ({
+    t,
+    i
+  }) => {
+    const cx = X(t.x),
+      cy = Y(t.y),
+      rw = X(t.w) / 2,
+      rh = Y(t.h) / 2;
+    const seed = `${regionId || "road"}:${which}:${i}:${t.type}`;
+    if (t.shape === "band") return _jsx("g", {
+      children: _jsx("rect", {
+        x: cx - X(t.w) / 2,
+        y: cy - Y(t.h) / 2,
+        width: X(t.w),
+        height: Y(t.h),
+        fill: `url(#${uid}crag)`,
+        stroke: "#4f4a44",
+        strokeWidth: "0.3"
+      })
+    });
+    if (t.type === "wood") return _jsx(Wood, {
+      cx: cx,
+      cy: cy,
+      rw: rw,
+      rh: rh,
+      seed: seed
+    });
+    if (t.type === "hill") return _jsx(Hill, {
+      cx: cx,
+      cy: cy,
+      rw: rw,
+      rh: rh
+    });
+    if (t.type === "marsh") return _jsx(Marsh, {
+      cx: cx,
+      cy: cy,
+      rw: rw,
+      rh: rh,
+      seed: seed
+    });
+    if (t.type === "rocks") return _jsx(Rocks, {
+      cx: cx,
+      cy: cy,
+      rw: rw,
+      rh: rh,
+      seed: seed
+    });
+    if (t.type === "field") return _jsx(Field, {
+      cx: cx,
+      cy: cy,
+      rw: rw,
+      rh: rh
+    });
+    if (t.type === "ruin") return _jsx(Ruin, {
+      cx: cx,
+      cy: cy,
+      rw: rw,
+      rh: rh,
+      seed: seed
+    });
+    return _jsx("ellipse", {
+      cx: cx,
+      cy: cy,
+      rx: rw,
+      ry: rh,
+      fill: "#8c8276",
+      fillOpacity: "0.4",
+      stroke: INKMAP,
+      strokeWidth: "0.24"
+    });
+  };
   return _jsxs("svg", {
     viewBox: `${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2}`,
     width: width,
@@ -5199,7 +5508,7 @@ function DeployMap({
     },
     children: [_jsxs("defs", {
       children: [_jsx("marker", {
-        id: "dstart",
+        id: `${uid}s`,
         markerWidth: "5",
         markerHeight: "5",
         refX: "2.5",
@@ -5208,11 +5517,11 @@ function DeployMap({
         children: _jsx("path", {
           d: "M5,0.6 L1.4,2.5 L5,4.4",
           fill: "none",
-          stroke: "#2e2a24",
+          stroke: INKMAP,
           strokeWidth: "0.8"
         })
       }), _jsx("marker", {
-        id: "dend",
+        id: `${uid}e`,
         markerWidth: "5",
         markerHeight: "5",
         refX: "2.5",
@@ -5221,48 +5530,95 @@ function DeployMap({
         children: _jsx("path", {
           d: "M0,0.6 L3.6,2.5 L0,4.4",
           fill: "none",
-          stroke: "#2e2a24",
+          stroke: INKMAP,
           strokeWidth: "0.8"
         })
-      }), _jsx("pattern", {
-        id: "hatch",
-        width: "2.4",
-        height: "2.4",
+      }), _jsxs("pattern", {
+        id: `${uid}tooth`,
+        width: "8.3",
+        height: "7.1",
+        patternUnits: "userSpaceOnUse",
+        children: [_jsx("circle", {
+          cx: "1.2",
+          cy: "5.4",
+          r: "0.13",
+          fill: "#9a8c6e",
+          opacity: "0.2"
+        }), _jsx("circle", {
+          cx: "4.9",
+          cy: "1.1",
+          r: "0.1",
+          fill: "#9a8c6e",
+          opacity: "0.16"
+        }), _jsx("circle", {
+          cx: "6.8",
+          cy: "4.3",
+          r: "0.15",
+          fill: "#9a8c6e",
+          opacity: "0.14"
+        }), _jsx("circle", {
+          cx: "3.1",
+          cy: "6.2",
+          r: "0.09",
+          fill: "#9a8c6e",
+          opacity: "0.18"
+        }), _jsx("circle", {
+          cx: "7.6",
+          cy: "0.4",
+          r: "0.11",
+          fill: "#9a8c6e",
+          opacity: "0.12"
+        })]
+      }), _jsxs("pattern", {
+        id: `${uid}crag`,
+        width: "1.8",
+        height: "1.8",
         patternUnits: "userSpaceOnUse",
         patternTransform: "rotate(45)",
-        children: _jsx("line", {
+        children: [_jsx("rect", {
+          width: "1.8",
+          height: "1.8",
+          fill: "#5f5a53",
+          fillOpacity: "0.3"
+        }), _jsx("line", {
           x1: "0",
           y1: "0",
           x2: "0",
-          y2: "2.4",
-          stroke: "#2e2a24",
-          strokeWidth: "0.5",
-          opacity: "0.5"
-        })
+          y2: "1.8",
+          stroke: "#3f3b36",
+          strokeWidth: "0.45"
+        })]
       })]
     }), _jsx("rect", {
       x: "0",
       y: "0",
       width: W,
       height: H,
-      fill: "#efe6d2",
-      stroke: "#2e2a24",
-      strokeWidth: "0.45"
+      fill: "#efe6d2"
+    }), _jsx("rect", {
+      x: "0",
+      y: "0",
+      width: W,
+      height: H,
+      fill: `url(#${uid}tooth)`
     }), zones.map((z, i) => _jsx("polygon", {
       points: pts(z),
       fill: fills[i],
-      fillOpacity: "0.4",
-      stroke: "#2e2a24",
-      strokeWidth: "0.26"
+      fillOpacity: "0.09",
+      stroke: fills[i],
+      strokeWidth: "0.5",
+      strokeOpacity: "0.85",
+      strokeDasharray: "1.8 1.1"
     }, i)), g.circle && _jsxs(_Fragment, {
       children: [_jsx("circle", {
         cx: X(g.circle.cx),
         cy: Y(g.circle.cy),
         r: Y(g.circle.r),
         fill: "#efe6d2",
-        fillOpacity: "0.92",
-        stroke: "#2e2a24",
-        strokeWidth: "0.35"
+        fillOpacity: "0.55",
+        stroke: INKMAP,
+        strokeWidth: "0.35",
+        strokeDasharray: "1.8 1.2"
       }), _jsx(Dim, {
         x1: g.circle.cx - g.circle.r * 0.71 * (H / W),
         y1: g.circle.cy + g.circle.r * 0.71,
@@ -5270,98 +5626,101 @@ function DeployMap({
         y2: g.circle.cy - g.circle.r * 0.71,
         label: `${round(Y(g.circle.r) * 2)}\u2033`
       })]
-    }), terrain.map((t, i) => {
-      const look = TERRAIN_LOOK[t.type];
-      const cx = X(t.x),
-        cy = Y(t.y),
-        rw = X(t.w) / 2,
-        rh = Y(t.h) / 2;
-      if (t.shape === "band") return _jsx("rect", {
-        x: cx - X(t.w) / 2,
-        y: cy - Y(t.h) / 2,
-        width: X(t.w),
-        height: Y(t.h),
-        fill: look.fill,
-        fillOpacity: "0.55",
-        stroke: "#2e2a24",
-        strokeWidth: "0.26"
+    }), terrain.map((t, i) => _jsx(Patch, {
+      t: t,
+      i: i
+    }, i)), marks.map((m, i) => {
+      const x = X(m.x),
+        y = Y(m.y);
+      return m.kind === "landmark" ? _jsxs("g", {
+        children: [_jsx("path", {
+          d: `M${x - 1.5},${y + 2.8} L${x - 1.1},${y - 2.9} L${x + 0.2},${y - 3.2} L${x + 1.5},${y - 2.5} L${x + 1.7},${y + 2.8} Z`,
+          fill: "#efe6d2",
+          stroke: INKMAP,
+          strokeWidth: "0.42",
+          strokeLinejoin: "round"
+        }), _jsx("path", {
+          d: `M${x + 0.35},${y - 3.1} L${x + 1.5},${y - 2.5} L${x + 1.7},${y + 2.8} L${x + 0.5},${y + 2.8} Z`,
+          fill: INKMAP,
+          fillOpacity: "0.22",
+          stroke: "none"
+        }), _jsx("ellipse", {
+          cx: x + 0.1,
+          cy: y + 3,
+          rx: "3",
+          ry: "0.7",
+          fill: "none",
+          stroke: INKMAP,
+          strokeWidth: "0.3",
+          strokeDasharray: "1.1 0.8"
+        })]
+      }, i) : _jsxs("g", {
+        children: [_jsx("rect", {
+          x: x - 2.3,
+          y: y - 1.3,
+          width: "4.6",
+          height: "3.2",
+          rx: "0.3",
+          fill: "#efe6d2",
+          stroke: INKMAP,
+          strokeWidth: "0.42"
+        }), _jsx("path", {
+          d: `M${x - 2.3},${y - 1.3} Q${x},${y - 3.1} ${x + 2.3},${y - 1.3} Z`,
+          fill: "#efe6d2",
+          stroke: INKMAP,
+          strokeWidth: "0.42",
+          strokeLinejoin: "round"
+        }), _jsx("line", {
+          x1: x - 2.3,
+          y1: y + 0.1,
+          x2: x + 2.3,
+          y2: y + 0.1,
+          stroke: INKMAP,
+          strokeWidth: "0.3"
+        }), _jsx("rect", {
+          x: x - 0.5,
+          y: y - 0.5,
+          width: "1",
+          height: "1.2",
+          fill: INKMAP
+        })]
       }, i);
-      if (t.type === "field" || t.type === "ruin") return _jsx("rect", {
-        x: cx - rw,
-        y: cy - rh,
-        width: rw * 2,
-        height: rh * 2,
-        fill: look.fill,
-        fillOpacity: "0.5",
-        stroke: "#2e2a24",
-        strokeWidth: "0.24",
-        strokeDasharray: t.type === "ruin" ? "1.6 1.1" : undefined
-      }, i);
-      if (t.type === "rocks") {
-        const p = `${cx - rw},${cy + rh * 0.4} ${cx - rw * 0.5},${cy - rh} ${cx + rw * 0.3},${cy - rh * 0.6} ${cx + rw},${cy + rh * 0.5} ${cx},${cy + rh}`;
-        return _jsx("polygon", {
-          points: p,
-          fill: look.fill,
-          fillOpacity: "0.6",
-          stroke: "#2e2a24",
-          strokeWidth: "0.24"
-        }, i);
-      }
-      return _jsx("ellipse", {
-        cx: cx,
-        cy: cy,
-        rx: rw,
-        ry: rh,
-        fill: look.fill,
-        fillOpacity: "0.5",
-        stroke: "#2e2a24",
-        strokeWidth: "0.24",
-        strokeDasharray: t.type === "marsh" ? "1.4 1" : undefined
-      }, i);
-    }), marks.map((m, i) => m.kind === "landmark" ? _jsxs("g", {
-      children: [_jsx("rect", {
-        x: X(m.x) - 2.6,
-        y: Y(m.y) - 2.6,
-        width: "5.2",
-        height: "5.2",
-        fill: "#efe6d2",
-        stroke: "#2e2a24",
-        strokeWidth: "0.5"
-      }), _jsx("text", {
-        x: X(m.x),
-        y: Y(m.y) + 1.1,
-        fontSize: "3",
-        textAnchor: "middle",
-        fill: "#2e2a24",
-        style: {
-          fontFamily: "'IM Fell English', Georgia, serif"
-        },
-        children: "L"
-      })]
-    }, i) : _jsxs("g", {
-      children: [_jsx("circle", {
-        cx: X(m.x),
-        cy: Y(m.y),
-        r: "2.3",
-        fill: "#efe6d2",
-        stroke: "#2e2a24",
-        strokeWidth: "0.5"
-      }), _jsx("text", {
-        x: X(m.x),
-        y: Y(m.y) + 1.05,
-        fontSize: "2.9",
-        textAnchor: "middle",
-        fill: "#2e2a24",
-        style: {
-          fontFamily: "'IM Fell English', Georgia, serif"
-        },
-        children: "T"
-      })]
-    }, i)), (g.dims || []).map((d, i) => _jsx(Dim, {
+    }), (g.dims || []).map((d, i) => _jsx(Dim, {
       ...d
+    }, i)), _jsx("rect", {
+      x: "0",
+      y: "0",
+      width: W,
+      height: H,
+      fill: "none",
+      stroke: INKMAP,
+      strokeWidth: "0.5"
+    }), _jsx("rect", {
+      x: "-1.1",
+      y: "-1.1",
+      width: W + 2.2,
+      height: H + 2.2,
+      fill: "none",
+      stroke: INKMAP,
+      strokeWidth: "0.22",
+      strokeOpacity: "0.6"
+    }), [[0, 0], [W, 0], [0, H], [W, H]].map(([x, y], i) => _jsxs("g", {
+      stroke: INKMAP,
+      strokeWidth: "0.45",
+      children: [_jsx("line", {
+        x1: x - 1.6,
+        y1: y,
+        x2: x + 1.6,
+        y2: y
+      }), _jsx("line", {
+        x1: x,
+        y1: y - 1.6,
+        x2: x,
+        y2: y + 1.6
+      })]
     }, i)), _jsxs("text", {
       x: W / 2,
-      y: -1.6,
+      y: -2.4,
       fontSize: "2.7",
       fill: "#6b6050",
       textAnchor: "middle",
@@ -5370,12 +5729,12 @@ function DeployMap({
       },
       children: [W / 12, "′"]
     }), _jsxs("text", {
-      x: -1.9,
+      x: -2.7,
       y: H / 2,
       fontSize: "2.7",
       fill: "#6b6050",
       textAnchor: "middle",
-      transform: `rotate(-90 ${-1.9} ${H / 2})`,
+      transform: `rotate(-90 ${-2.7} ${H / 2})`,
       style: {
         fontFamily: "'IM Fell English', Georgia, serif"
       },
@@ -5383,8 +5742,6 @@ function DeployMap({
     })]
   });
 }
-
-/* The legend under the map, naming only what is actually on it. */
 function TerrainKey({
   regionId,
   biome,
@@ -5402,7 +5759,7 @@ function TerrainKey({
     },
     children: [bits.length > 0 && _jsxs(_Fragment, {
       children: ["Suggested terrain: ", bits.join(", ").toLowerCase(), ". "]
-    }), objective && (objective.kind === "landmark" ? "L is the strategic landmark. " : `T marks a treasure trove (${objective.n}). `), "Move it about as you like — the zones and the measurements are what matter."]
+    }), objective && (objective.kind === "landmark" ? "The standing stone is the strategic landmark. " : `Each chest is a treasure trove \u2014 there are ${objective.n}. `), "Move it about as you like — the zones and the measurements are what matter."]
   });
 }
 
