@@ -2513,10 +2513,16 @@ const FIRST_TURN = {
 
 /* "All games of Battle March last for five rounds, until one side
    concedes, or until the agreed time limit is reached" — Companion
-   p27. Every game, whatever is being fought over. Six rounds happens
-   only when Drawn-out Conflict comes up on the Chaos of War table. */
+   p27. But a Battle March is fought up to 750 points, and the campaign
+   climbs past that: above it the armies are fighting an ordinary
+   Warhammer battle, which runs for six rounds at a fixed length.
+   Every game here is a fixed-length game — a campaign cannot have
+   somebody rolling at the end of the fifth round to see whether the
+   province changes hands. Drawn-out Conflict still adds one. */
 const BATTLE_MARCH_ROUNDS = 5;
-const roundsFor = () => BATTLE_MARCH_ROUNDS;
+const STANDARD_ROUNDS = 6;
+const roundsFor = (muster) =>
+  (muster || 0) > BATTLE_MARCH_MAX ? STANDARD_ROUNDS : BATTLE_MARCH_ROUNDS;
 
 /* What is actually being fought over. The book rolls a D6 for this
    before deployment; we take it from the region instead, so a place
@@ -2630,7 +2636,7 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
     date: dateLabel(round),
     happening: HAPPENINGS[hap],
     rolled: rolledOnce(HAPPENINGS[hap], boonSeed),
-    rounds: roundsFor(),
+    rounds: roundsFor(muster),
     points: muster,
     table: tableFor(muster),
     format: formatFor(muster),
@@ -3842,6 +3848,64 @@ const takeGift = (held) => {
 /* The deployment map, drawn to scale on paper colours so it prints
    the same as it looks: zones shaded, terrain laid out, objectives
    marked, and every dimension worked out from the drawing itself. */
+/* What a Battle March pays for, beyond the ground itself — Generals
+   Companion p27. These were added up on paper and typed into the tally
+   sheet, which is two chances to be wrong and no record of where the
+   number came from. Tapped now, and summed here. */
+const VP_GENERAL = 50;
+const VP_BANNER = 25;
+const VP_BSB = 25;
+const vpPerTurnHeld = (objective) => ((objective || {}).kind === "landmark" ? 25 : 10);
+
+/* Dead or Fled is the points value of what you destroyed, and the app
+   already knows what every unit in the campaign cost. */
+const deadOrFledPts = (line, foes) => {
+  const k = (line && line.kills) || {};
+  return (foes || []).filter((u) => k[u.id]).reduce((n, u) => n + unitPts(u), 0);
+};
+const vpFrom = (line, foes, objective) => {
+  const l = line || {};
+  return deadOrFledPts(l, foes)
+    + (l.warlord ? VP_GENERAL : 0)
+    + tnum(l.banners) * VP_BANNER
+    + (l.bsb ? VP_BSB : 0)
+    + tnum(l.held) * vpPerTurnHeld(objective);
+};
+
+/* Two controls for things that used to be typed: a yes-or-no, and a
+   small count with what each one is worth beside it. */
+function Tick({ on, onClick, label }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={on}
+      className="rounded px-3 py-2 text-sm bg-transparent"
+      style={{ border: `1px solid ${on ? "#d0a04a" : INK.rule}`,
+               color: on ? "#d0a04a" : INK.muted, cursor: "pointer" }}
+    >
+      {on ? "\u2611" : "\u2610"} {label}
+    </button>
+  );
+}
+
+function Step({ label, each, value, onSet }) {
+  const nub = (live) => ({ ...serif, fontSize: "1.05rem", lineHeight: 1, padding: "0 7px",
+                           background: "transparent", border: "none",
+                           color: live ? "#d0a04a" : INK.rule, cursor: live ? "pointer" : "default" });
+  return (
+    <div className="rounded flex items-center" style={{ border: `1px solid ${value > 0 ? "#d0a04a" : INK.rule}`, padding: "3px 6px" }}>
+      <span className="text-sm" style={{ color: value > 0 ? INK.paper : INK.muted }}>{label}</span>
+      <span className="ml-2 inline-flex items-baseline" style={{ gap: 0 }}>
+        <button onClick={() => onSet(Math.max(0, value - 1))} disabled={value <= 0}
+                aria-label={`One fewer: ${label}`} style={nub(value > 0)}>&minus;</button>
+        <span className="tnum" style={{ ...serif, color: INK.paper, minWidth: 14, textAlign: "center" }}>{value}</span>
+        <button onClick={() => onSet(value + 1)} aria-label={`One more: ${label}`} style={nub(true)}>+</button>
+      </span>
+      <span className="tnum ml-1 text-xs" style={{ color: INK.muted }}>&times;{each}</span>
+    </div>
+  );
+}
+
 function DeployMap({ which, regionId, biome, objective, a, b, colors, width = 470 }) {
   const g = DEPLOY_GEOM[which];
   if (!g) return null;
@@ -7918,7 +7982,8 @@ export default function OldWorldCampaignMap() {
   /* What gets written down after a game. slain and lost are the two
      numbers every result has; the rest are there when someone
      bothered to track them. */
-  const blankLine = () => ({ slain: "", lost: "", vp: "", warlord: false, banners: "", challenges: "" });
+  const blankLine = () => ({ slain: "", lost: "", vp: "", warlord: false, banners: "",
+                             challenges: "", kills: {}, bsb: false, held: "" });
   const num = (v) => (v === "" || v === null || v === undefined ? 0 : Number(v) || 0);
   const lineDone = (l) =>
     l && l.slain !== "" && l.lost !== "" && Number.isFinite(+l.slain) && Number.isFinite(+l.lost);
@@ -12867,6 +12932,20 @@ export default function OldWorldCampaignMap() {
                           <P><strong>{sc.objective.prop.name}.</strong> {sc.objective.prop.effect}</P>
                         )}
 
+                        {/* The ground is only part of the scoring, and the rest of
+                            it was nowhere in the app: generals were typing victory
+                            points into the tally with no reminder that the enemy
+                            commander and his colours are worth more than any
+                            treasure on the table. Battle March scores these on top
+                            of the usual Dead or Fled — Generals Companion p27. */}
+                        <P muted>
+                          On top of what you win for the ground and for what you kill:{" "}
+                          <strong>50</strong> if the enemy General is slain, has fled, or is fleeing at the end;{" "}
+                          <strong>25</strong> for every enemy standard taken as a trophy, and{" "}
+                          <strong>25</strong> more if their Battle Standard Bearer goes the same way as the General.
+                          Generals Companion p27.
+                        </P>
+
                         <div style={{ height: 10 }} />
                         <H>First turn</H>
                         <P>
@@ -13210,13 +13289,29 @@ export default function OldWorldCampaignMap() {
               /* In a duel every unit one side killed is a unit the other
                  side lost, so the two numbers are the same number typed
                  once. With three armies on the table they are not. */
+              const objHere = objectiveFor(b.region);
+              const VP_OBJ = vpPerTurnHeld(objHere);
+              const foesOf = (gid) =>
+                b.generals.filter((x) => x !== gid).flatMap((x) =>
+                  ((rosterOf(campaign, x) || {}).units || []).map((u) => ({ ...u, owner: x })));
+              const deadOrFled = (gid, l) => deadOrFledPts(l, foesOf(gid));
+              const vpOf = (gid, l) => vpFrom(l, foesOf(gid), objHere);
+
+              const VP_KEYS = ["kills", "warlord", "banners", "bsb", "held"];
               const setLine = (gid, k, v) =>
                 setTally((t) => {
                   const next = { ...t, [gid]: { ...(t[gid] || blankLine()), [k]: v } };
-                  if (duel && (k === "slain" || k === "lost")) {
+                  /* Units slain follows what was ticked off the enemy's
+                     roster rather than being counted twice, and in a
+                     duel one general's slain is the other's lost. */
+                  if (k === "kills") next[gid].slain = String(Object.values(v).filter(Boolean).length);
+                  if (VP_KEYS.includes(k)) next[gid].vp = String(vpOf(gid, next[gid]));
+                  const mirrored = k === "slain" || k === "lost" || k === "kills";
+                  if (duel && mirrored) {
                     const other = b.generals.find((x) => x !== gid);
-                    const mirror = k === "slain" ? "lost" : "slain";
-                    next[other] = { ...(next[other] || blankLine()), [mirror]: v };
+                    const mirror = k === "lost" ? "slain" : "lost";
+                    next[other] = { ...(next[other] || blankLine()), [mirror]: next[gid].slain };
+                    if (k === "lost") next[other].slain = v;
                   }
                   return next;
                 });
@@ -13667,16 +13762,13 @@ export default function OldWorldCampaignMap() {
                                   <input type="number" min="0" value={l.lost} style={field}
                                          onChange={(e) => setLine(gid, "lost", e.target.value)} />
                                 </label>
-                                <label className="block">
+                                <div className="block">
                                   <span className="block text-xs mb-1" style={{ color: INK.muted }}>Victory points</span>
-                                  <input type="number" value={l.vp} placeholder="—" style={field}
-                                         onChange={(e) => setLine(gid, "vp", e.target.value)} />
-                                </label>
-                                <label className="block">
-                                  <span className="block text-xs mb-1" style={{ color: INK.muted }}>Banners taken</span>
-                                  <input type="number" min="0" value={l.banners} placeholder="—" style={field}
-                                         onChange={(e) => setLine(gid, "banners", e.target.value)} />
-                                </label>
+                                  <div className="tnum" style={{ ...serif, fontSize: "1.45rem", color: "#d0a04a",
+                                                                 lineHeight: 1.1, padding: "2px 0" }}>
+                                    {vpOf(gid, l)}
+                                  </div>
+                                </div>
                                 {isChaos(campaign.generals.find((x) => x.id === gid)) && (
                                   <label className="block">
                                     <span className="block text-xs mb-1" style={{ color: "#b0478f" }}>Challenges won</span>
@@ -13684,20 +13776,67 @@ export default function OldWorldCampaignMap() {
                                            onChange={(e) => setLine(gid, "challenges", e.target.value)} />
                                   </label>
                                 )}
-                                <button
-                                  onClick={() => setLine(gid, "warlord", !l.warlord)}
-                                  className="rounded px-3 py-2 text-sm bg-transparent"
-                                  style={{ border: `1px solid ${l.warlord ? "#d0a04a" : INK.rule}`, color: l.warlord ? "#d0a04a" : INK.muted, cursor: "pointer" }}
-                                >
-                                  {l.warlord ? "☑" : "☐"} General felled
-                                </button>
+                              </div>
+
+                              {/* What the points are made of. Tapped rather
+                                  than typed, because every figure here is
+                                  already known to the app or is a yes or a
+                                  no — Generals Companion p27. */}
+                              <div className="mt-3" style={{ borderTop: `1px solid ${INK.rule}`, paddingTop: 10 }}>
+                                <div className="flex flex-wrap gap-2 mb-3">
+                                  <Tick on={l.warlord} onClick={() => setLine(gid, "warlord", !l.warlord)}
+                                        label={`Their General felled  +${VP_GENERAL}`} />
+                                  <Tick on={l.bsb} onClick={() => setLine(gid, "bsb", !l.bsb)}
+                                        label={`Their Battle Standard  +${VP_BSB}`} />
+                                  <Step label="Standards taken" each={VP_BANNER} value={num(l.banners)}
+                                        onSet={(n) => setLine(gid, "banners", String(n))} />
+                                  <Step label={objHere.kind === "landmark" ? "Landmark, turns held" : "Troves, turns held"}
+                                        each={VP_OBJ} value={num(l.held)}
+                                        onSet={(n) => setLine(gid, "held", String(n))} />
+                                </div>
+
+                                <span className="block text-xs mb-1" style={{ color: INK.muted }}>
+                                  Enemy units destroyed, routed or run down
+                                  {deadOrFled(gid, l) > 0 && (
+                                    <span className="tnum" style={{ color: "#d0a04a" }}> &nbsp;+{deadOrFled(gid, l)}</span>
+                                  )}
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {foesOf(gid).length === 0 && (
+                                    <span className="text-xs" style={{ color: INK.muted }}>
+                                      No roster mustered for the other side, so this one is yours to agree at the table.
+                                    </span>
+                                  )}
+                                  {foesOf(gid).map((u) => {
+                                    const on = !!((l.kills || {})[u.id]);
+                                    const owner = campaign.generals.find((x) => x.id === u.owner);
+                                    return (
+                                      <button
+                                        key={u.id}
+                                        onClick={() => setLine(gid, "kills", { ...(l.kills || {}), [u.id]: !on })}
+                                        className="rounded text-xs bg-transparent"
+                                        aria-pressed={on}
+                                        aria-label={`${titleOf(u) || u.name}, ${unitPts(u)} points`}
+                                        title={`${titleOf(u) || u.name} — ${unitPts(u)} points`}
+                                        style={{ border: `1px solid ${on ? (owner || {}).color || "#d0a04a" : INK.rule}`,
+                                                 color: on ? INK.paper : INK.muted, cursor: "pointer",
+                                                 padding: "4px 8px", lineHeight: 1.3,
+                                                 backgroundColor: on ? "rgba(208,160,74,0.12)" : "transparent" }}
+                                      >
+                                        {on ? "\u2713 " : ""}{titleOf(u) || u.name}
+                                        <span className="tnum" style={{ color: INK.muted }}> {unitPts(u)}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               </div>
                             </div>
                           );
                         })}
                         {duel && (
                           <p className="text-xs mb-2" style={{ color: INK.muted }}>
-                            Two armies, so slain and lost mirror each other — type one side and the other fills itself in.
+                            Two armies, so what one of you destroyed is what the other lost: tick one side&rsquo;s
+                            losses off and the other fills itself in.
                           </p>
                         )}
                         <label className="block mt-1">

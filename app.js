@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "4f780d3145";
+const BUILD = "e059a05215";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -3126,10 +3126,15 @@ const FIRST_TURN = {
 
 /* "All games of Battle March last for five rounds, until one side
    concedes, or until the agreed time limit is reached" — Companion
-   p27. Every game, whatever is being fought over. Six rounds happens
-   only when Drawn-out Conflict comes up on the Chaos of War table. */
+   p27. But a Battle March is fought up to 750 points, and the campaign
+   climbs past that: above it the armies are fighting an ordinary
+   Warhammer battle, which runs for six rounds at a fixed length.
+   Every game here is a fixed-length game — a campaign cannot have
+   somebody rolling at the end of the fifth round to see whether the
+   province changes hands. Drawn-out Conflict still adds one. */
 const BATTLE_MARCH_ROUNDS = 5;
-const roundsFor = () => BATTLE_MARCH_ROUNDS;
+const STANDARD_ROUNDS = 6;
+const roundsFor = muster => (muster || 0) > BATTLE_MARCH_MAX ? STANDARD_ROUNDS : BATTLE_MARCH_ROUNDS;
 
 /* What is actually being fought over. The book rolls a D6 for this
    before deployment; we take it from the region instead, so a place
@@ -3253,7 +3258,7 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
     date: dateLabel(round),
     happening: HAPPENINGS[hap],
     rolled: rolledOnce(HAPPENINGS[hap], boonSeed),
-    rounds: roundsFor(),
+    rounds: roundsFor(muster),
     points: muster,
     table: tableFor(muster),
     format: formatFor(muster),
@@ -4971,6 +4976,108 @@ const takeGift = held => {
 /* The deployment map, drawn to scale on paper colours so it prints
    the same as it looks: zones shaded, terrain laid out, objectives
    marked, and every dimension worked out from the drawing itself. */
+/* What a Battle March pays for, beyond the ground itself — Generals
+   Companion p27. These were added up on paper and typed into the tally
+   sheet, which is two chances to be wrong and no record of where the
+   number came from. Tapped now, and summed here. */
+const VP_GENERAL = 50;
+const VP_BANNER = 25;
+const VP_BSB = 25;
+const vpPerTurnHeld = objective => (objective || {}).kind === "landmark" ? 25 : 10;
+
+/* Dead or Fled is the points value of what you destroyed, and the app
+   already knows what every unit in the campaign cost. */
+const deadOrFledPts = (line, foes) => {
+  const k = line && line.kills || {};
+  return (foes || []).filter(u => k[u.id]).reduce((n, u) => n + unitPts(u), 0);
+};
+const vpFrom = (line, foes, objective) => {
+  const l = line || {};
+  return deadOrFledPts(l, foes) + (l.warlord ? VP_GENERAL : 0) + tnum(l.banners) * VP_BANNER + (l.bsb ? VP_BSB : 0) + tnum(l.held) * vpPerTurnHeld(objective);
+};
+
+/* Two controls for things that used to be typed: a yes-or-no, and a
+   small count with what each one is worth beside it. */
+function Tick({
+  on,
+  onClick,
+  label
+}) {
+  return _jsxs("button", {
+    onClick: onClick,
+    "aria-pressed": on,
+    className: "rounded px-3 py-2 text-sm bg-transparent",
+    style: {
+      border: `1px solid ${on ? "#d0a04a" : INK.rule}`,
+      color: on ? "#d0a04a" : INK.muted,
+      cursor: "pointer"
+    },
+    children: [on ? "\u2611" : "\u2610", " ", label]
+  });
+}
+function Step({
+  label,
+  each,
+  value,
+  onSet
+}) {
+  const nub = live => ({
+    ...serif,
+    fontSize: "1.05rem",
+    lineHeight: 1,
+    padding: "0 7px",
+    background: "transparent",
+    border: "none",
+    color: live ? "#d0a04a" : INK.rule,
+    cursor: live ? "pointer" : "default"
+  });
+  return _jsxs("div", {
+    className: "rounded flex items-center",
+    style: {
+      border: `1px solid ${value > 0 ? "#d0a04a" : INK.rule}`,
+      padding: "3px 6px"
+    },
+    children: [_jsx("span", {
+      className: "text-sm",
+      style: {
+        color: value > 0 ? INK.paper : INK.muted
+      },
+      children: label
+    }), _jsxs("span", {
+      className: "ml-2 inline-flex items-baseline",
+      style: {
+        gap: 0
+      },
+      children: [_jsx("button", {
+        onClick: () => onSet(Math.max(0, value - 1)),
+        disabled: value <= 0,
+        "aria-label": `One fewer: ${label}`,
+        style: nub(value > 0),
+        children: "−"
+      }), _jsx("span", {
+        className: "tnum",
+        style: {
+          ...serif,
+          color: INK.paper,
+          minWidth: 14,
+          textAlign: "center"
+        },
+        children: value
+      }), _jsx("button", {
+        onClick: () => onSet(value + 1),
+        "aria-label": `One more: ${label}`,
+        style: nub(true),
+        children: "+"
+      })]
+    }), _jsxs("span", {
+      className: "tnum ml-1 text-xs",
+      style: {
+        color: INK.muted
+      },
+      children: ["×", each]
+    })]
+  });
+}
 function DeployMap({
   which,
   regionId,
@@ -11074,7 +11181,10 @@ function OldWorldCampaignMap() {
     vp: "",
     warlord: false,
     banners: "",
-    challenges: ""
+    challenges: "",
+    kills: {},
+    bsb: false,
+    held: ""
   });
   const num = v => v === "" || v === null || v === undefined ? 0 : Number(v) || 0;
   const lineDone = l => l && l.slain !== "" && l.lost !== "" && Number.isFinite(+l.slain) && Number.isFinite(+l.lost);
@@ -17713,6 +17823,15 @@ function OldWorldCampaignMap() {
                           children: [_jsxs("strong", {
                             children: [sc.objective.prop.name, "."]
                           }), " ", sc.objective.prop.effect]
+                        }), _jsxs(P, {
+                          muted: true,
+                          children: ["On top of what you win for the ground and for what you kill:", " ", _jsx("strong", {
+                            children: "50"
+                          }), " if the enemy General is slain, has fled, or is fleeing at the end;", " ", _jsx("strong", {
+                            children: "25"
+                          }), " for every enemy standard taken as a trophy, and", " ", _jsx("strong", {
+                            children: "25"
+                          }), " more if their Battle Standard Bearer goes the same way as the General. Generals Companion p27."]
                         }), _jsx("div", {
                           style: {
                             height: 10
@@ -18272,6 +18391,15 @@ function OldWorldCampaignMap() {
             /* In a duel every unit one side killed is a unit the other
                side lost, so the two numbers are the same number typed
                once. With three armies on the table they are not. */
+            const objHere = objectiveFor(b.region);
+            const VP_OBJ = vpPerTurnHeld(objHere);
+            const foesOf = gid => b.generals.filter(x => x !== gid).flatMap(x => ((rosterOf(campaign, x) || {}).units || []).map(u => ({
+              ...u,
+              owner: x
+            })));
+            const deadOrFled = (gid, l) => deadOrFledPts(l, foesOf(gid));
+            const vpOf = (gid, l) => vpFrom(l, foesOf(gid), objHere);
+            const VP_KEYS = ["kills", "warlord", "banners", "bsb", "held"];
             const setLine = (gid, k, v) => setTally(t => {
               const next = {
                 ...t,
@@ -18280,13 +18408,20 @@ function OldWorldCampaignMap() {
                   [k]: v
                 }
               };
-              if (duel && (k === "slain" || k === "lost")) {
+              /* Units slain follows what was ticked off the enemy's
+                 roster rather than being counted twice, and in a
+                 duel one general's slain is the other's lost. */
+              if (k === "kills") next[gid].slain = String(Object.values(v).filter(Boolean).length);
+              if (VP_KEYS.includes(k)) next[gid].vp = String(vpOf(gid, next[gid]));
+              const mirrored = k === "slain" || k === "lost" || k === "kills";
+              if (duel && mirrored) {
                 const other = b.generals.find(x => x !== gid);
-                const mirror = k === "slain" ? "lost" : "slain";
+                const mirror = k === "lost" ? "slain" : "lost";
                 next[other] = {
                   ...(next[other] || blankLine()),
-                  [mirror]: v
+                  [mirror]: next[gid].slain
                 };
+                if (k === "lost") next[other].slain = v;
               }
               return next;
             });
@@ -18887,7 +19022,7 @@ function OldWorldCampaignMap() {
                             style: field,
                             onChange: e => setLine(gid, "lost", e.target.value)
                           })]
-                        }), _jsxs("label", {
+                        }), _jsxs("div", {
                           className: "block",
                           children: [_jsx("span", {
                             className: "block text-xs mb-1",
@@ -18895,28 +19030,16 @@ function OldWorldCampaignMap() {
                               color: INK.muted
                             },
                             children: "Victory points"
-                          }), _jsx("input", {
-                            type: "number",
-                            value: l.vp,
-                            placeholder: "—",
-                            style: field,
-                            onChange: e => setLine(gid, "vp", e.target.value)
-                          })]
-                        }), _jsxs("label", {
-                          className: "block",
-                          children: [_jsx("span", {
-                            className: "block text-xs mb-1",
+                          }), _jsx("div", {
+                            className: "tnum",
                             style: {
-                              color: INK.muted
+                              ...serif,
+                              fontSize: "1.45rem",
+                              color: "#d0a04a",
+                              lineHeight: 1.1,
+                              padding: "2px 0"
                             },
-                            children: "Banners taken"
-                          }), _jsx("input", {
-                            type: "number",
-                            min: "0",
-                            value: l.banners,
-                            placeholder: "—",
-                            style: field,
-                            onChange: e => setLine(gid, "banners", e.target.value)
+                            children: vpOf(gid, l)
                           })]
                         }), isChaos(campaign.generals.find(x => x.id === gid)) && _jsxs("label", {
                           className: "block",
@@ -18934,15 +19057,83 @@ function OldWorldCampaignMap() {
                             style: field,
                             onChange: e => setLine(gid, "challenges", e.target.value)
                           })]
-                        }), _jsxs("button", {
-                          onClick: () => setLine(gid, "warlord", !l.warlord),
-                          className: "rounded px-3 py-2 text-sm bg-transparent",
+                        })]
+                      }), _jsxs("div", {
+                        className: "mt-3",
+                        style: {
+                          borderTop: `1px solid ${INK.rule}`,
+                          paddingTop: 10
+                        },
+                        children: [_jsxs("div", {
+                          className: "flex flex-wrap gap-2 mb-3",
+                          children: [_jsx(Tick, {
+                            on: l.warlord,
+                            onClick: () => setLine(gid, "warlord", !l.warlord),
+                            label: `Their General felled  +${VP_GENERAL}`
+                          }), _jsx(Tick, {
+                            on: l.bsb,
+                            onClick: () => setLine(gid, "bsb", !l.bsb),
+                            label: `Their Battle Standard  +${VP_BSB}`
+                          }), _jsx(Step, {
+                            label: "Standards taken",
+                            each: VP_BANNER,
+                            value: num(l.banners),
+                            onSet: n => setLine(gid, "banners", String(n))
+                          }), _jsx(Step, {
+                            label: objHere.kind === "landmark" ? "Landmark, turns held" : "Troves, turns held",
+                            each: VP_OBJ,
+                            value: num(l.held),
+                            onSet: n => setLine(gid, "held", String(n))
+                          })]
+                        }), _jsxs("span", {
+                          className: "block text-xs mb-1",
                           style: {
-                            border: `1px solid ${l.warlord ? "#d0a04a" : INK.rule}`,
-                            color: l.warlord ? "#d0a04a" : INK.muted,
-                            cursor: "pointer"
+                            color: INK.muted
                           },
-                          children: [l.warlord ? "☑" : "☐", " General felled"]
+                          children: ["Enemy units destroyed, routed or run down", deadOrFled(gid, l) > 0 && _jsxs("span", {
+                            className: "tnum",
+                            style: {
+                              color: "#d0a04a"
+                            },
+                            children: [" \xA0+", deadOrFled(gid, l)]
+                          })]
+                        }), _jsxs("div", {
+                          className: "flex flex-wrap gap-1.5",
+                          children: [foesOf(gid).length === 0 && _jsx("span", {
+                            className: "text-xs",
+                            style: {
+                              color: INK.muted
+                            },
+                            children: "No roster mustered for the other side, so this one is yours to agree at the table."
+                          }), foesOf(gid).map(u => {
+                            const on = !!(l.kills || {})[u.id];
+                            const owner = campaign.generals.find(x => x.id === u.owner);
+                            return _jsxs("button", {
+                              onClick: () => setLine(gid, "kills", {
+                                ...(l.kills || {}),
+                                [u.id]: !on
+                              }),
+                              className: "rounded text-xs bg-transparent",
+                              "aria-pressed": on,
+                              "aria-label": `${titleOf(u) || u.name}, ${unitPts(u)} points`,
+                              title: `${titleOf(u) || u.name} — ${unitPts(u)} points`,
+                              style: {
+                                border: `1px solid ${on ? (owner || {}).color || "#d0a04a" : INK.rule}`,
+                                color: on ? INK.paper : INK.muted,
+                                cursor: "pointer",
+                                padding: "4px 8px",
+                                lineHeight: 1.3,
+                                backgroundColor: on ? "rgba(208,160,74,0.12)" : "transparent"
+                              },
+                              children: [on ? "\u2713 " : "", titleOf(u) || u.name, _jsxs("span", {
+                                className: "tnum",
+                                style: {
+                                  color: INK.muted
+                                },
+                                children: [" ", unitPts(u)]
+                              })]
+                            }, u.id);
+                          })]
                         })]
                       })]
                     }, gid);
@@ -18951,7 +19142,7 @@ function OldWorldCampaignMap() {
                     style: {
                       color: INK.muted
                     },
-                    children: "Two armies, so slain and lost mirror each other — type one side and the other fills itself in."
+                    children: "Two armies, so what one of you destroyed is what the other lost: tick one side’s losses off and the other fills itself in."
                   }), _jsxs("label", {
                     className: "block mt-1",
                     children: [_jsx("span", {
