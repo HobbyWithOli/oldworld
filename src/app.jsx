@@ -3886,6 +3886,17 @@ const VP_BANNER = 25;
 const VP_BSB = 25;
 const vpPerTurnHeld = (objective) => ((objective || {}).kind === "landmark" ? 25 : 10);
 
+/* What each scenario pays out at the end, over and above the fighting.
+   Lost Riches is not here because it does not add a prize — it makes
+   the troves and the landmark worth more, which the buttons for those
+   already know. Property Damage and Nowhere to Run pay nothing extra:
+   the ground itself is the whole of it. */
+const PRIZE = {
+  "access-rights": { vp: 50, label: "Held the passage" },
+  "conquer-new-lands": { vp: 25, label: "Quarter held" },
+  "border-dispute": { vp: 10, label: "Unit in their half" },
+};
+
 /* Everything killing one unit is worth: what it cost, plus the
    General if he was in it, plus its colours if it carried any. */
 const bountyOn = (c, gid, u) =>
@@ -6192,7 +6203,6 @@ export default function OldWorldCampaignMap() {
   });
   const [browsing, setBrowsing] = useState(false);        // the army list, not the roster
   const [previewing, setPreviewing] = useState(false);    // the muster as cards, read only
-  const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
   /* Who held the field, once the rounds are done. It starts as whoever
      leads on points, because that is usually the answer, but the
      campaign cares about the ground rather than the arithmetic and the
@@ -12693,13 +12703,6 @@ const drawRetreat = (opt, picked) => {
                         {gens.map((g) => {
                           const t = tot[g.id];
                           const mineRound = lv.events.filter((e) => e.gid === g.id && e.round === lv.round);
-                          const draft = vpDraft[g.id] || "";
-                          const addFree = () => {
-                            const n = parseInt(draft, 10);
-                            if (!Number.isFinite(n) || n === 0) return;
-                            liveAdd(briefAt, { gid: g.id, vp: n, label: "Points scored" });
-                            setVpDraft((d) => ({ ...d, [g.id]: "" }));
-                          };
                           /* Everything this general could still kill: the
                              other armies' rosters, with what is already
                              dead left in place and struck through. A unit
@@ -12741,6 +12744,17 @@ const drawRetreat = (opt, picked) => {
                                 {sc.objective.kind === "landmark" && (
                                   <Quick onClick={() => liveAdd(briefAt, { gid: g.id, vp: markVP, label: "Landmark held" })}>
                                     Landmark +{markVP}
+                                  </Quick>
+                                )}
+                                {/* What this scenario pays at the end, which
+                                    the free-form box used to be the only way
+                                    to claim. Tapped once per quarter, per unit
+                                    or per passage, like the trove beside it. */}
+                                {PRIZE[(b.motive || {}).key] && (
+                                  <Quick onClick={() => liveAdd(briefAt, {
+                                    gid: g.id, vp: PRIZE[b.motive.key].vp,
+                                    label: PRIZE[b.motive.key].label })}>
+                                    {PRIZE[b.motive.key].label} +{PRIZE[b.motive.key].vp}
                                   </Quick>
                                 )}
                                 {isChaos(g) && (
@@ -12797,17 +12811,7 @@ const drawRetreat = (opt, picked) => {
                                 )}
                               </div>
 
-                              {/* The odd result that pays points on its own
-                                  — Wandering Mercenaries, a trove doubled
-                                  by the Chaos of War — still needs a way in. */}
-                              <div className="flex flex-wrap items-center" style={{ gap: 5, marginTop: 6 }}>
-                                <input value={draft} inputMode="numeric" placeholder="VP"
-                                       onChange={(e) => setVpDraft((d) => ({ ...d, [g.id]: e.target.value.replace(/[^0-9-]/g, "") }))}
-                                       aria-label={`Any other points for ${g.name}`}
-                                       style={{ width: 74, padding: "9px 8px", fontSize: "1rem", color: INKD,
-                                                background: "#fffaf0", border: `1px solid ${RULE}`, borderRadius: 3 }} />
-                                <Quick onClick={addFree}>Anything else</Quick>
-                              </div>
+
 
                               {mineRound.length > 0 && (
                                 <div style={{ marginTop: 6 }}>
@@ -12906,12 +12910,10 @@ const drawRetreat = (opt, picked) => {
                                     : `${tot[leader[0]].vp} victory points to ${tot[leader[1]].vp}.`}
                                 </P>
                                 <P muted>
-                                  Anything still unclaimed goes in above:
-                                  {b.motive && b.motive.key === "conquer-new-lands" && " 25 a quarter held,"}
-                                  {b.motive && b.motive.key === "access-rights" && " 50 for holding the passage,"}
-                                  {b.motive && b.motive.key === "border-dispute" && " 10 a unit in their half,"}
-                                  {" "}and whatever the Chaos of War paid out. Standards, their
-                                  General and every unit you destroyed are already counted.
+                                  {PRIZE[(b.motive || {}).key]
+                                    ? `Claim the ground above before you file it: ${PRIZE[b.motive.key].vp} for each, tapped once each time. `
+                                    : "There is no prize here but the ground itself. "}
+                                  Standards, their General and every unit you destroyed are counted already.
                                 </P>
 
                                 <div style={{ fontSize: "0.78rem", color: FAINT, margin: "10px 0 4px" }}>

@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "21eb701c78";
+const BUILD = "54c0b41ce0";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5014,6 +5014,26 @@ const VP_BANNER = 25;
 const VP_BSB = 25;
 const vpPerTurnHeld = objective => (objective || {}).kind === "landmark" ? 25 : 10;
 
+/* What each scenario pays out at the end, over and above the fighting.
+   Lost Riches is not here because it does not add a prize — it makes
+   the troves and the landmark worth more, which the buttons for those
+   already know. Property Damage and Nowhere to Run pay nothing extra:
+   the ground itself is the whole of it. */
+const PRIZE = {
+  "access-rights": {
+    vp: 50,
+    label: "Held the passage"
+  },
+  "conquer-new-lands": {
+    vp: 25,
+    label: "Quarter held"
+  },
+  "border-dispute": {
+    vp: 10,
+    label: "Unit in their half"
+  }
+};
+
 /* Everything killing one unit is worth: what it cost, plus the
    General if he was in it, plus its colours if it carried any. */
 const bountyOn = (c, gid, u) => unitPts(u) + (isTheGeneral(c, gid, u) ? VP_GENERAL : 0) + (carriesBattleStandard(u) ? VP_BSB : carriesStandard(u) ? VP_BANNER : 0);
@@ -8912,7 +8932,6 @@ function OldWorldCampaignMap() {
   });
   const [browsing, setBrowsing] = useState(false); // the army list, not the roster
   const [previewing, setPreviewing] = useState(false); // the muster as cards, read only
-  const [vpDraft, setVpDraft] = useState({}); // generalId -> what is typed in the box
   /* Who held the field, once the rounds are done. It starts as whoever
      leads on points, because that is usually the answer, but the
      campaign cares about the ground rather than the arithmetic and the
@@ -17316,20 +17335,6 @@ function OldWorldCampaignMap() {
                   }), gens.map(g => {
                     const t = tot[g.id];
                     const mineRound = lv.events.filter(e => e.gid === g.id && e.round === lv.round);
-                    const draft = vpDraft[g.id] || "";
-                    const addFree = () => {
-                      const n = parseInt(draft, 10);
-                      if (!Number.isFinite(n) || n === 0) return;
-                      liveAdd(briefAt, {
-                        gid: g.id,
-                        vp: n,
-                        label: "Points scored"
-                      });
-                      setVpDraft(d => ({
-                        ...d,
-                        [g.id]: ""
-                      }));
-                    };
                     /* Everything this general could still kill: the
                        other armies' rosters, with what is already
                        dead left in place and struck through. A unit
@@ -17424,6 +17429,13 @@ function OldWorldCampaignMap() {
                             label: "Landmark held"
                           }),
                           children: ["Landmark +", markVP]
+                        }), PRIZE[(b.motive || {}).key] && _jsxs(Quick, {
+                          onClick: () => liveAdd(briefAt, {
+                            gid: g.id,
+                            vp: PRIZE[b.motive.key].vp,
+                            label: PRIZE[b.motive.key].label
+                          }),
+                          children: [PRIZE[b.motive.key].label, " +", PRIZE[b.motive.key].vp]
                         }), isChaos(g) && _jsx(Quick, {
                           onClick: () => liveAdd(briefAt, {
                             gid: g.id,
@@ -17491,34 +17503,6 @@ function OldWorldCampaignMap() {
                               })]
                             }, u.id);
                           })
-                        })]
-                      }), _jsxs("div", {
-                        className: "flex flex-wrap items-center",
-                        style: {
-                          gap: 5,
-                          marginTop: 6
-                        },
-                        children: [_jsx("input", {
-                          value: draft,
-                          inputMode: "numeric",
-                          placeholder: "VP",
-                          onChange: e => setVpDraft(d => ({
-                            ...d,
-                            [g.id]: e.target.value.replace(/[^0-9-]/g, "")
-                          })),
-                          "aria-label": `Any other points for ${g.name}`,
-                          style: {
-                            width: 74,
-                            padding: "9px 8px",
-                            fontSize: "1rem",
-                            color: INKD,
-                            background: "#fffaf0",
-                            border: `1px solid ${RULE}`,
-                            borderRadius: 3
-                          }
-                        }), _jsx(Quick, {
-                          onClick: addFree,
-                          children: "Anything else"
                         })]
                       }), mineRound.length > 0 && _jsx("div", {
                         style: {
@@ -17659,7 +17643,7 @@ function OldWorldCampaignMap() {
                           children: drawn ? `Both armies on ${tot[leader[0]].vp} victory points.` : `${tot[leader[0]].vp} victory points to ${tot[leader[1]].vp}.`
                         }), _jsxs(P, {
                           muted: true,
-                          children: ["Anything still unclaimed goes in above:", b.motive && b.motive.key === "conquer-new-lands" && " 25 a quarter held,", b.motive && b.motive.key === "access-rights" && " 50 for holding the passage,", b.motive && b.motive.key === "border-dispute" && " 10 a unit in their half,", " ", "and whatever the Chaos of War paid out. Standards, their General and every unit you destroyed are already counted."]
+                          children: [PRIZE[(b.motive || {}).key] ? `Claim the ground above before you file it: ${PRIZE[b.motive.key].vp} for each, tapped once each time. ` : "There is no prize here but the ground itself. ", "Standards, their General and every unit you destroyed are counted already."]
                         }), _jsx("div", {
                           style: {
                             fontSize: "0.78rem",
