@@ -55,6 +55,37 @@
   code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.86em; }
   .fail { color: var(--bad); }
   .muted { color: var(--faint); }
+  .split { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 24px; align-items: start; }
+  @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
+  .armies { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+  .unit {
+    display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left;
+    padding: 5px 8px; margin-bottom: 3px; font: inherit; font-size: 0.86rem;
+    background: #fffaf0; border: 1px solid var(--rule); border-radius: 3px;
+    color: var(--ink); cursor: pointer;
+  }
+  .unit:hover:not(:disabled) { background: #fff; border-color: var(--gold); }
+  .unit:disabled { cursor: default; opacity: 0.5; text-decoration: line-through; background: transparent; }
+  .unit .pts { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--faint); }
+  .unit .mark { color: var(--gold); width: 2.2em; flex: none; }
+  .marks { display: flex; gap: 3px; margin-left: 4px; }
+  .marks button {
+    font-size: 0.68rem; padding: 1px 5px; background: transparent; color: var(--faint);
+    border: 1px solid var(--rule); border-radius: 2px; line-height: 1.5;
+  }
+  .marks button[aria-pressed=true] { background: var(--gold); color: var(--paper); border-color: var(--gold); }
+  .score { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+  .ev { font-size: 0.78rem; color: var(--faint); display: flex; gap: 6px; align-items: baseline; }
+  .ev button { font-size: 0.68rem; padding: 0 4px; background: transparent;
+               color: var(--faint); border: 1px solid var(--rule); border-radius: 2px; }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .quick button { background: transparent; color: var(--ink); border: 1px solid var(--rule); }
+  /* One of the app's spare colours is a pale parchment, which vanishes
+     against this page as a bare glyph. An outlined chip keeps every
+     army's colour legible without changing what colour it is. */
+  .sw { display: inline-block; width: 0.72em; height: 0.72em; border-radius: 2px;
+        border: 1px solid var(--faint); vertical-align: -0.04em; margin-right: 4px; }
+  #claimant { width: auto; min-width: 9em; display: inline-block; }
 </style>
 </head>
 <body>
@@ -82,6 +113,12 @@
         <option value="">no</option><option value="1">yes</option>
       </select></label>
     </div>
+    <label><span>First army raises its muster</span><select id="uneven">
+      <option value="0">no — everyone level</option>
+      <option value="1">by one step</option>
+      <option value="2">by two steps</option>
+      <option value="3">by three steps</option>
+    </select></label>
     <p class="note" id="situation"></p>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">
       <button id="sweep">Sweep everything</button>
@@ -92,13 +129,26 @@
 
   <div class="out">
     <div id="checks"></div>
-    <div id="one"></div>
+    <div class="split">
+      <div id="one"></div>
+      <div id="mapwrap">
+        <h2>The map</h2>
+        <div id="map"></div>
+        <div id="terrain"></div>
+      </div>
+    </div>
+    <div id="musterPanel"></div>
+    <div id="scoring"></div>
     <div id="sweepout"></div>
   </div>
 </main>
 
 <script type="module">
 import * as E from "./engine.js";
+/* The same specifiers engine.js uses, so the app's components run on
+   the very React instance they were compiled against. */
+import React from "https://esm.sh/react@18.3.1";
+import { createRoot } from "https://esm.sh/react-dom@18.3.1/client";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -109,6 +159,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<"
    are built the way the app builds them at reveal, so the scenario
    gets what it would really get. */
 const GENERALS = ["oli", "josh", "jonny", "nick", "phil", "alex"];
+const COLOR = Object.fromEntries(GENERALS.map((g, i) => [g, E.SPARE_COLORS[i % E.SPARE_COLORS.length]]));
+const Cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const REGIONS = E.SEED.map((t) => ({ id: t.id, name: t.name }));
 const MOTIVES = Object.keys(E.MOTIVES);
 const MUSTERS = E.MUSTER_LADDER;
@@ -180,6 +232,24 @@ const CHECKS = [
      && s.seasonBattle.every((l) => typeof l === "string" && l.trim().length > 0)],
   ["every army is mustered at something", (s, b) =>
     b.generals.every((g) => Number(s.musters[g]) > 0)],
+  ["nobody musters above the ceiling",
+   (s, b) => b.generals.every((g) => s.musters[g] <= E.MUSTER_CEILING)],
+  ["an army level with the largest is owed nothing",
+   (s, b) => {
+     const top = Math.max(...b.generals.map((g) => s.musters[g]));
+     return b.generals.every((g) => s.musters[g] !== top || (s.boons[g] || []).length === 0);
+   }],
+  ["an army that gave away points is owed something for it",
+   (s, b) => {
+     const top = Math.max(...b.generals.map((g) => s.musters[g]));
+     return b.generals.every((g) =>
+       s.musters[g] >= top || (s.boons[g] || []).length >= 1);
+   }],
+  ["nobody is owed the same boon twice",
+   (s, b) => b.generals.every((g) => {
+     const names = (s.boons[g] || []).map((x) => x.n);
+     return names.length === new Set(names).size;
+   })],
   ["the scenario pays what its own table says",
    (s, b) => {
      const prize = E.PRIZE[b.motive.key];
@@ -205,14 +275,24 @@ const read = () => ({
   muster: Number($("muster").value),
   round: Number($("round").value),
   siege: !!$("siege").value,
+  uneven: Number($("uneven").value),
 });
+
+/* Armies are level until somebody spends campaign points to bring
+   more, so the uneven case only exists when there is a campaign to
+   read the steps from. With no campaign, scenarioFor falls back to
+   the flat muster — which is why the bench has to supply one to reach
+   the boons at all. */
+const campaignFor = (cfg) => (cfg.uneven
+  ? { muster: cfg.muster, musterSteps: { [GENERALS[0]]: cfg.uneven } }
+  : null);
 
 const line = (k, v) => `<dt>${esc(k)}</dt><dd>${v}</dd>`;
 
 function showOne() {
   const cfg = read();
   const b = battleFor(cfg);
-  const s = E.scenarioFor(b, cfg.muster, cfg.round, null);
+  const s = E.scenarioFor(b, cfg.muster, cfg.round, campaignFor(cfg));
   $("situation").innerHTML = s
     ? `${esc(E.MOTIVES[cfg.motive].name)} — ${esc(s.firstWhy)}`
     : '<span class="fail">no scenario produced</span>';
@@ -257,6 +337,255 @@ function showOne() {
       ? `<ul class="note" style="margin:6px 0 0;padding-left:18px">${
           s.seasonBattle.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`
       : `<p class="note muted">nothing extra on the battlefield this season</p>`}`;
+
+  showMap(s, b);
+  showMuster(s, b, cfg);
+  showScoring();
+}
+
+/* ---- the map -------------------------------------------------------
+   The app's own DeployMap, mounted here. Tracing the geometry into a
+   second drawing would have looked the same and proved nothing; this
+   way the bench is looking at the picture the table gets. */
+const mapRoot = createRoot($("map"));
+const terrainRoot = createRoot($("terrain"));
+function showMap(s, b) {
+  const biome = b.region ? E.BIOME_OF[b.region] : null;
+  mapRoot.render(React.createElement(E.DeployMap, {
+    which: s.deployKey,
+    regionId: b.region,
+    biome,
+    objective: s.objective,
+    colors: b.generals.map((g) => COLOR[g]),
+  }));
+  terrainRoot.render(React.createElement(E.TerrainKey, {
+    regionId: b.region, biome, deployKey: s.deployKey, objective: s.objective,
+  }));
+}
+
+/* ---- the muster -----------------------------------------------------
+   Not just how many points each army brings, but why: who is behind,
+   what the campaign hands them to make up for it, and what the Grand
+   Army percentages allow at that size. */
+function showMuster(s, b, cfg) {
+  const vp = E.vpScale(s.points);
+  const bm = s.points <= E.BATTLE_MARCH_MAX;
+  const pc = (f) => Math.round(f * 100);
+  const limits = E.UNIT_CATS.map((c) => {
+    const lim = E.STD_CAT[c.key] || {};
+    if (lim.max !== undefined)
+      return `${c.name} at most ${pc(lim.max)}% — ${Math.floor(lim.max * s.points)} pts`;
+    if (lim.min !== undefined)
+      return `${c.name} at least ${pc(lim.min)}% — ${Math.ceil(lim.min * s.points)} pts`;
+    return null;
+  }).filter(Boolean);
+
+  $("musterPanel").innerHTML = `
+    <h2>The muster</h2>
+    <table>
+      <thead><tr><th>Army</th><th>Brings</th><th>Behind by</th><th>What the campaign gives them</th></tr></thead>
+      <tbody>${b.generals.map((g) => {
+        const mine = s.musters[g] || 0;
+        const top = Math.max(...Object.values(s.musters));
+        const boons = E.boonsFor(s.musters, g, `${cfg.region}:${cfg.round}`) || [];
+        return `<tr>
+          <td><span class="sw" style="background:${COLOR[g]}"></span>${esc(Cap(g))}</td>
+          <td class="tnum">${mine}</td>
+          <td class="tnum">${top - mine ? top - mine : "—"}</td>
+          <td>${boons.length
+            ? boons.map((x) => `<strong>${esc(x.title)}</strong> <span class="muted">${esc(x.effect)}</span>`).join("<br>")
+            : '<span class="muted">nothing — they are level with the largest army</span>'}</td>
+        </tr>`;
+      }).join("")}</tbody>
+    </table>
+    <p class="note" style="margin-top:10px">
+      ${bm ? "Battle March" : "a standard battle"} at ${s.points} points:
+      ${s.rounds} rounds, at least ${bm ? E.BM_MIN_UNITS : E.STD_MIN_UNITS} non-character units,
+      a general worth ${vp.general} and colours ${vp.banner}.
+    </p>
+    <p class="note muted">${limits.map(esc).join(" · ")}</p>`;
+}
+
+/* ---- scoring --------------------------------------------------------
+   Victory points, without fighting a battle to reach them. Each army
+   gets a roster built to cover every case a bounty can be: a plain
+   regiment, one that bought a standard, the Battle Standard itself,
+   and the General — plus toggles, so any combination can be made and
+   the arithmetic watched.
+
+   The totals come from the app's own liveTotals over the app's own
+   events, so this is the real ledger and not a second opinion of it. */
+/* Priced the way the catalogue prices them: pts, and per: "unit" so
+   the upgrade is bought once rather than per model. */
+const UPGRADES = [
+  { label: "Standard bearer", pts: 10, per: "unit" },
+  { label: "Battle Standard Bearer", pts: 25, per: "unit" },
+];
+const unit = (id, name, cat, pts, extra = {}) => ({
+  id, name, cat, pts, options: UPGRADES, opts: {}, ...extra,
+});
+const freshRoster = (gid) => [
+  unit(`${gid}-gen`, "Lord on foot", "character", 125, { general: true }),
+  unit(`${gid}-bsb`, "Paladin", "character", 120, { opts: { 1: true } }),
+  unit(`${gid}-knights`, "Knights of the Realm", "core", 166, { opts: { 0: true } }),
+  unit(`${gid}-foot`, "Men-at-arms", "core", 60),
+  unit(`${gid}-rare`, "Field Trebuchet", "rare", 90),
+];
+
+let S = null;   // the scoring state: rosters, events, round
+const resetScoring = (b) => {
+  S = {
+    rosters: Object.fromEntries(b.generals.map((g) => [g, freshRoster(g)])),
+    events: [],
+    gens: b.generals.slice(),
+    claimant: b.generals[0],
+  };
+};
+const scoringCampaign = () => ({
+  rosters: Object.fromEntries(Object.entries(S.rosters).map(([g, units]) => [g, { units }])),
+});
+
+const addEvent = (ev) => {
+  S.events.push({ id: `e-${S.events.length}-${Math.random().toString(36).slice(2, 6)}`, ...ev });
+  showScoring();
+};
+const undoEvent = (id) => { S.events = S.events.filter((e) => e.id !== id); showScoring(); };
+
+function showScoring() {
+  const cfg = read();
+  const b = battleFor(cfg);
+  const s = E.scenarioFor(b, cfg.muster, cfg.round, campaignFor(cfg));
+  if (!S || S.gens.join() !== b.generals.join()) resetScoring(b);
+  const c = scoringCampaign();
+  const muster = s.points;
+  const vp = E.vpScale(muster);
+  const tot = E.liveTotals({ events: S.events, round: cfg.round }, b.generals);
+  const killed = new Set(S.events.filter((e) => e.unitId).map((e) => e.unitId));
+  const prize = E.PRIZE[cfg.motive];
+  const held = E.vpPerTurnHeld(s.objective);
+
+  const leader = b.generals.slice().sort((x, y) => tot[y].vp - tot[x].vp)[0];
+  const level = b.generals.filter((g) => tot[g].vp === tot[leader].vp).length > 1;
+
+  const army = (owner) => {
+    const foes = b.generals.filter((g) => g !== owner);
+    return `<div>
+      <h2 style="margin-top:0"><span class="sw" style="background:${COLOR[owner]}"></span>${esc(Cap(owner))}'s army
+        <span class="muted">— ${foes.map(Cap).map(esc).join(" / ")} claim${foes.length > 1 ? "" : "s"} these</span></h2>
+      ${S.rosters[owner].map((u, i) => {
+        const dead = killed.has(u.id);
+        const worth = E.bountyOn(c, owner, u, muster);
+        const parts = E.bountyParts(c, owner, u, muster);
+        const mark = E.bountyMark(c, owner, u);
+        return `<div style="display:flex;align-items:center;gap:4px">
+          <button class="unit" ${dead ? "disabled" : ""}
+                  data-kill="${esc(owner)}|${i}" title="${esc(parts.join(" · "))}">
+            <span class="mark">${mark}</span>
+            <span>${esc(E.callOf(u) || u.name)}</span>
+            <span class="pts">${worth}</span>
+          </button>
+          <span class="marks">
+            ${u.cat === "character"
+              ? `<button data-mark="${esc(owner)}|${i}|general" aria-pressed="${!!u.general}"
+                         title="Lead the army">★</button>`
+              : `<span style="width:1.9em" title="Only a character can be the General"></span>`}
+            <button data-mark="${esc(owner)}|${i}|std" aria-pressed="${!!u.opts[0]}" title="Standard bearer">⚑</button>
+            <button data-mark="${esc(owner)}|${i}|bsb" aria-pressed="${!!u.opts[1]}" title="Battle Standard">⚑⚑</button>
+          </span>
+        </div>`;
+      }).join("")}
+      <p class="note muted" style="margin:4px 0 0">
+        ${esc(Cap(owner))} has lost ${tot[owner].lost} ${tot[owner].lost === 1 ? "unit" : "units"}.</p>
+    </div>`;
+  };
+
+  $("scoring").innerHTML = `
+    <h2>Scoring</h2>
+    <p class="note">
+      Tap a regiment to destroy it — whoever is against its owner claims the bounty.
+      The marks beside each one change what it is worth, so every combination can be
+      tried. Totals are the app's own, over the app's own events.
+    </p>
+    <table style="margin:10px 0 14px"><tbody><tr>
+      ${b.generals.map((g) => `<td style="width:${Math.floor(100 / b.generals.length)}%">
+        <div class="muted" style="font-size:0.8rem"><span class="sw" style="background:${COLOR[g]}"></span>${esc(Cap(g))}</div>
+        <div class="score">${tot[g].vp}</div>
+        <div class="muted" style="font-size:0.74rem">
+          ${tot[g].slain} slain · ${tot[g].banners} colours${tot[g].warlord ? " · took a general" : ""}
+        </div></td>`).join("")}
+    </tr></tbody></table>
+
+    ${b.generals.length > 2 ? `<p class="note">
+      Claiming kills: <select id="claimant">${b.generals.map((g) =>
+        `<option value="${esc(g)}" ${g === S.claimant ? "selected" : ""}>${esc(Cap(g))}</option>`).join("")}</select>
+      <span class="muted">— with three or more armies on the field, who struck the blow
+      is a question, and the loss is charged only to the regiment's owner.</span></p>` : ""}
+
+    <div class="quick">
+      ${b.generals.map((g) => `<button data-hold="${esc(g)}">${esc(Cap(g))} holds the
+        ${s.objective.kind === "landmark" ? "landmark" : "trove"} +${held}</button>`).join("")}
+    </div>
+    ${prize ? `<div class="quick">${b.generals.map((g) =>
+      `<button data-prize="${esc(g)}">${esc(Cap(g))}: ${esc(prize.label.toLowerCase())} +${prize.vp}</button>`).join("")}
+      </div>` : `<p class="note muted">This scenario pays no end-of-game prize — the ground is the whole of it.</p>`}
+
+    <div class="armies" style="margin-top:14px">${b.generals.map(army).join("")}</div>
+
+    <h2>The ledger</h2>
+    ${S.events.length
+      ? `<div class="scroll" style="max-height:220px">${S.events.map((e) => `
+          <div class="ev"><button data-undo="${esc(e.id)}">undo</button>
+            <span><span class="sw" style="background:${COLOR[e.gid]}"></span>${esc(Cap(e.gid))}</span>
+            <span>${esc(e.label)}</span>
+            <span class="tnum" style="margin-left:auto">+${e.vp}</span></div>`).join("")}</div>`
+      : `<p class="note muted">Nothing claimed yet.</p>`}
+
+    <p style="margin-top:12px">
+      ${level
+        ? `<span class="pill">Level on points</span>`
+        : `<span class="pill ok">${esc(Cap(leader))} wins it</span>`}
+      <button class="ghost" id="rescore" style="margin-left:10px">Start again</button>
+    </p>`;
+
+  $("scoring").querySelectorAll("[data-kill]").forEach((el) => el.addEventListener("click", () => {
+    const [owner, i] = el.dataset.kill.split("|");
+    const u = S.rosters[owner][Number(i)];
+    /* The chosen claimant, unless it is the owner's own regiment —
+       nobody claims a bounty on their own, so it falls to the next. */
+    const foe = S.claimant && S.claimant !== owner
+      ? S.claimant : b.generals.find((g) => g !== owner);
+    addEvent({
+      gid: foe, unitId: u.id, foe: owner, slain: 1,
+      vp: E.bountyOn(c, owner, u, muster),
+      banners: E.carriesStandard(u) || E.carriesBattleStandard(u) ? 1 : 0,
+      warlord: E.isTheGeneral(c, owner, u),
+      label: `${E.callOf(u) || u.name} destroyed`,
+    });
+  }));
+  $("scoring").querySelectorAll("[data-mark]").forEach((el) => el.addEventListener("click", () => {
+    const [owner, i, which] = el.dataset.mark.split("|");
+    const u = S.rosters[owner][Number(i)];
+    if (which === "general") {
+      /* Only one character leads, and the builder clears the rest when
+         you nominate — so the sandbox does too, or you could make a
+         state here that the app would never let you reach. */
+      const was = !!u.general;
+      S.rosters[owner].forEach((x) => { x.general = false; });
+      u.general = !was;
+    }
+    if (which === "std") u.opts = { ...u.opts, 0: !u.opts[0] };
+    if (which === "bsb") u.opts = { ...u.opts, 1: !u.opts[1] };
+    showScoring();
+  }));
+  $("scoring").querySelectorAll("[data-hold]").forEach((el) => el.addEventListener("click", () =>
+    addEvent({ gid: el.dataset.hold, vp: held, label: `held the ${s.objective.kind === "landmark" ? "landmark" : "trove"} a turn` })));
+  $("scoring").querySelectorAll("[data-prize]").forEach((el) => el.addEventListener("click", () =>
+    addEvent({ gid: el.dataset.prize, vp: prize.vp, label: prize.label.toLowerCase() })));
+  $("scoring").querySelectorAll("[data-undo]").forEach((el) =>
+    el.addEventListener("click", () => undoEvent(el.dataset.undo)));
+  const claim = $("claimant");
+  if (claim) claim.addEventListener("change", () => { S.claimant = claim.value; showScoring(); });
+  $("rescore").addEventListener("click", () => { resetScoring(b); showScoring(); });
 }
 
 /* ---- the sweep ------------------------------------------------------
@@ -264,6 +593,89 @@ function showOne() {
    sizes of game and in all four seasons. It is a few thousand
    scenarios, which is nothing, and it is the only way to be sure the
    odd combination is not the broken one. */
+/* ---- what a kill is worth, written out by hand ----------------------
+   These numbers are not derived from bountyOn — they are what the
+   rules say a 100-point regiment is worth in each state, worked out
+   once on paper. Deriving them from the function under test would
+   produce a check that agrees with any bug it is given.
+
+   A unit of 100 points, in a Battle March (general 50, colours 25)
+   and in a standard battle (general 100, colours 50). The Battle
+   Standard upgrade costs 25 points, which is why the rows carrying it
+   are 25 dearer before the bounty is added at all. */
+const SCORING_CASES = [
+  { muster: 500,  marks: {},                       base: 100, want: 100, why: "a plain regiment is worth its points" },
+  { muster: 500,  marks: { std: 1 },               base: 110, want: 135, why: "colours in the unit, +25" },
+  { muster: 500,  marks: { bsb: 1 },               base: 125, want: 175, why: "the Battle Standard, worth double colours" },
+  { muster: 500,  marks: { general: 1 },           base: 100, want: 150, why: "the General, +50" },
+  { muster: 500,  marks: { general: 1, std: 1 },   base: 110, want: 185, why: "the General with colours" },
+  { muster: 500,  marks: { general: 1, bsb: 1 },   base: 125, want: 225, why: "the General carrying the Battle Standard" },
+  { muster: 1000, marks: {},                       base: 100, want: 100, why: "points alone do not scale" },
+  { muster: 1000, marks: { std: 1 },               base: 110, want: 160, why: "colours are 50 in a standard battle" },
+  { muster: 1000, marks: { bsb: 1 },               base: 125, want: 225, why: "the Battle Standard, +100" },
+  { muster: 1000, marks: { general: 1 },           base: 100, want: 200, why: "the General, +100" },
+  { muster: 1000, marks: { general: 1, std: 1 },   base: 110, want: 260, why: "the General with colours" },
+  { muster: 1000, marks: { general: 1, bsb: 1 },   base: 125, want: 325, why: "the General carrying the Battle Standard" },
+];
+
+function scoringSweep() {
+  const out = [];
+  for (const k of SCORING_CASES) {
+    const u = {
+      /* A General is a character, so the rows that test the General
+         bounty have to be one. Marking a regiment as general does
+         nothing, by design — there is a check for that below. */
+      id: "u", name: "Regiment", cat: k.marks.general ? "character" : "core", pts: 100,
+      options: UPGRADES,
+      opts: { ...(k.marks.std ? { 0: true } : {}), ...(k.marks.bsb ? { 1: true } : {}) },
+      general: !!k.marks.general,
+    };
+    const c = { rosters: { oli: { units: [u] } } };
+    const pts = E.unitPts(u);
+    const got = E.bountyOn(c, "oli", u, k.muster);
+    out.push({ ...k, pts, got, ok: got === k.want && pts === k.base });
+  }
+
+  /* The ledger itself: that a kill is charged to the army that owned
+     the unit, and to no one else. Between two armies this is the same
+     either way, which is how it went unnoticed; with three it is not. */
+  const ev = (o) => ({ gid: "oli", foe: "josh", slain: 1, vp: 100, banners: 1, warlord: true, ...o });
+  const three = E.liveTotals({ events: [ev({})], round: 1 }, ["oli", "josh", "jonny"]);
+  const ledger = [
+    { what: "the killer banks the points", ok: three.oli.vp === 100 },
+    { what: "the owner is charged the loss", ok: three.josh.lost === 1 },
+    { what: "a third army is not charged a loss it never took", ok: three.jonny.lost === 0 },
+    { what: "taking a general is remembered", ok: three.oli.warlord === true },
+    { what: "colours are counted", ok: three.oli.banners === 1 },
+    { what: "an older event with no owner still charges the other army",
+      ok: (() => { const t = E.liveTotals({ events: [{ gid: "oli", slain: 1, vp: 50 }], round: 1 }, ["oli", "josh"]);
+                   return t.josh.lost === 1; })() },
+    /* Marking a regiment as the General is not a way to make it worth
+       more: a General is a character, and the campaign holds that line
+       whatever the flag on the row says. */
+    { what: "a regiment flagged as General is still only worth its points",
+      ok: (() => {
+        const u = { id: "r", name: "Regiment", cat: "core", pts: 100, options: UPGRADES, opts: {}, general: true };
+        return E.bountyOn({ rosters: { oli: { units: [u] } } }, "oli", u, 1000) === 100;
+      })() },
+    { what: "with no character flagged, the first one leads",
+      ok: (() => {
+        const a = { id: "a", name: "Paladin", cat: "character", pts: 90, options: UPGRADES, opts: {} };
+        const b2 = { id: "b", name: "Damsel", cat: "character", pts: 80, options: UPGRADES, opts: {} };
+        const g = E.generalIn([a, b2]);
+        return !!g && g.id === "a";
+      })() },
+    { what: "a flagged character leads even when it is not the first",
+      ok: (() => {
+        const a = { id: "a", name: "Paladin", cat: "character", pts: 90, options: UPGRADES, opts: {} };
+        const b2 = { id: "b", name: "Damsel", cat: "character", pts: 80, options: UPGRADES, opts: {}, general: true };
+        const g = E.generalIn([a, b2]);
+        return !!g && g.id === "b";
+      })() },
+  ];
+  return { out, ledger };
+}
+
 function sweep() {
   const started = performance.now();
   const rows = [];
@@ -274,11 +686,12 @@ function sweep() {
     for (const region of places)
       for (const sides of [2, 3, 4, 5, 6])
         for (const muster of MUSTERS)
-          for (const round of [1, 4, 7, 10]) {
-            const cfg = { motive, region, sides, muster, round, siege: false };
+          for (const round of [1, 4, 7, 10])
+          for (const uneven of [0, 2]) {
+            const cfg = { motive, region, sides, muster, round, siege: false, uneven };
             const b = battleFor(cfg);
             let s = null, blew = null;
-            try { s = E.scenarioFor(b, muster, round, null); }
+            try { s = E.scenarioFor(b, muster, round, campaignFor(cfg)); }
             catch (e) { blew = e.message; }
             tally.n++;
             const results = s ? runChecks(s, b) : [{ what: "a scenario comes out at all", pass: false, err: blew }];
@@ -318,8 +731,33 @@ function sweep() {
           <td>${r.failed.map((f) => esc(f.what)).join("; ")}</td></tr>`).join("")}
         </tbody></table></div>` : ""}
 
+    <h2>What a kill is worth</h2>
+    ${scoringTable()}
+
     <h2>What comes out, across the whole campaign</h2>
     ${spread()}`;
+}
+
+function scoringTable() {
+  const { out, ledger } = scoringSweep();
+  const bad = out.filter((r) => !r.ok).length + ledger.filter((r) => !r.ok).length;
+  return `
+    <p><span class="pill ${bad ? "bad" : "ok"}">${bad ? bad + " wrong" : "all " + (out.length + ledger.length) + " hold"}</span>
+      <span class="muted">checked against figures worked out on paper, not against the formula</span></p>
+    <table>
+      <thead><tr><th>Game</th><th>The unit</th><th>Costs</th><th>Worth</th><th>Wanted</th><th></th></tr></thead>
+      <tbody>${out.map((r) => `<tr class="${r.ok ? "" : "bad"}">
+        <td>${r.muster > E.BATTLE_MARCH_MAX ? "standard" : "march"}</td>
+        <td>${[r.marks.general ? "★ General" : "", r.marks.bsb ? "⚑⚑ Battle Standard"
+              : r.marks.std ? "⚑ colours" : ""].filter(Boolean).join(" + ") || "plain"}</td>
+        <td class="tnum">${r.pts}</td>
+        <td class="tnum">${r.got}</td>
+        <td class="tnum">${r.want}</td>
+        <td class="muted">${esc(r.why)}</td></tr>`).join("")}
+      </tbody>
+    </table>
+    <table style="margin-top:10px"><tbody>${ledger.map((r) => `<tr class="${r.ok ? "" : "bad"}">
+      <td style="width:1.6em">${r.ok ? "✓" : "✗"}</td><td>${esc(r.what)}</td></tr>`).join("")}</tbody></table>`;
 }
 
 /* A sweep that passes every check can still be lopsided — one
@@ -362,7 +800,7 @@ fill($("muster"), MUSTERS, (n) => `${n} pts`);
 fill($("round"), Array.from({ length: 12 }, (_, i) => i + 1), (n) => `Round ${n}`);
 $("muster").value = String(E.DEFAULT_MUSTER);
 
-for (const id of ["motive", "region", "sides", "muster", "round", "siege"])
+for (const id of ["motive", "region", "sides", "muster", "round", "siege", "uneven"])
   $(id).addEventListener("change", showOne);
 $("sweep").addEventListener("click", sweep);
 $("random").addEventListener("click", () => {

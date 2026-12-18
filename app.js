@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "d1c24762fd";
+const BUILD = "156ece9fe3";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -4748,7 +4748,15 @@ const liveTotals = (lv, gids) => {
     mine.banners += e.banners || 0;
     mine.challenges += e.challenges || 0;
     if (e.warlord) mine.warlord = true;
-    for (const other of gids) if (other !== e.gid) t[other].lost += e.slain || 0;
+    /* Whose unit it was. Between two armies this is simply the other
+       one, which is why it went unrecorded for so long; in a three-way
+       it is not, and charging the loss to everybody but the killer had
+       Jonny mourning regiments he never owned. Events filed before the
+       owner was recorded fall back to the old reading, which is still
+       right for the two-army battles that produced them. */
+    if (e.foe) {
+      if (t[e.foe]) t[e.foe].lost += e.slain || 0;
+    } else for (const other of gids) if (other !== e.gid) t[other].lost += e.slain || 0;
   }
   return t;
 };
@@ -17373,6 +17381,7 @@ function OldWorldCampaignMap() {
                     const kill = u => liveAdd(briefAt, {
                       gid: g.id,
                       unitId: u.id,
+                      foe: u.owner,
                       slain: 1,
                       vp: bountyOn(campaign, u.owner, u, muster),
                       banners: carriesStandard(u) || carriesBattleStandard(u) ? 1 : 0,

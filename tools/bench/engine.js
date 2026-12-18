@@ -3760,7 +3760,9 @@ const liveTotals = (lv, gids) => {
     mine.banners += e.banners || 0;
     mine.challenges += e.challenges || 0;
     if (e.warlord) mine.warlord = true;
-    for (const other of gids) if (other !== e.gid) t[other].lost += e.slain || 0;
+    if (e.foe) {
+      if (t[e.foe]) t[e.foe].lost += e.slain || 0;
+    } else for (const other of gids) if (other !== e.gid) t[other].lost += e.slain || 0;
   }
   return t;
 };
@@ -15232,6 +15234,7 @@ function OldWorldCampaignMap() {
                     const kill = u => liveAdd(briefAt, {
                       gid: g.id,
                       unitId: u.id,
+                      foe: u.owner,
                       slain: 1,
                       vp: bountyOn(campaign, u.owner, u, muster),
                       banners: carriesStandard(u) || carriesBattleStandard(u) ? 1 : 0,
@@ -18756,6 +18759,21 @@ export {
   carriesStandard,
   carriesBattleStandard,
   isTheGeneral,
+  liveTotals,
+  callOf,
+  titleOf,
+  DeployMap,
+  TerrainKey,
+  TBL,
+  SPARE_COLORS,
+  musterCheck,
+  STD_CAT,
+  UNIT_CATS,
+  BM_MIN_UNITS,
+  STD_MIN_UNITS,
+  BOONS,
+  MUSTER_UP,
+  MUSTER_CEILING,
   seasonOf,
   seasonRule,
   seasonBattle,

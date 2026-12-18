@@ -3647,7 +3647,14 @@ const liveTotals = (lv, gids) => {
     mine.banners += e.banners || 0;
     mine.challenges += e.challenges || 0;
     if (e.warlord) mine.warlord = true;
-    for (const other of gids) if (other !== e.gid) t[other].lost += e.slain || 0;
+    /* Whose unit it was. Between two armies this is simply the other
+       one, which is why it went unrecorded for so long; in a three-way
+       it is not, and charging the loss to everybody but the killer had
+       Jonny mourning regiments he never owned. Events filed before the
+       owner was recorded fall back to the old reading, which is still
+       right for the two-army battles that produced them. */
+    if (e.foe) { if (t[e.foe]) t[e.foe].lost += e.slain || 0; }
+    else for (const other of gids) if (other !== e.gid) t[other].lost += e.slain || 0;
   }
   return t;
 };
@@ -12732,7 +12739,7 @@ const drawRetreat = (opt, picked) => {
                           const theirs = b.generals.filter((x) => x !== g.id).flatMap((x) =>
                             ((rosterOf(campaign, x) || {}).units || []).map((u) => ({ ...u, owner: x })));
                           const kill = (u) => liveAdd(briefAt, {
-                            gid: g.id, unitId: u.id, slain: 1,
+                            gid: g.id, unitId: u.id, foe: u.owner, slain: 1,
                             vp: bountyOn(campaign, u.owner, u, muster),
                             banners: carriesStandard(u) || carriesBattleStandard(u) ? 1 : 0,
                             warlord: isTheGeneral(campaign, u.owner, u),

@@ -39,9 +39,15 @@ const WANTED = [
   // the figures, which are not one set
   "VP_AT", "vpScale", "vpPerTurnHeld", "BATTLE_MARCH_MAX",
   "BATTLE_MARCH_ROUNDS", "STANDARD_ROUNDS", "MUSTER_LADDER", "DEFAULT_MUSTER",
-  // what a kill is worth
+  // what a kill is worth, and what the running total does with it
   "bountyOn", "bountyParts", "bountyMark", "generalIn", "generalOf",
   "carriesStandard", "carriesBattleStandard", "isTheGeneral",
+  "liveTotals", "callOf", "titleOf",
+  // the map, drawn by the app's own hand rather than traced
+  "DeployMap", "TerrainKey", "TBL", "SPARE_COLORS",
+  // what an army may bring, and what it is told off for
+  "musterCheck", "STD_CAT", "UNIT_CATS", "BM_MIN_UNITS", "STD_MIN_UNITS", "BOONS",
+  "MUSTER_UP", "MUSTER_CEILING",
   // the calendar
   "seasonOf", "seasonRule", "seasonBattle", "climateOf", "dateLabel",
   // odds and ends the bench displays
@@ -68,6 +74,18 @@ const { code } = await transformAsync(wired, {
   comments: false,
   sourceMaps: false,
 });
+
+/* A name listed twice compiles to a duplicate export, and the module
+   then fails to parse at all — in the browser, long after the build
+   said it was fine. The list is grouped by subject and grows, so the
+   same helper turning up under two headings is an easy mistake; catch
+   it here rather than in the console. */
+const twice = WANTED.filter((n, i) => WANTED.indexOf(n) !== i);
+if (twice.length) {
+  console.error(`WANTED lists these more than once: ${[...new Set(twice)].join(", ")}`);
+  console.error("A duplicate export stops engine.js parsing, so it is not built.");
+  process.exit(1);
+}
 
 const missing = WANTED.filter((n) => !new RegExp(`\\b(const|let|var|function)\\s+${n}\\b`).test(src));
 if (missing.length) {

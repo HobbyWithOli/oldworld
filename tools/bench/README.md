@@ -30,7 +30,25 @@ Two things keep it honest:
 
 **Pick a situation** — motive, province or road, two to six armies, any muster
 on the ladder, any round of the year, siege or not — and read the resulting
-briefing in full.
+briefing in full, with the deployment map drawn beside it.
+
+**The map** is the app's own `DeployMap`, mounted here on the same React the
+app compiles against. Zones, measurements, terrain key and objective markers
+are the picture the table actually gets, not a tracing of it.
+
+**The muster** shows what each army brings, how far behind the largest it is,
+what the campaign hands it to make up the difference, and the Grand Army
+percentages at that size. Armies are level by default — raise the first
+army's muster to put the others behind and bring the boons out.
+
+**Scoring** is a sandbox for victory points without fighting for them. Each
+army gets a roster covering every case a bounty can be — a plain regiment,
+one with colours, the Battle Standard, the General — and the marks beside each
+row toggle, so any combination can be made and the arithmetic watched. Tap a
+regiment to destroy it; with three or more armies you choose who claims it.
+Hold the objective, take the end-of-game prize, undo anything. The totals come
+from the app's own `liveTotals` over the app's own events, so it is the real
+ledger rather than a second opinion of it.
 
 **Sweep everything** runs every combination of those at once: around 23,000
 scenarios, in about a tenth of a second. Each one is put through the checks
@@ -42,7 +60,7 @@ every check and still be lopsided, with a map nobody ever sees.
 
 ## The checks
 
-Twenty-one invariants, each one a mistake the campaign has made or could:
+Twenty-five invariants, each one a mistake the campaign has made or could:
 
 - the deployment exists in both `DEPLOYMENTS` and `DEPLOY_GEOM`
 - there are at least as many deployment zones as there are armies
@@ -59,6 +77,17 @@ Twenty-one invariants, each one a mistake the campaign has made or could:
 - every army is mustered at something
 - the scenario pays what its own briefing text says it pays
 - the season rule reads as prose and its battle rules are separate lines
+- nobody musters above the ceiling
+- an army level with the largest is owed nothing; one that gave away points is
+  owed something, and never the same boon twice
+
+Scoring is checked separately, against a table of figures worked out on paper
+rather than against `bountyOn` itself — a check derived from the function
+under test would agree with any bug it was given. Twelve bounty cases at both
+game sizes, plus the ledger: that the killer banks the points, that the loss
+is charged to the regiment's owner **and to nobody else**, that a regiment
+flagged as General is still only worth its points, and that an event filed
+before owners were recorded still reads correctly.
 
 If you add an invariant, add it to the `CHECKS` list in `index.html` — the
 sweep, the single-scenario view and `qa-bench.mjs` all read from that one list.
@@ -76,5 +105,9 @@ sweep. Four that have been confirmed to fail loudly:
 | `vpScale` always returns `VP_AT.march` | victory points by game size | 16,800 |
 | a third objective `kind` | troves or a landmark | 8,400 |
 | rounds stop following muster | game length | 16,800 |
+
+A fifth was proved on the app itself: reverting the fix that charges a kill to
+the regiment's owner made `qa-bench` fail with "has lost 1 unit" printed
+twice for a single kill.
 
 Restore with `node build.mjs` from the repo root.
