@@ -468,7 +468,13 @@ function showScoring() {
   const muster = s.points;
   const vp = E.vpScale(muster);
   const tot = E.liveTotals({ events: S.events, round: cfg.round }, b.generals);
-  const killed = new Set(S.events.filter((e) => e.unitId).map((e) => e.unitId));
+  const killed = new Set(S.events.filter((e) => e.unitId && e.slain).map((e) => e.unitId));
+  const halfIds = new Set(S.events.filter((e) => e.unitId && e.half).map((e) => e.unitId));
+  /* A game is five rounds, or six above a Battle March, and Drawn-out
+     Conflict adds exactly one. The last round is where the field is
+     counted. */
+  const roundCap = s.rounds + 1;
+  const ending = S.round >= s.rounds;
   const prize = E.PRIZE[cfg.motive];
   const held = E.vpPerTurnHeld(s.objective);
   /* One entry per piece of ground on the table, scored round by round:
@@ -528,7 +534,26 @@ function showScoring() {
           </span>
         </div>`;
       })).join("")}
-      <p class="note muted" style="margin:4px 0 0">
+      ${ending ? `<div style="margin-top:10px">
+        <div class="muted" style="font-size:0.76rem;margin-bottom:4px">
+          Still on the table at the end — fleeing, or cut to a quarter
+          <span style="color:var(--gold)">· half points</span>
+        </div>
+        ${foes.flatMap((owner) => S.rosters[owner].map((u, i) => ({ u, owner, i })))
+          .filter(({ u }) => !killed.has(u.id))
+          .map(({ u, owner, i }) => {
+            const half = Math.ceil(E.unitPts(u) / 2);
+            const mine = S.events.find((e) => e.unitId === u.id && e.gid === scorer && e.half);
+            const other = halfIds.has(u.id) && !mine;
+            return `<button class="unit" style="width:auto;display:inline-flex;margin-right:4px${
+              mine ? ";background:var(--ink);color:var(--paper);border-color:var(--ink)" : ""}"
+              ${other ? "disabled" : ""} aria-pressed="${!!mine}"
+              data-half="${esc(scorer)}|${esc(owner)}|${i}"
+              title="half of ${E.unitPts(u)} is ${half}">
+              ${esc(E.callOf(u) || u.name)} <span class="pts">${half}</span></button>`;
+          }).join("")}
+      </div>` : ""}
+      <p class="note muted" style="margin:6px 0 0">
         ${esc(Cap(scorer))} has lost ${tot[scorer].lost} ${tot[scorer].lost === 1 ? "unit" : "units"}.</p>
     </div>`;
   };
@@ -565,7 +590,8 @@ function showScoring() {
     <p class="note muted" style="margin:10px 0 4px">
       Round <span class="tnum">${S.round}</span> —
       <button class="ghost" data-round="-1" ${S.round <= 1 ? "disabled" : ""}>back</button>
-      <button class="ghost" data-round="1">next round</button>
+      <button class="ghost" data-round="1" ${S.round >= roundCap ? "disabled" : ""}>next round</button>
+      ${S.round >= roundCap ? '<span class="muted">— no more rounds; Drawn-out Conflict is worth one and it is spent.</span>' : ""}
       · the ground is scored every round, so these come back up empty when the round moves on.
     </p>
     <div class="quick">
@@ -609,6 +635,7 @@ function showScoring() {
        so one struck through by somebody else is theirs to correct. */
     const mine = S.events.find((e) => e.unitId === u.id && e.gid === foe);
     if (mine) { undoEvent(mine.id); return; }
+    if (halfIds.has(u.id)) return;   // already counted at half
     addEvent({
       gid: foe, unitId: u.id, foe: owner, slain: 1,
       vp: E.bountyOn(c, owner, u, muster),
@@ -639,8 +666,19 @@ function showScoring() {
     const word = s.objective.kind === "landmark" ? "landmark" : "trove";
     addEvent({ gid: g, vp: held, objIdx: Number(i), label: `${word} held, round ${S.round}` });
   }));
+  $("scoring").querySelectorAll("[data-half]").forEach((el) => el.addEventListener("click", () => {
+    const [scorer, owner, i] = el.dataset.half.split("|");
+    const u = S.rosters[owner][Number(i)];
+    const mine = S.events.find((e) => e.unitId === u.id && e.gid === scorer && e.half);
+    if (mine) { undoEvent(mine.id); return; }
+    /* Half the POINTS, not half the bounty: no General was killed and
+       no colours taken by a regiment that merely ran. */
+    addEvent({ gid: scorer, unitId: u.id, foe: owner, half: 1,
+               vp: Math.ceil(E.unitPts(u) / 2),
+               label: `${E.callOf(u) || u.name} fleeing or broken` });
+  }));
   $("scoring").querySelectorAll("[data-round]").forEach((el) => el.addEventListener("click", () => {
-    S.round = Math.max(1, S.round + Number(el.dataset.round)); showScoring();
+    S.round = Math.min(roundCap, Math.max(1, S.round + Number(el.dataset.round))); showScoring();
   }));
   $("scoring").querySelectorAll("[data-prize]").forEach((el) => el.addEventListener("click", () =>
     addEvent({ gid: el.dataset.prize, vp: prize.vp, label: prize.label.toLowerCase() })));

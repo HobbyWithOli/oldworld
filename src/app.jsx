@@ -12606,7 +12606,14 @@ const drawRetreat = (opt, picked) => {
               /* A unit dies once, whoever killed it, so what is already
                  down is read off the whole record rather than one
                  general's share of it. */
-              const killedIds = new Set(lv.events.filter((e) => e.unitId).map((e) => e.unitId));
+              /* Two ways a regiment can be written off, and they are
+                 not the same. Destroyed or driven from the field pays
+                 its whole cost; still on the table at the end but
+                 running, or cut to a quarter of what it was, pays half
+                 (Dead or Fled). A regiment is counted under one
+                 heading or the other, never both. */
+              const killedIds = new Set(lv.events.filter((e) => e.unitId && e.slain).map((e) => e.unitId));
+              const halfIds = new Set(lv.events.filter((e) => e.unitId && e.half).map((e) => e.unitId));
               const leader = [...b.generals].sort((x, y) => tot[y].vp - tot[x].vp);
               const drawn = tot[leader[0]].vp === tot[leader[1] || leader[0]].vp;
 
@@ -12616,6 +12623,12 @@ const drawRetreat = (opt, picked) => {
                  which has no fixed length — so the rounds keep their
                  numbers and the recap simply grows. */
               const over = lv.round > sc.rounds;
+              /* Drawn-out Conflict is the only thing that lengthens a
+                 game, and it adds one round. So the counter has a top. */
+              const roundCap = sc.rounds + 1;
+              /* The last round, when the field is counted: who was
+                 running and who had been cut to pieces but still stood. */
+              const ending = lv.round >= sc.rounds;
               const lastRound = Math.max(sc.rounds, lv.round - 1);
               /* What each side scored in each round, and what they had
                  after it. Read off the events, which carry the round
@@ -12783,24 +12796,38 @@ const drawRetreat = (opt, picked) => {
                                              color: lv.round <= 1 ? "#bbb096" : INKD, cursor: lv.round <= 1 ? "default" : "pointer" }}>
                               Back
                             </button>
-                            {/* Past the limit the game is over unless
-                                somebody keeps it going, so the button
-                                stops being the obvious next thing and
+                            {/* A game is five rounds, or six above a
+                                Battle March, and Drawn-out Conflict
+                                adds exactly one — so there is a last
+                                round, and the counter stops at it. It
+                                used to climb for ever, which made
+                                "round 14 of 5" a thing you could sit
+                                looking at. Past the limit the button
                                 says what pressing it would mean. */}
-                            <button onClick={() => liveRound(briefAt, lv.round + 1)}
+                            <button onClick={() => liveRound(briefAt, Math.min(roundCap, lv.round + 1))}
+                                    disabled={lv.round >= roundCap}
+                                    title={lv.round >= roundCap
+                                      ? `${sc.rounds} rounds, and one more for Drawn-out Conflict. That is the lot.`
+                                      : undefined}
                                     className="rounded px-3 py-2 text-sm"
-                                    style={over
-                                      ? { backgroundColor: "transparent", border: `1px solid ${RULE}`, color: INKD, cursor: "pointer" }
-                                      : { backgroundColor: INKD, color: PAPER, border: "none", cursor: "pointer" }}>
-                              {over ? "Another round" : "Next round"}
+                                    style={lv.round >= roundCap
+                                      ? { backgroundColor: "transparent", border: `1px solid ${RULE}`, color: "#bbb096", cursor: "default" }
+                                      : over
+                                        ? { backgroundColor: "transparent", border: `1px solid ${RULE}`, color: INKD, cursor: "pointer" }
+                                        : { backgroundColor: INKD, color: PAPER, border: "none", cursor: "pointer" }}>
+                              {lv.round >= roundCap ? "No more rounds" : over ? "Another round" : "Next round"}
                             </button>
                           </div>
                         </div>
 
                         {over && (
                           <p style={{ fontSize: "0.86rem", color: "#9c2b2f", margin: "8px 0 0" }}>
-                            That is the {sc.rounds} rounds gone. Settle it below — or play on if Drawn-out
-                            Conflict came up, and the recap will keep counting.
+                            {lv.round >= roundCap
+                              ? `That is the ${sc.rounds} rounds gone, and the extra one Drawn-out Conflict `
+                                + "allows. Count the field below — what is still standing and running, or cut "
+                                + "to a quarter — and settle it."
+                              : `That is the ${sc.rounds} rounds gone. Count the field below and settle it — `
+                                + "or play on if Drawn-out Conflict came up, which is worth one more round."}
                           </p>
                         )}
 
@@ -12995,8 +13022,13 @@ const drawRetreat = (opt, picked) => {
                                          killed it is their entry to
                                          correct, not yours. */
                                       const myClaim = lv.events.find(
-                                        (e) => e.unitId === u.id && e.gid === g.id);
-                                      const theirClaim = dead && !myClaim;
+                                        (e) => e.unitId === u.id && e.gid === g.id && e.slain);
+                                      /* Somebody has it as fleeing or
+                                         broken, so it is already counted
+                                         at half and must not be counted
+                                         again at full. */
+                                      const halfTaken = halfIds.has(u.id);
+                                      const theirClaim = (dead && !myClaim) || halfTaken;
                                       const worth = bountyOn(campaign, u.owner, u, muster);
                                       const extra = bountyParts(campaign, u.owner, u, muster);
                                       const mark = bountyMark(campaign, u.owner, u);
@@ -13010,11 +13042,13 @@ const drawRetreat = (opt, picked) => {
                                           disabled={theirClaim}
                                           aria-pressed={dead}
                                           aria-label={`${callOf(u)}, ${worth} points`}
-                                          title={theirClaim
-                                            ? `${callOf(u)} was claimed by somebody else`
-                                            : myClaim
-                                              ? `Tap again to put ${callOf(u)} back up`
-                                              : [`${callOf(u)} — ${worth}`, ...extra].join(" \u00b7 ")}
+                                          title={halfTaken
+                                            ? `${callOf(u)} is already counted as fleeing or broken`
+                                            : theirClaim
+                                              ? `${callOf(u)} was claimed by somebody else`
+                                              : myClaim
+                                                ? `Tap again to put ${callOf(u)} back up`
+                                                : [`${callOf(u)} — ${worth}`, ...extra].join(" \u00b7 ")}
                                           className="rounded text-sm"
                                           style={{ border: `1px solid ${dead ? RULE : INKD}`,
                                                    color: dead ? FAINT : INKD,
@@ -13034,6 +13068,66 @@ const drawRetreat = (opt, picked) => {
                                   </div>
                                 )}
                               </div>
+
+                              {/* Dead or Fled, the other half of it.
+                                  A regiment still on the table when the
+                                  battle ends is worth half its cost if
+                                  it is running, and half its cost if it
+                                  has been cut to a quarter of what it
+                                  started as. Both pay the same, so they
+                                  are one tick rather than two — and a
+                                  regiment is counted under one heading
+                                  only, so what is already destroyed is
+                                  not offered here.
+
+                                  Half the POINTS, not half the bounty:
+                                  nobody's General has been killed and no
+                                  colours taken, so neither is paid for a
+                                  regiment that merely ran. */}
+                              {ending && theirs.some((u) => !killedIds.has(u.id)) && (
+                                <div style={{ marginTop: 10 }}>
+                                  <div style={{ fontSize: "0.76rem", color: FAINT, marginBottom: 4 }}>
+                                    Still on the table at the end — fleeing, or cut to a quarter
+                                    <span style={{ color: "#8a6a3a" }}>{"  half points"}</span>
+                                  </div>
+                                  <div className="flex flex-wrap" style={{ gap: 5 }}>
+                                    {theirs.filter((u) => !killedIds.has(u.id)).map((u) => {
+                                      const half = Math.ceil(unitPts(u) / 2);
+                                      const mine = lv.events.find(
+                                        (e) => e.unitId === u.id && e.gid === g.id && e.half);
+                                      const takenByOther = halfIds.has(u.id) && !mine;
+                                      return (
+                                        <button
+                                          key={u.id}
+                                          onClick={() => (mine
+                                            ? liveUndo(briefAt, mine.id)
+                                            : liveAdd(briefAt, {
+                                                gid: g.id, unitId: u.id, foe: u.owner, half: 1,
+                                                vp: half,
+                                                label: `${callOf(u)} fleeing or broken`,
+                                              }))}
+                                          disabled={takenByOther}
+                                          aria-pressed={!!mine}
+                                          aria-label={`${callOf(u)} fleeing or broken, ${half} points`}
+                                          title={takenByOther
+                                            ? `${callOf(u)} has been claimed by somebody else`
+                                            : `${callOf(u)} — half of ${unitPts(u)} is ${half}`}
+                                          className="rounded text-sm"
+                                          style={{ border: `1px solid ${mine ? INKD : RULE}`,
+                                                   background: mine ? INKD : "#fffaf0",
+                                                   color: mine ? PAPER : takenByOther ? "#bbb096" : INKD,
+                                                   cursor: takenByOther ? "default" : "pointer",
+                                                   padding: "6px 9px", lineHeight: 1.25 }}
+                                        >
+                                          {callOf(u)}
+                                          <span className="tnum" style={{ color: mine ? "#d8cdb4" : FAINT }}> {half}</span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+
 
 
 

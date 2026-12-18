@@ -53,6 +53,14 @@ showing whether this player is holding it *this* round. They come back up
 empty when the round moves on, and hold again next round for more. Tap one
 twice and you have taken it back, not scored it twice.
 
+**The end of the field.** The round counter has a top — five rounds, or six
+above a Battle March, and Drawn-out Conflict is worth exactly one more. On the
+last round the survivors appear: a regiment still on the table but running, or
+cut to a quarter of what it started as, is worth half its points, rounded up
+(Dead or Fled). Half the *points*, not half the bounty — nobody's General died
+and no colours were taken — and a regiment is counted under one heading only,
+so what is already destroyed is not offered here.
+
 **Scoring** is a sandbox for victory points without fighting for them. Each
 army gets a roster covering every case a bounty can be — a plain regiment,
 one with colours, the Battle Standard, the General — and the marks beside each
