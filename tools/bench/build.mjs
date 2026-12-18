@@ -42,7 +42,7 @@ const WANTED = [
   // what a kill is worth, and what the running total does with it
   "bountyOn", "bountyParts", "bountyMark", "generalIn", "generalOf",
   "carriesStandard", "carriesBattleStandard", "isTheGeneral",
-  "liveTotals", "callOf", "titleOf", "scoresFor",
+  "liveTotals", "callOf", "titleOf", "scoresFor", "prizeCapFor",
   // the map, drawn by the app's own hand rather than traced
   "DeployMap", "TerrainKey", "TBL", "SPARE_COLORS",
   // what an army may bring, and what it is told off for

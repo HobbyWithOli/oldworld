@@ -3929,6 +3929,12 @@ const VP_AT = {
 };
 const vpScale = muster => (muster || 0) > BATTLE_MARCH_MAX ? VP_AT.field : VP_AT.march;
 const vpPerTurnHeld = objective => (objective || {}).kind === "landmark" ? 25 : 10;
+const prizeCapFor = (c, gid, lost, motiveKey) => {
+  if (motiveKey !== "border-dispute") return null;
+  const brought = ((rosterOf(c, gid) || {}).units || []).length;
+  if (!brought) return null;
+  return Math.max(0, brought - (lost || 0));
+};
 const PRIZE = {
   "access-rights": {
     vp: 50,
@@ -7254,7 +7260,7 @@ const FIXED_GENERALS = [{
   faction: "Chaos (Khorne)",
   color: "#9c2b2f"
 }];
-const SPARE_COLORS = ["#77488a", "#2f7f7f", "#c9b892", "#5a6bb0", "#8a6a3c", "#a8437a"];
+const SPARE_COLORS = ["#77488a", "#2f7f7f", "#7a6a3c", "#5a6bb0", "#b0632a", "#a8437a"];
 const hslHex = (h, s, l) => {
   const f = n => {
     const k = (n + h / 30) % 12;
@@ -15818,14 +15824,63 @@ function OldWorldCampaignMap() {
                             },
                             children: [word, heldKinds.length > 1 ? ` ${i + 1}` : "", " +", vp]
                           }, i);
-                        }), PRIZE[(b.motive || {}).key] && _jsxs(Quick, {
-                          onClick: () => liveAdd(briefAt, {
-                            gid: g.id,
-                            vp: PRIZE[b.motive.key].vp,
-                            label: PRIZE[b.motive.key].label
-                          }),
-                          children: [PRIZE[b.motive.key].label, " +", PRIZE[b.motive.key].vp]
-                        }), isChaos(g) && _jsx(Quick, {
+                        }), PRIZE[(b.motive || {}).key] && (() => {
+                          const prize = PRIZE[b.motive.key];
+                          const got = lv.events.filter(e => e.gid === g.id && e.prize).length;
+                          const cap = prizeCapFor(campaign, g.id, t.lost, b.motive.key);
+                          const full = cap !== null && got >= cap;
+                          return _jsxs("span", {
+                            className: "inline-flex",
+                            style: {
+                              gap: 3,
+                              flex: "1 1 auto",
+                              minWidth: 104
+                            },
+                            children: [_jsxs("button", {
+                              onClick: () => {
+                                if (!full) liveAdd(briefAt, {
+                                  gid: g.id,
+                                  vp: prize.vp,
+                                  prize: 1,
+                                  label: prize.label
+                                });
+                              },
+                              disabled: full,
+                              title: cap === null ? undefined : full ? `${cap} regiment${cap === 1 ? "" : "s"} left standing, and ${cap === 1 ? "it is" : "they are"} all claimed` : `${cap - got} more to claim \u2014 you have ${cap} regiment${cap === 1 ? "" : "s"} still standing`,
+                              className: "rounded px-2 py-2 text-sm",
+                              style: {
+                                backgroundColor: "transparent",
+                                border: `1px solid ${RULE}`,
+                                color: full ? "#bbb096" : INKD,
+                                cursor: full ? "default" : "pointer",
+                                flex: "1 1 auto"
+                              },
+                              children: [prize.label, " +", prize.vp, cap !== null && _jsx("span", {
+                                style: {
+                                  color: FAINT,
+                                  fontSize: "0.78rem"
+                                },
+                                children: `  ${got}/${cap}`
+                              })]
+                            }), got > 0 && _jsx("button", {
+                              onClick: () => {
+                                const last = [...lv.events].reverse().find(e => e.gid === g.id && e.prize);
+                                if (last) liveUndo(briefAt, last.id);
+                              },
+                              title: `Take back one ${prize.label.toLowerCase()}`,
+                              "aria-label": `Take back one ${prize.label.toLowerCase()}`,
+                              className: "rounded px-2 py-2 text-sm",
+                              style: {
+                                backgroundColor: "transparent",
+                                border: `1px solid ${RULE}`,
+                                color: INKD,
+                                cursor: "pointer",
+                                flex: "0 0 auto"
+                              },
+                              children: "\u2212"
+                            })]
+                          });
+                        })(), isChaos(g) && _jsx(Quick, {
                           onClick: () => liveAdd(briefAt, {
                             gid: g.id,
                             challenges: 1,
@@ -19323,6 +19378,7 @@ export {
   callOf,
   titleOf,
   scoresFor,
+  prizeCapFor,
   DeployMap,
   TerrainKey,
   TBL,

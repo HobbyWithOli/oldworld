@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "3fee587d98";
+const BUILD = "110addda30";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5038,6 +5038,23 @@ const vpPerTurnHeld = objective => (objective || {}).kind === "landmark" ? 25 : 
    the troves and the landmark worth more, which the buttons for those
    already know. Property Damage and Nowhere to Run pay nothing extra:
    the ground itself is the whole of it. */
+/* How many times a scenario's end-of-game prize can be claimed.
+
+   "Unit in their half" is paid per regiment of yours standing in the
+   far half when the battle ends, so you cannot claim more of them
+   than you have regiments left: what you brought, less what is dead
+   by the end of it. Characters count — a lord who walks into their
+   half is a unit in their half.
+
+   Null means no cap is known for that prize, and the button stays
+   open. Held the passage and Quarter held have no rule written for
+   them yet, and a cap invented here would be a rule nobody agreed. */
+const prizeCapFor = (c, gid, lost, motiveKey) => {
+  if (motiveKey !== "border-dispute") return null;
+  const brought = ((rosterOf(c, gid) || {}).units || []).length;
+  if (!brought) return null;
+  return Math.max(0, brought - (lost || 0));
+};
 const PRIZE = {
   "access-rights": {
     vp: 50,
@@ -8575,7 +8592,11 @@ const FIXED_GENERALS = [{
 /* Hand-picked colours first, so the early generals look chosen rather than
    generated. Past those, colours are spun off the golden angle, which keeps
    neighbouring hues apart however many generals join. */
-const SPARE_COLORS = ["#77488a", "#2f7f7f", "#c9b892", "#5a6bb0", "#8a6a3c", "#a8437a"];
+/* Six colours a new general can be given. The third used to be
+   #c9b892, a parchment tone a shade off the map itself, so the
+   fourth man to join had territory you could barely find. Every
+   one of these now holds its own against the paper. */
+const SPARE_COLORS = ["#77488a", "#2f7f7f", "#7a6a3c", "#5a6bb0", "#b0632a", "#a8437a"];
 const hslHex = (h, s, l) => {
   const f = n => {
     const k = (n + h / 30) % 12;
@@ -18059,14 +18080,63 @@ function OldWorldCampaignMap() {
                             },
                             children: [word, heldKinds.length > 1 ? ` ${i + 1}` : "", " +", vp]
                           }, i);
-                        }), PRIZE[(b.motive || {}).key] && _jsxs(Quick, {
-                          onClick: () => liveAdd(briefAt, {
-                            gid: g.id,
-                            vp: PRIZE[b.motive.key].vp,
-                            label: PRIZE[b.motive.key].label
-                          }),
-                          children: [PRIZE[b.motive.key].label, " +", PRIZE[b.motive.key].vp]
-                        }), isChaos(g) && _jsx(Quick, {
+                        }), PRIZE[(b.motive || {}).key] && (() => {
+                          const prize = PRIZE[b.motive.key];
+                          const got = lv.events.filter(e => e.gid === g.id && e.prize).length;
+                          const cap = prizeCapFor(campaign, g.id, t.lost, b.motive.key);
+                          const full = cap !== null && got >= cap;
+                          return _jsxs("span", {
+                            className: "inline-flex",
+                            style: {
+                              gap: 3,
+                              flex: "1 1 auto",
+                              minWidth: 104
+                            },
+                            children: [_jsxs("button", {
+                              onClick: () => {
+                                if (!full) liveAdd(briefAt, {
+                                  gid: g.id,
+                                  vp: prize.vp,
+                                  prize: 1,
+                                  label: prize.label
+                                });
+                              },
+                              disabled: full,
+                              title: cap === null ? undefined : full ? `${cap} regiment${cap === 1 ? "" : "s"} left standing, and ${cap === 1 ? "it is" : "they are"} all claimed` : `${cap - got} more to claim \u2014 you have ${cap} regiment${cap === 1 ? "" : "s"} still standing`,
+                              className: "rounded px-2 py-2 text-sm",
+                              style: {
+                                backgroundColor: "transparent",
+                                border: `1px solid ${RULE}`,
+                                color: full ? "#bbb096" : INKD,
+                                cursor: full ? "default" : "pointer",
+                                flex: "1 1 auto"
+                              },
+                              children: [prize.label, " +", prize.vp, cap !== null && _jsx("span", {
+                                style: {
+                                  color: FAINT,
+                                  fontSize: "0.78rem"
+                                },
+                                children: `  ${got}/${cap}`
+                              })]
+                            }), got > 0 && _jsx("button", {
+                              onClick: () => {
+                                const last = [...lv.events].reverse().find(e => e.gid === g.id && e.prize);
+                                if (last) liveUndo(briefAt, last.id);
+                              },
+                              title: `Take back one ${prize.label.toLowerCase()}`,
+                              "aria-label": `Take back one ${prize.label.toLowerCase()}`,
+                              className: "rounded px-2 py-2 text-sm",
+                              style: {
+                                backgroundColor: "transparent",
+                                border: `1px solid ${RULE}`,
+                                color: INKD,
+                                cursor: "pointer",
+                                flex: "0 0 auto"
+                              },
+                              children: "\u2212"
+                            })]
+                          });
+                        })(), isChaos(g) && _jsx(Quick, {
                           onClick: () => liveAdd(briefAt, {
                             gid: g.id,
                             challenges: 1,

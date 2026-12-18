@@ -526,7 +526,10 @@ function showScoring() {
               ? `<button data-mark="${esc(owner)}|${i}|general" aria-pressed="${!!u.general}"
                          title="Lead the army">\u2605</button>`
               : `<span style="width:1.9em" title="Only a character can be the General"></span>`}
-            <button data-mark="${esc(owner)}|${i}|std" aria-pressed="${!!u.opts[0]}" title="Standard bearer">\u2691</button>
+            ${u.cat === "character"
+              ? `<span style="width:2.1em" title="Colours belong to a regiment's command group"></span>`
+              : `<button data-mark="${esc(owner)}|${i}|std" aria-pressed="${!!u.opts[0]}"
+                         title="Standard bearer">\u2691</button>`}
             ${u.cat === "character"
               ? `<button data-mark="${esc(owner)}|${i}|bsb" aria-pressed="${!!u.opts[1]}"
                          title="Battle Standard Bearer">\u2691\u2691</button>`
@@ -800,6 +803,19 @@ function scoringSweep() {
         const g = E.generalIn([a, b2]);
         return !!g && g.id === "a";
       })() },
+    /* The end-of-game prize, paid per regiment standing in the far
+       half. Five brought, two dead, three left to put there. */
+    { what: "the prize is capped at what is left standing",
+      ok: E.prizeCapFor({ rosters: { oli: { units: [1,2,3,4,5].map((n) => ({ id: `u${n}` })) } } },
+                        "oli", 2, "border-dispute") === 3 },
+    { what: "...and nothing left standing claims nothing",
+      ok: E.prizeCapFor({ rosters: { oli: { units: [{ id: "a" }, { id: "b" }] } } },
+                        "oli", 9, "border-dispute") === 0 },
+    { what: "a prize with no rule written for it is left uncapped",
+      ok: E.prizeCapFor({ rosters: { oli: { units: [{ id: "a" }] } } },
+                        "oli", 0, "access-rights") === null },
+    { what: "and so is a general with no muster list to count",
+      ok: E.prizeCapFor({ rosters: {} }, "oli", 0, "border-dispute") === null },
     { what: "a flagged character leads even when it is not the first",
       ok: (() => {
         const a = { id: "a", name: "Paladin", cat: "character", pts: 90, options: UPGRADES, opts: {} };
