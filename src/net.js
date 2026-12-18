@@ -86,26 +86,31 @@ export function subscribe(key, cb) {
   return stop;
 }
 
-/* A write that refuses to overwrite someone else's newer one.
+/* A write that refuses to overwrite a copy it has not seen.
 
-   This is the bug that killed simultaneous orders before: two players
-   saved at the same moment and the slower write replaced the faster
-   one, losing an order. A transaction re-reads immediately before
-   writing, so the later write sees the earlier one and stands down. */
-async function sharedSet(key, value) {
-  let stamp = 0;
-  try { stamp = JSON.parse(value).updatedAt || 0; } catch {}
+   This started as a guard against the slower of two simultaneous
+   writes replacing the faster one, and compared timestamps: stand
+   down if theirs is NEWER than mine. That only caught half of it. Two
+   players both read state A and both append; whoever stamps himself a
+   millisecond later has the newer time, so the guard waves him
+   through and he writes A-plus-his-own over A-plus-theirs. The other
+   player's claim is gone and nothing anywhere said so.
 
+   Which of them is newer was never the question. The question is
+   whether the stored copy is still the one we built on — so that is
+   what is compared, and any change since we read makes us stand down
+   and work from theirs instead. */
+async function sharedSet(key, value, baseStamp) {
   const res = await runTransaction(ref(db, path(key)), (current) => {
-    if (current && stamp) {
+    if (current && baseStamp !== undefined) {
       let theirs = 0;
       try { theirs = JSON.parse(current).updatedAt || 0; } catch {}
-      if (theirs > stamp) return current; // someone got there first — leave theirs
+      if (theirs !== baseStamp) return current; // moved under us — leave theirs
     }
     return value;
   });
   const committed = res.snapshot.val();
-  if (committed !== value && stamp) {
+  if (committed !== value) {
     const e = new Error("overtaken");
     e.overtaken = true;
     e.current = committed;
@@ -213,9 +218,13 @@ export function install() {
       }
       return localGet(key);
     },
-    async set(key, value, shared) {
+    /* baseStamp is the updatedAt of the copy this value was built
+       from. Without it a shared write cannot tell "nobody has touched
+       this since I read it" from "somebody has", and the two need
+       telling apart. */
+    async set(key, value, shared, baseStamp) {
       if (shared && connected) {
-        await sharedSet(key, value);
+        await sharedSet(key, value, baseStamp);
         try { localSet(key, value); } catch {} // a copy to fall back on
         return;
       }

@@ -6350,7 +6350,7 @@ export default function OldWorldCampaignMap() {
     return () => { clearInterval(t); if (stop) stop(); };
   }, [pull, live]);
 
-  const commit = useCallback(async (mutate, entry) => {
+  const attemptCommit = useCallback(async (mutate, entry) => {
     const prev = stateRef.current;
     const changed = mutate(prev);
     /* An entry marked `wipe` starts the log again from itself: a reset
@@ -6370,27 +6370,74 @@ export default function OldWorldCampaignMap() {
     busy.current = true;
     setStatus("saving");
     try {
-      await window.storage.set(STORAGE_KEY, JSON.stringify(next), true);
+      /* What we built on, so the write can tell whether the stored
+         copy is still that. A restore elsewhere passes nothing and so
+         writes unconditionally, which is what a restore is for. */
+      await window.storage.set(STORAGE_KEY, JSON.stringify(next), true, prev.updatedAt || 0);
       setStatus("synced");
+      busy.current = false;
+      return "saved";
     } catch (err) {
       if (err && err.overtaken) {
-        /* Someone saved a heartbeat before us. Theirs stands; take it
-           on rather than quietly keeping a version nobody else has. */
+        /* Someone saved a heartbeat before us. Take their copy on —
+           and then say so, because our own change has not landed and
+           the caller is going to run it again on top of theirs. */
         try {
           const theirs = JSON.parse(err.current);
           stateRef.current = theirs;
           setCampaign(theirs);
-          setStatus("synced");
+          busy.current = false;
+          return "overtaken";
         } catch {
           setStatus("offline");
+          busy.current = false;
+          return "failed";
         }
-      } else {
-        setStatus("offline");
       }
-    } finally {
+      setStatus("offline");
       busy.current = false;
+      return "failed";
     }
   }, []);
+
+  /* Two people at one table, both on their phones, both tapping.
+
+     The write guard in net.js refuses to overwrite a copy that is
+     NEWER than ours, which stops a slow write clobbering a fast one. It does
+     not stop this: both clients read the same state, both append their
+     own event, and the one that stamps itself a millisecond later wins
+     outright. The other tap is gone — and what we used to do about it
+     was take on their copy and say "synced", so the player who tapped
+     saw their claim vanish with no word of why.
+
+     A write that was overtaken never landed, so the mutation can
+     simply be run again on what did. Appending an event to their
+     state is exactly what was wanted; two claims end up as two claims
+     rather than whichever was quicker. Mutations here set absolute
+     values rather than incrementing, so replaying one is safe.
+
+     Bounded, because a table of six all tapping at once should give up
+     and say so rather than spin.
+
+     One at a time, too. Comparing against what we read only means
+     anything if what we read is what is stored, and two commits in
+     flight at once break that: the second is built on the first's
+     state before the first has landed, so it stands down, adopts a
+     copy that is missing the first change, and replays over the top
+     of it. Queued, each one starts from a copy that is really there. */
+  const queue = useRef(Promise.resolve());
+  const commit = useCallback((mutate, entry) => {
+    queue.current = queue.current.then(async () => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const landed = await attemptCommit(mutate, entry);
+        if (landed !== "overtaken") return;
+      }
+      setStatus("offline");
+      busy.current = false;
+    }).catch(() => { busy.current = false; });
+    return queue.current;
+  }, []);
+
 
   const nameOf = (id) => {
     if (!id) return "no one";
@@ -12729,7 +12776,21 @@ const drawRetreat = (opt, picked) => {
                           </p>
                         )}
 
-                        {gens.map((g) => {
+                        {/* Your own claims, and nobody else's. The sheet
+                            is shared, so every panel on screen was a
+                            panel anyone could tap: a player could enter
+                            a kill against his own name or, more easily,
+                            against somebody else's by mistake, and the
+                            owner of that score had no way of telling it
+                            had happened. You score what you killed.
+
+                            The host keeps the reach he has everywhere
+                            else in the campaign — for the player who is
+                            at the table but not on a screen — and, as
+                            everywhere else, the panel says whose army it
+                            is and that the host is the one entering it. */}
+                        {gens.filter((g) => g.id === me || isHost).map((g) => {
+                          const forOther = g.id !== me;
                           const t = tot[g.id];
                           const mineRound = lv.events.filter((e) => e.gid === g.id && e.round === lv.round);
                           /* Everything this general could still kill: the
@@ -12757,6 +12818,11 @@ const drawRetreat = (opt, picked) => {
                               <div className="flex items-baseline justify-between" style={{ gap: 8 }}>
                                 <div style={{ ...serif, fontSize: "1.2rem" }}>
                                   <span style={{ color: g.color }}>■</span> {g.name}
+                                  {forOther && (
+                                    <span style={{ fontSize: "0.72rem", color: FAINT, marginLeft: 7 }}>
+                                      you are entering this as host
+                                    </span>
+                                  )}
                                 </div>
                                 <div style={{ ...serif, fontSize: "1.7rem" }}>{t.vp}<span style={{ fontSize: "0.8rem", color: FAINT }}> VP</span></div>
                               </div>

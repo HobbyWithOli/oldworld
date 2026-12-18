@@ -7682,7 +7682,7 @@ function OldWorldCampaignMap() {
       if (stop) stop();
     };
   }, [pull, live]);
-  const commit = useCallback(async (mutate, entry) => {
+  const attemptCommit = useCallback(async (mutate, entry) => {
     const prev = stateRef.current;
     const changed = mutate(prev);
     const log = entry ? [{
@@ -7701,24 +7701,42 @@ function OldWorldCampaignMap() {
     busy.current = true;
     setStatus("saving");
     try {
-      await window.storage.set(STORAGE_KEY, JSON.stringify(next), true);
+      await window.storage.set(STORAGE_KEY, JSON.stringify(next), true, prev.updatedAt || 0);
       setStatus("synced");
+      busy.current = false;
+      return "saved";
     } catch (err) {
       if (err && err.overtaken) {
         try {
           const theirs = JSON.parse(err.current);
           stateRef.current = theirs;
           setCampaign(theirs);
-          setStatus("synced");
+          busy.current = false;
+          return "overtaken";
         } catch {
           setStatus("offline");
+          busy.current = false;
+          return "failed";
         }
-      } else {
-        setStatus("offline");
       }
-    } finally {
+      setStatus("offline");
       busy.current = false;
+      return "failed";
     }
+  }, []);
+  const queue = useRef(Promise.resolve());
+  const commit = useCallback((mutate, entry) => {
+    queue.current = queue.current.then(async () => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const landed = await attemptCommit(mutate, entry);
+        if (landed !== "overtaken") return;
+      }
+      setStatus("offline");
+      busy.current = false;
+    }).catch(() => {
+      busy.current = false;
+    });
+    return queue.current;
   }, []);
   const nameOf = id => {
     if (!id) return "no one";
@@ -15224,7 +15242,8 @@ function OldWorldCampaignMap() {
                       margin: "8px 0 0"
                     },
                     children: ["That is the ", sc.rounds, " rounds gone. Settle it below — or play on if Drawn-out Conflict came up, and the recap will keep counting."]
-                  }), gens.map(g => {
+                  }), gens.filter(g => g.id === me || isHost).map(g => {
+                    const forOther = g.id !== me;
                     const t = tot[g.id];
                     const mineRound = lv.events.filter(e => e.gid === g.id && e.round === lv.round);
                     const theirs = b.generals.filter(x => x !== g.id).flatMap(x => ((rosterOf(campaign, x) || {}).units || []).map(u => ({
@@ -15278,7 +15297,14 @@ function OldWorldCampaignMap() {
                               color: g.color
                             },
                             children: "■"
-                          }), " ", g.name]
+                          }), " ", g.name, forOther && _jsx("span", {
+                            style: {
+                              fontSize: "0.72rem",
+                              color: FAINT,
+                              marginLeft: 7
+                            },
+                            children: "you are entering this as host"
+                          })]
                         }), _jsxs("div", {
                           style: {
                             ...serif,
