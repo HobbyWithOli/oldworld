@@ -1,5 +1,5 @@
 const tnum = (v) => (v === "" || v === null || v === undefined ? 0 : Number(v) || 0);const num = tnum;
-const BATTLE_MARCH_MAX = 750;const unitPer = (u) => (u && u.per !== undefined && u.per !== "" ? num(u.per) : num(u && u.pts));
+let BATTLE_MARCH_MAX = 750;const unitPer = (u) => (u && u.per !== undefined && u.per !== "" ? num(u.per) : num(u && u.pts));
 const unitN = (u) => (u && u.per !== undefined && u.per !== "" ? Math.max(1, num(u.n) || 1) : 1);
 
 /* What the upgrades on a row come to. An option priced per model is
@@ -79,7 +79,7 @@ const isTheGeneral = (c, gid, u) => {
    claimed; above it the rulebook pays 100 and 50 (p200). The Battle
    Standard is a bonus on top of the standard he carries, the same size
    as the standard either way. */
-const VP_AT = {
+let VP_AT = {
   march: { general: 50, banner: 25 },
   field: { general: 100, banner: 50 },
 };
@@ -109,11 +109,13 @@ const prizeCapFor = (c, gid, lost, motiveKey) => {
   return Math.max(0, brought - (lost || 0));
 };
 
-const PRIZE = {
+let PRIZE = {
   "access-rights": { vp: 50, label: "Held the passage" },
   "conquer-new-lands": { vp: 25, label: "Quarter held" },
   "border-dispute": { vp: 10, label: "Unit in their half" },
 };
+
+
 
 /* Everything killing one unit is worth: what it cost, plus the General
    if he was in it, plus its colours if it carried any — at whatever

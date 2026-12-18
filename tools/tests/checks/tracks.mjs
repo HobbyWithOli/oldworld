@@ -6,7 +6,7 @@ const REPO = resolve(HERE, "..", "..", "..");
 
 const src = readFileSync(resolve(REPO, "src/app.jsx"), "utf8");
 /* The four tracks and who they are about. */
-const a = src.indexOf("const TRACK_ROLE = {");
+const a = src.indexOf("let TRACK_ROLE = {");
 const b = src.indexOf("const rollOf = (c, gid) => {", a);
 const pre = `const isGreenskin=(g)=>/(orc|goblin|greenskin)/i.test((g||{}).faction||"");
 const isChaos=(g)=>/chaos|khorne|slaanesh|nurgle|tzeentch|undivided/i.test((g||{}).faction||"");

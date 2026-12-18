@@ -15,19 +15,19 @@ const CAT_ONE = Object.fromEntries(UNIT_CATS.map((c) => [c.key, c.one]));
    minimum from three non-character units to two. Old World Builder
    reads it the same way — at 500 it still shows Characters capped at
    250 and Core needing 125. */
-const BM_SINGLE = { character: 0.25, core: 0.35, special: 0.3, rare: 0.25, mercenary: 0.25 };
+let BM_SINGLE = { character: 0.25, core: 0.35, special: 0.3, rare: 0.25, mercenary: 0.25 };
 /* Swarms and war beasts never count towards the number of units an
    army must field; war machines count in a Battle March and not in a
    larger game. */
 const TROOP_NEVER_COUNTS = new Set(["Sw", "SC", "WB"]);
 const TROOP_WAR_MACHINE = new Set(["WM"]);
-const BM_MIN_UNITS = 2;
-const STD_MIN_UNITS = 3;
-const BATTLE_MARCH_MAX = 750;
+let BM_MIN_UNITS = 2;
+let STD_MIN_UNITS = 3;
+let BATTLE_MARCH_MAX = 750;
 
 /* The Grand Army percentages: Core a floor, the rest ceilings. Allies
    are not modelled — nobody here is fielding an allied contingent. */
-const STD_CAT = {
+let STD_CAT = {
   character: { max: 0.5 },
   core: { min: 0.25 },
   special: { max: 0.5 },

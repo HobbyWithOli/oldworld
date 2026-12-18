@@ -1,4 +1,4 @@
-const DEPLOYMENTS = {
+let DEPLOYMENTS = {
   "pitched-battle": {
     name: "Pitched Battle",
     note: "A zone along each long edge, 12 inches deep. Nothing clever: a straight fight across open ground.",
@@ -59,7 +59,7 @@ const DEPLOYMENTS = {
    The dimension labels are worked out from the drawing itself, so a
    figure on the diagram can never drift away from the shape it
    measures. Maps: Generals Companion pp26-27. */
-const TBL = { w: 72, h: 48 };
+let TBL = { w: 72, h: 48 };
 /* Zones are written as rectangles far more often than not. */
 const box = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
 const MELEE_RING = [

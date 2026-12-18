@@ -21,7 +21,7 @@ const grabAll = (from, to) => {
   return src.slice(a, b);
 };
 fs.writeFileSync("./_dep.mjs",
-  grabAll("const DEPLOYMENTS = {", "/* What the country puts on the table.") +
+  grabAll("let DEPLOYMENTS = {", "/* What the country puts on the table.") +
   grabAll("const inPoly = ", "const terrainFor = ") +
   "\nexport { DEPLOYMENTS, DEPLOY_GEOM, TBL, inPoly };\n");
 const { DEPLOYMENTS, DEPLOY_GEOM, TBL, inPoly } = await import("./_dep.mjs");

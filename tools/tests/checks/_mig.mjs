@@ -1,4 +1,4 @@
-const STAGNATION = [
+let STAGNATION = [
   [1, "Rations Short", "One Core unit of your choice fights the battle one model short."],
   [2, "Idle Hands", "Your army may not march in its first turn."],
   [3, "Rust in the Scabbards", "−1 to hit in the first round of combat, army-wide."],
@@ -37,7 +37,7 @@ const STAGNATION = [
    These are rolled from the battle's own seed rather than committed,
    so every device shows the same boons without anybody having to
    press anything, and they do not change if the card is reopened. */
-const BOONS = [
+let BOONS = [
   [1,  "Dry Powder", "Your black powder weapons do not misfire for the whole battle."],
   [2,  "Corn for the Horses", "All your cavalry are +1 Movement for the battle."],
   [3,  "They Know the Ground", "Your army treats all difficult terrain as open ground for movement."],
@@ -90,8 +90,8 @@ const boonsFor = (musters, gid, seed) => {
 
 
 const bandOf = (n) => (n <= 40 ? 'ill' : n <= 60 ? 'even' : 'fair');
-const MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
-const DEFAULT_MUSTER = 500;
+let MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
+let DEFAULT_MUSTER = 500;
 const musterOf = (c) =>
   MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT_MUSTER;
 /* How far a general may raise his own muster, and what it costs.
@@ -103,9 +103,11 @@ const musterOf = (c) =>
    second year rather than a dearer purchase — and what holds the
    runaway in check is not the price but the Boons table, which pays
    out once for every step anybody has over the man opposite. */
-const MUSTER_UP = 250;
-const MUSTER_UP_BASE = 50;
-const MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
+let MUSTER_UP = 250;
+let MUSTER_UP_BASE = 50;
+/* Worked out from the ladder, so it follows the ladder when the
+   ladder is tuned. TUNE_DERIVED keeps it in step. */
+let MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
 const musterStepsOf = (c, gid) =>
   Math.max(0, ((c && c.musterSteps) || {})[gid] || 0);
 const musterUpCost = () => MUSTER_UP_BASE;
@@ -150,11 +152,11 @@ const canRaiseMuster = (c, gid) => musterFor(c, gid) < MUSTER_CEILING;
    same points on a bigger army this weekend. That choice is the
    point of the whole system. */
 
-const CP_GROUND_FULL = 3;     // regions paid at full rate before the taper
-const CP_FOUGHT = 2;          // for being in a battle at all, win or lose
-const CP_WON = 3;             // on top, for holding the field
-const CP_SUPPLY_SHORT = 3;    // a line this long pays
-const CP_SUPPLY_LONG = 6;     // and this long pays double
+let CP_GROUND_FULL = 3;     // regions paid at full rate before the taper
+let CP_FOUGHT = 2;          // for being in a battle at all, win or lose
+let CP_WON = 3;             // on top, for holding the field
+let CP_SUPPLY_SHORT = 3;    // a line this long pays
+let CP_SUPPLY_LONG = 6;     // and this long pays double
 
 
 /* What a round pays one general. `regions` is what they hold at the
@@ -173,7 +175,7 @@ const cpEarned = ({ regions = 0, line = 0, fought = 0, won = 0 } = {}) => {
    gone afterwards; everything below is bought once and kept. Each
    upgrade leans on a rule the campaign already has rather than
    inventing a new one to remember. */
-const UPGRADES = [
+let UPGRADES = [
   { id: "drill", cost: 12, name: "Forced March Drill",
     note: "Your forced marches roll the Forced March table twice and keep the better result." },
   { id: "engineers", cost: 14, name: "Engineers’ Corps",
@@ -261,7 +263,7 @@ const rollStagnation = (c, gid, idle) => {
   const n = Math.max(1, Math.min(STAGNATION.length, raw + (idle - rotAfter(c, gid))));
   return { raw, n, entry: STAGNATION[n - 1] };
 };
-const DEPOT_CAP = 14;
+let DEPOT_CAP = 14;
 /* What a general's upgrades do to a march. Kept beside the list so
    the rule and the wording on the card cannot drift apart. */
 const supplyCapFor = (c, gid) => (hasUpgrade(c, gid, "depots") ? DEPOT_CAP : SUPPLY_CAP);

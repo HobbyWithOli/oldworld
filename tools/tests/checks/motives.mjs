@@ -5,7 +5,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..", "..");
 
 const src = fs.readFileSync(resolve(REPO, "src/app.jsx"), "utf8");
-const a = src.indexOf("const MOTIVES = {");
+const a = src.indexOf("let MOTIVES = {");
 const b = Math.min(...['/* The rules of the campaign','/* The deployment map, drawn to scale'].map(m=>src.indexOf(m,a)).filter(i=>i>0));
 const mod = src.slice(a, b) + "\nexport { MOTIVES, motiveKeyFor, motiveWhy };";
 fs.writeFileSync("./_m.mjs", mod);

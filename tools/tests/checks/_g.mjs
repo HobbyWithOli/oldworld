@@ -1,7 +1,7 @@
 const d6=()=>1+Math.floor(Math.random()*6);const pick=xs=>xs[Math.floor(Math.random()*xs.length)];
 const isChaos = (g) => !!g && /chaos|khorne|slaanesh|nurgle|tzeentch|undivided/i.test(g.faction || "");
 
-const PATRONS = {
+let PATRONS = {
   khorne: {
     name: "Khorne",
     path: "The Skull Road",

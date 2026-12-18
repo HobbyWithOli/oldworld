@@ -5,7 +5,7 @@ const isHighElf = (g) => !!g && /high elf|high elves/i.test(g.faction || "");
    checked out here, so they need their own. */
 const tnum = (v) => (v === "" || v === null || v === undefined ? 0 : Number(v) || 0);
 
-const DEEDS = [
+let DEEDS = [
   {
     n: 1,
     name: "Cut off the head!",
@@ -70,7 +70,7 @@ const DEEDS = [
   },
 ];
 
-const BROKEN_WORDS = [
+let BROKEN_WORDS = [
   { n: 1, name: "A Promise Unkept", effect: "−1 Leadership." },
   { n: 2, name: "The Court's Doubt", effect: "−1 Weapon Skill." },
   { n: 3, name: "A Name Diminished", effect: "−1 Initiative." },
@@ -78,7 +78,7 @@ const BROKEN_WORDS = [
   { n: 5, name: "Spears Withheld", effect: "May carry 10 points fewer of magic items than the list allows." },
   { n: 6, name: "Passed Over", effect: "May not be the army's General while any other character could be." },
 ];
-const BROKEN_CAP = 3;
+let BROKEN_CAP = 3;
 
 const ELF_NAMES = [
   "Aenarion", "Caradryel", "Eltharion", "Finubar", "Imrik", "Korhandir", "Lathain",
@@ -103,7 +103,7 @@ const elfName = () => `${pick(ELF_NAMES)} ${pick(ELF_HOUSES)}`;
 /* The tests are wrapped rather than named directly: three of the four
    are declared further down, and a const object reads them the moment
    this file loads. */
-const TRACK_ROLE = {
+let TRACK_ROLE = {
   warboss:  { name: "Warboss",  of: (g) => isGreenskin(g),  one: true },
   champion: { name: "champion", of: (g) => isChaos(g),      one: true },
   prince:   { name: "prince",   of: (g) => isHighElf(g),    one: true },
@@ -175,7 +175,7 @@ const deedMet = (deedId, line, ctx) => {
    half are rules to read, and are phrased so that it cannot — a
    number that is only sometimes true is worse on a card than no
    number at all. Armour has no column, so an armour gift is text. */
-const GIFTS = [
+let GIFTS = [
   { n: 1, rule: "+1 Leadership.",
     name: "A Crown of Iron Thorns", says: "What grows from his skull is not a helm, and it does not come off.",
     khorne:   { name: "A Crown of Brass", says: "It was not given. It was beaten on, and he has not asked for it to come off." },
@@ -331,7 +331,7 @@ const giftFor = (held, key) => {
 
 const isChaos = (g) => !!g && /chaos|khorne|slaanesh|nurgle|tzeentch|undivided/i.test(g.faction || "");
 
-const PATRONS = {
+let PATRONS = {
   khorne: {
     name: "Khorne",
     path: "The Skull Road",

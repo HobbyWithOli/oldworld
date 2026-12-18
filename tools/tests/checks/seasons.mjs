@@ -23,8 +23,8 @@ const grab = (from, to) => {
 fs.writeFileSync(
   "./_seasons.mjs",
   grab("const MONTHS = [", "/* Small text controls on a phone.") +
-    grab("const ROAD_MODIFIER =", "/* A forced march covers two regions") +
-    grab("const SUPPLY_CAP = 10;", "const D100 = [") +
+    grab("let ROAD_MODIFIER =", "/* A forced march covers two regions") +
+    grab("let SUPPLY_CAP = 10;", "let D100 = [") +
     grab("const BIOME_OF = {", "const biomeOf =") +
     grab("/* ---- the seasons", "/* ---- why the battle is being fought") +
     "\nconst ROUTES = " + JSON.stringify(

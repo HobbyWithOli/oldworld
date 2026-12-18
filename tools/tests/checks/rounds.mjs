@@ -22,15 +22,15 @@ const grab = (from, to) => {
 fs.writeFileSync(
   "./_rounds.mjs",
   grab("const MONTHS = [", "/* Small text controls on a phone.") +
-    grab("const ROAD_MODIFIER =", "/* A forced march covers two regions") +
-    grab("const SUPPLY_CAP = 10;", "const D100 = [") +
-    grab("const STAGNATION = [", "/* ---- battlefield terrain") +
+    grab("let ROAD_MODIFIER =", "/* A forced march covers two regions") +
+    grab("let SUPPLY_CAP = 10;", "let D100 = [") +
+    grab("let STAGNATION = [", "/* ---- battlefield terrain") +
     "\nconst bandOf = (n) => (n <= 40 ? 'ill' : n <= 60 ? 'even' : 'fair');\n" +
     grab("const BIOME_OF = {", "const biomeOf =") +
     grab("/* ---- the seasons", "/* ---- why the battle is being fought") +
     "\nconst ROUTES = " + JSON.stringify(
       JSON.parse(/routes: (\[\{"id":"r-000".*?\]),\n/s.exec(src)[1])) + ";" +
-    grab("const MUSTER_LADDER", "/* Battle March is written for") +
+    grab("let MUSTER_LADDER", "/* Battle March is written for") +
     "\nexport { dateOf, dateLabel, seasonOf, seasonRule, shutRouteIds, ROUTES," +
     " cpEarned, UPGRADES, goingFor, supplyNow, rollStagnation, rotAfter, ROAD_MODIFIER };"
 );

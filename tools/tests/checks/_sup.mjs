@@ -1,5 +1,5 @@
-const SUPPLY_CAP = 10;
-const STRANDED_PENALTY = -10;
+let SUPPLY_CAP = 10;
+let STRANDED_PENALTY = -10;
 const supplyBonus = (line, cap = SUPPLY_CAP) =>
   line && line.connected ? Math.min(cap, line.length) : STRANDED_PENALTY;
 

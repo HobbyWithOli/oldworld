@@ -32,9 +32,9 @@ const grab = (from, to) => {
 };
 fs.writeFileSync(
   "./_mig.mjs",
-  grab("const STAGNATION = [", "/* ---- battlefield terrain") +
+  grab("let STAGNATION = [", "/* ---- battlefield terrain") +
     "\nconst bandOf = (n) => (n <= 40 ? 'ill' : n <= 60 ? 'even' : 'fair');\n" +
-    grab("const MUSTER_LADDER", "/* Battle March is written for") +
+    grab("let MUSTER_LADDER", "/* Battle March is written for") +
     "\nexport { cpOf, musterStepsOf, musterFor, musterOf, upgradesOf, hasUpgrade, builtRoad," +
     " isBuiltRoad, fortIn, fortsOf, builtFort, builtHarbour, isCoastal, UPGRADES," +
     " rotAfter, rollStagnation, cpEarned, kindFor, pave };"

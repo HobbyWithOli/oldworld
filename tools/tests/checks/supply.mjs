@@ -17,7 +17,7 @@ const grab = (from, to) => {
   return src.slice(a, b);
 };
 
-const consts = grab("const SUPPLY_CAP = 10;", "const D100 = [");
+const consts = grab("let SUPPLY_CAP = 10;", "let D100 = [");
 const body = grab("  const supplyLine = (regionId, generalId,", "  const supplyFor =");
 
 fs.writeFileSync("./_sup.mjs",

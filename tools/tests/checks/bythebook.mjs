@@ -17,15 +17,15 @@ const cut = (from, to) => {
 };
 
 const body = [
-  cut("const HAPPENINGS = {", "const HAPPENING_OF_BIOME"),
-  cut("const HAPPENING_OF_BIOME = {", "/* Who moves first."),
+  cut("let HAPPENINGS = {", "let HAPPENING_OF_BIOME"),
+  cut("let HAPPENING_OF_BIOME = {", "/* Who moves first."),
   cut("const tableFor = (pts)", "/* ---- Muster lists"),
   /* roundsFor asks how big the game is, so it needs the line that
      divides a Battle March from an ordinary battle. */
-  cut("const BATTLE_MARCH_MAX = ", "\n"),
-  cut("const BATTLE_MARCH_ROUNDS", "/* What is actually being fought over."),
-  cut("const hashOf = (s)", "const LANDMARK_PROPS"),
-  cut("const LANDMARK_PROPS = [", "const scenarioFor"),
+  cut("let BATTLE_MARCH_MAX = ", "\n"),
+  cut("let BATTLE_MARCH_ROUNDS", "/* What is actually being fought over."),
+  cut("const hashOf = (s)", "let LANDMARK_PROPS"),
+  cut("let LANDMARK_PROPS = [", "const scenarioFor"),
 ].join("\n");
 
 const M = await import("data:text/javascript," + encodeURIComponent(

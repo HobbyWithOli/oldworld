@@ -1,7 +1,7 @@
 const isBretonnian = (g) => !!g && /bretonn/i.test(g.faction || "");
 
 /* Dealt one per knight from a deck of eight, in secret. */
-const VIRTUES = [
+let VIRTUES = [
   { n: 1, name: "Devotion", note: "Begins with three of the Lady's favours rather than rolling for them." },
   { n: 2, name: "Discipline", note: "Hours in the tiltyard: never has to test to stay in the saddle." },
   { n: 3, name: "Impetuous Knight", note: "Spurs on regardless of the ploy, and always strikes first." },
@@ -14,7 +14,7 @@ const VIRTUES = [
 
 /* Chosen in secret each pass and revealed together. The number is also
    the order of striking: lower goes first. */
-const PLOYS = [
+let PLOYS = [
   { n: 1, name: "Aim for Shield", act: "aims for the shield", note: "Everything behind the strike. Hits on 4+, wounds on 4+." },
   { n: 2, name: "Aim for Helm", act: "aims for the helm", note: "Hard to find, but it tells. Hits on 4+, wounds on 3+." },
   { n: 3, name: "Aim for Crest", act: "levels at the crest", note: "Dishonour them. Hits on 5+, and a 4+ takes the crest off for two lances. Once a joust." },
@@ -235,7 +235,7 @@ const resolvePass = (t, myPloy) => {
    They are rolled rather than chosen, so a tourney is a risk taken and
    not a shopping trip, and so that the same knight does not end the
    campaign with the same three honours every time. */
-const HONOURS = [
+let HONOURS = [
   { n: 1, name: "Favoured of the Lady", effect: "+1 Leadership." },
   { n: 2, name: "Champion of the Lists", effect: "+1 Weapon Skill." },
   { n: 3, name: "Spurs of the Tourney Ground", effect: "+1 Initiative." },
@@ -243,7 +243,7 @@ const HONOURS = [
   { n: 5, name: "Acclaim Across the Dukedoms", effect: "May carry 10 points of magic items beyond what the list allows." },
   { n: 6, name: "The Unbroken Lance", effect: "+1 Strength on any turn this character charges." },
 ];
-const DISGRACES = [
+let DISGRACES = [
   { n: 1, name: "Shamed in the Lists", effect: "−1 Leadership." },
   { n: 2, name: "Unhorsed Before the Court", effect: "−1 Weapon Skill." },
   { n: 3, name: "An Old Injury", effect: "−1 Initiative." },
@@ -251,7 +251,7 @@ const DISGRACES = [
   { n: 5, name: "The Duke's Displeasure", effect: "May carry 10 points fewer of magic items than the list allows." },
   { n: 6, name: "Whispers at Court", effect: "May not be the army's General while any other character could be." },
 ];
-const HONOUR_CAP = 3;
+let HONOUR_CAP = 3;
 
 const RIVAL_HOUSES = [
   "Montfort", "Quenelles", "Bastonne", "Lyonesse", "Couronne", "Parravon",
@@ -292,7 +292,7 @@ const isKnightly = (u) =>
    you actually put on the roster. Seats used to be padded out with
    invented household knights, which meant the court could raise a
    knight who was in no army at all. Field fewer and fewer ride. */
-const RETINUE_MAX = 3;
+let RETINUE_MAX = 3;
 const ensureRetinue = (list, eligibleIds) => {
   const kept = (list || []).filter((k) => k && k.unitId);
   const bound = eligibleIds
@@ -352,7 +352,7 @@ const knightScore = (t, i) => {
 
    Both are capped. A knight can only be raised so far, and the court
    can only think so little of him. */
-const DISGRACE_CAP = 3;
+let DISGRACE_CAP = 3;
 const tourneyOutcome = (t) => {
   const order = t.mine.map((_, i) => i).sort((a, b) => knightScore(t, b) - knightScore(t, a));
 
@@ -386,14 +386,14 @@ const tourneyOutcome = (t) => {
 const isGreenskin = (g) => !!g && /(orc|goblin|greenskin)/i.test(g.faction || "");
 
 /* Cumulative: a boss at the top has everything below him as well. */
-const WAAAGH_TIERS = [
+let WAAAGH_TIERS = [
   { at: 0, name: "Just Anuvver Boss", gain: null },
   { at: 3, name: "Gettin' a Reputation", gain: "+1 Leadership. The lads have started listening." },
   { at: 6, name: "Big an' Mean", gain: "+1 Strength." },
   { at: 9, name: "Dead 'Ard", gain: "+1 Wound." },
   { at: 12, name: "Da Biggest an' Da Best", gain: "+1 Attack." },
 ];
-const WAAAGH_MAX = 14;
+let WAAAGH_MAX = 14;
 const tierIndex = (size) => {
   let i = 0;
   WAAAGH_TIERS.forEach((t, k) => { if (size >= t.at) i = k; });
@@ -422,15 +422,15 @@ const orcName = () => `${pick(ORC_NAMES)} ${pick(ORC_EPITHETS)}`;
 /* A boss who stops fighting gets challenged. Two rounds without a
    scrap is long enough for the idea to occur to somebody, and a boss
    worth challenging has to be worth the trouble. */
-const CHALLENGE_AFTER = 2;
-const CHALLENGE_FROM_SIZE = 3;
+let CHALLENGE_AFTER = 2;
+let CHALLENGE_FROM_SIZE = 3;
 /* Settling a challenge settles nothing: the lads are still bored, and
    the next one who fancies it is bolder than the last. Only an actual
    battle puts the counter back to nothing, which is the whole point —
    there is no way to hold the job except to keep finding fights. */
-const RESTLESS_CAP = 6;
-const DEPOSED_SIZE = 3;
-const SEND_OFF_COST = 3;
+let RESTLESS_CAP = 6;
+let DEPOSED_SIZE = 3;
+let SEND_OFF_COST = 3;
 
 /* The scrap. The boss brings what he has grown into; the challenger
    brings how long the lads have been standing about. Ties go to the
@@ -483,7 +483,7 @@ const isHighElf = (g) => !!g && /high elf|high elves/i.test(g.faction || "");
    checked out here, so they need their own. */
 const tnum = (v) => (v === "" || v === null || v === undefined ? 0 : Number(v) || 0);
 
-const DEEDS = [
+let DEEDS = [
   {
     n: 1,
     name: "Cut off the head!",
@@ -548,7 +548,7 @@ const DEEDS = [
   },
 ];
 
-const BROKEN_WORDS = [
+let BROKEN_WORDS = [
   { n: 1, name: "A Promise Unkept", effect: "−1 Leadership." },
   { n: 2, name: "The Court's Doubt", effect: "−1 Weapon Skill." },
   { n: 3, name: "A Name Diminished", effect: "−1 Initiative." },
@@ -556,7 +556,7 @@ const BROKEN_WORDS = [
   { n: 5, name: "Spears Withheld", effect: "May carry 10 points fewer of magic items than the list allows." },
   { n: 6, name: "Passed Over", effect: "May not be the army's General while any other character could be." },
 ];
-const BROKEN_CAP = 3;
+let BROKEN_CAP = 3;
 
 const ELF_NAMES = [
   "Aenarion", "Caradryel", "Eltharion", "Finubar", "Imrik", "Korhandir", "Lathain",
@@ -581,7 +581,7 @@ const elfName = () => `${pick(ELF_NAMES)} ${pick(ELF_HOUSES)}`;
 /* The tests are wrapped rather than named directly: three of the four
    are declared further down, and a const object reads them the moment
    this file loads. */
-const TRACK_ROLE = {
+let TRACK_ROLE = {
   warboss:  { name: "Warboss",  of: (g) => isGreenskin(g),  one: true },
   champion: { name: "champion", of: (g) => isChaos(g),      one: true },
   prince:   { name: "prince",   of: (g) => isHighElf(g),    one: true },
@@ -653,7 +653,7 @@ const deedMet = (deedId, line, ctx) => {
    half are rules to read, and are phrased so that it cannot — a
    number that is only sometimes true is worse on a card than no
    number at all. Armour has no column, so an armour gift is text. */
-const GIFTS = [
+let GIFTS = [
   { n: 1, rule: "+1 Leadership.",
     name: "A Crown of Iron Thorns", says: "What grows from his skull is not a helm, and it does not come off.",
     khorne:   { name: "A Crown of Brass", says: "It was not given. It was beaten on, and he has not asked for it to come off." },
@@ -809,7 +809,7 @@ const giftFor = (held, key) => {
 
 const isChaos = (g) => !!g && /chaos|khorne|slaanesh|nurgle|tzeentch|undivided/i.test(g.faction || "");
 
-const PATRONS = {
+let PATRONS = {
   khorne: {
     name: "Khorne",
     path: "The Skull Road",

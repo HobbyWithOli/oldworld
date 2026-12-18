@@ -39,7 +39,7 @@ const seed = async (state) => {
 const base = await read();
 const G = base.generals.map((g) => g.id);
 const [OLI, JOSH, NICK] = G;
-const BOONS = ["Dry Powder", "Rested Horses", "They Know the Ground", "Word From the Villages", "The High Ground", "A Hot Meal", "Scouts Already Out", "The Lie of the Land", "Powder and Shot Aplenty", "A Hedge Wizard’s Help", "Stragglers in Their Column", "A Sympathetic Priest", "Righteous Fury", "The Ground Is Ours", "Hatred of the Oppressor", "Their Powder Is Damp", "The Enemy Overextends", "A Traitor in Their Camp", "The Ground Shakes", "The Whole Land Rises"];
+let BOONS = ["Dry Powder", "Rested Horses", "They Know the Ground", "Word From the Villages", "The High Ground", "A Hot Meal", "Scouts Already Out", "The Lie of the Land", "Powder and Shot Aplenty", "A Hedge Wizard’s Help", "Stragglers in Their Column", "A Sympathetic Priest", "Righteous Fury", "The Ground Is Ours", "Hatred of the Oppressor", "Their Powder Is Damp", "The Enemy Overextends", "A Traitor in Their Camp", "The Ground Shakes", "The Whole Land Rises"];
 
 const nameOf = (id) => base.territories.find((t) => t.id === id)?.name || id;
 

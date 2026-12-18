@@ -23,8 +23,8 @@ fs.writeFileSync(
   "./_cp.mjs",
   "const bandOf = (n) => (n <= 40 ? 'ill' : n <= 60 ? 'even' : 'fair');\n" +
     grabAll("const hashOf = (s) => {", "\n/* The opening draft.") +
-    grabAll("const STAGNATION = [", "/* ---- battlefield terrain") +
-    grabAll("const MUSTER_LADDER = [", "/* ---- campaign points") +
+    grabAll("let STAGNATION = [", "/* ---- battlefield terrain") +
+    grabAll("let MUSTER_LADDER = [", "/* ---- campaign points") +
     grabAll("/* ---- campaign points", "/* Battle March is written for") +
     grabAll("const STAT_WORDS = {", "/* A modifier moves the profile") +
     grabAll("/* A modifier moves the profile", "/* A stat the books print as something") +

@@ -22,7 +22,7 @@ const grabAll = (from, to) => {
 };
 fs.writeFileSync("./_tally.mjs",
   grabAll("const tnum = (v) =>", "\n") + "const num = tnum;\n" +
-  grabAll("const BATTLE_MARCH_MAX = ", "\n") +
+  grabAll("let BATTLE_MARCH_MAX = ", "\n") +
   grabAll("const unitPer = ", "\nconst spentOn") +
   grabAll("const rosterOf = ", "\nconst catalogueOf") +
   grabAll("const charactersOf = ", "/* The characters who may ride") +
@@ -228,7 +228,7 @@ eq("...or 50 with larger armies", bountyOn(army([lord, knights]), "g", knights, 
   const { PRIZE } = M;
   /* MOTIVES only: the regex below is happy to keep walking into the
      deployments and the happenings if it is not fenced in. */
-  const from = src.indexOf("const MOTIVES = {");
+  const from = src.indexOf("let MOTIVES = {");
   const seg = src.slice(from, src.indexOf("\nconst ", from + 10));
   const motives = {};
   for (const m of seg.matchAll(/\n  "?([a-z-]+)"?: \{([\s\S]*?)\n  \},/g)) {

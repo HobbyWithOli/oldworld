@@ -445,12 +445,12 @@ const polyDist = (A, B) => {
   }
   return Math.sqrt(m);
 };
-const ROAD_MODIFIER = {
+let ROAD_MODIFIER = {
   land: 0,
   mountain: -10,
   sea: -5
 };
-const FORCED_MARCH = [[1, "Marched to Ruin", "The army is −1 to hit and −1 Leadership for the whole battle."], [2, "Blown Horses", "All cavalry are −1 Movement for the battle and may not charge in the first turn."], [3, "The Column Came Apart", "Two units of your opponent's choice arrive at the start of your second turn."], [4, "Spent Before the First Blow", "The army is −1 Leadership for the first two battle rounds."], [5, "Stragglers All Down the Road", "One Core unit of your opponent's choice fights two models short."], [6, "The Baggage Never Caught Up", "The colours are still on the road. No unit in your army may claim a combat result bonus for a standard, and your Battle Standard grants none either."], [7, "Foundered", "One cavalry unit of your opponent's choice fights the battle two models short."], [8, "No Time to Scout", "You may make no scouting, vanguard or other pre-battle moves, and you deploy first."], [9, "Arrived Piecemeal", "Two units of your choice must be deployed after all other units on the table."], [10, "Weapons Still Strapped", "−1 to hit in the first round of combat, army-wide."], [11, "Powder Jolted Loose", "Black powder weapons misfire on a 1 or a 2 for the first two turns."], [12, "Axles Cracked on the Road", "War machines may not fire in your first turn."], [13, "Footsore", "Infantry are −1 to charge distance for the battle."], [14, "The General Rode Too Hard", "Your General is −1 Leadership for the battle."], [15, "Pickets Scattered", "Your opponent chooses which table edge you deploy from."], [16, "Breath and Nothing Else", "Your army may not march in its first turn."], [17, "Muttering in the Dark", "Your first break test is taken at −1 Leadership."], [18, "Lame Beasts", "Monsters and chariots may not charge in your first turn."], [19, "One Cart Lost", "One unit of your choice begins the battle without its standard."], [20, "Hard Going, No Worse", "One unit of your choice is −1 Leadership for the first battle round."]].map(([n, title, effect]) => ({
+let FORCED_MARCH = [[1, "Marched to Ruin", "The army is −1 to hit and −1 Leadership for the whole battle."], [2, "Blown Horses", "All cavalry are −1 Movement for the battle and may not charge in the first turn."], [3, "The Column Came Apart", "Two units of your opponent's choice arrive at the start of your second turn."], [4, "Spent Before the First Blow", "The army is −1 Leadership for the first two battle rounds."], [5, "Stragglers All Down the Road", "One Core unit of your opponent's choice fights two models short."], [6, "The Baggage Never Caught Up", "The colours are still on the road. No unit in your army may claim a combat result bonus for a standard, and your Battle Standard grants none either."], [7, "Foundered", "One cavalry unit of your opponent's choice fights the battle two models short."], [8, "No Time to Scout", "You may make no scouting, vanguard or other pre-battle moves, and you deploy first."], [9, "Arrived Piecemeal", "Two units of your choice must be deployed after all other units on the table."], [10, "Weapons Still Strapped", "−1 to hit in the first round of combat, army-wide."], [11, "Powder Jolted Loose", "Black powder weapons misfire on a 1 or a 2 for the first two turns."], [12, "Axles Cracked on the Road", "War machines may not fire in your first turn."], [13, "Footsore", "Infantry are −1 to charge distance for the battle."], [14, "The General Rode Too Hard", "Your General is −1 Leadership for the battle."], [15, "Pickets Scattered", "Your opponent chooses which table edge you deploy from."], [16, "Breath and Nothing Else", "Your army may not march in its first turn."], [17, "Muttering in the Dark", "Your first break test is taken at −1 Leadership."], [18, "Lame Beasts", "Monsters and chariots may not charge in your first turn."], [19, "One Cart Lost", "One unit of your choice begins the battle without its standard."], [20, "Hard Going, No Worse", "One unit of your choice is −1 Leadership for the first battle round."]].map(([n, title, effect]) => ({
   n,
   title,
   effect
@@ -464,10 +464,10 @@ const rollForced = () => {
     effect: e.effect
   };
 };
-const SUPPLY_CAP = 10;
-const STRANDED_PENALTY = -10;
+let SUPPLY_CAP = 10;
+let STRANDED_PENALTY = -10;
 const supplyBonus = (line, cap = SUPPLY_CAP) => line && line.connected ? Math.min(cap, line.length) : STRANDED_PENALTY;
-const D100 = [[1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit in your army may march in your first turn."], [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."], [3, "Powder Soaked Through", "Black powder weapons misfire on a 1 or a 2 for the first two turns."], [4, "The Guide Was Paid Twice", "Your opponent chooses which table edge you deploy from."], [5, "Sleepless Nights", "−1 Leadership for every unit in the first battle round."], [6, "A Mired Column", "Your army may not march in its first turn."], [7, "Bowstrings Slack with Damp", "−1 to hit with all missile fire in your first turn."], [8, "The Ford Ran High", "One unit of your opponent's choice is Disrupted until the end of the first battle round, and so may claim no Rank Bonus."], [9, "Bad Water", "Your General is −1 Leadership for the battle."], [10, "The Scouts Never Returned", "You may make no scouting or vanguard deployments this battle."], [11, "Horses Lamed", "All cavalry are −1 Movement for the battle."], [12, "Rust and Rot", "Armour saves in your Core units are one worse in the first battle round."], [13, "Two Days Lost", "Your opponent adds +1 to the roll for first turn."], [14, "Quarrelling Officers", "They are not listening to him. No unit may use your General's Leadership in the first battle round."], [15, "A Toll Too High", "The keeper's price rose with the size of your column, and you stood there arguing it. Your opponent may redeploy one unit after both armies are set out."], [16, "Ravens Followed the Column", "One unit of your choice takes a panic test at the start of the battle."], [17, "Provisions Spoiled", "−1 to every Leadership test you take in your first turn."], [18, "The Wrong Valley", "Deploy one unit of your opponent's choosing after all other units."], [19, "Blistered Feet", "Infantry are −1 to charge distance in the first turn."], [20, "Whispers of Desertion", "Your army's first panic test is taken at −1 Leadership."], [21, "Snapped Lance Shafts", "Cavalry are −1 to wound in the first round of combat."], [22, "Cracked Shields", "One unit of your choice loses the benefit of its shields for the battle."], [23, "A Fog That Would Not Lift", "An extra −1 to hit at long range for the first two turns."], [24, "Restless Beasts", "Monsters and chariots may not charge in your first turn."], [25, "Bandits Took the Standard", "One unit begins the battle without its standard."], [26, "Sour Omens", "Your Wizards suffer −1 on their first casting attempt."], [27, "Rain-Rotted Fletchings", "Bows and crossbows are −1 Strength for the first turn."], [28, "A Missed Muster", "One unit arrives late, entering from your table edge at the start of turn two."], [29, "Broken Wheel Ruts", "War machines may not fire in your first turn."], [30, "Grumbling in the Ranks", "Every unit in your army is −1 Leadership for the first battle round."], [31, "Nightmares of the Pass", "−1 to your first break test."], [32, "Thin Rations", "Units of yours that flee add +1\" to their flee distance."], [33, "The Sergeant Never Woke", "One unit counts one rank fewer in the first round of combat."], [34, "Salt-Stiffened Rope", "War machines take −1 on their first to hit or artillery roll."], [35, "Cursed Milestones", "Your opponent may re-roll the roll for first turn."], [36, "A Long Way Round", "You must deploy first this battle."], [37, "Bruised and Footsore", "Infantry are −1 to hit in the first round of combat."], [38, "A Sullen Camp", "One unit of your opponent's choice is −1 Leadership for the battle."], [39, "The Map Was Lost", "You may make no pre-battle moves or redeployments."], [40, "A Trail of Ravens", "Your opponent may swap the positions of two of their units after deployment."], [41, "An Uneventful March", "No effect."], [42, "A Quiet Road", "No effect."], [43, "Nothing but Rain", "No effect."], [44, "Old Ruins Passed at Dusk", "No effect, though the sentries will talk about it for weeks."], [45, "A Pedlar's Company", "No effect, but you carry the local gossip into the territory."], [46, "A Wayside Shrine", "You may re-roll this result once. The second stands."], [47, "Songs Traded with a Caravan", "No effect."], [48, "A Cold Camp", "No effect."], [49, "Fair Weather", "No effect."], [50, "The Road Was Kind", "No effect."], [51, "A Broken Cart, Repaired", "No effect."], [52, "A Stray Dog Adopted", "No effect. Name it; it marches with you until you roll on this table again."], [53, "Mixed Fortune", "+1 to hit in the first round of combat, but −1 Leadership for the first turn."], [54, "A Costly Shortcut", "You may choose your deployment edge, but you deploy first."], [55, "Fresh Horses Bought", "Every cavalry and chariot unit gains +1 inch of Movement for the battle, but your infantry may not march in your first turn."], [56, "Recruits from the Villages", "One Core unit of your choice is Stubborn for the first two battle rounds, and −1 Leadership for the rest of the game."], [57, "A Hard Pace Set", "+1 to the roll for first turn, but infantry are −1 to charge distance in turn one."], [58, "Plunder on the Way", "You gain a re-roll for one break test. So does your opponent."], [59, "Rumours Ahead", "Your opponent declares one unit's position before deployment, then deploys after you."], [60, "A Toll Paid in Blood", "One unit is a model down, but gains +1 Leadership on its first break test."], [61, "Dry Roads", "Your army may march in its first turn even close to the enemy."], [62, "Well Fed", "+1 Leadership for your first panic test."], [63, "A Local Guide", "You may redeploy one unit once deployment is complete."], [64, "Sharpened on the March", "One unit of your choice is +1 to wound in the first round of combat."], [65, "Fresh Fletchings", "+1 to hit with missile fire in your first turn."], [66, "A Following Wind", "+1\" Movement for all units in the first turn."], [67, "The Old Road Found", "+1 to the roll for first turn."], [68, "Scouts Ranged Wide", "You choose your deployment edge."], [69, "Rested Horses", "Cavalry add +1\" to charge distance in the first turn."], [70, "Repaired on the Road", "One war machine may re-roll its first misfire."], [71, "Camp Followers with Needles", "One unit of your choice has +1 to its armour save in the first battle round."], [72, "The Column Was Blessed", "Re-roll one failed panic test this battle."], [73, "First to the Field", "Your opponent deploys first."], [74, "Good Omens in the Sky", "Your Wizards add +1 to their first casting attempt."], [75, "The Spoils Sold Well", "One character gains a single re-roll of any one dice roll this battle."], [76, "Drilled on the March", "One unit is +1 to hit in the first round of combat."], [77, "Word Ran Ahead of You", "One enemy unit of your choice takes a panic test at the start of the battle."], [78, "A Warm Billet", "+1 Leadership for all units in the first battle round."], [79, "A March Stolen", "One unit may move up to 6\" before the first turn."], [80, "The Standard Restitched", "One unit of your choice adds +1 to its combat result in the first round of every combat it fights."], [81, "A Bridge Held Open", "Your army ignores the first dangerous terrain test it is called on to take."], [82, "Powder from a Dwarf Trader", "Black powder weapons cannot misfire on their first shot."], [83, "Veterans Rejoined", "One Core unit of your choice re-rolls failed to-hit rolls in the first round of every combat it fights."], [84, "Shod Anew", "All cavalry gain +1\" Movement for the battle."], [85, "Bright Steel", "+1 to wound in the first round of combat, army-wide."], [86, "The Enemy's Courier Taken", "You may read your opponent's army list before deployment."], [87, "A Legend Marches With You", "One character gains +1 Attack in the first round of combat."], [88, "The Sky Cleared", "Ignore long range penalties for shooting in your first turn."], [89, "Loot Enough for All", "+1 Leadership for every unit on its first break test."], [90, "The Ambush Turned", "One enemy unit of your choice is Disrupted until the end of the first battle round, and so may claim no Rank Bonus."], [91, "Perfect Order", "You choose whether to deploy first or second."], [92, "A Prince's Welcome", "One Wizard of your choice adds +1 to his first casting roll of the battle."], [93, "A Fortified Camp", "One unit of your choice begins the battle in cover."], [94, "Old Rivals Reconciled", "Re-roll all failed Leadership tests in the first battle round."], [95, "A Gift of Horses", "One infantry unit gains +2\" Movement for the battle."], [96, "The Road Sang", "+1 to hit in the first round of combat, army-wide."], [97, "Blessed at the Shrine", "Re-roll one failed save at any point this battle."], [98, "The Enemy Marched Worse", "Your opponent takes −1 on the roll for first turn."], [99, "A Hero's Return", "One character gains a re-roll of any one dice roll and +1 Leadership for the battle."], [100, "Everything Went Right", "Choose any result from 61 to 99 and apply that instead."]].map(([n, title, effect]) => ({
+let D100 = [[1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit in your army may march in your first turn."], [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."], [3, "Powder Soaked Through", "Black powder weapons misfire on a 1 or a 2 for the first two turns."], [4, "The Guide Was Paid Twice", "Your opponent chooses which table edge you deploy from."], [5, "Sleepless Nights", "−1 Leadership for every unit in the first battle round."], [6, "A Mired Column", "Your army may not march in its first turn."], [7, "Bowstrings Slack with Damp", "−1 to hit with all missile fire in your first turn."], [8, "The Ford Ran High", "One unit of your opponent's choice is Disrupted until the end of the first battle round, and so may claim no Rank Bonus."], [9, "Bad Water", "Your General is −1 Leadership for the battle."], [10, "The Scouts Never Returned", "You may make no scouting or vanguard deployments this battle."], [11, "Horses Lamed", "All cavalry are −1 Movement for the battle."], [12, "Rust and Rot", "Armour saves in your Core units are one worse in the first battle round."], [13, "Two Days Lost", "Your opponent adds +1 to the roll for first turn."], [14, "Quarrelling Officers", "They are not listening to him. No unit may use your General's Leadership in the first battle round."], [15, "A Toll Too High", "The keeper's price rose with the size of your column, and you stood there arguing it. Your opponent may redeploy one unit after both armies are set out."], [16, "Ravens Followed the Column", "One unit of your choice takes a panic test at the start of the battle."], [17, "Provisions Spoiled", "−1 to every Leadership test you take in your first turn."], [18, "The Wrong Valley", "Deploy one unit of your opponent's choosing after all other units."], [19, "Blistered Feet", "Infantry are −1 to charge distance in the first turn."], [20, "Whispers of Desertion", "Your army's first panic test is taken at −1 Leadership."], [21, "Snapped Lance Shafts", "Cavalry are −1 to wound in the first round of combat."], [22, "Cracked Shields", "One unit of your choice loses the benefit of its shields for the battle."], [23, "A Fog That Would Not Lift", "An extra −1 to hit at long range for the first two turns."], [24, "Restless Beasts", "Monsters and chariots may not charge in your first turn."], [25, "Bandits Took the Standard", "One unit begins the battle without its standard."], [26, "Sour Omens", "Your Wizards suffer −1 on their first casting attempt."], [27, "Rain-Rotted Fletchings", "Bows and crossbows are −1 Strength for the first turn."], [28, "A Missed Muster", "One unit arrives late, entering from your table edge at the start of turn two."], [29, "Broken Wheel Ruts", "War machines may not fire in your first turn."], [30, "Grumbling in the Ranks", "Every unit in your army is −1 Leadership for the first battle round."], [31, "Nightmares of the Pass", "−1 to your first break test."], [32, "Thin Rations", "Units of yours that flee add +1\" to their flee distance."], [33, "The Sergeant Never Woke", "One unit counts one rank fewer in the first round of combat."], [34, "Salt-Stiffened Rope", "War machines take −1 on their first to hit or artillery roll."], [35, "Cursed Milestones", "Your opponent may re-roll the roll for first turn."], [36, "A Long Way Round", "You must deploy first this battle."], [37, "Bruised and Footsore", "Infantry are −1 to hit in the first round of combat."], [38, "A Sullen Camp", "One unit of your opponent's choice is −1 Leadership for the battle."], [39, "The Map Was Lost", "You may make no pre-battle moves or redeployments."], [40, "A Trail of Ravens", "Your opponent may swap the positions of two of their units after deployment."], [41, "An Uneventful March", "No effect."], [42, "A Quiet Road", "No effect."], [43, "Nothing but Rain", "No effect."], [44, "Old Ruins Passed at Dusk", "No effect, though the sentries will talk about it for weeks."], [45, "A Pedlar's Company", "No effect, but you carry the local gossip into the territory."], [46, "A Wayside Shrine", "You may re-roll this result once. The second stands."], [47, "Songs Traded with a Caravan", "No effect."], [48, "A Cold Camp", "No effect."], [49, "Fair Weather", "No effect."], [50, "The Road Was Kind", "No effect."], [51, "A Broken Cart, Repaired", "No effect."], [52, "A Stray Dog Adopted", "No effect. Name it; it marches with you until you roll on this table again."], [53, "Mixed Fortune", "+1 to hit in the first round of combat, but −1 Leadership for the first turn."], [54, "A Costly Shortcut", "You may choose your deployment edge, but you deploy first."], [55, "Fresh Horses Bought", "Every cavalry and chariot unit gains +1 inch of Movement for the battle, but your infantry may not march in your first turn."], [56, "Recruits from the Villages", "One Core unit of your choice is Stubborn for the first two battle rounds, and −1 Leadership for the rest of the game."], [57, "A Hard Pace Set", "+1 to the roll for first turn, but infantry are −1 to charge distance in turn one."], [58, "Plunder on the Way", "You gain a re-roll for one break test. So does your opponent."], [59, "Rumours Ahead", "Your opponent declares one unit's position before deployment, then deploys after you."], [60, "A Toll Paid in Blood", "One unit is a model down, but gains +1 Leadership on its first break test."], [61, "Dry Roads", "Your army may march in its first turn even close to the enemy."], [62, "Well Fed", "+1 Leadership for your first panic test."], [63, "A Local Guide", "You may redeploy one unit once deployment is complete."], [64, "Sharpened on the March", "One unit of your choice is +1 to wound in the first round of combat."], [65, "Fresh Fletchings", "+1 to hit with missile fire in your first turn."], [66, "A Following Wind", "+1\" Movement for all units in the first turn."], [67, "The Old Road Found", "+1 to the roll for first turn."], [68, "Scouts Ranged Wide", "You choose your deployment edge."], [69, "Rested Horses", "Cavalry add +1\" to charge distance in the first turn."], [70, "Repaired on the Road", "One war machine may re-roll its first misfire."], [71, "Camp Followers with Needles", "One unit of your choice has +1 to its armour save in the first battle round."], [72, "The Column Was Blessed", "Re-roll one failed panic test this battle."], [73, "First to the Field", "Your opponent deploys first."], [74, "Good Omens in the Sky", "Your Wizards add +1 to their first casting attempt."], [75, "The Spoils Sold Well", "One character gains a single re-roll of any one dice roll this battle."], [76, "Drilled on the March", "One unit is +1 to hit in the first round of combat."], [77, "Word Ran Ahead of You", "One enemy unit of your choice takes a panic test at the start of the battle."], [78, "A Warm Billet", "+1 Leadership for all units in the first battle round."], [79, "A March Stolen", "One unit may move up to 6\" before the first turn."], [80, "The Standard Restitched", "One unit of your choice adds +1 to its combat result in the first round of every combat it fights."], [81, "A Bridge Held Open", "Your army ignores the first dangerous terrain test it is called on to take."], [82, "Powder from a Dwarf Trader", "Black powder weapons cannot misfire on their first shot."], [83, "Veterans Rejoined", "One Core unit of your choice re-rolls failed to-hit rolls in the first round of every combat it fights."], [84, "Shod Anew", "All cavalry gain +1\" Movement for the battle."], [85, "Bright Steel", "+1 to wound in the first round of combat, army-wide."], [86, "The Enemy's Courier Taken", "You may read your opponent's army list before deployment."], [87, "A Legend Marches With You", "One character gains +1 Attack in the first round of combat."], [88, "The Sky Cleared", "Ignore long range penalties for shooting in your first turn."], [89, "Loot Enough for All", "+1 Leadership for every unit on its first break test."], [90, "The Ambush Turned", "One enemy unit of your choice is Disrupted until the end of the first battle round, and so may claim no Rank Bonus."], [91, "Perfect Order", "You choose whether to deploy first or second."], [92, "A Prince's Welcome", "One Wizard of your choice adds +1 to his first casting roll of the battle."], [93, "A Fortified Camp", "One unit of your choice begins the battle in cover."], [94, "Old Rivals Reconciled", "Re-roll all failed Leadership tests in the first battle round."], [95, "A Gift of Horses", "One infantry unit gains +2\" Movement for the battle."], [96, "The Road Sang", "+1 to hit in the first round of combat, army-wide."], [97, "Blessed at the Shrine", "Re-roll one failed save at any point this battle."], [98, "The Enemy Marched Worse", "Your opponent takes −1 on the roll for first turn."], [99, "A Hero's Return", "One character gains a re-roll of any one dice roll and +1 Leadership for the battle."], [100, "Everything Went Right", "Choose any result from 61 to 99 and apply that instead."]].map(([n, title, effect]) => ({
   n,
   title,
   effect
@@ -478,7 +478,7 @@ const BAND_COLOR = {
   even: "#9aa7ad",
   fair: "#6f9f6a"
 };
-const PERILS = {
+let PERILS = {
   land: ["Bandits work the hedgerows along this stretch. Keep the baggage close.", "Autumn rain has churned the road to mud. Expect broken wheels and slow going.", "A toll bridge stands halfway, and the keeper's price rises with the size of your column.", "The villages along the way have been stripped bare. Your foragers will come back empty.", "Deserters from some broken army haunt these lanes, and they have nothing left to lose.", "The milestones have been turned to face the wrong way. Someone wanted you lost."],
   mountain: ["The pass is narrow enough that three men abreast is a crowd. One rockfall could hold you for days.", "Snow came early to the high ground. Some of your baggage will not come down the far side.", "Drums echo off the walls of the gorge, and they are not keeping time for you.", "The old dwarf road has fallen in at three places. Your engineers will earn their pay.", "Thin air and thinner rations. Men will straggle, and stragglers do not catch up.", "Something dens in the scree above the track. It hunts at dusk."],
   sea: ["The captain swears the weather will hold. The captain has said this before.", "Reaver sails have been sighted off this coast all season.", "Horses fare badly at sea. You will land with fewer than you boarded with.", "The fog off the headland has wrecked better fleets than yours.", "The tide serves only at dawn. Miss it and you wait another day on open water.", "Half your men have never seen the sea. They will be no use for a day after landing."],
@@ -1076,13 +1076,13 @@ function Shield({
     })]
   });
 }
-const STAGNATION = [[1, "Rations Short", "One Core unit of your choice fights the battle one model short."], [2, "Idle Hands", "Your army may not march in its first turn."], [3, "Rust in the Scabbards", "−1 to hit in the first round of combat, army-wide."], [4, "Boredom and Drink", "−1 Leadership on your first break test, and your opponent adds +1 to the roll for first turn."], [5, "Horses Gone Soft", "All cavalry are −1 Movement for the battle."], [6, "The Quartermaster Fled", "Your Wizards suffer −1 to all Casting rolls for the first two battle rounds."], [7, "Sickness in the Lines", "Choose one Core unit; it fights the battle two models short."], [8, "Rumour Among the Followers", "Your army's first two panic tests are taken at −1 Leadership."], [9, "The Wells Ran Foul", "−1 Leadership army-wide for the first two battle rounds."], [10, "Nothing Left to Burn", "Your opponent chooses which table edge you deploy on, and you must place the first unit."], [11, "Desertion by Night", "Your opponent picks one Core unit; it does not fight this battle."], [12, "The Flux Takes Hold", "One unit of your opponent's choice fights at half strength, rounding down."], [13, "Pay Long Overdue", "No unit may be given a re-roll from any source in the first two battle rounds."], [14, "Beastmen in the Treeline", "One Core unit of your opponent's choice is caught on the road. It is not deployed, and instead arrives as reinforcements at the start of your second turn."], [15, "Warpstone in the Water", "Your General fights at −1 Leadership and −1 Attack for the battle."], [16, "The Camp Burns", "Your Battle Standard claims no combat result bonus this battle, and the army is −1 Leadership throughout."], [17, "Mutiny in the Ranks", "Your General may not use Inspiring Presence this battle, and one Core unit of your opponent's choice will not move in your first turn."], [18, "Plague Pits", "Two Core units each fight the battle two models short."], [19, "The Land Rises", "The territory your army sits in throws off your banner. It is lost, and you fight your next battle at −1 Leadership army-wide."], [20, "A Chaos Incursion", "Something came down out of the north while you sat. The territory is lost, and your next battle is fought at −1 to hit and −1 Leadership, army-wide."]].map(([n, title, effect]) => ({
+let STAGNATION = [[1, "Rations Short", "One Core unit of your choice fights the battle one model short."], [2, "Idle Hands", "Your army may not march in its first turn."], [3, "Rust in the Scabbards", "−1 to hit in the first round of combat, army-wide."], [4, "Boredom and Drink", "−1 Leadership on your first break test, and your opponent adds +1 to the roll for first turn."], [5, "Horses Gone Soft", "All cavalry are −1 Movement for the battle."], [6, "The Quartermaster Fled", "Your Wizards suffer −1 to all Casting rolls for the first two battle rounds."], [7, "Sickness in the Lines", "Choose one Core unit; it fights the battle two models short."], [8, "Rumour Among the Followers", "Your army's first two panic tests are taken at −1 Leadership."], [9, "The Wells Ran Foul", "−1 Leadership army-wide for the first two battle rounds."], [10, "Nothing Left to Burn", "Your opponent chooses which table edge you deploy on, and you must place the first unit."], [11, "Desertion by Night", "Your opponent picks one Core unit; it does not fight this battle."], [12, "The Flux Takes Hold", "One unit of your opponent's choice fights at half strength, rounding down."], [13, "Pay Long Overdue", "No unit may be given a re-roll from any source in the first two battle rounds."], [14, "Beastmen in the Treeline", "One Core unit of your opponent's choice is caught on the road. It is not deployed, and instead arrives as reinforcements at the start of your second turn."], [15, "Warpstone in the Water", "Your General fights at −1 Leadership and −1 Attack for the battle."], [16, "The Camp Burns", "Your Battle Standard claims no combat result bonus this battle, and the army is −1 Leadership throughout."], [17, "Mutiny in the Ranks", "Your General may not use Inspiring Presence this battle, and one Core unit of your opponent's choice will not move in your first turn."], [18, "Plague Pits", "Two Core units each fight the battle two models short."], [19, "The Land Rises", "The territory your army sits in throws off your banner. It is lost, and you fight your next battle at −1 Leadership army-wide."], [20, "A Chaos Incursion", "Something came down out of the north while you sat. The territory is lost, and your next battle is fought at −1 to hit and −1 Leadership, army-wide."]].map(([n, title, effect]) => ({
   n,
   title,
   effect,
   revolt: n >= 19
 }));
-const BOONS = [[1, "Dry Powder", "Your black powder weapons do not misfire for the whole battle."], [2, "Corn for the Horses", "All your cavalry are +1 Movement for the battle."], [3, "They Know the Ground", "Your army treats all difficult terrain as open ground for movement."], [4, "Word From the Villages", "You may re-roll the roll for first turn, and your first failed charge of the battle."], [5, "The High Ground", "You choose which table edge you deploy from, and your opponent must deploy first."], [6, "A Hot Meal", "Your army is +1 Leadership for the first three battle rounds."], [7, "Scouts Already Out", "Up to two of your units are deployed after all others, and may not be charged in the first battle round."], [8, "The Lie of the Land", "After both armies are deployed, and before the roll for first turn, you may redeploy any three of your units."], [9, "Powder and Shot Aplenty", "Your missile troops and war machines re-roll failed to-hit rolls for the first two of your turns."], [10, "A Hedge Wizard\u2019s Help", "Once in each of your turns you may re-roll a failed Casting roll, and once in each of your opponent\u2019s turns a failed dispel attempt."], [11, "Stragglers in Their Column", "One enemy Core unit of your choice fights the battle two models short."], [12, "A Sympathetic Priest", "Your army is +1 Leadership for the whole battle."], [13, "Righteous Fury", "Your army is Stubborn for the first three battle rounds."], [14, "The Ground Is Ours", "Place two further pieces of terrain anywhere outside your opponent\u2019s deployment zone, and one enemy unit of your choice is Disrupted until the end of the first battle round."], [15, "Hatred of the Oppressor", "Your whole army has Hatred for the first two rounds of combat."], [16, "Their Powder Is Damp", "Your opponent\u2019s war machines and black powder weapons may not fire in their first two turns, and their Wizards are \u22121 to all Casting rolls for the whole battle."], [17, "The Enemy Overextends", "Your opponent deploys their entire army before you place a single unit, and you take the first turn."], [18, "A Traitor in Their Camp", "One enemy Core unit of your choice is not deployed; it arrives at the start of their second turn. Their General is \u22121 Leadership for the battle."], [19, "The Ground Shakes", "Every cavalry, monstrous cavalry and chariot unit in your army may re-roll its charge distance, and in the first round of combat after charging is +1 Strength and re-rolls failed to-hit rolls."], [20, "The Whole Land Rises", "One enemy unit of your choice fights the battle at half strength, rounding down, your army re-rolls all failed break tests, and you take the first turn."]].map(([n, title, effect]) => ({
+let BOONS = [[1, "Dry Powder", "Your black powder weapons do not misfire for the whole battle."], [2, "Corn for the Horses", "All your cavalry are +1 Movement for the battle."], [3, "They Know the Ground", "Your army treats all difficult terrain as open ground for movement."], [4, "Word From the Villages", "You may re-roll the roll for first turn, and your first failed charge of the battle."], [5, "The High Ground", "You choose which table edge you deploy from, and your opponent must deploy first."], [6, "A Hot Meal", "Your army is +1 Leadership for the first three battle rounds."], [7, "Scouts Already Out", "Up to two of your units are deployed after all others, and may not be charged in the first battle round."], [8, "The Lie of the Land", "After both armies are deployed, and before the roll for first turn, you may redeploy any three of your units."], [9, "Powder and Shot Aplenty", "Your missile troops and war machines re-roll failed to-hit rolls for the first two of your turns."], [10, "A Hedge Wizard\u2019s Help", "Once in each of your turns you may re-roll a failed Casting roll, and once in each of your opponent\u2019s turns a failed dispel attempt."], [11, "Stragglers in Their Column", "One enemy Core unit of your choice fights the battle two models short."], [12, "A Sympathetic Priest", "Your army is +1 Leadership for the whole battle."], [13, "Righteous Fury", "Your army is Stubborn for the first three battle rounds."], [14, "The Ground Is Ours", "Place two further pieces of terrain anywhere outside your opponent\u2019s deployment zone, and one enemy unit of your choice is Disrupted until the end of the first battle round."], [15, "Hatred of the Oppressor", "Your whole army has Hatred for the first two rounds of combat."], [16, "Their Powder Is Damp", "Your opponent\u2019s war machines and black powder weapons may not fire in their first two turns, and their Wizards are \u22121 to all Casting rolls for the whole battle."], [17, "The Enemy Overextends", "Your opponent deploys their entire army before you place a single unit, and you take the first turn."], [18, "A Traitor in Their Camp", "One enemy Core unit of your choice is not deployed; it arrives at the start of their second turn. Their General is \u22121 Leadership for the battle."], [19, "The Ground Shakes", "Every cavalry, monstrous cavalry and chariot unit in your army may re-roll its charge distance, and in the first round of combat after charging is +1 Strength and re-rolls failed to-hit rolls."], [20, "The Whole Land Rises", "One enemy unit of your choice fights the battle at half strength, rounding down, your army re-rolls all failed break tests, and you take the first turn."]].map(([n, title, effect]) => ({
   n,
   title,
   effect
@@ -1460,7 +1460,7 @@ const townsOf = territoryId => SETTLEMENTS[territoryId] || [];
 const seatOfTerritory = territoryId => townsOf(territoryId).find(x => x.seat) || townsOf(territoryId)[0] || null;
 const HIGHLAND = new Set(["mountain", "pass"]);
 const isHighland = territoryId => HIGHLAND.has(BIOME_OF[territoryId]);
-const SEASON_RULES = {
+let SEASON_RULES = {
   Spring: {
     blurb: "The thaw. The roads are mud to the axle and every ford is running.",
     going: {
@@ -1685,7 +1685,7 @@ const seasonBattle = (round, regionId = null) => {
   if (season === "Winter" && climate === "north") return [...lines, "This far north the cold is worse again: the supply bonus is quartered rather than halved, and the passes out are −35."];
   return lines;
 };
-const MOTIVES = {
+let MOTIVES = {
   "property-damage": {
     name: "Property Damage",
     table: "A seat of power stands here — a keep, a shrine, a gatehouse — and one of you has come to pull it down. The strategic landmark, or if there is none the objective nearest the centre of the table, is that seat. Whoever already holds this ground controls it from the first turn and the other must wrest it from them. It is worth double victory points to whoever controls it at the end of each of their turns."
@@ -1747,21 +1747,21 @@ const motiveWhy = (m, nameOf, placeOf) => {
       return "Nobody’s ground, and two armies have found each other on it.";
   }
 };
-const MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
-const DEFAULT_MUSTER = 500;
+let MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
+let DEFAULT_MUSTER = 500;
 const musterOf = c => MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT_MUSTER;
-const MUSTER_UP = 250;
-const MUSTER_UP_BASE = 50;
-const MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
+let MUSTER_UP = 250;
+let MUSTER_UP_BASE = 50;
+let MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
 const musterStepsOf = (c, gid) => Math.max(0, (c && c.musterSteps || {})[gid] || 0);
 const musterUpCost = () => MUSTER_UP_BASE;
 const musterFor = (c, gid) => Math.min(MUSTER_CEILING, musterOf(c) + musterStepsOf(c, gid) * MUSTER_UP);
 const canRaiseMuster = (c, gid) => musterFor(c, gid) < MUSTER_CEILING;
-const CP_GROUND_FULL = 3;
-const CP_FOUGHT = 2;
-const CP_WON = 3;
-const CP_SUPPLY_SHORT = 3;
-const CP_SUPPLY_LONG = 6;
+let CP_GROUND_FULL = 3;
+let CP_FOUGHT = 2;
+let CP_WON = 3;
+let CP_SUPPLY_SHORT = 3;
+let CP_SUPPLY_LONG = 6;
 const cpEarned = ({
   regions = 0,
   line = 0,
@@ -1779,7 +1779,7 @@ const cpEarned = ({
     total: ground + supply + battles
   };
 };
-const UPGRADES = [{
+let UPGRADES = [{
   id: "drill",
   cost: 12,
   name: "Forced March Drill",
@@ -1895,7 +1895,7 @@ const rollStagnation = (c, gid, idle) => {
     entry: STAGNATION[n - 1]
   };
 };
-const DEPOT_CAP = 14;
+let DEPOT_CAP = 14;
 const supplyCapFor = (c, gid) => hasUpgrade(c, gid, "depots") ? DEPOT_CAP : SUPPLY_CAP;
 const engineered = (c, gid, road) => hasUpgrade(c, gid, "engineers") ? Math.min(0, road + 10) : road;
 const rollForcedFor = (c, gid) => {
@@ -1932,7 +1932,7 @@ const UNIT_CATS = [{
 }];
 const CAT_NAME = Object.fromEntries(UNIT_CATS.map(c => [c.key, c.name]));
 const CAT_ONE = Object.fromEntries(UNIT_CATS.map(c => [c.key, c.one]));
-const BM_SINGLE = {
+let BM_SINGLE = {
   character: 0.25,
   core: 0.35,
   special: 0.3,
@@ -1941,10 +1941,10 @@ const BM_SINGLE = {
 };
 const TROOP_NEVER_COUNTS = new Set(["Sw", "SC", "WB"]);
 const TROOP_WAR_MACHINE = new Set(["WM"]);
-const BM_MIN_UNITS = 2;
-const STD_MIN_UNITS = 3;
-const BATTLE_MARCH_MAX = 750;
-const STD_CAT = {
+let BM_MIN_UNITS = 2;
+let STD_MIN_UNITS = 3;
+let BATTLE_MARCH_MAX = 750;
+let STD_CAT = {
   character: {
     max: 0.5
   },
@@ -2102,7 +2102,7 @@ const musterCheck = (units, muster, catalogue = []) => {
     notes
   };
 };
-const DEPLOYMENTS = {
+let DEPLOYMENTS = {
   "pitched-battle": {
     name: "Pitched Battle",
     note: "A zone along each long edge, 12 inches deep. Nothing clever: a straight fight across open ground.",
@@ -2146,7 +2146,7 @@ const DEPLOYMENTS = {
     note: "A zone each along the two long edges, 20 inches by 13. With this many armies on one field the table is the least of your problems."
   }
 };
-const TBL = {
+let TBL = {
   w: 72,
   h: 48
 };
@@ -2280,7 +2280,7 @@ const DEPLOY_GEOM = {
     }]
   }
 };
-const TERRAIN_KIT = {
+let TERRAIN_KIT = {
   forest: [["wood", 4], ["hill", 1]],
   marsh: [["marsh", 3], ["wood", 1]],
   mountain: [["rocks", 3], ["hill", 2]],
@@ -2369,7 +2369,7 @@ const terrainFor = (regionId, biome, deployKey) => {
   });
   return out;
 };
-const DEPLOYMENT_OF_BIOME = {
+let DEPLOYMENT_OF_BIOME = {
   pass: "mountain-pass",
   forest: "close-encounter",
   marsh: "close-encounter",
@@ -2379,7 +2379,7 @@ const DEPLOYMENT_OF_BIOME = {
   tundra: "outflank",
   farmland: "pitched-battle"
 };
-const HAPPENINGS = {
+let HAPPENINGS = {
   weather: {
     name: "Disruptive Weather",
     page: 39,
@@ -2400,7 +2400,7 @@ const HAPPENINGS = {
     rolls: [["Aetheric Instability", "Any natural double 1, 2 or 3 on a Casting roll is a miscast; any natural double 4, 5 or 6 is a perfect invocation."], ["Misplaced Resources", "A lost baggage cart arrives: scatter from the centre of the table to the edge. Roll off — the winner owns it and must get it away, the loser must destroy it."], ["Dwindling Ammunition", "Missile weapons can only be fired every other turn. Shoot on your first turn and that weapon is silent until your third."], ["Treasures of the Backcountry", "For the rest of the game treasure troves are worth 20 victory points and strategic landmarks 50."], ["Drawn-out Conflict", "A prolonged battle of attrition: the game runs six rounds rather than the usual five — unless one side concedes first, or you reach the time limit you agreed."], ["Wandering Mercenaries", "Ten Wandering Mercenaries offer their services. Roll off; the winner gains the unit, arriving from any table edge outside a deployment zone. On a tie both players get one. Worth 50 points for victory points."]]
   }
 };
-const HAPPENING_OF_BIOME = {
+let HAPPENING_OF_BIOME = {
   forest: "wilderness",
   marsh: "wilderness",
   mountain: "wilderness",
@@ -2410,7 +2410,7 @@ const HAPPENING_OF_BIOME = {
   "arid-hills": "weather",
   farmland: "chaos"
 };
-const FIRST_TURN = {
+let FIRST_TURN = {
   "property-damage": {
     who: "attackers",
     why: "they chose the moment"
@@ -2436,8 +2436,8 @@ const FIRST_TURN = {
     why: "neither of you expected the other"
   }
 };
-const BATTLE_MARCH_ROUNDS = 5;
-const STANDARD_ROUNDS = 6;
+let BATTLE_MARCH_ROUNDS = 5;
+let STANDARD_ROUNDS = 6;
 const roundsFor = muster => (muster || 0) > BATTLE_MARCH_MAX ? STANDARD_ROUNDS : BATTLE_MARCH_ROUNDS;
 const hashOf = s => {
   let h = 2166136261;
@@ -2457,7 +2457,7 @@ const draftOrder = (generals, seed) => {
 };
 const draftTurn = draft => !draft || !draft.order || draft.index >= draft.order.length ? null : draft.order[draft.index];
 const draftLeft = draft => !draft || !draft.order ? 0 : Math.max(0, draft.order.length - draft.index);
-const LANDMARK_PROPS = [{
+let LANDMARK_PROPS = [{
   name: "Magic in the Air",
   effect: "The landmark and everything within 6\" of it has Magic Resistance (−2)."
 }, {
@@ -2538,18 +2538,18 @@ const scenarioFor = (b, muster, round = 1, c = null) => {
   };
 };
 const isWoodElf = g => !!g && /wood\s*el[fv]/i.test(g.faction || "");
-const FAVOUR_GROUND = {
+let FAVOUR_GROUND = {
   forest: 1,
   marsh: 1,
   "arid-hills": 1,
   farmland: -1,
   "chaos-waste": -1
 };
-const FAVOUR_LAND = {
+let FAVOUR_LAND = {
   "t-the-badlands": 0,
   "t-estalia": 0
 };
-const FAVOUR_STEPS = [{
+let FAVOUR_STEPS = [{
   n: 3,
   name: "The Forest Marches",
   table: "After terrain is placed and before anyone deploys, move every wood on the table up to 6 inches, so long as none finishes in a deployment zone or on top of another feature. For the rest of the battle every wood is open ground to your units and dangerous terrain to your enemy\u2019s."
@@ -2578,8 +2578,8 @@ const FAVOUR_STEPS = [{
   name: "Forsaken",
   table: "Every wood is dangerous terrain to your units. Any unit of yours that begins your turn within 3 inches of a wood is \u22121 Leadership, and none of your units may claim cover from a wood at all."
 }];
-const FAVOUR_MIN = -3;
-const FAVOUR_MAX = 3;
+let FAVOUR_MIN = -3;
+let FAVOUR_MAX = 3;
 const favourStep = n => FAVOUR_STEPS.find(s => s.n === n) || FAVOUR_STEPS[3];
 const favourOf = (c, gid) => {
   const v = (c && c.favour || {})[gid];
@@ -2604,7 +2604,7 @@ const favourLean = (ownership, gid) => {
   return n === 0 ? 0 : n > 0 ? 1 : -1;
 };
 const isBretonnian = g => !!g && /bretonn/i.test(g.faction || "");
-const VIRTUES = [{
+let VIRTUES = [{
   n: 1,
   name: "Devotion",
   note: "Begins with three of the Lady's favours rather than rolling for them."
@@ -2637,7 +2637,7 @@ const VIRTUES = [{
   name: "Jousting Virtue",
   note: "The lance never misses. Only one knight in a team may carry it."
 }];
-const PLOYS = [{
+let PLOYS = [{
   n: 1,
   name: "Aim for Shield",
   act: "aims for the shield",
@@ -2869,7 +2869,7 @@ const resolvePass = (t, myPloy) => {
   }
   return next;
 };
-const HONOURS = [{
+let HONOURS = [{
   n: 1,
   name: "Favoured of the Lady",
   effect: "+1 Leadership."
@@ -2894,7 +2894,7 @@ const HONOURS = [{
   name: "The Unbroken Lance",
   effect: "+1 Strength on any turn this character charges."
 }];
-const DISGRACES = [{
+let DISGRACES = [{
   n: 1,
   name: "Shamed in the Lists",
   effect: "−1 Leadership."
@@ -2919,7 +2919,7 @@ const DISGRACES = [{
   name: "Whispers at Court",
   effect: "May not be the army's General while any other character could be."
 }];
-const HONOUR_CAP = 3;
+let HONOUR_CAP = 3;
 const RIVAL_HOUSES = ["Montfort", "Quenelles", "Bastonne", "Lyonesse", "Couronne", "Parravon", "Bordeleaux", "Artois", "Carcassonne", "Aquitaine", "Gisoreux", "Brionne"];
 const KNIGHT_FIRST = ["Agravain", "Bohemond", "Calard", "Денис", "Edouard", "Foucaud", "Gaubert", "Huebald", "Jourdain", "Lambert", "Maldred", "Odo", "Perrin", "Raimond", "Sauvage", "Tancred", "Valmir", "Yvain", "Armand", "Girard", "Thierry", "Reynard"].filter(n => /^[A-Za-z]/.test(n));
 const KNIGHT_OF = ["the Blue Vale", "Ash Ford", "Thornmere", "the Grey Marches", "Rosaile", "Beauclair", "the Silver Lake", "Hartwood", "Vellaine", "the Long Weir", "Sablemont", "the Nine Oaks", "Castelmaine", "the Fallow Reach"];
@@ -2936,7 +2936,7 @@ const knightName = used => {
 };
 const KNIGHTLY_VOW = /\bvow\b/i;
 const isKnightly = u => !!u && u.cat === "character" && (u.rules || []).some(r => KNIGHTLY_VOW.test(r && r.name || ""));
-const RETINUE_MAX = 3;
+let RETINUE_MAX = 3;
 const ensureRetinue = (list, eligibleIds) => {
   const kept = (list || []).filter(k => k && k.unitId);
   const bound = eligibleIds ? kept.filter(k => eligibleIds.includes(k.unitId)) : kept;
@@ -2987,7 +2987,7 @@ const knightScore = (t, i) => {
   const w = j.winner === "mine" ? 2 : j.winner === "draw" ? 1 : 0;
   return w * 100 + j.lances.mine - (t.mine[i].out ? 10 : 0);
 };
-const DISGRACE_CAP = 3;
+let DISGRACE_CAP = 3;
 const tourneyOutcome = t => {
   const order = t.mine.map((_, i) => i).sort((a, b) => knightScore(t, b) - knightScore(t, a));
   if (t.result === "draw") return {
@@ -3023,7 +3023,7 @@ const tourneyOutcome = t => {
   };
 };
 const isGreenskin = g => !!g && /(orc|goblin|greenskin)/i.test(g.faction || "");
-const WAAAGH_TIERS = [{
+let WAAAGH_TIERS = [{
   at: 0,
   name: "Just Anuvver Boss",
   gain: null
@@ -3044,7 +3044,7 @@ const WAAAGH_TIERS = [{
   name: "Da Biggest an' Da Best",
   gain: "+1 Attack."
 }];
-const WAAAGH_MAX = 14;
+let WAAAGH_MAX = 14;
 const tierIndex = size => {
   let i = 0;
   WAAAGH_TIERS.forEach((t, k) => {
@@ -3064,11 +3064,11 @@ const waaaghOf = (c, gid) => {
 const ORC_NAMES = ["Gurzag", "Morglum", "Uzgob", "Grimgor", "Throgg", "Azhag", "Dregg", "Krusha", "Snagga", "Borgut", "Wazzok", "Ugrok", "Gnashrak", "Skabnoze", "Zarkrag", "Hakka"];
 const ORC_EPITHETS = ["da Basher", "Skullsplitta", "Iron-Gob", "da Mangler", "Bonebreaka", "Three-Teef", "da Stomper", "Red-Eye", "Choppaface", "da Loud", "Git-Grinda", "Bigfist"];
 const orcName = () => `${pick(ORC_NAMES)} ${pick(ORC_EPITHETS)}`;
-const CHALLENGE_AFTER = 2;
-const CHALLENGE_FROM_SIZE = 3;
-const RESTLESS_CAP = 6;
-const DEPOSED_SIZE = 3;
-const SEND_OFF_COST = 3;
+let CHALLENGE_AFTER = 2;
+let CHALLENGE_FROM_SIZE = 3;
+let RESTLESS_CAP = 6;
+let DEPOSED_SIZE = 3;
+let SEND_OFF_COST = 3;
 const settleChallenge = (size, restless, fight) => {
   if (!fight) {
     return {
@@ -3094,7 +3094,7 @@ const settleChallenge = (size, restless, fight) => {
 };
 const isHighElf = g => !!g && /high elf|high elves/i.test(g.faction || "");
 const tnum = v => v === "" || v === null || v === undefined ? 0 : Number(v) || 0;
-const DEEDS = [{
+let DEEDS = [{
   n: 1,
   name: "Cut off the head!",
   says: "I will bring down the one who leads them.",
@@ -3140,7 +3140,7 @@ const DEEDS = [{
   gain: "+1 to armour value.",
   met: (l, ctx) => ctx.won && tnum(l.lost) === 0
 }];
-const BROKEN_WORDS = [{
+let BROKEN_WORDS = [{
   n: 1,
   name: "A Promise Unkept",
   effect: "−1 Leadership."
@@ -3165,11 +3165,11 @@ const BROKEN_WORDS = [{
   name: "Passed Over",
   effect: "May not be the army's General while any other character could be."
 }];
-const BROKEN_CAP = 3;
+let BROKEN_CAP = 3;
 const ELF_NAMES = ["Aenarion", "Caradryel", "Eltharion", "Finubar", "Imrik", "Korhandir", "Lathain", "Mentheus", "Nyandir", "Seraphon", "Thyriol", "Yrtle", "Aislinn", "Belannaer"];
 const ELF_HOUSES = ["of Lothern", "of Chrace", "of Saphery", "of Eataine", "of Yvresse", "of Avelorn", "of Caledor", "of Tiranoc", "of Ellyrion", "of Cothique"];
 const elfName = () => `${pick(ELF_NAMES)} ${pick(ELF_HOUSES)}`;
-const TRACK_ROLE = {
+let TRACK_ROLE = {
   warboss: {
     name: "Warboss",
     of: g => isGreenskin(g),
@@ -3221,7 +3221,7 @@ const deedMet = (deedId, line, ctx) => {
   const d = DEEDS.find(x => x.n === deedId);
   return !!d && !!d.met(line || {}, ctx);
 };
-const GIFTS = [{
+let GIFTS = [{
   n: 1,
   rule: "+1 Leadership.",
   name: "A Crown of Iron Thorns",
@@ -3663,7 +3663,7 @@ const giftFor = (held, key) => {
   return giftAs(open[Math.floor(Math.random() * open.length)], key);
 };
 const isChaos = g => !!g && /chaos|khorne|slaanesh|nurgle|tzeentch|undivided/i.test(g.faction || "");
-const PATRONS = {
+let PATRONS = {
   khorne: {
     name: "Khorne",
     path: "The Skull Road",
@@ -3917,7 +3917,7 @@ const isTheGeneral = (c, gid, u) => {
   const g = generalOf(c, gid);
   return !!(g && u && g.id === u.id);
 };
-const VP_AT = {
+let VP_AT = {
   march: {
     general: 50,
     banner: 25
@@ -3935,7 +3935,7 @@ const prizeCapFor = (c, gid, lost, motiveKey) => {
   if (!brought) return null;
   return Math.max(0, brought - (lost || 0));
 };
-const PRIZE = {
+let PRIZE = {
   "access-rights": {
     vp: 50,
     label: "Held the passage"
@@ -7859,6 +7859,7 @@ const ghost = {
 };
 function OldWorldCampaignMap() {
   const [campaign, setCampaign] = useState(emptyCampaign);
+  applyTuning(campaign.tuning);
   const [claiming, setClaiming] = useState(null);
   const [draftChoice, setDraftChoice] = useState(null);
   const [confirmDraft, setConfirmDraft] = useState(false);
@@ -7986,6 +7987,7 @@ function OldWorldCampaignMap() {
   }, [fitMap, flow]);
   const [loadedSaved, setLoadedSaved] = useState(null);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [showHub, setShowHub] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
   const [backupText, setBackupText] = useState("");
   const [backupArt, setBackupArt] = useState(false);
@@ -8157,6 +8159,34 @@ function OldWorldCampaignMap() {
     });
     return queue.current;
   }, []);
+  const tuneCount = TUNABLES.filter(t => tuneChanged(campaign.tuning, t.key)).length;
+  const tuneSet = (key, value) => commit(c => ({
+    ...c,
+    tuning: {
+      ...(c.tuning || {}),
+      [key]: value
+    }
+  }), {
+    text: `${nameOf(me)} changed ${key}`
+  });
+  const tuneReset = key => commit(c => {
+    const next = {
+      ...(c.tuning || {})
+    };
+    delete next[key];
+    return {
+      ...c,
+      tuning: next
+    };
+  }, {
+    text: `${nameOf(me)} put ${key} back to the book`
+  });
+  const tuneResetAll = () => commit(c => ({
+    ...c,
+    tuning: {}
+  }), {
+    text: `${nameOf(me)} put every figure back to the book`
+  });
   const nameOf = id => {
     if (!id) return "no one";
     const g = campaign.generals.find(p => p.id === id);
@@ -11569,7 +11599,7 @@ function OldWorldCampaignMap() {
       }, g.id))
     })]
   });
-  return _jsx("div", {
+  return _jsxs("div", {
     className: "w-full p-2 md:p-3",
     style: {
       backgroundColor: INK.night,
@@ -11579,7 +11609,14 @@ function OldWorldCampaignMap() {
       minHeight: flow ? undefined : "100%",
       overflow: flow ? "visible" : "hidden"
     },
-    children: _jsxs("div", {
+    children: [showHub && _jsx(TuningHub, {
+      tuning: campaign.tuning,
+      canEdit: isHost,
+      onSet: tuneSet,
+      onReset: tuneReset,
+      onResetAll: tuneResetAll,
+      onClose: () => setShowHub(false)
+    }), _jsxs("div", {
       className: "flex flex-col lg:flex-row gap-4 mx-auto",
       style: {
         height: flow ? "auto" : "100%",
@@ -11701,6 +11738,19 @@ function OldWorldCampaignMap() {
               className: "hidden sm:inline",
               children: "war chest · "
             }), cpOf(campaign, me)]
+          }), _jsxs("button", {
+            onClick: () => setShowHub(true),
+            "aria-label": "The workings",
+            title: "Every figure and table the campaign runs on",
+            className: "text-xs rounded px-2 py-1.5 shrink-0",
+            style: {
+              ...ghost,
+              color: tuneCount ? "#d0a04a" : INK.muted
+            },
+            children: ["\u2699", " ", _jsx("span", {
+              className: "hidden sm:inline",
+              children: "workings"
+            }), tuneCount ? ` · ${tuneCount}` : ""]
           }), isHost && _jsx("button", {
             onClick: () => setPanelOpen(v => !v),
             "aria-label": "Admin",
@@ -19284,7 +19334,7 @@ function OldWorldCampaignMap() {
           })]
         })]
       })]
-    })
+    })]
   });
 }
 function Slider({
@@ -19341,6 +19391,1020 @@ function SmallBtn({
     children: children
   });
 }
+const jsonish = v => JSON.stringify(v, null, 2);
+const flatObj = v => v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every(x => x === null || typeof x !== "object");
+const shapeOf = v => {
+  if (typeof v === "number") return "number";
+  if (typeof v === "string") return "string";
+  if (typeof v === "boolean") return "boolean";
+  if (Array.isArray(v)) {
+    if (v.every(x => typeof x === "number")) return "numbers";
+    if (v.length && v.every(flatObj)) return "rows";
+    return "json";
+  }
+  if (v && typeof v === "object") {
+    if (flatObj(v)) return "fields";
+    if (Object.values(v).every(flatObj)) return "groups";
+  }
+  return "json";
+};
+function TuneField({
+  value,
+  onChange,
+  label
+}) {
+  const t = typeof value;
+  if (t === "boolean") return _jsxs("label", {
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 5
+    },
+    children: [_jsx("input", {
+      type: "checkbox",
+      checked: value,
+      onChange: e => onChange(e.target.checked)
+    }), _jsx("span", {
+      style: {
+        fontSize: "0.78rem",
+        color: INK.muted
+      },
+      children: label
+    })]
+  });
+  const long = t === "string" && value.length > 48;
+  const Tag = long ? "textarea" : "input";
+  return _jsx(Tag, {
+    type: long ? undefined : t === "number" ? "number" : "text",
+    value: value === null || value === undefined ? "" : value,
+    rows: long ? Math.min(6, Math.ceil(value.length / 58)) : undefined,
+    onChange: e => {
+      const raw = e.target.value;
+      onChange(t === "number" ? raw === "" ? 0 : Number(raw) : raw);
+    },
+    "aria-label": label,
+    style: {
+      width: long ? "100%" : t === "number" ? 92 : "100%",
+      minWidth: 0,
+      padding: "4px 6px",
+      font: "inherit",
+      fontSize: "0.82rem",
+      lineHeight: 1.45,
+      color: INK.paper,
+      background: "rgba(0,0,0,0.25)",
+      border: `1px solid ${INK.rule}`,
+      borderRadius: 3,
+      resize: long ? "vertical" : undefined
+    }
+  });
+}
+function TuneEntry({
+  spec,
+  live,
+  book,
+  overridden,
+  canEdit,
+  onSave,
+  onReset
+}) {
+  const [draft, setDraft] = useState(null);
+  const [bad, setBad] = useState(null);
+  const working = draft === null ? live : draft;
+  const dirty = draft !== null && jsonish(draft) !== jsonish(live);
+  const shape = shapeOf(book);
+  const edit = v => {
+    setBad(null);
+    setDraft(v);
+  };
+  const editAt = (path, v) => {
+    const next = JSON.parse(jsonish(working));
+    let cur = next;
+    for (let i = 0; i < path.length - 1; i++) cur = cur[path[i]];
+    cur[path[path.length - 1]] = v;
+    edit(next);
+  };
+  const body = () => {
+    if (!canEdit) return _jsx("pre", {
+      style: pre,
+      children: jsonish(live)
+    });
+    if (["number", "string", "boolean"].includes(shape)) return _jsx(TuneField, {
+      value: working,
+      onChange: edit,
+      label: spec.label
+    });
+    if (shape === "numbers") return _jsx("div", {
+      className: "flex flex-wrap",
+      style: {
+        gap: 4
+      },
+      children: working.map((n, i) => _jsx(TuneField, {
+        value: n,
+        label: `${spec.key} ${i + 1}`,
+        onChange: v => editAt([i], v)
+      }, i))
+    });
+    if (shape === "fields") return _jsx("div", {
+      style: {
+        display: "grid",
+        gridTemplateColumns: "max-content 1fr",
+        gap: "4px 8px",
+        alignItems: "center"
+      },
+      children: Object.entries(working).map(([k, v]) => _jsxs(Fragment, {
+        children: [_jsx("span", {
+          style: keyCell,
+          children: k
+        }), _jsx(TuneField, {
+          value: v,
+          label: k,
+          onChange: nv => editAt([k], nv)
+        })]
+      }, k))
+    });
+    if (shape === "groups") return _jsx("div", {
+      style: {
+        display: "grid",
+        gap: 8
+      },
+      children: Object.entries(working).map(([k, row]) => _jsxs("div", {
+        children: [_jsx("div", {
+          style: {
+            ...keyCell,
+            marginBottom: 2
+          },
+          children: k
+        }), _jsx("div", {
+          style: {
+            display: "grid",
+            gridTemplateColumns: "max-content 1fr",
+            gap: "4px 8px",
+            alignItems: "center",
+            paddingLeft: 8
+          },
+          children: Object.entries(row).map(([f, v]) => _jsxs(Fragment, {
+            children: [_jsx("span", {
+              style: keyCell,
+              children: f
+            }), _jsx(TuneField, {
+              value: v,
+              label: `${k} ${f}`,
+              onChange: nv => editAt([k, f], nv)
+            })]
+          }, f))
+        })]
+      }, k))
+    });
+    if (shape === "rows") {
+      const cols = [...new Set(working.flatMap(r => Object.keys(r)))];
+      return _jsx("div", {
+        style: {
+          overflowX: "auto"
+        },
+        children: _jsxs("table", {
+          style: {
+            borderCollapse: "collapse",
+            width: "100%",
+            fontSize: "0.8rem"
+          },
+          children: [_jsx("thead", {
+            children: _jsx("tr", {
+              children: cols.map(c => _jsx("th", {
+                style: th,
+                children: c
+              }, c))
+            })
+          }), _jsx("tbody", {
+            children: working.map((row, i) => _jsx("tr", {
+              children: cols.map(c => _jsx("td", {
+                style: td,
+                children: row[c] === undefined ? _jsx("span", {
+                  style: {
+                    color: INK.muted
+                  },
+                  children: "—"
+                }) : _jsx(TuneField, {
+                  value: row[c],
+                  label: `${c} ${i + 1}`,
+                  onChange: v => editAt([i, c], v)
+                })
+              }, c))
+            }, i))
+          })]
+        })
+      });
+    }
+    return _jsx("textarea", {
+      value: typeof working === "string" ? working : jsonish(working),
+      onChange: e => {
+        try {
+          setDraft(JSON.parse(e.target.value));
+          setBad(null);
+        } catch (err) {
+          setDraft(e.target.value);
+          setBad(err.message);
+        }
+      },
+      rows: Math.min(18, jsonish(working).split("\n").length + 1),
+      "aria-label": spec.label,
+      style: {
+        width: "100%",
+        padding: 6,
+        fontFamily: "ui-monospace, Menlo, monospace",
+        fontSize: "0.74rem",
+        lineHeight: 1.5,
+        color: INK.paper,
+        background: "rgba(0,0,0,0.25)",
+        border: `1px solid ${bad ? "#c9683f" : INK.rule}`,
+        borderRadius: 3,
+        resize: "vertical"
+      }
+    });
+  };
+  return _jsxs("div", {
+    style: {
+      padding: "10px 0",
+      borderTop: `1px solid ${INK.rule}`
+    },
+    children: [_jsxs("div", {
+      className: "flex items-baseline justify-between",
+      style: {
+        gap: 8,
+        flexWrap: "wrap"
+      },
+      children: [_jsxs("div", {
+        style: {
+          minWidth: 0
+        },
+        children: [_jsxs("div", {
+          style: {
+            ...serif,
+            fontSize: "1rem",
+            color: INK.paper
+          },
+          children: [spec.label, overridden && _jsx("span", {
+            style: {
+              color: "#d0a04a",
+              fontSize: "0.72rem",
+              marginLeft: 7
+            },
+            children: "· changed from the book"
+          })]
+        }), _jsx("div", {
+          style: {
+            fontSize: "0.68rem",
+            color: INK.muted,
+            fontFamily: "ui-monospace, monospace"
+          },
+          children: spec.key
+        })]
+      }), _jsxs("div", {
+        className: "flex",
+        style: {
+          gap: 5
+        },
+        children: [dirty && !bad && _jsx("button", {
+          onClick: () => {
+            onSave(draft);
+            setDraft(null);
+          },
+          style: btnOn,
+          children: "Save"
+        }), dirty && _jsx("button", {
+          onClick: () => {
+            setDraft(null);
+            setBad(null);
+          },
+          style: btnOff,
+          children: "Cancel"
+        }), !dirty && overridden && canEdit && _jsx("button", {
+          onClick: onReset,
+          style: btnOff,
+          children: "Back to the book"
+        })]
+      })]
+    }), _jsx("div", {
+      style: {
+        marginTop: 6
+      },
+      children: body()
+    }), bad && _jsxs("p", {
+      style: {
+        color: "#c9683f",
+        fontSize: "0.74rem",
+        margin: "4px 0 0"
+      },
+      children: ["That is not valid JSON yet — ", bad]
+    }), overridden && !dirty && _jsxs("details", {
+      style: {
+        marginTop: 6
+      },
+      children: [_jsx("summary", {
+        style: {
+          fontSize: "0.72rem",
+          color: INK.muted,
+          cursor: "pointer"
+        },
+        children: "what the book says"
+      }), _jsx("pre", {
+        style: pre,
+        children: jsonish(book)
+      })]
+    })]
+  });
+}
+const pre = {
+  margin: "4px 0 0",
+  padding: 6,
+  fontFamily: "ui-monospace, Menlo, monospace",
+  fontSize: "0.72rem",
+  lineHeight: 1.5,
+  color: "#cfc6b2",
+  background: "rgba(0,0,0,0.22)",
+  borderRadius: 3,
+  maxHeight: 220,
+  overflow: "auto",
+  whiteSpace: "pre-wrap"
+};
+const keyCell = {
+  fontSize: "0.74rem",
+  color: INK.muted,
+  fontFamily: "ui-monospace, monospace"
+};
+const th = {
+  textAlign: "left",
+  padding: "2px 6px 4px 0",
+  fontWeight: "normal",
+  fontSize: "0.68rem",
+  color: INK.muted,
+  textTransform: "none"
+};
+const td = {
+  padding: "2px 6px 2px 0",
+  verticalAlign: "top"
+};
+const btnOn = {
+  padding: "3px 10px",
+  font: "inherit",
+  fontSize: "0.76rem",
+  background: "#d0a04a",
+  color: "#241f18",
+  border: "none",
+  borderRadius: 3,
+  cursor: "pointer"
+};
+const btnOff = {
+  padding: "3px 10px",
+  fontSize: "0.76rem",
+  background: "transparent",
+  color: "#cfc6b2",
+  border: "1px solid rgba(255,255,255,0.22)",
+  borderRadius: 3,
+  cursor: "pointer"
+};
+function TuningHub({
+  tuning,
+  canEdit,
+  onSet,
+  onReset,
+  onResetAll,
+  onClose
+}) {
+  const [q, setQ] = useState("");
+  const changed = TUNABLES.filter(t => tuneChanged(tuning, t.key));
+  const needle = q.trim().toLowerCase();
+  const shown = TUNABLES.filter(t => !needle || t.label.toLowerCase().includes(needle) || t.key.toLowerCase().includes(needle) || t.group.toLowerCase().includes(needle) || jsonish(tunedNow(t.key)).toLowerCase().includes(needle));
+  const groups = [...new Set(shown.map(t => t.group))];
+  return createPortal(_jsx("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 70,
+      background: INK.night,
+      overflowY: "auto",
+      WebkitOverflowScrolling: "touch"
+    },
+    children: _jsxs("div", {
+      style: {
+        maxWidth: 820,
+        margin: "0 auto",
+        padding: "14px 14px 60px"
+      },
+      children: [_jsxs("div", {
+        className: "flex items-baseline justify-between",
+        style: {
+          gap: 10
+        },
+        children: [_jsx("h2", {
+          style: {
+            ...serif,
+            fontSize: "1.5rem",
+            color: INK.paper,
+            margin: 0
+          },
+          children: "The workings"
+        }), _jsx("button", {
+          onClick: onClose,
+          style: btnOff,
+          children: "Close"
+        })]
+      }), _jsx("p", {
+        style: {
+          fontSize: "0.82rem",
+          color: INK.muted,
+          margin: "4px 0 10px",
+          maxWidth: "62ch"
+        },
+        children: canEdit ? "Every number and table the campaign runs on. Change one and it reaches every phone at once — so this is for between games, not during one. Each says what the book had, and goes back to it on a tap." : "Every number and table the campaign runs on. The Grand Duke can change these; you are reading them."
+      }), _jsxs("div", {
+        className: "flex items-center",
+        style: {
+          gap: 8,
+          flexWrap: "wrap",
+          marginBottom: 6
+        },
+        children: [_jsx("input", {
+          value: q,
+          onChange: e => setQ(e.target.value),
+          placeholder: "Search — a name, a number, a word in a table",
+          "aria-label": "Search the workings",
+          style: {
+            flex: "1 1 220px",
+            minWidth: 0,
+            padding: "6px 8px",
+            font: "inherit",
+            fontSize: "0.86rem",
+            color: INK.paper,
+            background: "rgba(0,0,0,0.25)",
+            border: `1px solid ${INK.rule}`,
+            borderRadius: 3
+          }
+        }), _jsx("span", {
+          style: {
+            fontSize: "0.78rem",
+            color: changed.length ? "#d0a04a" : INK.muted
+          },
+          children: changed.length === 0 ? "nothing changed from the book" : `${changed.length} changed from the book`
+        }), canEdit && changed.length > 0 && _jsx("button", {
+          onClick: onResetAll,
+          style: btnOff,
+          children: "Put it all back"
+        })]
+      }), shown.length === 0 && _jsx("p", {
+        style: {
+          color: INK.muted,
+          fontSize: "0.86rem"
+        },
+        children: "Nothing here matches that. Try a shorter word, or the name of a table."
+      }), groups.map(g => _jsxs("section", {
+        style: {
+          marginTop: 18
+        },
+        children: [_jsx("h3", {
+          style: {
+            ...serif,
+            fontSize: "1.1rem",
+            color: "#d0a04a",
+            margin: "0 0 2px"
+          },
+          children: g
+        }), shown.filter(t => t.group === g).map(spec => _jsx(TuneEntry, {
+          spec: spec,
+          live: tunedNow(spec.key),
+          book: tuneBook(spec.key),
+          overridden: tuneChanged(tuning, spec.key),
+          canEdit: canEdit,
+          onSave: v => onSet(spec.key, v),
+          onReset: () => onReset(spec.key)
+        }, spec.key))]
+      }, g))]
+    })
+  }), document.body);
+}
+const TUNABLES = [{
+  key: "VP_AT",
+  group: "Victory points",
+  label: "What a General and colours are worth, by size of game",
+  read: () => VP_AT,
+  write: v => {
+    VP_AT = v;
+  }
+}, {
+  key: "PRIZE",
+  group: "Victory points",
+  label: "What each scenario pays at the end",
+  read: () => PRIZE,
+  write: v => {
+    PRIZE = v;
+  }
+}, {
+  key: "BATTLE_MARCH_ROUNDS",
+  group: "Victory points",
+  label: "Rounds in a Battle March",
+  read: () => BATTLE_MARCH_ROUNDS,
+  write: v => {
+    BATTLE_MARCH_ROUNDS = v;
+  }
+}, {
+  key: "STANDARD_ROUNDS",
+  group: "Victory points",
+  label: "Rounds in a standard battle",
+  read: () => STANDARD_ROUNDS,
+  write: v => {
+    STANDARD_ROUNDS = v;
+  }
+}, {
+  key: "BATTLE_MARCH_MAX",
+  group: "Victory points",
+  label: "The muster a Battle March stops at",
+  read: () => BATTLE_MARCH_MAX,
+  write: v => {
+    BATTLE_MARCH_MAX = v;
+  }
+}, {
+  key: "MUSTER_LADDER",
+  group: "Muster",
+  label: "The musters a campaign can be set to",
+  read: () => MUSTER_LADDER,
+  write: v => {
+    MUSTER_LADDER = v;
+  }
+}, {
+  key: "DEFAULT_MUSTER",
+  group: "Muster",
+  label: "What a new campaign starts at",
+  read: () => DEFAULT_MUSTER,
+  write: v => {
+    DEFAULT_MUSTER = v;
+  }
+}, {
+  key: "MUSTER_UP",
+  group: "Muster",
+  label: "How much one step up the ladder is worth",
+  read: () => MUSTER_UP,
+  write: v => {
+    MUSTER_UP = v;
+  }
+}, {
+  key: "MUSTER_UP_BASE",
+  group: "Muster",
+  label: "What that step costs in campaign points",
+  read: () => MUSTER_UP_BASE,
+  write: v => {
+    MUSTER_UP_BASE = v;
+  }
+}, {
+  key: "BM_MIN_UNITS",
+  group: "Muster",
+  label: "Non-character units a Battle March needs",
+  read: () => BM_MIN_UNITS,
+  write: v => {
+    BM_MIN_UNITS = v;
+  }
+}, {
+  key: "STD_MIN_UNITS",
+  group: "Muster",
+  label: "Non-character units a standard army needs",
+  read: () => STD_MIN_UNITS,
+  write: v => {
+    STD_MIN_UNITS = v;
+  }
+}, {
+  key: "STD_CAT",
+  group: "Muster",
+  label: "The Grand Army percentages",
+  read: () => STD_CAT,
+  write: v => {
+    STD_CAT = v;
+  }
+}, {
+  key: "BM_SINGLE",
+  group: "Muster",
+  label: "What one unit may take up, in a Battle March",
+  read: () => BM_SINGLE,
+  write: v => {
+    BM_SINGLE = v;
+  }
+}, {
+  key: "UPGRADES",
+  group: "War chest",
+  label: "What campaign points can be spent on",
+  read: () => UPGRADES,
+  write: v => {
+    UPGRADES = v;
+  }
+}, {
+  key: "CP_GROUND_FULL",
+  group: "War chest",
+  label: "Regions paid at the full rate",
+  read: () => CP_GROUND_FULL,
+  write: v => {
+    CP_GROUND_FULL = v;
+  }
+}, {
+  key: "CP_FOUGHT",
+  group: "War chest",
+  label: "Earned for fighting a battle",
+  read: () => CP_FOUGHT,
+  write: v => {
+    CP_FOUGHT = v;
+  }
+}, {
+  key: "CP_WON",
+  group: "War chest",
+  label: "Earned on top for winning it",
+  read: () => CP_WON,
+  write: v => {
+    CP_WON = v;
+  }
+}, {
+  key: "CP_SUPPLY_SHORT",
+  group: "War chest",
+  label: "A supply line this long pays",
+  read: () => CP_SUPPLY_SHORT,
+  write: v => {
+    CP_SUPPLY_SHORT = v;
+  }
+}, {
+  key: "CP_SUPPLY_LONG",
+  group: "War chest",
+  label: "And this long pays double",
+  read: () => CP_SUPPLY_LONG,
+  write: v => {
+    CP_SUPPLY_LONG = v;
+  }
+}, {
+  key: "DEPOT_CAP",
+  group: "War chest",
+  label: "How far a depot reaches",
+  read: () => DEPOT_CAP,
+  write: v => {
+    DEPOT_CAP = v;
+  }
+}, {
+  key: "SUPPLY_CAP",
+  group: "War chest",
+  label: "How far a supply line reaches",
+  read: () => SUPPLY_CAP,
+  write: v => {
+    SUPPLY_CAP = v;
+  }
+}, {
+  key: "STRANDED_PENALTY",
+  group: "War chest",
+  label: "What being cut off costs",
+  read: () => STRANDED_PENALTY,
+  write: v => {
+    STRANDED_PENALTY = v;
+  }
+}, {
+  key: "ROAD_MODIFIER",
+  group: "The march",
+  label: "What each kind of going does to the roll",
+  read: () => ROAD_MODIFIER,
+  write: v => {
+    ROAD_MODIFIER = v;
+  }
+}, {
+  key: "FORCED_MARCH",
+  group: "The march",
+  label: "The forced march table",
+  read: () => FORCED_MARCH,
+  write: v => {
+    FORCED_MARCH = v;
+  }
+}, {
+  key: "STAGNATION",
+  group: "The march",
+  label: "What an army that sits still suffers",
+  read: () => STAGNATION,
+  write: v => {
+    STAGNATION = v;
+  }
+}, {
+  key: "D100",
+  group: "The march",
+  label: "The hundred things that happen on a road",
+  read: () => D100,
+  write: v => {
+    D100 = v;
+  }
+}, {
+  key: "PERILS",
+  group: "The march",
+  label: "The perils of each kind of country",
+  read: () => PERILS,
+  write: v => {
+    PERILS = v;
+  }
+}, {
+  key: "MOTIVES",
+  group: "Scenarios",
+  label: "Why the battle is being fought",
+  read: () => MOTIVES,
+  write: v => {
+    MOTIVES = v;
+  }
+}, {
+  key: "DEPLOYMENTS",
+  group: "Scenarios",
+  label: "The deployment maps",
+  read: () => DEPLOYMENTS,
+  write: v => {
+    DEPLOYMENTS = v;
+  }
+}, {
+  key: "HAPPENINGS",
+  group: "Scenarios",
+  label: "The Random Happenings tables",
+  read: () => HAPPENINGS,
+  write: v => {
+    HAPPENINGS = v;
+  }
+}, {
+  key: "FIRST_TURN",
+  group: "Scenarios",
+  label: "Who goes first, and why",
+  read: () => FIRST_TURN,
+  write: v => {
+    FIRST_TURN = v;
+  }
+}, {
+  key: "LANDMARK_PROPS",
+  group: "Scenarios",
+  label: "What a strategic landmark does",
+  read: () => LANDMARK_PROPS,
+  write: v => {
+    LANDMARK_PROPS = v;
+  }
+}, {
+  key: "DEPLOYMENT_OF_BIOME",
+  group: "Scenarios",
+  label: "Which map each kind of country draws",
+  read: () => DEPLOYMENT_OF_BIOME,
+  write: v => {
+    DEPLOYMENT_OF_BIOME = v;
+  }
+}, {
+  key: "HAPPENING_OF_BIOME",
+  group: "Scenarios",
+  label: "Which happenings table it draws",
+  read: () => HAPPENING_OF_BIOME,
+  write: v => {
+    HAPPENING_OF_BIOME = v;
+  }
+}, {
+  key: "TERRAIN_KIT",
+  group: "Scenarios",
+  label: "What terrain stands on each kind of table",
+  read: () => TERRAIN_KIT,
+  write: v => {
+    TERRAIN_KIT = v;
+  }
+}, {
+  key: "TBL",
+  group: "Scenarios",
+  label: "The size of the table, in inches",
+  read: () => TBL,
+  write: v => {
+    TBL = v;
+  }
+}, {
+  key: "BOONS",
+  group: "The year",
+  label: "What a smaller army is owed",
+  read: () => BOONS,
+  write: v => {
+    BOONS = v;
+  }
+}, {
+  key: "SEASON_RULES",
+  group: "The year",
+  label: "What each season does",
+  read: () => SEASON_RULES,
+  write: v => {
+    SEASON_RULES = v;
+  }
+}, {
+  key: "VIRTUES",
+  group: "Bretonnia",
+  label: "The virtues a knight may take",
+  read: () => VIRTUES,
+  write: v => {
+    VIRTUES = v;
+  }
+}, {
+  key: "HONOURS",
+  group: "Bretonnia",
+  label: "Honours won in the field",
+  read: () => HONOURS,
+  write: v => {
+    HONOURS = v;
+  }
+}, {
+  key: "DISGRACES",
+  group: "Bretonnia",
+  label: "Disgraces earned in it",
+  read: () => DISGRACES,
+  write: v => {
+    DISGRACES = v;
+  }
+}, {
+  key: "HONOUR_CAP",
+  group: "Bretonnia",
+  label: "Honours a knight may hold",
+  read: () => HONOUR_CAP,
+  write: v => {
+    HONOUR_CAP = v;
+  }
+}, {
+  key: "DISGRACE_CAP",
+  group: "Bretonnia",
+  label: "Disgraces before it tells",
+  read: () => DISGRACE_CAP,
+  write: v => {
+    DISGRACE_CAP = v;
+  }
+}, {
+  key: "RETINUE_MAX",
+  group: "Bretonnia",
+  label: "Knights in a retinue",
+  read: () => RETINUE_MAX,
+  write: v => {
+    RETINUE_MAX = v;
+  }
+}, {
+  key: "FAVOUR_GROUND",
+  group: "Wood Elves",
+  label: "What ground does to Athel Loren's favour",
+  read: () => FAVOUR_GROUND,
+  write: v => {
+    FAVOUR_GROUND = v;
+  }
+}, {
+  key: "FAVOUR_LAND",
+  group: "Wood Elves",
+  label: "What holding land does to it",
+  read: () => FAVOUR_LAND,
+  write: v => {
+    FAVOUR_LAND = v;
+  }
+}, {
+  key: "FAVOUR_STEPS",
+  group: "Wood Elves",
+  label: "The steps of favour, and what each grants",
+  read: () => FAVOUR_STEPS,
+  write: v => {
+    FAVOUR_STEPS = v;
+  }
+}, {
+  key: "FAVOUR_MIN",
+  group: "Wood Elves",
+  label: "How far it can fall",
+  read: () => FAVOUR_MIN,
+  write: v => {
+    FAVOUR_MIN = v;
+  }
+}, {
+  key: "FAVOUR_MAX",
+  group: "Wood Elves",
+  label: "How far it can rise",
+  read: () => FAVOUR_MAX,
+  write: v => {
+    FAVOUR_MAX = v;
+  }
+}, {
+  key: "DEEDS",
+  group: "Wood Elves",
+  label: "Deeds the forest remembers",
+  read: () => DEEDS,
+  write: v => {
+    DEEDS = v;
+  }
+}, {
+  key: "BROKEN_WORDS",
+  group: "Wood Elves",
+  label: "Words broken before it",
+  read: () => BROKEN_WORDS,
+  write: v => {
+    BROKEN_WORDS = v;
+  }
+}, {
+  key: "BROKEN_CAP",
+  group: "Wood Elves",
+  label: "How many before the forest turns",
+  read: () => BROKEN_CAP,
+  write: v => {
+    BROKEN_CAP = v;
+  }
+}, {
+  key: "WAAAGH_TIERS",
+  group: "Orcs & Goblins",
+  label: "The tiers of the Waaagh",
+  read: () => WAAAGH_TIERS,
+  write: v => {
+    WAAAGH_TIERS = v;
+  }
+}, {
+  key: "WAAAGH_MAX",
+  group: "Orcs & Goblins",
+  label: "Where it tops out",
+  read: () => WAAAGH_MAX,
+  write: v => {
+    WAAAGH_MAX = v;
+  }
+}, {
+  key: "CHALLENGE_AFTER",
+  group: "Orcs & Goblins",
+  label: "Losses before a challenge comes",
+  read: () => CHALLENGE_AFTER,
+  write: v => {
+    CHALLENGE_AFTER = v;
+  }
+}, {
+  key: "CHALLENGE_FROM_SIZE",
+  group: "Orcs & Goblins",
+  label: "The size a challenger needs",
+  read: () => CHALLENGE_FROM_SIZE,
+  write: v => {
+    CHALLENGE_FROM_SIZE = v;
+  }
+}, {
+  key: "RESTLESS_CAP",
+  group: "Orcs & Goblins",
+  label: "How restless the lads get",
+  read: () => RESTLESS_CAP,
+  write: v => {
+    RESTLESS_CAP = v;
+  }
+}, {
+  key: "DEPOSED_SIZE",
+  group: "Orcs & Goblins",
+  label: "What it takes to depose a boss",
+  read: () => DEPOSED_SIZE,
+  write: v => {
+    DEPOSED_SIZE = v;
+  }
+}, {
+  key: "SEND_OFF_COST",
+  group: "Orcs & Goblins",
+  label: "What seeing one off costs",
+  read: () => SEND_OFF_COST,
+  write: v => {
+    SEND_OFF_COST = v;
+  }
+}, {
+  key: "GIFTS",
+  group: "Chaos",
+  label: "The gifts of the gods",
+  read: () => GIFTS,
+  write: v => {
+    GIFTS = v;
+  }
+}, {
+  key: "PATRONS",
+  group: "Chaos",
+  label: "The patrons, and what they ask",
+  read: () => PATRONS,
+  write: v => {
+    PATRONS = v;
+  }
+}, {
+  key: "PLOYS",
+  group: "Chaos",
+  label: "The ploys available to them",
+  read: () => PLOYS,
+  write: v => {
+    PLOYS = v;
+  }
+}, {
+  key: "TRACK_ROLE",
+  group: "Chaos",
+  label: "What each faction's track is called",
+  read: () => TRACK_ROLE,
+  write: v => {
+    TRACK_ROLE = v;
+  }
+}];
+const TUNE_INDEX = Object.fromEntries(TUNABLES.map(t => [t.key, t]));
+const TUNE_BOOK = Object.fromEntries(TUNABLES.map(t => [t.key, t.read()]));
+const TUNE_DERIVED = () => {
+  MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
+};
+let TUNE_AT = null;
+const applyTuning = tuning => {
+  const t = tuning && typeof tuning === "object" ? tuning : {};
+  if (TUNE_AT === t) return;
+  TUNE_AT = t;
+  for (const spec of TUNABLES) {
+    const over = t[spec.key];
+    spec.write(over === undefined || over === null ? TUNE_BOOK[spec.key] : over);
+  }
+  TUNE_DERIVED();
+};
+const tunedNow = key => TUNE_INDEX[key] ? TUNE_INDEX[key].read() : undefined;
+const tuneBook = key => TUNE_BOOK[key];
+const tuneChanged = (tuning, key) => !!tuning && tuning[key] !== undefined && tuning[key] !== null;
 export {
   scenarioFor,
   objectiveFor,

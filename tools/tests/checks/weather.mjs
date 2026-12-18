@@ -23,7 +23,7 @@ const grabAll = (from, to) => {
 };
 fs.writeFileSync("./_weather.mjs",
   grabAll("const hashOf = (s) => {", "\n/* The opening draft.") +
-  grabAll("const HAPPENINGS = {", "const HAPPENING_OF_BIOME") +
+  grabAll("let HAPPENINGS = {", "let HAPPENING_OF_BIOME") +
   grabAll("/* A table the book rolls once", "const scenarioFor = ") +
   "\nexport { HAPPENINGS, rolledOnce, hashOf };\n");
 const { HAPPENINGS, rolledOnce } = await import("./_weather.mjs");

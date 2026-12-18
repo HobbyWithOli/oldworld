@@ -1,4 +1,4 @@
-const MOTIVES = {
+let MOTIVES = {
   "property-damage": {
     name: "Property Damage",
     table:
@@ -106,8 +106,8 @@ const motiveWhy = (m, nameOf, placeOf) => {
    rounds are Battle March skirmishes between vanguards, and the late
    ones are the armies behind them arriving. The Grand Duke decides
    when the war escalates. */
-const MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
-const DEFAULT_MUSTER = 500;
+let MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
+let DEFAULT_MUSTER = 500;
 const musterOf = (c) =>
   MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT_MUSTER;
 /* How far a general may raise his own muster, and what it costs.
@@ -119,9 +119,11 @@ const musterOf = (c) =>
    second year rather than a dearer purchase — and what holds the
    runaway in check is not the price but the Boons table, which pays
    out once for every step anybody has over the man opposite. */
-const MUSTER_UP = 250;
-const MUSTER_UP_BASE = 50;
-const MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
+let MUSTER_UP = 250;
+let MUSTER_UP_BASE = 50;
+/* Worked out from the ladder, so it follows the ladder when the
+   ladder is tuned. TUNE_DERIVED keeps it in step. */
+let MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
 const musterStepsOf = (c, gid) =>
   Math.max(0, ((c && c.musterSteps) || {})[gid] || 0);
 const musterUpCost = () => MUSTER_UP_BASE;
@@ -166,11 +168,11 @@ const canRaiseMuster = (c, gid) => musterFor(c, gid) < MUSTER_CEILING;
    same points on a bigger army this weekend. That choice is the
    point of the whole system. */
 
-const CP_GROUND_FULL = 3;     // regions paid at full rate before the taper
-const CP_FOUGHT = 2;          // for being in a battle at all, win or lose
-const CP_WON = 3;             // on top, for holding the field
-const CP_SUPPLY_SHORT = 3;    // a line this long pays
-const CP_SUPPLY_LONG = 6;     // and this long pays double
+let CP_GROUND_FULL = 3;     // regions paid at full rate before the taper
+let CP_FOUGHT = 2;          // for being in a battle at all, win or lose
+let CP_WON = 3;             // on top, for holding the field
+let CP_SUPPLY_SHORT = 3;    // a line this long pays
+let CP_SUPPLY_LONG = 6;     // and this long pays double
 
 
 /* What a round pays one general. `regions` is what they hold at the
@@ -189,7 +191,7 @@ const cpEarned = ({ regions = 0, line = 0, fought = 0, won = 0 } = {}) => {
    gone afterwards; everything below is bought once and kept. Each
    upgrade leans on a rule the campaign already has rather than
    inventing a new one to remember. */
-const UPGRADES = [
+let UPGRADES = [
   { id: "drill", cost: 12, name: "Forced March Drill",
     note: "Your forced marches roll the Forced March table twice and keep the better result." },
   { id: "engineers", cost: 14, name: "Engineers’ Corps",
@@ -277,7 +279,7 @@ const rollStagnation = (c, gid, idle) => {
   const n = Math.max(1, Math.min(STAGNATION.length, raw + (idle - rotAfter(c, gid))));
   return { raw, n, entry: STAGNATION[n - 1] };
 };
-const DEPOT_CAP = 14;
+let DEPOT_CAP = 14;
 /* What a general's upgrades do to a march. Kept beside the list so
    the rule and the wording on the card cannot drift apart. */
 const supplyCapFor = (c, gid) => (hasUpgrade(c, gid, "depots") ? DEPOT_CAP : SUPPLY_CAP);
@@ -342,19 +344,19 @@ const CAT_ONE = Object.fromEntries(UNIT_CATS.map((c) => [c.key, c.one]));
    minimum from three non-character units to two. Old World Builder
    reads it the same way — at 500 it still shows Characters capped at
    250 and Core needing 125. */
-const BM_SINGLE = { character: 0.25, core: 0.35, special: 0.3, rare: 0.25, mercenary: 0.25 };
+let BM_SINGLE = { character: 0.25, core: 0.35, special: 0.3, rare: 0.25, mercenary: 0.25 };
 /* Swarms and war beasts never count towards the number of units an
    army must field; war machines count in a Battle March and not in a
    larger game. */
 const TROOP_NEVER_COUNTS = new Set(["Sw", "SC", "WB"]);
 const TROOP_WAR_MACHINE = new Set(["WM"]);
-const BM_MIN_UNITS = 2;
-const STD_MIN_UNITS = 3;
-const BATTLE_MARCH_MAX = 750;
+let BM_MIN_UNITS = 2;
+let STD_MIN_UNITS = 3;
+let BATTLE_MARCH_MAX = 750;
 
 /* The Grand Army percentages: Core a floor, the rest ceilings. Allies
    are not modelled — nobody here is fielding an allied contingent. */
-const STD_CAT = {
+let STD_CAT = {
   character: { max: 0.5 },
   core: { min: 0.25 },
   special: { max: 0.5 },
@@ -542,7 +544,7 @@ const musterCheck = (units, muster, catalogue = []) => {
    ground choose, so a region keeps its character every time it is
    fought over. The notes are ours — the maps themselves are drawn in
    the Generals Companion, and the page is there to be looked up. */
-const DEPLOYMENTS = {
+let DEPLOYMENTS = {
   "pitched-battle": {
     name: "Pitched Battle",
     note: "A zone along each long edge, 12 inches deep. Nothing clever: a straight fight across open ground.",
@@ -603,7 +605,7 @@ const DEPLOYMENTS = {
    The dimension labels are worked out from the drawing itself, so a
    figure on the diagram can never drift away from the shape it
    measures. Maps: Generals Companion pp26-27. */
-const TBL = { w: 72, h: 48 };
+let TBL = { w: 72, h: 48 };
 /* Zones are written as rectangles far more often than not. */
 const box = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
 const MELEE_RING = [
@@ -676,7 +678,7 @@ const DEPLOY_GEOM = {
    A pass is the exception: the terrain is the whole point of it, so
    impassable ground is laid along both long edges to make the
    corridor the deployment map assumes is there. */
-const TERRAIN_KIT = {
+let TERRAIN_KIT = {
   forest: [["wood", 4], ["hill", 1]],
   marsh: [["marsh", 3], ["wood", 1]],
   mountain: [["rocks", 3], ["hill", 2]],
@@ -740,7 +742,7 @@ const terrainFor = (regionId, biome, deployKey) => {
   return out;
 };
 
-const DEPLOYMENT_OF_BIOME = {
+let DEPLOYMENT_OF_BIOME = {
   pass: "mountain-pass",
   forest: "close-encounter",
   marsh: "close-encounter",
@@ -756,7 +758,7 @@ const DEPLOYMENT_OF_BIOME = {
    own words so that a sheet taken to the table is usable without the
    book open beside it; the book is still the authority, and the page
    is given every time. */
-const HAPPENINGS = {
+let HAPPENINGS = {
   weather: {
     name: "Disruptive Weather",
     page: 39,
@@ -806,7 +808,7 @@ const HAPPENINGS = {
   },
 };
 
-const HAPPENING_OF_BIOME = {
+let HAPPENING_OF_BIOME = {
   forest: "wilderness",
   marsh: "wilderness",
   mountain: "wilderness",
@@ -820,7 +822,7 @@ const HAPPENING_OF_BIOME = {
 /* Who moves first. The book rolls off for this; the Companion's own
    scenarios override it whenever the story says who was ready and who
    was caught, which is what we do here. The motive already knows. */
-const FIRST_TURN = {
+let FIRST_TURN = {
   "property-damage": { who: "attackers", why: "they chose the moment" },
   "conquer-new-lands": { who: "attackers", why: "the march was theirs to time" },
   "nowhere-to-run": { who: "cornered", why: "desperate men do not wait" },
@@ -837,8 +839,8 @@ const FIRST_TURN = {
    Every game here is a fixed-length game — a campaign cannot have
    somebody rolling at the end of the fifth round to see whether the
    province changes hands. Drawn-out Conflict still adds one. */
-const BATTLE_MARCH_ROUNDS = 5;
-const STANDARD_ROUNDS = 6;
+let BATTLE_MARCH_ROUNDS = 5;
+let STANDARD_ROUNDS = 6;
 const roundsFor = (muster) =>
   (muster || 0) > BATTLE_MARCH_MAX ? STANDARD_ROUNDS : BATTLE_MARCH_ROUNDS;
 
@@ -871,7 +873,7 @@ const draftTurn = (draft) =>
     : draft.order[draft.index];
 const draftLeft = (draft) =>
   !draft || !draft.order ? 0 : Math.max(0, draft.order.length - draft.index);
-const LANDMARK_PROPS = [
+let LANDMARK_PROPS = [
   { name: "Magic in the Air", effect: "The landmark and everything within 6\" of it has Magic Resistance (−2)." },
   { name: "Righteous Zeal", effect: "Units wholly within 6\" of the landmark have Frenzy." },
   { name: "We're Not Leaving", effect: "Units wholly within 6\" of the landmark are Stubborn." },
@@ -980,7 +982,7 @@ const isWoodElf = (g) => !!g && /wood\s*el[fv]/i.test(g.faction || "");
    wood, mire and the dry hills nothing has ever ploughed — has no use
    for tilled fields or blighted ones, and no opinion at all about
    rock and ice. */
-const FAVOUR_GROUND = {
+let FAVOUR_GROUND = {
   forest: 1,
   marsh: 1,
   "arid-hills": 1,
@@ -992,14 +994,14 @@ const FAVOUR_GROUND = {
    bare for Athel Loren to have a view on them. They are named here
    rather than given a ground of their own, which would change the
    terrain their battles are fought over. */
-const FAVOUR_LAND = {
+let FAVOUR_LAND = {
   "t-the-badlands": 0,
   "t-estalia": 0,
 };
 
 /* Seven moods, and the forest changes its mind by one step a round, so
    a Wood Elf can feel it turning and has time to answer. */
-const FAVOUR_STEPS = [
+let FAVOUR_STEPS = [
   /* Nothing here asks a general to field a model he does not own.
      The forest is terrain, and terrain is what the favour moves: woods
      appear, shift, shelter or turn on him, and his bows and his feet
@@ -1012,8 +1014,8 @@ const FAVOUR_STEPS = [
   { n: -2, name: "The Wood Withdraws", table: "Every wood is difficult terrain to your units as much as to anyone else\u2019s, and for this battle your units lose Move Through Cover. The paths have closed." },
   { n: -3, name: "Forsaken", table: "Every wood is dangerous terrain to your units. Any unit of yours that begins your turn within 3 inches of a wood is \u22121 Leadership, and none of your units may claim cover from a wood at all." },
 ];
-const FAVOUR_MIN = -3;
-const FAVOUR_MAX = 3;
+let FAVOUR_MIN = -3;
+let FAVOUR_MAX = 3;
 const favourStep = (n) => FAVOUR_STEPS.find((s) => s.n === n) || FAVOUR_STEPS[3];
 const favourOf = (c, gid) => {
   const v = ((c && c.favour) || {})[gid];
@@ -1059,7 +1061,7 @@ const favourLean = (ownership, gid) => {
 const isBretonnian = (g) => !!g && /bretonn/i.test(g.faction || "");
 
 /* Dealt one per knight from a deck of eight, in secret. */
-const VIRTUES = [
+let VIRTUES = [
   { n: 1, name: "Devotion", note: "Begins with three of the Lady's favours rather than rolling for them." },
   { n: 2, name: "Discipline", note: "Hours in the tiltyard: never has to test to stay in the saddle." },
   { n: 3, name: "Impetuous Knight", note: "Spurs on regardless of the ploy, and always strikes first." },
@@ -1072,7 +1074,7 @@ const VIRTUES = [
 
 /* Chosen in secret each pass and revealed together. The number is also
    the order of striking: lower goes first. */
-const PLOYS = [
+let PLOYS = [
   { n: 1, name: "Aim for Shield", act: "aims for the shield", note: "Everything behind the strike. Hits on 4+, wounds on 4+." },
   { n: 2, name: "Aim for Helm", act: "aims for the helm", note: "Hard to find, but it tells. Hits on 4+, wounds on 3+." },
   { n: 3, name: "Aim for Crest", act: "levels at the crest", note: "Dishonour them. Hits on 5+, and a 4+ takes the crest off for two lances. Once a joust." },
@@ -1293,7 +1295,7 @@ const resolvePass = (t, myPloy) => {
    They are rolled rather than chosen, so a tourney is a risk taken and
    not a shopping trip, and so that the same knight does not end the
    campaign with the same three honours every time. */
-const HONOURS = [
+let HONOURS = [
   { n: 1, name: "Favoured of the Lady", effect: "+1 Leadership." },
   { n: 2, name: "Champion of the Lists", effect: "+1 Weapon Skill." },
   { n: 3, name: "Spurs of the Tourney Ground", effect: "+1 Initiative." },
@@ -1301,7 +1303,7 @@ const HONOURS = [
   { n: 5, name: "Acclaim Across the Dukedoms", effect: "May carry 10 points of magic items beyond what the list allows." },
   { n: 6, name: "The Unbroken Lance", effect: "+1 Strength on any turn this character charges." },
 ];
-const DISGRACES = [
+let DISGRACES = [
   { n: 1, name: "Shamed in the Lists", effect: "−1 Leadership." },
   { n: 2, name: "Unhorsed Before the Court", effect: "−1 Weapon Skill." },
   { n: 3, name: "An Old Injury", effect: "−1 Initiative." },
@@ -1309,7 +1311,7 @@ const DISGRACES = [
   { n: 5, name: "The Duke's Displeasure", effect: "May carry 10 points fewer of magic items than the list allows." },
   { n: 6, name: "Whispers at Court", effect: "May not be the army's General while any other character could be." },
 ];
-const HONOUR_CAP = 3;
+let HONOUR_CAP = 3;
 
 const RIVAL_HOUSES = [
   "Montfort", "Quenelles", "Bastonne", "Lyonesse", "Couronne", "Parravon",
@@ -1350,7 +1352,7 @@ const isKnightly = (u) =>
    you actually put on the roster. Seats used to be padded out with
    invented household knights, which meant the court could raise a
    knight who was in no army at all. Field fewer and fewer ride. */
-const RETINUE_MAX = 3;
+let RETINUE_MAX = 3;
 const ensureRetinue = (list, eligibleIds) => {
   const kept = (list || []).filter((k) => k && k.unitId);
   const bound = eligibleIds
@@ -1410,7 +1412,7 @@ const knightScore = (t, i) => {
 
    Both are capped. A knight can only be raised so far, and the court
    can only think so little of him. */
-const DISGRACE_CAP = 3;
+let DISGRACE_CAP = 3;
 const tourneyOutcome = (t) => {
   const order = t.mine.map((_, i) => i).sort((a, b) => knightScore(t, b) - knightScore(t, a));
 
@@ -1444,14 +1446,14 @@ const tourneyOutcome = (t) => {
 const isGreenskin = (g) => !!g && /(orc|goblin|greenskin)/i.test(g.faction || "");
 
 /* Cumulative: a boss at the top has everything below him as well. */
-const WAAAGH_TIERS = [
+let WAAAGH_TIERS = [
   { at: 0, name: "Just Anuvver Boss", gain: null },
   { at: 3, name: "Gettin' a Reputation", gain: "+1 Leadership. The lads have started listening." },
   { at: 6, name: "Big an' Mean", gain: "+1 Strength." },
   { at: 9, name: "Dead 'Ard", gain: "+1 Wound." },
   { at: 12, name: "Da Biggest an' Da Best", gain: "+1 Attack." },
 ];
-const WAAAGH_MAX = 14;
+let WAAAGH_MAX = 14;
 const tierIndex = (size) => {
   let i = 0;
   WAAAGH_TIERS.forEach((t, k) => { if (size >= t.at) i = k; });
@@ -1480,15 +1482,15 @@ const orcName = () => `${pick(ORC_NAMES)} ${pick(ORC_EPITHETS)}`;
 /* A boss who stops fighting gets challenged. Two rounds without a
    scrap is long enough for the idea to occur to somebody, and a boss
    worth challenging has to be worth the trouble. */
-const CHALLENGE_AFTER = 2;
-const CHALLENGE_FROM_SIZE = 3;
+let CHALLENGE_AFTER = 2;
+let CHALLENGE_FROM_SIZE = 3;
 /* Settling a challenge settles nothing: the lads are still bored, and
    the next one who fancies it is bolder than the last. Only an actual
    battle puts the counter back to nothing, which is the whole point —
    there is no way to hold the job except to keep finding fights. */
-const RESTLESS_CAP = 6;
-const DEPOSED_SIZE = 3;
-const SEND_OFF_COST = 3;
+let RESTLESS_CAP = 6;
+let DEPOSED_SIZE = 3;
+let SEND_OFF_COST = 3;
 
 /* The scrap. The boss brings what he has grown into; the challenger
    brings how long the lads have been standing about. Ties go to the
@@ -1541,7 +1543,7 @@ const isHighElf = (g) => !!g && /high elf|high elves/i.test(g.faction || "");
    checked out here, so they need their own. */
 const tnum = (v) => (v === "" || v === null || v === undefined ? 0 : Number(v) || 0);
 
-const DEEDS = [
+let DEEDS = [
   {
     n: 1,
     name: "Cut off the head!",
@@ -1606,7 +1608,7 @@ const DEEDS = [
   },
 ];
 
-const BROKEN_WORDS = [
+let BROKEN_WORDS = [
   { n: 1, name: "A Promise Unkept", effect: "−1 Leadership." },
   { n: 2, name: "The Court's Doubt", effect: "−1 Weapon Skill." },
   { n: 3, name: "A Name Diminished", effect: "−1 Initiative." },
@@ -1614,7 +1616,7 @@ const BROKEN_WORDS = [
   { n: 5, name: "Spears Withheld", effect: "May carry 10 points fewer of magic items than the list allows." },
   { n: 6, name: "Passed Over", effect: "May not be the army's General while any other character could be." },
 ];
-const BROKEN_CAP = 3;
+let BROKEN_CAP = 3;
 
 const ELF_NAMES = [
   "Aenarion", "Caradryel", "Eltharion", "Finubar", "Imrik", "Korhandir", "Lathain",
@@ -1639,7 +1641,7 @@ const elfName = () => `${pick(ELF_NAMES)} ${pick(ELF_HOUSES)}`;
 /* The tests are wrapped rather than named directly: three of the four
    are declared further down, and a const object reads them the moment
    this file loads. */
-const TRACK_ROLE = {
+let TRACK_ROLE = {
   warboss:  { name: "Warboss",  of: (g) => isGreenskin(g),  one: true },
   champion: { name: "champion", of: (g) => isChaos(g),      one: true },
   prince:   { name: "prince",   of: (g) => isHighElf(g),    one: true },
@@ -1711,7 +1713,7 @@ const deedMet = (deedId, line, ctx) => {
    half are rules to read, and are phrased so that it cannot — a
    number that is only sometimes true is worse on a card than no
    number at all. Armour has no column, so an armour gift is text. */
-const GIFTS = [
+let GIFTS = [
   { n: 1, rule: "+1 Leadership.",
     name: "A Crown of Iron Thorns", says: "What grows from his skull is not a helm, and it does not come off.",
     khorne:   { name: "A Crown of Brass", says: "It was not given. It was beaten on, and he has not asked for it to come off." },
@@ -1867,7 +1869,7 @@ const giftFor = (held, key) => {
 
 const isChaos = (g) => !!g && /chaos|khorne|slaanesh|nurgle|tzeentch|undivided/i.test(g.faction || "");
 
-const PATRONS = {
+let PATRONS = {
   khorne: {
     name: "Khorne",
     path: "The Skull Road",

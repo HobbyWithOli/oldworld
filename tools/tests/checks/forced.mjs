@@ -11,7 +11,7 @@ const REPO = resolve(HERE, "..", "..", "..");
 
 
 const src = fs.readFileSync(resolve(REPO, "src/app.jsx"), "utf8");
-const a = src.indexOf("const ROAD_MODIFIER =");
+const a = src.indexOf("let ROAD_MODIFIER =");
 const b = src.indexOf("/* An army is fed down a line");
 fs.writeFileSync("./_fm.mjs",
   src.slice(a, b) + "\nexport { FORCED_MARCH, rollForced, ROAD_MODIFIER };");

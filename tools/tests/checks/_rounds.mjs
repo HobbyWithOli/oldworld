@@ -24,14 +24,14 @@ const dateLabel = (round) => {
   return `${d.name} ${d.year} IC`;
 };
 
-const ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
+let ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
 
-const SUPPLY_CAP = 10;
-const STRANDED_PENALTY = -10;
+let SUPPLY_CAP = 10;
+let STRANDED_PENALTY = -10;
 const supplyBonus = (line, cap = SUPPLY_CAP) =>
   line && line.connected ? Math.min(cap, line.length) : STRANDED_PENALTY;
 
-const STAGNATION = [
+let STAGNATION = [
   [1, "Rations Short", "One Core unit of your choice fights the battle one model short."],
   [2, "Idle Hands", "Your army may not march in its first turn."],
   [3, "Rust in the Scabbards", "−1 to hit in the first round of combat, army-wide."],
@@ -70,7 +70,7 @@ const STAGNATION = [
    These are rolled from the battle's own seed rather than committed,
    so every device shows the same boons without anybody having to
    press anything, and they do not change if the card is reopened. */
-const BOONS = [
+let BOONS = [
   [1,  "Dry Powder", "Your black powder weapons do not misfire for the whole battle."],
   [2,  "Corn for the Horses", "All your cavalry are +1 Movement for the battle."],
   [3,  "They Know the Ground", "Your army treats all difficult terrain as open ground for movement."],
@@ -166,7 +166,7 @@ const BIOME_OF = {
 const HIGHLAND = new Set(["mountain", "pass"]);
 const isHighland = (territoryId) => HIGHLAND.has(BIOME_OF[territoryId]);
 
-const SEASON_RULES = {
+let SEASON_RULES = {
   Spring: {
     blurb: "The thaw. The roads are mud to the axle and every ford is running.",
     going: { land: -5 },
@@ -440,8 +440,8 @@ const seasonBattle = (round, regionId = null) => {
 };
 
 
-const ROUTES = [{"id":"r-000","a":"t-the-goromadny","b":"t-troll-country","kind":"land"},{"id":"r-001","a":"t-the-goromadny","b":"t-world-s-edge-mountains-north","kind":"mountain"},{"id":"r-002","a":"t-westerland","b":"t-couronne-gisoreux","kind":"land"},{"id":"r-003","a":"t-westerland","b":"t-middenland-talabecland","kind":"land"},{"id":"r-004","a":"t-troll-country","b":"t-praag","kind":"land"},{"id":"r-005","a":"t-troll-country","b":"t-world-s-edge-mountains-north","kind":"mountain"},{"id":"r-006","a":"t-troll-country","b":"t-middenland-talabecland","kind":"land"},{"id":"r-007","a":"t-praag","b":"t-world-s-edge-mountains-north","kind":"mountain"},{"id":"r-008","a":"t-praag","b":"t-middenland-talabecland","kind":"land"},{"id":"r-009","a":"t-praag","b":"t-peak-pass","kind":"mountain"},{"id":"r-010","a":"t-world-s-edge-mountains-north","b":"t-peak-pass","kind":"mountain"},{"id":"r-011","a":"t-world-s-edge-mountains-north","b":"t-crooked-moon-territory","kind":"mountain"},{"id":"r-012","a":"t-lyonesse","b":"t-couronne-gisoreux","kind":"land"},{"id":"r-013","a":"t-lyonesse","b":"t-bilbali-novareno","kind":"sea"},{"id":"r-014","a":"t-couronne-gisoreux","b":"t-middenland-talabecland","kind":"land"},{"id":"r-015","a":"t-couronne-gisoreux","b":"t-bretonnia-south","kind":"land"},{"id":"r-016","a":"t-couronne-gisoreux","b":"t-athel-loren","kind":"land"},{"id":"r-017","a":"t-couronne-gisoreux","b":"t-averland-stirland","kind":"land"},{"id":"r-018","a":"t-middenland-talabecland","b":"t-peak-pass","kind":"mountain"},{"id":"r-019","a":"t-middenland-talabecland","b":"t-averland-stirland","kind":"land"},{"id":"r-020","a":"t-peak-pass","b":"t-crooked-moon-territory","kind":"mountain"},{"id":"r-021","a":"t-peak-pass","b":"t-averland-stirland","kind":"mountain"},{"id":"r-022","a":"t-crooked-moon-territory","b":"t-averland-stirland","kind":"mountain"},{"id":"r-023","a":"t-crooked-moon-territory","b":"t-black-fire-pass","kind":"mountain"},{"id":"r-024","a":"t-crooked-moon-territory","b":"t-mad-dog-pass","kind":"mountain"},{"id":"r-025","a":"t-bilbali-novareno","b":"t-bretonnia-south","kind":"land"},{"id":"r-026","a":"t-bilbali-novareno","b":"t-estalia","kind":"sea"},{"id":"r-027","a":"t-bretonnia-south","b":"t-athel-loren","kind":"land"},{"id":"r-028","a":"t-bretonnia-south","b":"t-estalia","kind":"land"},{"id":"r-029","a":"t-bretonnia-south","b":"t-miragliano","kind":"land"},{"id":"r-030","a":"t-bretonnia-south","b":"t-tilea","kind":"land"},{"id":"r-031","a":"t-athel-loren","b":"t-averland-stirland","kind":"land"},{"id":"r-032","a":"t-athel-loren","b":"t-the-border-princes","kind":"land"},{"id":"r-033","a":"t-athel-loren","b":"t-black-fire-pass","kind":"mountain"},{"id":"r-034","a":"t-athel-loren","b":"t-miragliano","kind":"land"},{"id":"r-035","a":"t-athel-loren","b":"t-tilea","kind":"land"},{"id":"r-036","a":"t-averland-stirland","b":"t-black-fire-pass","kind":"mountain"},{"id":"r-037","a":"t-the-border-princes","b":"t-black-fire-pass","kind":"mountain"},{"id":"r-038","a":"t-the-border-princes","b":"t-mad-dog-pass","kind":"mountain"},{"id":"r-039","a":"t-the-border-princes","b":"t-tilea","kind":"land"},{"id":"r-040","a":"t-the-border-princes","b":"t-dragonback-mountains","kind":"mountain"},{"id":"r-041","a":"t-the-border-princes","b":"t-the-badlands","kind":"land"},{"id":"r-042","a":"t-black-fire-pass","b":"t-mad-dog-pass","kind":"mountain"},{"id":"r-043","a":"t-mad-dog-pass","b":"t-the-badlands","kind":"mountain"},{"id":"r-044","a":"t-estalia","b":"t-miragliano","kind":"land"},{"id":"r-045","a":"t-estalia","b":"t-tilea","kind":"sea"},{"id":"r-046","a":"t-miragliano","b":"t-tilea","kind":"land"},{"id":"r-047","a":"t-tilea","b":"t-dragonback-mountains","kind":"mountain"},{"id":"r-048","a":"t-tilea","b":"t-the-badlands","kind":"sea"},{"id":"r-049","a":"t-dragonback-mountains","b":"t-the-badlands","kind":"mountain"},{"a":"t-the-sarl-coast","b":"t-lyonesse","kind":"sea","id":"r-050"},{"a":"t-the-sarl-coast","b":"t-couronne-gisoreux","kind":"sea","id":"r-051"},{"a":"t-the-sarl-coast","b":"t-westerland","kind":"sea","id":"r-052"},{"a":"t-baersonling-moors","b":"t-westerland","kind":"sea","id":"r-053"},{"a":"t-the-graeling-spur","b":"t-the-goromadny","kind":"mountain","id":"r-054"},{"a":"t-the-sarl-coast","b":"t-baersonling-moors","kind":"land","id":"r-055"},{"a":"t-baersonling-moors","b":"t-the-skaeling-fjords","kind":"land","id":"r-056"},{"a":"t-baersonling-moors","b":"t-bjornling-reach","kind":"land","id":"r-057"},{"a":"t-baersonling-moors","b":"t-troll-country","kind":"land","id":"r-058"},{"a":"t-the-skaeling-fjords","b":"t-bjornling-reach","kind":"land","id":"r-059"},{"a":"t-bjornling-reach","b":"t-the-graeling-spur","kind":"land","id":"r-060"},{"a":"t-bjornling-reach","b":"t-troll-country","kind":"land","id":"r-061"},{"a":"t-the-graeling-spur","b":"t-troll-country","kind":"land","id":"r-062"}];const MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
-const DEFAULT_MUSTER = 500;
+const ROUTES = [{"id":"r-000","a":"t-the-goromadny","b":"t-troll-country","kind":"land"},{"id":"r-001","a":"t-the-goromadny","b":"t-world-s-edge-mountains-north","kind":"mountain"},{"id":"r-002","a":"t-westerland","b":"t-couronne-gisoreux","kind":"land"},{"id":"r-003","a":"t-westerland","b":"t-middenland-talabecland","kind":"land"},{"id":"r-004","a":"t-troll-country","b":"t-praag","kind":"land"},{"id":"r-005","a":"t-troll-country","b":"t-world-s-edge-mountains-north","kind":"mountain"},{"id":"r-006","a":"t-troll-country","b":"t-middenland-talabecland","kind":"land"},{"id":"r-007","a":"t-praag","b":"t-world-s-edge-mountains-north","kind":"mountain"},{"id":"r-008","a":"t-praag","b":"t-middenland-talabecland","kind":"land"},{"id":"r-009","a":"t-praag","b":"t-peak-pass","kind":"mountain"},{"id":"r-010","a":"t-world-s-edge-mountains-north","b":"t-peak-pass","kind":"mountain"},{"id":"r-011","a":"t-world-s-edge-mountains-north","b":"t-crooked-moon-territory","kind":"mountain"},{"id":"r-012","a":"t-lyonesse","b":"t-couronne-gisoreux","kind":"land"},{"id":"r-013","a":"t-lyonesse","b":"t-bilbali-novareno","kind":"sea"},{"id":"r-014","a":"t-couronne-gisoreux","b":"t-middenland-talabecland","kind":"land"},{"id":"r-015","a":"t-couronne-gisoreux","b":"t-bretonnia-south","kind":"land"},{"id":"r-016","a":"t-couronne-gisoreux","b":"t-athel-loren","kind":"land"},{"id":"r-017","a":"t-couronne-gisoreux","b":"t-averland-stirland","kind":"land"},{"id":"r-018","a":"t-middenland-talabecland","b":"t-peak-pass","kind":"mountain"},{"id":"r-019","a":"t-middenland-talabecland","b":"t-averland-stirland","kind":"land"},{"id":"r-020","a":"t-peak-pass","b":"t-crooked-moon-territory","kind":"mountain"},{"id":"r-021","a":"t-peak-pass","b":"t-averland-stirland","kind":"mountain"},{"id":"r-022","a":"t-crooked-moon-territory","b":"t-averland-stirland","kind":"mountain"},{"id":"r-023","a":"t-crooked-moon-territory","b":"t-black-fire-pass","kind":"mountain"},{"id":"r-024","a":"t-crooked-moon-territory","b":"t-mad-dog-pass","kind":"mountain"},{"id":"r-025","a":"t-bilbali-novareno","b":"t-bretonnia-south","kind":"land"},{"id":"r-026","a":"t-bilbali-novareno","b":"t-estalia","kind":"sea"},{"id":"r-027","a":"t-bretonnia-south","b":"t-athel-loren","kind":"land"},{"id":"r-028","a":"t-bretonnia-south","b":"t-estalia","kind":"land"},{"id":"r-029","a":"t-bretonnia-south","b":"t-miragliano","kind":"land"},{"id":"r-030","a":"t-bretonnia-south","b":"t-tilea","kind":"land"},{"id":"r-031","a":"t-athel-loren","b":"t-averland-stirland","kind":"land"},{"id":"r-032","a":"t-athel-loren","b":"t-the-border-princes","kind":"land"},{"id":"r-033","a":"t-athel-loren","b":"t-black-fire-pass","kind":"mountain"},{"id":"r-034","a":"t-athel-loren","b":"t-miragliano","kind":"land"},{"id":"r-035","a":"t-athel-loren","b":"t-tilea","kind":"land"},{"id":"r-036","a":"t-averland-stirland","b":"t-black-fire-pass","kind":"mountain"},{"id":"r-037","a":"t-the-border-princes","b":"t-black-fire-pass","kind":"mountain"},{"id":"r-038","a":"t-the-border-princes","b":"t-mad-dog-pass","kind":"mountain"},{"id":"r-039","a":"t-the-border-princes","b":"t-tilea","kind":"land"},{"id":"r-040","a":"t-the-border-princes","b":"t-dragonback-mountains","kind":"mountain"},{"id":"r-041","a":"t-the-border-princes","b":"t-the-badlands","kind":"land"},{"id":"r-042","a":"t-black-fire-pass","b":"t-mad-dog-pass","kind":"mountain"},{"id":"r-043","a":"t-mad-dog-pass","b":"t-the-badlands","kind":"mountain"},{"id":"r-044","a":"t-estalia","b":"t-miragliano","kind":"land"},{"id":"r-045","a":"t-estalia","b":"t-tilea","kind":"sea"},{"id":"r-046","a":"t-miragliano","b":"t-tilea","kind":"land"},{"id":"r-047","a":"t-tilea","b":"t-dragonback-mountains","kind":"mountain"},{"id":"r-048","a":"t-tilea","b":"t-the-badlands","kind":"sea"},{"id":"r-049","a":"t-dragonback-mountains","b":"t-the-badlands","kind":"mountain"},{"a":"t-the-sarl-coast","b":"t-lyonesse","kind":"sea","id":"r-050"},{"a":"t-the-sarl-coast","b":"t-couronne-gisoreux","kind":"sea","id":"r-051"},{"a":"t-the-sarl-coast","b":"t-westerland","kind":"sea","id":"r-052"},{"a":"t-baersonling-moors","b":"t-westerland","kind":"sea","id":"r-053"},{"a":"t-the-graeling-spur","b":"t-the-goromadny","kind":"mountain","id":"r-054"},{"a":"t-the-sarl-coast","b":"t-baersonling-moors","kind":"land","id":"r-055"},{"a":"t-baersonling-moors","b":"t-the-skaeling-fjords","kind":"land","id":"r-056"},{"a":"t-baersonling-moors","b":"t-bjornling-reach","kind":"land","id":"r-057"},{"a":"t-baersonling-moors","b":"t-troll-country","kind":"land","id":"r-058"},{"a":"t-the-skaeling-fjords","b":"t-bjornling-reach","kind":"land","id":"r-059"},{"a":"t-bjornling-reach","b":"t-the-graeling-spur","kind":"land","id":"r-060"},{"a":"t-bjornling-reach","b":"t-troll-country","kind":"land","id":"r-061"},{"a":"t-the-graeling-spur","b":"t-troll-country","kind":"land","id":"r-062"}];let MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
+let DEFAULT_MUSTER = 500;
 const musterOf = (c) =>
   MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT_MUSTER;
 /* How far a general may raise his own muster, and what it costs.
@@ -453,9 +453,11 @@ const musterOf = (c) =>
    second year rather than a dearer purchase — and what holds the
    runaway in check is not the price but the Boons table, which pays
    out once for every step anybody has over the man opposite. */
-const MUSTER_UP = 250;
-const MUSTER_UP_BASE = 50;
-const MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
+let MUSTER_UP = 250;
+let MUSTER_UP_BASE = 50;
+/* Worked out from the ladder, so it follows the ladder when the
+   ladder is tuned. TUNE_DERIVED keeps it in step. */
+let MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
 const musterStepsOf = (c, gid) =>
   Math.max(0, ((c && c.musterSteps) || {})[gid] || 0);
 const musterUpCost = () => MUSTER_UP_BASE;
@@ -500,11 +502,11 @@ const canRaiseMuster = (c, gid) => musterFor(c, gid) < MUSTER_CEILING;
    same points on a bigger army this weekend. That choice is the
    point of the whole system. */
 
-const CP_GROUND_FULL = 3;     // regions paid at full rate before the taper
-const CP_FOUGHT = 2;          // for being in a battle at all, win or lose
-const CP_WON = 3;             // on top, for holding the field
-const CP_SUPPLY_SHORT = 3;    // a line this long pays
-const CP_SUPPLY_LONG = 6;     // and this long pays double
+let CP_GROUND_FULL = 3;     // regions paid at full rate before the taper
+let CP_FOUGHT = 2;          // for being in a battle at all, win or lose
+let CP_WON = 3;             // on top, for holding the field
+let CP_SUPPLY_SHORT = 3;    // a line this long pays
+let CP_SUPPLY_LONG = 6;     // and this long pays double
 
 
 /* What a round pays one general. `regions` is what they hold at the
@@ -523,7 +525,7 @@ const cpEarned = ({ regions = 0, line = 0, fought = 0, won = 0 } = {}) => {
    gone afterwards; everything below is bought once and kept. Each
    upgrade leans on a rule the campaign already has rather than
    inventing a new one to remember. */
-const UPGRADES = [
+let UPGRADES = [
   { id: "drill", cost: 12, name: "Forced March Drill",
     note: "Your forced marches roll the Forced March table twice and keep the better result." },
   { id: "engineers", cost: 14, name: "Engineers’ Corps",
@@ -611,7 +613,7 @@ const rollStagnation = (c, gid, idle) => {
   const n = Math.max(1, Math.min(STAGNATION.length, raw + (idle - rotAfter(c, gid))));
   return { raw, n, entry: STAGNATION[n - 1] };
 };
-const DEPOT_CAP = 14;
+let DEPOT_CAP = 14;
 /* What a general's upgrades do to a march. Kept beside the list so
    the rule and the wording on the card cannot drift apart. */
 const supplyCapFor = (c, gid) => (hasUpgrade(c, gid, "depots") ? DEPOT_CAP : SUPPLY_CAP);

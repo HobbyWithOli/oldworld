@@ -31,11 +31,11 @@ const titleOf = (u) => (u && String(u.title || "").trim()) || "";
 `;
 
 const body = [
-  cut("const HONOURS = [", "const RIVAL_HOUSES = ["),
-  cut("const WAAAGH_TIERS = [", "const ORC_NAMES = ["),
-  cut("const DEEDS = [", "const ELF_NAMES = ["),
+  cut("let HONOURS = [", "const RIVAL_HOUSES = ["),
+  cut("let WAAAGH_TIERS = [", "const ORC_NAMES = ["),
+  cut("let DEEDS = [", "const ELF_NAMES = ["),
   cut("const rollOf = (c, gid) => {", "const deedsOpen"),
-  cut("const PATRONS = {", "const CHAOS_NAMES = ["),
+  cut("let PATRONS = {", "const CHAOS_NAMES = ["),
   cut("const gloryOf = (c, gid) => {", "/* What a model carries"),
   cut("const bearerOf = (c, gid, unitId) =>", "/* Taking a gift"),
 ].join("\n");

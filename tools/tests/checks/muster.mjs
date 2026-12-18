@@ -21,7 +21,7 @@ const grabAll = (from, to) => {
   return src.slice(a, b);
 };
 fs.writeFileSync("./_muster.mjs",
-  grabAll("const UNIT_CATS = [", "const DEPLOYMENTS = {") +
+  grabAll("const UNIT_CATS = [", "let DEPLOYMENTS = {") +
   grabAll("const TROOP_TYPES = {", "\n/* One statline.") +
   "\nexport { musterCheck, UNIT_CATS, STD_CAT, BM_SINGLE, BM_MIN_UNITS, STD_MIN_UNITS," +
   " BATTLE_MARCH_MAX, TROOP_NEVER_COUNTS, TROOP_WAR_MACHINE, unitPts, TROOP_TYPES };\n");
@@ -115,7 +115,7 @@ eq("a named character is not given a troop type it does not have",
    fixed length. Five was being handed out at every size. */
 {
   const src2 = fs.readFileSync(resolve(REPO, "src/app.jsx"), "utf8");
-  const m = src2.match(/const BATTLE_MARCH_ROUNDS[\s\S]{0,320}?muster \|\| 0[\s\S]{0,120}?;\n/);
+  const m = src2.match(/(?:const|let) BATTLE_MARCH_ROUNDS[\s\S]{0,320}?muster \|\| 0[\s\S]{0,120}?;\n/);
   const f = new Function("BATTLE_MARCH_MAX", `${m[0]} return roundsFor;`)(750);
   eq("a 500 point muster is a Battle March", f(500), 5);
   eq("so is 750, the largest there is", f(750), 5);

@@ -1,4 +1,4 @@
-const ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
+let ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
 
 /* A forced march covers two regions in a round. Nothing on this table
    is good: the roll decides only how dearly the speed was bought. It
@@ -8,7 +8,7 @@ const ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
 
    Higher is milder, as everywhere else in the campaign. A 1 is an army
    that arrives barely able to fight. */
-const FORCED_MARCH = [
+let FORCED_MARCH = [
   [1, "Marched to Ruin", "The army is −1 to hit and −1 Leadership for the whole battle."],
   [2, "Blown Horses", "All cavalry are −1 Movement for the battle and may not charge in the first turn."],
   [3, "The Column Came Apart", "Two units of your opponent's choice arrive at the start of your second turn."],

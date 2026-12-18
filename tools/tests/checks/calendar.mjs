@@ -16,7 +16,7 @@ const grab = (from, to) => {
 
 const cal = grab("const MONTHS = [", "/* Small text controls on a phone.");
 const hash = grab("const hashOf = (s) => {", "/* The opening draft.");
-const drafting = grab("const draftOrder = (generals, seed) => {", "const LANDMARK_PROPS =");
+const drafting = grab("const draftOrder = (generals, seed) => {", "let LANDMARK_PROPS =");
 
 fs.writeFileSync("./_cal.mjs",
   cal + hash + drafting +

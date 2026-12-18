@@ -24,10 +24,10 @@ const dateLabel = (round) => {
   return `${d.name} ${d.year} IC`;
 };
 
-const ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
+let ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
 
-const SUPPLY_CAP = 10;
-const STRANDED_PENALTY = -10;
+let SUPPLY_CAP = 10;
+let STRANDED_PENALTY = -10;
 const supplyBonus = (line, cap = SUPPLY_CAP) =>
   line && line.connected ? Math.min(cap, line.length) : STRANDED_PENALTY;
 
@@ -74,7 +74,7 @@ const BIOME_OF = {
 const HIGHLAND = new Set(["mountain", "pass"]);
 const isHighland = (territoryId) => HIGHLAND.has(BIOME_OF[territoryId]);
 
-const SEASON_RULES = {
+let SEASON_RULES = {
   Spring: {
     blurb: "The thaw. The roads are mud to the axle and every ford is running.",
     going: { land: -5 },

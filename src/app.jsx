@@ -353,7 +353,7 @@ const polyDist = (A, B) => {
    again. 1–40 are setbacks, 41–60 are quiet or mixed, 61–100 are boons.
    Terrain shifts the roll: a mountain pass is -10, a sea crossing -5. */
 
-const ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
+let ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
 
 /* A forced march covers two regions in a round. Nothing on this table
    is good: the roll decides only how dearly the speed was bought. It
@@ -363,7 +363,7 @@ const ROAD_MODIFIER = { land: 0, mountain: -10, sea: -5 };
 
    Higher is milder, as everywhere else in the campaign. A 1 is an army
    that arrives barely able to fight. */
-const FORCED_MARCH = [
+let FORCED_MARCH = [
   [1, "Marched to Ruin", "The army is −1 to hit and −1 Leadership for the whole battle."],
   [2, "Blown Horses", "All cavalry are −1 Movement for the battle and may not charge in the first turn."],
   [3, "The Column Came Apart", "Two units of your opponent's choice arrive at the start of your second turn."],
@@ -397,12 +397,12 @@ const rollForced = () => {
    capped, so a large empire still has to fight its battles rather than
    win them on the road. Cut the line and the army is stranded: no
    bonus at all, and a heavy penalty for setting out without one. */
-const SUPPLY_CAP = 10;
-const STRANDED_PENALTY = -10;
+let SUPPLY_CAP = 10;
+let STRANDED_PENALTY = -10;
 const supplyBonus = (line, cap = SUPPLY_CAP) =>
   line && line.connected ? Math.min(cap, line.length) : STRANDED_PENALTY;
 
-const D100 = [
+let D100 = [
   [1, "The Wagon Cracked a Wheel", "Your baggage is a day behind. No unit in your army may march in your first turn."],
   [2, "Fever in the Ranks", "Choose one Core unit; it fights the battle one model short."],
   [3, "Powder Soaked Through", "Black powder weapons misfire on a 1 or a 2 for the first two turns."],
@@ -511,7 +511,7 @@ const BAND_COLOR = { ill: "#c9683f", even: "#9aa7ad", fair: "#6f9f6a" };
 
 /* Flavour shown when an army sets out. A region can carry its own list
    (set in the border editor); otherwise these stand in by route type. */
-const PERILS = {
+let PERILS = {
   land: [
     "Bandits work the hedgerows along this stretch. Keep the baggage close.",
     "Autumn rain has churned the road to mud. Expect broken wheels and slow going.",
@@ -1055,7 +1055,7 @@ function Shield({ x, y, w = 46, color, heraldry, initial, uid, dim = false }) {
    the second consecutive round an army rolls here, and the longer it
    sits the further down the table it goes. The last results cost land
    outright: a province left under an idle garrison stops obeying. */
-const STAGNATION = [
+let STAGNATION = [
   [1, "Rations Short", "One Core unit of your choice fights the battle one model short."],
   [2, "Idle Hands", "Your army may not march in its first turn."],
   [3, "Rust in the Scabbards", "−1 to hit in the first round of combat, army-wide."],
@@ -1094,7 +1094,7 @@ const STAGNATION = [
    These are rolled from the battle's own seed rather than committed,
    so every device shows the same boons without anybody having to
    press anything, and they do not change if the card is reopened. */
-const BOONS = [
+let BOONS = [
   [1,  "Dry Powder", "Your black powder weapons do not misfire for the whole battle."],
   [2,  "Corn for the Horses", "All your cavalry are +1 Movement for the battle."],
   [3,  "They Know the Ground", "Your army treats all difficult terrain as open ground for movement."],
@@ -1401,7 +1401,7 @@ const seatOfTerritory = (territoryId) =>
 const HIGHLAND = new Set(["mountain", "pass"]);
 const isHighland = (territoryId) => HIGHLAND.has(BIOME_OF[territoryId]);
 
-const SEASON_RULES = {
+let SEASON_RULES = {
   Spring: {
     blurb: "The thaw. The roads are mud to the axle and every ford is running.",
     going: { land: -5 },
@@ -1683,7 +1683,7 @@ const seasonBattle = (round, regionId = null) => {
 
    The wording below is ours; the idea of giving a battle a motive, and
    the six motives, are the rulebook's. */
-const MOTIVES = {
+let MOTIVES = {
   "property-damage": {
     name: "Property Damage",
     table:
@@ -1791,8 +1791,8 @@ const motiveWhy = (m, nameOf, placeOf) => {
    rounds are Battle March skirmishes between vanguards, and the late
    ones are the armies behind them arriving. The Grand Duke decides
    when the war escalates. */
-const MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
-const DEFAULT_MUSTER = 500;
+let MUSTER_LADDER = [500, 750, 1000, 1250, 1500, 1750, 2000];
+let DEFAULT_MUSTER = 500;
 const musterOf = (c) =>
   MUSTER_LADDER.includes(c && c.muster) ? c.muster : DEFAULT_MUSTER;
 /* How far a general may raise his own muster, and what it costs.
@@ -1804,9 +1804,11 @@ const musterOf = (c) =>
    second year rather than a dearer purchase — and what holds the
    runaway in check is not the price but the Boons table, which pays
    out once for every step anybody has over the man opposite. */
-const MUSTER_UP = 250;
-const MUSTER_UP_BASE = 50;
-const MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
+let MUSTER_UP = 250;
+let MUSTER_UP_BASE = 50;
+/* Worked out from the ladder, so it follows the ladder when the
+   ladder is tuned. TUNE_DERIVED keeps it in step. */
+let MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
 const musterStepsOf = (c, gid) =>
   Math.max(0, ((c && c.musterSteps) || {})[gid] || 0);
 const musterUpCost = () => MUSTER_UP_BASE;
@@ -1851,11 +1853,11 @@ const canRaiseMuster = (c, gid) => musterFor(c, gid) < MUSTER_CEILING;
    same points on a bigger army this weekend. That choice is the
    point of the whole system. */
 
-const CP_GROUND_FULL = 3;     // regions paid at full rate before the taper
-const CP_FOUGHT = 2;          // for being in a battle at all, win or lose
-const CP_WON = 3;             // on top, for holding the field
-const CP_SUPPLY_SHORT = 3;    // a line this long pays
-const CP_SUPPLY_LONG = 6;     // and this long pays double
+let CP_GROUND_FULL = 3;     // regions paid at full rate before the taper
+let CP_FOUGHT = 2;          // for being in a battle at all, win or lose
+let CP_WON = 3;             // on top, for holding the field
+let CP_SUPPLY_SHORT = 3;    // a line this long pays
+let CP_SUPPLY_LONG = 6;     // and this long pays double
 
 
 /* What a round pays one general. `regions` is what they hold at the
@@ -1874,7 +1876,7 @@ const cpEarned = ({ regions = 0, line = 0, fought = 0, won = 0 } = {}) => {
    gone afterwards; everything below is bought once and kept. Each
    upgrade leans on a rule the campaign already has rather than
    inventing a new one to remember. */
-const UPGRADES = [
+let UPGRADES = [
   { id: "drill", cost: 12, name: "Forced March Drill",
     note: "Your forced marches roll the Forced March table twice and keep the better result." },
   { id: "engineers", cost: 14, name: "Engineers’ Corps",
@@ -1962,7 +1964,7 @@ const rollStagnation = (c, gid, idle) => {
   const n = Math.max(1, Math.min(STAGNATION.length, raw + (idle - rotAfter(c, gid))));
   return { raw, n, entry: STAGNATION[n - 1] };
 };
-const DEPOT_CAP = 14;
+let DEPOT_CAP = 14;
 /* What a general's upgrades do to a march. Kept beside the list so
    the rule and the wording on the card cannot drift apart. */
 const supplyCapFor = (c, gid) => (hasUpgrade(c, gid, "depots") ? DEPOT_CAP : SUPPLY_CAP);
@@ -2027,19 +2029,19 @@ const CAT_ONE = Object.fromEntries(UNIT_CATS.map((c) => [c.key, c.one]));
    minimum from three non-character units to two. Old World Builder
    reads it the same way — at 500 it still shows Characters capped at
    250 and Core needing 125. */
-const BM_SINGLE = { character: 0.25, core: 0.35, special: 0.3, rare: 0.25, mercenary: 0.25 };
+let BM_SINGLE = { character: 0.25, core: 0.35, special: 0.3, rare: 0.25, mercenary: 0.25 };
 /* Swarms and war beasts never count towards the number of units an
    army must field; war machines count in a Battle March and not in a
    larger game. */
 const TROOP_NEVER_COUNTS = new Set(["Sw", "SC", "WB"]);
 const TROOP_WAR_MACHINE = new Set(["WM"]);
-const BM_MIN_UNITS = 2;
-const STD_MIN_UNITS = 3;
-const BATTLE_MARCH_MAX = 750;
+let BM_MIN_UNITS = 2;
+let STD_MIN_UNITS = 3;
+let BATTLE_MARCH_MAX = 750;
 
 /* The Grand Army percentages: Core a floor, the rest ceilings. Allies
    are not modelled — nobody here is fielding an allied contingent. */
-const STD_CAT = {
+let STD_CAT = {
   character: { max: 0.5 },
   core: { min: 0.25 },
   special: { max: 0.5 },
@@ -2227,7 +2229,7 @@ const musterCheck = (units, muster, catalogue = []) => {
    ground choose, so a region keeps its character every time it is
    fought over. The notes are ours — the maps themselves are drawn in
    the Generals Companion, and the page is there to be looked up. */
-const DEPLOYMENTS = {
+let DEPLOYMENTS = {
   "pitched-battle": {
     name: "Pitched Battle",
     note: "A zone along each long edge, 12 inches deep. Nothing clever: a straight fight across open ground.",
@@ -2288,7 +2290,7 @@ const DEPLOYMENTS = {
    The dimension labels are worked out from the drawing itself, so a
    figure on the diagram can never drift away from the shape it
    measures. Maps: Generals Companion pp26-27. */
-const TBL = { w: 72, h: 48 };
+let TBL = { w: 72, h: 48 };
 /* Zones are written as rectangles far more often than not. */
 const box = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
 const MELEE_RING = [
@@ -2361,7 +2363,7 @@ const DEPLOY_GEOM = {
    A pass is the exception: the terrain is the whole point of it, so
    impassable ground is laid along both long edges to make the
    corridor the deployment map assumes is there. */
-const TERRAIN_KIT = {
+let TERRAIN_KIT = {
   forest: [["wood", 4], ["hill", 1]],
   marsh: [["marsh", 3], ["wood", 1]],
   mountain: [["rocks", 3], ["hill", 2]],
@@ -2425,7 +2427,7 @@ const terrainFor = (regionId, biome, deployKey) => {
   return out;
 };
 
-const DEPLOYMENT_OF_BIOME = {
+let DEPLOYMENT_OF_BIOME = {
   pass: "mountain-pass",
   forest: "close-encounter",
   marsh: "close-encounter",
@@ -2441,7 +2443,7 @@ const DEPLOYMENT_OF_BIOME = {
    own words so that a sheet taken to the table is usable without the
    book open beside it; the book is still the authority, and the page
    is given every time. */
-const HAPPENINGS = {
+let HAPPENINGS = {
   weather: {
     name: "Disruptive Weather",
     page: 39,
@@ -2491,7 +2493,7 @@ const HAPPENINGS = {
   },
 };
 
-const HAPPENING_OF_BIOME = {
+let HAPPENING_OF_BIOME = {
   forest: "wilderness",
   marsh: "wilderness",
   mountain: "wilderness",
@@ -2505,7 +2507,7 @@ const HAPPENING_OF_BIOME = {
 /* Who moves first. The book rolls off for this; the Companion's own
    scenarios override it whenever the story says who was ready and who
    was caught, which is what we do here. The motive already knows. */
-const FIRST_TURN = {
+let FIRST_TURN = {
   "property-damage": { who: "attackers", why: "they chose the moment" },
   "conquer-new-lands": { who: "attackers", why: "the march was theirs to time" },
   "nowhere-to-run": { who: "cornered", why: "desperate men do not wait" },
@@ -2522,8 +2524,8 @@ const FIRST_TURN = {
    Every game here is a fixed-length game — a campaign cannot have
    somebody rolling at the end of the fifth round to see whether the
    province changes hands. Drawn-out Conflict still adds one. */
-const BATTLE_MARCH_ROUNDS = 5;
-const STANDARD_ROUNDS = 6;
+let BATTLE_MARCH_ROUNDS = 5;
+let STANDARD_ROUNDS = 6;
 const roundsFor = (muster) =>
   (muster || 0) > BATTLE_MARCH_MAX ? STANDARD_ROUNDS : BATTLE_MARCH_ROUNDS;
 
@@ -2556,7 +2558,7 @@ const draftTurn = (draft) =>
     : draft.order[draft.index];
 const draftLeft = (draft) =>
   !draft || !draft.order ? 0 : Math.max(0, draft.order.length - draft.index);
-const LANDMARK_PROPS = [
+let LANDMARK_PROPS = [
   { name: "Magic in the Air", effect: "The landmark and everything within 6\" of it has Magic Resistance (−2)." },
   { name: "Righteous Zeal", effect: "Units wholly within 6\" of the landmark have Frenzy." },
   { name: "We're Not Leaving", effect: "Units wholly within 6\" of the landmark are Stubborn." },
@@ -2665,7 +2667,7 @@ const isWoodElf = (g) => !!g && /wood\s*el[fv]/i.test(g.faction || "");
    wood, mire and the dry hills nothing has ever ploughed — has no use
    for tilled fields or blighted ones, and no opinion at all about
    rock and ice. */
-const FAVOUR_GROUND = {
+let FAVOUR_GROUND = {
   forest: 1,
   marsh: 1,
   "arid-hills": 1,
@@ -2677,14 +2679,14 @@ const FAVOUR_GROUND = {
    bare for Athel Loren to have a view on them. They are named here
    rather than given a ground of their own, which would change the
    terrain their battles are fought over. */
-const FAVOUR_LAND = {
+let FAVOUR_LAND = {
   "t-the-badlands": 0,
   "t-estalia": 0,
 };
 
 /* Seven moods, and the forest changes its mind by one step a round, so
    a Wood Elf can feel it turning and has time to answer. */
-const FAVOUR_STEPS = [
+let FAVOUR_STEPS = [
   /* Nothing here asks a general to field a model he does not own.
      The forest is terrain, and terrain is what the favour moves: woods
      appear, shift, shelter or turn on him, and his bows and his feet
@@ -2697,8 +2699,8 @@ const FAVOUR_STEPS = [
   { n: -2, name: "The Wood Withdraws", table: "Every wood is difficult terrain to your units as much as to anyone else\u2019s, and for this battle your units lose Move Through Cover. The paths have closed." },
   { n: -3, name: "Forsaken", table: "Every wood is dangerous terrain to your units. Any unit of yours that begins your turn within 3 inches of a wood is \u22121 Leadership, and none of your units may claim cover from a wood at all." },
 ];
-const FAVOUR_MIN = -3;
-const FAVOUR_MAX = 3;
+let FAVOUR_MIN = -3;
+let FAVOUR_MAX = 3;
 const favourStep = (n) => FAVOUR_STEPS.find((s) => s.n === n) || FAVOUR_STEPS[3];
 const favourOf = (c, gid) => {
   const v = ((c && c.favour) || {})[gid];
@@ -2744,7 +2746,7 @@ const favourLean = (ownership, gid) => {
 const isBretonnian = (g) => !!g && /bretonn/i.test(g.faction || "");
 
 /* Dealt one per knight from a deck of eight, in secret. */
-const VIRTUES = [
+let VIRTUES = [
   { n: 1, name: "Devotion", note: "Begins with three of the Lady's favours rather than rolling for them." },
   { n: 2, name: "Discipline", note: "Hours in the tiltyard: never has to test to stay in the saddle." },
   { n: 3, name: "Impetuous Knight", note: "Spurs on regardless of the ploy, and always strikes first." },
@@ -2757,7 +2759,7 @@ const VIRTUES = [
 
 /* Chosen in secret each pass and revealed together. The number is also
    the order of striking: lower goes first. */
-const PLOYS = [
+let PLOYS = [
   { n: 1, name: "Aim for Shield", act: "aims for the shield", note: "Everything behind the strike. Hits on 4+, wounds on 4+." },
   { n: 2, name: "Aim for Helm", act: "aims for the helm", note: "Hard to find, but it tells. Hits on 4+, wounds on 3+." },
   { n: 3, name: "Aim for Crest", act: "levels at the crest", note: "Dishonour them. Hits on 5+, and a 4+ takes the crest off for two lances. Once a joust." },
@@ -2978,7 +2980,7 @@ const resolvePass = (t, myPloy) => {
    They are rolled rather than chosen, so a tourney is a risk taken and
    not a shopping trip, and so that the same knight does not end the
    campaign with the same three honours every time. */
-const HONOURS = [
+let HONOURS = [
   { n: 1, name: "Favoured of the Lady", effect: "+1 Leadership." },
   { n: 2, name: "Champion of the Lists", effect: "+1 Weapon Skill." },
   { n: 3, name: "Spurs of the Tourney Ground", effect: "+1 Initiative." },
@@ -2986,7 +2988,7 @@ const HONOURS = [
   { n: 5, name: "Acclaim Across the Dukedoms", effect: "May carry 10 points of magic items beyond what the list allows." },
   { n: 6, name: "The Unbroken Lance", effect: "+1 Strength on any turn this character charges." },
 ];
-const DISGRACES = [
+let DISGRACES = [
   { n: 1, name: "Shamed in the Lists", effect: "−1 Leadership." },
   { n: 2, name: "Unhorsed Before the Court", effect: "−1 Weapon Skill." },
   { n: 3, name: "An Old Injury", effect: "−1 Initiative." },
@@ -2994,7 +2996,7 @@ const DISGRACES = [
   { n: 5, name: "The Duke's Displeasure", effect: "May carry 10 points fewer of magic items than the list allows." },
   { n: 6, name: "Whispers at Court", effect: "May not be the army's General while any other character could be." },
 ];
-const HONOUR_CAP = 3;
+let HONOUR_CAP = 3;
 
 const RIVAL_HOUSES = [
   "Montfort", "Quenelles", "Bastonne", "Lyonesse", "Couronne", "Parravon",
@@ -3035,7 +3037,7 @@ const isKnightly = (u) =>
    you actually put on the roster. Seats used to be padded out with
    invented household knights, which meant the court could raise a
    knight who was in no army at all. Field fewer and fewer ride. */
-const RETINUE_MAX = 3;
+let RETINUE_MAX = 3;
 const ensureRetinue = (list, eligibleIds) => {
   const kept = (list || []).filter((k) => k && k.unitId);
   const bound = eligibleIds
@@ -3095,7 +3097,7 @@ const knightScore = (t, i) => {
 
    Both are capped. A knight can only be raised so far, and the court
    can only think so little of him. */
-const DISGRACE_CAP = 3;
+let DISGRACE_CAP = 3;
 const tourneyOutcome = (t) => {
   const order = t.mine.map((_, i) => i).sort((a, b) => knightScore(t, b) - knightScore(t, a));
 
@@ -3129,14 +3131,14 @@ const tourneyOutcome = (t) => {
 const isGreenskin = (g) => !!g && /(orc|goblin|greenskin)/i.test(g.faction || "");
 
 /* Cumulative: a boss at the top has everything below him as well. */
-const WAAAGH_TIERS = [
+let WAAAGH_TIERS = [
   { at: 0, name: "Just Anuvver Boss", gain: null },
   { at: 3, name: "Gettin' a Reputation", gain: "+1 Leadership. The lads have started listening." },
   { at: 6, name: "Big an' Mean", gain: "+1 Strength." },
   { at: 9, name: "Dead 'Ard", gain: "+1 Wound." },
   { at: 12, name: "Da Biggest an' Da Best", gain: "+1 Attack." },
 ];
-const WAAAGH_MAX = 14;
+let WAAAGH_MAX = 14;
 const tierIndex = (size) => {
   let i = 0;
   WAAAGH_TIERS.forEach((t, k) => { if (size >= t.at) i = k; });
@@ -3165,15 +3167,15 @@ const orcName = () => `${pick(ORC_NAMES)} ${pick(ORC_EPITHETS)}`;
 /* A boss who stops fighting gets challenged. Two rounds without a
    scrap is long enough for the idea to occur to somebody, and a boss
    worth challenging has to be worth the trouble. */
-const CHALLENGE_AFTER = 2;
-const CHALLENGE_FROM_SIZE = 3;
+let CHALLENGE_AFTER = 2;
+let CHALLENGE_FROM_SIZE = 3;
 /* Settling a challenge settles nothing: the lads are still bored, and
    the next one who fancies it is bolder than the last. Only an actual
    battle puts the counter back to nothing, which is the whole point —
    there is no way to hold the job except to keep finding fights. */
-const RESTLESS_CAP = 6;
-const DEPOSED_SIZE = 3;
-const SEND_OFF_COST = 3;
+let RESTLESS_CAP = 6;
+let DEPOSED_SIZE = 3;
+let SEND_OFF_COST = 3;
 
 /* The scrap. The boss brings what he has grown into; the challenger
    brings how long the lads have been standing about. Ties go to the
@@ -3226,7 +3228,7 @@ const isHighElf = (g) => !!g && /high elf|high elves/i.test(g.faction || "");
    checked out here, so they need their own. */
 const tnum = (v) => (v === "" || v === null || v === undefined ? 0 : Number(v) || 0);
 
-const DEEDS = [
+let DEEDS = [
   {
     n: 1,
     name: "Cut off the head!",
@@ -3291,7 +3293,7 @@ const DEEDS = [
   },
 ];
 
-const BROKEN_WORDS = [
+let BROKEN_WORDS = [
   { n: 1, name: "A Promise Unkept", effect: "−1 Leadership." },
   { n: 2, name: "The Court's Doubt", effect: "−1 Weapon Skill." },
   { n: 3, name: "A Name Diminished", effect: "−1 Initiative." },
@@ -3299,7 +3301,7 @@ const BROKEN_WORDS = [
   { n: 5, name: "Spears Withheld", effect: "May carry 10 points fewer of magic items than the list allows." },
   { n: 6, name: "Passed Over", effect: "May not be the army's General while any other character could be." },
 ];
-const BROKEN_CAP = 3;
+let BROKEN_CAP = 3;
 
 const ELF_NAMES = [
   "Aenarion", "Caradryel", "Eltharion", "Finubar", "Imrik", "Korhandir", "Lathain",
@@ -3324,7 +3326,7 @@ const elfName = () => `${pick(ELF_NAMES)} ${pick(ELF_HOUSES)}`;
 /* The tests are wrapped rather than named directly: three of the four
    are declared further down, and a const object reads them the moment
    this file loads. */
-const TRACK_ROLE = {
+let TRACK_ROLE = {
   warboss:  { name: "Warboss",  of: (g) => isGreenskin(g),  one: true },
   champion: { name: "champion", of: (g) => isChaos(g),      one: true },
   prince:   { name: "prince",   of: (g) => isHighElf(g),    one: true },
@@ -3396,7 +3398,7 @@ const deedMet = (deedId, line, ctx) => {
    half are rules to read, and are phrased so that it cannot — a
    number that is only sometimes true is worse on a card than no
    number at all. Armour has no column, so an armour gift is text. */
-const GIFTS = [
+let GIFTS = [
   { n: 1, rule: "+1 Leadership.",
     name: "A Crown of Iron Thorns", says: "What grows from his skull is not a helm, and it does not come off.",
     khorne:   { name: "A Crown of Brass", says: "It was not given. It was beaten on, and he has not asked for it to come off." },
@@ -3552,7 +3554,7 @@ const giftFor = (held, key) => {
 
 const isChaos = (g) => !!g && /chaos|khorne|slaanesh|nurgle|tzeentch|undivided/i.test(g.faction || "");
 
-const PATRONS = {
+let PATRONS = {
   khorne: {
     name: "Khorne",
     path: "The Skull Road",
@@ -3898,7 +3900,7 @@ const isTheGeneral = (c, gid, u) => {
    claimed; above it the rulebook pays 100 and 50 (p200). The Battle
    Standard is a bonus on top of the standard he carries, the same size
    as the standard either way. */
-const VP_AT = {
+let VP_AT = {
   march: { general: 50, banner: 25 },
   field: { general: 100, banner: 50 },
 };
@@ -3928,11 +3930,13 @@ const prizeCapFor = (c, gid, lost, motiveKey) => {
   return Math.max(0, brought - (lost || 0));
 };
 
-const PRIZE = {
+let PRIZE = {
   "access-rights": { vp: 50, label: "Held the passage" },
   "conquer-new-lands": { vp: 25, label: "Quarter held" },
   "border-dispute": { vp: 10, label: "Unit in their half" },
 };
+
+
 
 /* Everything killing one unit is worth: what it cost, plus the General
    if he was in it, plus its colours if it carried any — at whatever
@@ -6324,6 +6328,18 @@ const ghost = { backgroundColor: "transparent", color: INK.muted, border: `1px s
 
 export default function OldWorldCampaignMap() {
   const [campaign, setCampaign] = useState(emptyCampaign);
+
+  /* Whatever this campaign has been tuned to, before anything reads a
+     number. Done here, in the render of the screen everything else
+     hangs off, so no child can be drawn from a mixture of the book and
+     the campaign's own figures.
+
+     It looks like a side effect in a render, and it is one — but it is
+     derived wholly from state, it assigns references rather than
+     computing anything, and running it twice leaves the same result.
+     An effect would be worse: effects run AFTER the paint, so the
+     first frame of every change would show the old numbers. */
+  applyTuning(campaign.tuning);
   const [claiming, setClaiming] = useState(null); // territory id awaiting a holder
   const [draftChoice, setDraftChoice] = useState(null); // {gid, tid} awaiting confirmation
   const [confirmDraft, setConfirmDraft] = useState(false);
@@ -6495,6 +6511,7 @@ export default function OldWorldCampaignMap() {
 
   const [loadedSaved, setLoadedSaved] = useState(null); // null until the first read returns
   const [showAdmin, setShowAdmin] = useState(false);
+  const [showHub, setShowHub] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
   const [backupText, setBackupText] = useState("");
   const [backupArt, setBackupArt] = useState(false);
@@ -6738,6 +6755,27 @@ export default function OldWorldCampaignMap() {
     return queue.current;
   }, []);
 
+
+  /* Changing what the campaign runs on. The host's, and logged like
+     anything else that changes the game for everybody — a figure that
+     moved halfway through a campaign is exactly the sort of thing
+     people will want to look up afterwards. */
+  const tuneCount = TUNABLES.filter((t) => tuneChanged(campaign.tuning, t.key)).length;
+
+  const tuneSet = (key, value) =>
+    commit(
+      (c) => ({ ...c, tuning: { ...(c.tuning || {}), [key]: value } }),
+      { text: `${nameOf(me)} changed ${key}` }
+    );
+  const tuneReset = (key) =>
+    commit((c) => {
+      const next = { ...(c.tuning || {}) };
+      delete next[key];
+      return { ...c, tuning: next };
+    }, { text: `${nameOf(me)} put ${key} back to the book` });
+  const tuneResetAll = () =>
+    commit((c) => ({ ...c, tuning: {} }),
+           { text: `${nameOf(me)} put every figure back to the book` });
 
   const nameOf = (id) => {
     if (!id) return "no one";
@@ -9894,6 +9932,21 @@ const drawRetreat = (opt, picked) => {
         overflow: flow ? "visible" : "hidden",
       }}
     >
+      {/* Hung off the root, because it portals to the body and the
+          only thing that matters is that the branch renders at all.
+          It sat inside the battle's branch before, which is not drawn
+          unless a battle is open — so the button worked, the state
+          flipped, and nothing appeared. */}
+      {showHub && (
+        <TuningHub
+          tuning={campaign.tuning}
+          canEdit={isHost}
+          onSet={tuneSet}
+          onReset={tuneReset}
+          onResetAll={tuneResetAll}
+          onClose={() => setShowHub(false)}
+        />
+      )}
       <div
         className="flex flex-col lg:flex-row gap-4 mx-auto"
         style={{ height: flow ? "auto" : "100%", maxWidth: 1800 }}
@@ -10008,6 +10061,22 @@ const drawRetreat = (opt, picked) => {
                 ⛁ <span className="hidden sm:inline">war chest · </span>{cpOf(campaign, me)}
               </button>
             )}
+
+            {/* Open to everyone. A table arguing about whose phone has
+                the right number is worse than any of them being able to
+                look it up, and the host's drawer is not somewhere the
+                other five can go — nor somewhere a phone can, since the
+                narrow layout keeps its panel in the page instead. */}
+            <button
+              onClick={() => setShowHub(true)}
+              aria-label="The workings"
+              title="Every figure and table the campaign runs on"
+              className="text-xs rounded px-2 py-1.5 shrink-0"
+              style={{ ...ghost, color: tuneCount ? "#d0a04a" : INK.muted }}
+            >
+              {"\u2699"} <span className="hidden sm:inline">workings</span>
+              {tuneCount ? ` · ${tuneCount}` : ""}
+            </button>
 
             {/* Generals, armies and admin are the host's controls. */}
             {isHost && (
@@ -12808,6 +12877,7 @@ const drawRetreat = (opt, picked) => {
                 scored. The scenario sheet is still paper-coloured and
                 still prints, because some people will want it on the
                 table beside them. */}
+
             {briefAt && (() => {
               const b = battles.find((x) => battleKey(x) === briefAt);
               if (!b) return null;
@@ -14722,6 +14792,7 @@ const drawRetreat = (opt, picked) => {
           ), document.body);
         })()}
 
+
         {panelOpen && isHost && (
           <div
             className="fixed inset-0"
@@ -15584,3 +15655,428 @@ function SmallBtn({ onClick, label, children }) {
     </button>
   );
 }
+
+/* ---- the workings ----------------------------------------------------
+   Every number and table the campaign runs on, in one place, so a game
+   that turns out wonky can be put right without waiting for a release.
+
+   The book is what the app shipped with. A campaign may disagree with
+   it — that is what balancing is — and what it disagrees about is kept
+   in the campaign document, so a change reaches every phone at once.
+
+   Editing is the host's. Everyone else may read it: knowing the
+   general is worth 100 rather than 50 is not a secret, and a table
+   arguing about whose phone is right is worse than one of them being
+   able to look. */
+
+const jsonish = (v) => JSON.stringify(v, null, 2);
+
+/* What kind of thing is this, and therefore what should it be edited
+   with. A table of regular rows deserves a grid; a lone number
+   deserves a number box; anything irregular gets JSON, which is
+   honest about being the fallback rather than pretending. */
+const flatObj = (v) => v && typeof v === "object" && !Array.isArray(v)
+  && Object.values(v).every((x) => x === null || typeof x !== "object");
+const shapeOf = (v) => {
+  if (typeof v === "number") return "number";
+  if (typeof v === "string") return "string";
+  if (typeof v === "boolean") return "boolean";
+  if (Array.isArray(v)) {
+    if (v.every((x) => typeof x === "number")) return "numbers";
+    if (v.length && v.every(flatObj)) return "rows";
+    return "json";
+  }
+  if (v && typeof v === "object") {
+    if (flatObj(v)) return "fields";
+    if (Object.values(v).every(flatObj)) return "groups";
+  }
+  return "json";
+};
+
+function TuneField({ value, onChange, label }) {
+  const t = typeof value;
+  if (t === "boolean")
+    return (
+      <label style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+        <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
+        <span style={{ fontSize: "0.78rem", color: INK.muted }}>{label}</span>
+      </label>
+    );
+  const long = t === "string" && value.length > 48;
+  const Tag = long ? "textarea" : "input";
+  return (
+    <Tag
+      type={long ? undefined : t === "number" ? "number" : "text"}
+      value={value === null || value === undefined ? "" : value}
+      rows={long ? Math.min(6, Math.ceil(value.length / 58)) : undefined}
+      onChange={(e) => {
+        const raw = e.target.value;
+        onChange(t === "number" ? (raw === "" ? 0 : Number(raw)) : raw);
+      }}
+      aria-label={label}
+      style={{
+        width: long ? "100%" : t === "number" ? 92 : "100%",
+        minWidth: 0, padding: "4px 6px", font: "inherit",
+        fontSize: "0.82rem", lineHeight: 1.45,
+        color: INK.paper, background: "rgba(0,0,0,0.25)",
+        border: `1px solid ${INK.rule}`, borderRadius: 3,
+        resize: long ? "vertical" : undefined,
+      }}
+    />
+  );
+}
+
+/* One entry: what it is, what it is worth now, and the means to change
+   it. Edits are held here until Save, so a number box does not fire a
+   write to every phone on each keystroke. */
+function TuneEntry({ spec, live, book, overridden, canEdit, onSave, onReset }) {
+  const [draft, setDraft] = useState(null);
+  const [bad, setBad] = useState(null);
+  const working = draft === null ? live : draft;
+  const dirty = draft !== null && jsonish(draft) !== jsonish(live);
+  const shape = shapeOf(book);
+
+  const edit = (v) => { setBad(null); setDraft(v); };
+  const editAt = (path, v) => {
+    const next = JSON.parse(jsonish(working));
+    let cur = next;
+    for (let i = 0; i < path.length - 1; i++) cur = cur[path[i]];
+    cur[path[path.length - 1]] = v;
+    edit(next);
+  };
+
+  const body = () => {
+    if (!canEdit) return <pre style={pre}>{jsonish(live)}</pre>;
+    if (["number", "string", "boolean"].includes(shape))
+      return <TuneField value={working} onChange={edit} label={spec.label} />;
+
+    if (shape === "numbers")
+      return (
+        <div className="flex flex-wrap" style={{ gap: 4 }}>
+          {working.map((n, i) => (
+            <TuneField key={i} value={n} label={`${spec.key} ${i + 1}`}
+                       onChange={(v) => editAt([i], v)} />
+          ))}
+        </div>
+      );
+
+    if (shape === "fields")
+      return (
+        <div style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 8px", alignItems: "center" }}>
+          {Object.entries(working).map(([k, v]) => (
+            <Fragment key={k}>
+              <span style={keyCell}>{k}</span>
+              <TuneField value={v} label={k} onChange={(nv) => editAt([k], nv)} />
+            </Fragment>
+          ))}
+        </div>
+      );
+
+    if (shape === "groups")
+      return (
+        <div style={{ display: "grid", gap: 8 }}>
+          {Object.entries(working).map(([k, row]) => (
+            <div key={k}>
+              <div style={{ ...keyCell, marginBottom: 2 }}>{k}</div>
+              <div style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 8px", alignItems: "center", paddingLeft: 8 }}>
+                {Object.entries(row).map(([f, v]) => (
+                  <Fragment key={f}>
+                    <span style={keyCell}>{f}</span>
+                    <TuneField value={v} label={`${k} ${f}`} onChange={(nv) => editAt([k, f], nv)} />
+                  </Fragment>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+
+    if (shape === "rows") {
+      const cols = [...new Set(working.flatMap((r) => Object.keys(r)))];
+      return (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "0.8rem" }}>
+            <thead>
+              <tr>{cols.map((c) => <th key={c} style={th}>{c}</th>)}</tr>
+            </thead>
+            <tbody>
+              {working.map((row, i) => (
+                <tr key={i}>
+                  {cols.map((c) => (
+                    <td key={c} style={td}>
+                      {row[c] === undefined ? <span style={{ color: INK.muted }}>—</span>
+                        : <TuneField value={row[c]} label={`${c} ${i + 1}`}
+                                     onChange={(v) => editAt([i, c], v)} />}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    return (
+      <textarea
+        value={typeof working === "string" ? working : jsonish(working)}
+        onChange={(e) => {
+          try { setDraft(JSON.parse(e.target.value)); setBad(null); }
+          catch (err) { setDraft(e.target.value); setBad(err.message); }
+        }}
+        rows={Math.min(18, jsonish(working).split("\n").length + 1)}
+        aria-label={spec.label}
+        style={{
+          width: "100%", padding: 6, fontFamily: "ui-monospace, Menlo, monospace",
+          fontSize: "0.74rem", lineHeight: 1.5, color: INK.paper,
+          background: "rgba(0,0,0,0.25)", border: `1px solid ${bad ? "#c9683f" : INK.rule}`,
+          borderRadius: 3, resize: "vertical",
+        }}
+      />
+    );
+  };
+
+  return (
+    <div style={{ padding: "10px 0", borderTop: `1px solid ${INK.rule}` }}>
+      <div className="flex items-baseline justify-between" style={{ gap: 8, flexWrap: "wrap" }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ ...serif, fontSize: "1rem", color: INK.paper }}>
+            {spec.label}
+            {overridden && (
+              <span style={{ color: "#d0a04a", fontSize: "0.72rem", marginLeft: 7 }}>
+                · changed from the book
+              </span>
+            )}
+          </div>
+          <div style={{ fontSize: "0.68rem", color: INK.muted, fontFamily: "ui-monospace, monospace" }}>
+            {spec.key}
+          </div>
+        </div>
+        <div className="flex" style={{ gap: 5 }}>
+          {dirty && !bad && (
+            <button onClick={() => { onSave(draft); setDraft(null); }} style={btnOn}>Save</button>
+          )}
+          {dirty && (
+            <button onClick={() => { setDraft(null); setBad(null); }} style={btnOff}>Cancel</button>
+          )}
+          {!dirty && overridden && canEdit && (
+            <button onClick={onReset} style={btnOff}>Back to the book</button>
+          )}
+        </div>
+      </div>
+      <div style={{ marginTop: 6 }}>{body()}</div>
+      {bad && <p style={{ color: "#c9683f", fontSize: "0.74rem", margin: "4px 0 0" }}>
+        That is not valid JSON yet — {bad}
+      </p>}
+      {overridden && !dirty && (
+        <details style={{ marginTop: 6 }}>
+          <summary style={{ fontSize: "0.72rem", color: INK.muted, cursor: "pointer" }}>
+            what the book says
+          </summary>
+          <pre style={pre}>{jsonish(book)}</pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
+const pre = {
+  margin: "4px 0 0", padding: 6, fontFamily: "ui-monospace, Menlo, monospace",
+  fontSize: "0.72rem", lineHeight: 1.5, color: "#cfc6b2",
+  background: "rgba(0,0,0,0.22)", borderRadius: 3,
+  maxHeight: 220, overflow: "auto", whiteSpace: "pre-wrap",
+};
+const keyCell = { fontSize: "0.74rem", color: INK.muted, fontFamily: "ui-monospace, monospace" };
+const th = { textAlign: "left", padding: "2px 6px 4px 0", fontWeight: "normal",
+             fontSize: "0.68rem", color: INK.muted, textTransform: "none" };
+const td = { padding: "2px 6px 2px 0", verticalAlign: "top" };
+const btnOn = { padding: "3px 10px", font: "inherit", fontSize: "0.76rem",
+                background: "#d0a04a", color: "#241f18", border: "none", borderRadius: 3, cursor: "pointer" };
+const btnOff = { padding: "3px 10px", fontSize: "0.76rem", background: "transparent",
+                 color: "#cfc6b2", border: "1px solid rgba(255,255,255,0.22)",
+                 borderRadius: 3, cursor: "pointer" };
+
+function TuningHub({ tuning, canEdit, onSet, onReset, onResetAll, onClose }) {
+  const [q, setQ] = useState("");
+  const changed = TUNABLES.filter((t) => tuneChanged(tuning, t.key));
+  const needle = q.trim().toLowerCase();
+  const shown = TUNABLES.filter((t) =>
+    !needle || t.label.toLowerCase().includes(needle) || t.key.toLowerCase().includes(needle)
+    || t.group.toLowerCase().includes(needle)
+    || jsonish(tunedNow(t.key)).toLowerCase().includes(needle));
+  const groups = [...new Set(shown.map((t) => t.group))];
+
+  return createPortal(
+    <div style={{
+      position: "fixed", inset: 0, zIndex: 70, background: INK.night,
+      overflowY: "auto", WebkitOverflowScrolling: "touch",
+    }}>
+      <div style={{ maxWidth: 820, margin: "0 auto", padding: "14px 14px 60px" }}>
+        <div className="flex items-baseline justify-between" style={{ gap: 10 }}>
+          <h2 style={{ ...serif, fontSize: "1.5rem", color: INK.paper, margin: 0 }}>
+            The workings
+          </h2>
+          <button onClick={onClose} style={btnOff}>Close</button>
+        </div>
+        <p style={{ fontSize: "0.82rem", color: INK.muted, margin: "4px 0 10px", maxWidth: "62ch" }}>
+          {canEdit
+            ? "Every number and table the campaign runs on. Change one and it reaches every phone at once — so this is for between games, not during one. Each says what the book had, and goes back to it on a tap."
+            : "Every number and table the campaign runs on. The Grand Duke can change these; you are reading them."}
+        </p>
+
+        <div className="flex items-center" style={{ gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+          <input
+            value={q} onChange={(e) => setQ(e.target.value)}
+            placeholder="Search — a name, a number, a word in a table"
+            aria-label="Search the workings"
+            style={{
+              flex: "1 1 220px", minWidth: 0, padding: "6px 8px", font: "inherit",
+              fontSize: "0.86rem", color: INK.paper, background: "rgba(0,0,0,0.25)",
+              border: `1px solid ${INK.rule}`, borderRadius: 3,
+            }}
+          />
+          <span style={{ fontSize: "0.78rem", color: changed.length ? "#d0a04a" : INK.muted }}>
+            {changed.length === 0 ? "nothing changed from the book"
+              : `${changed.length} changed from the book`}
+          </span>
+          {canEdit && changed.length > 0 && (
+            <button onClick={onResetAll} style={btnOff}>Put it all back</button>
+          )}
+        </div>
+
+        {shown.length === 0 && (
+          <p style={{ color: INK.muted, fontSize: "0.86rem" }}>
+            Nothing here matches that. Try a shorter word, or the name of a table.
+          </p>
+        )}
+
+        {groups.map((g) => (
+          <section key={g} style={{ marginTop: 18 }}>
+            <h3 style={{ ...serif, fontSize: "1.1rem", color: "#d0a04a", margin: "0 0 2px" }}>{g}</h3>
+            {shown.filter((t) => t.group === g).map((spec) => (
+              <TuneEntry
+                key={spec.key}
+                spec={spec}
+                live={tunedNow(spec.key)}
+                book={tuneBook(spec.key)}
+                overridden={tuneChanged(tuning, spec.key)}
+                canEdit={canEdit}
+                onSave={(v) => onSet(spec.key, v)}
+                onReset={() => onReset(spec.key)}
+              />
+            ))}
+          </section>
+        ))}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/* ---- the tuning layer ------------------------------------------------
+   Every number and table above is the book. A campaign being played is
+   allowed to disagree with the book — that is what balancing is — so
+   each one can be overridden from the campaign document, and the book's
+   own value is kept here beside it to fall back to.
+
+   Generated by tools/gen-tunables.py. Add a constant to the list there
+   rather than by hand, so the defaults and the setters cannot drift
+   apart from each other. */
+const TUNABLES = [
+  { key: "VP_AT", group: "Victory points", label: "What a General and colours are worth, by size of game", read: () => VP_AT, write: (v) => { VP_AT = v; } },
+  { key: "PRIZE", group: "Victory points", label: "What each scenario pays at the end", read: () => PRIZE, write: (v) => { PRIZE = v; } },
+  { key: "BATTLE_MARCH_ROUNDS", group: "Victory points", label: "Rounds in a Battle March", read: () => BATTLE_MARCH_ROUNDS, write: (v) => { BATTLE_MARCH_ROUNDS = v; } },
+  { key: "STANDARD_ROUNDS", group: "Victory points", label: "Rounds in a standard battle", read: () => STANDARD_ROUNDS, write: (v) => { STANDARD_ROUNDS = v; } },
+  { key: "BATTLE_MARCH_MAX", group: "Victory points", label: "The muster a Battle March stops at", read: () => BATTLE_MARCH_MAX, write: (v) => { BATTLE_MARCH_MAX = v; } },
+  { key: "MUSTER_LADDER", group: "Muster", label: "The musters a campaign can be set to", read: () => MUSTER_LADDER, write: (v) => { MUSTER_LADDER = v; } },
+  { key: "DEFAULT_MUSTER", group: "Muster", label: "What a new campaign starts at", read: () => DEFAULT_MUSTER, write: (v) => { DEFAULT_MUSTER = v; } },
+  { key: "MUSTER_UP", group: "Muster", label: "How much one step up the ladder is worth", read: () => MUSTER_UP, write: (v) => { MUSTER_UP = v; } },
+  { key: "MUSTER_UP_BASE", group: "Muster", label: "What that step costs in campaign points", read: () => MUSTER_UP_BASE, write: (v) => { MUSTER_UP_BASE = v; } },
+  { key: "BM_MIN_UNITS", group: "Muster", label: "Non-character units a Battle March needs", read: () => BM_MIN_UNITS, write: (v) => { BM_MIN_UNITS = v; } },
+  { key: "STD_MIN_UNITS", group: "Muster", label: "Non-character units a standard army needs", read: () => STD_MIN_UNITS, write: (v) => { STD_MIN_UNITS = v; } },
+  { key: "STD_CAT", group: "Muster", label: "The Grand Army percentages", read: () => STD_CAT, write: (v) => { STD_CAT = v; } },
+  { key: "BM_SINGLE", group: "Muster", label: "What one unit may take up, in a Battle March", read: () => BM_SINGLE, write: (v) => { BM_SINGLE = v; } },
+  { key: "UPGRADES", group: "War chest", label: "What campaign points can be spent on", read: () => UPGRADES, write: (v) => { UPGRADES = v; } },
+  { key: "CP_GROUND_FULL", group: "War chest", label: "Regions paid at the full rate", read: () => CP_GROUND_FULL, write: (v) => { CP_GROUND_FULL = v; } },
+  { key: "CP_FOUGHT", group: "War chest", label: "Earned for fighting a battle", read: () => CP_FOUGHT, write: (v) => { CP_FOUGHT = v; } },
+  { key: "CP_WON", group: "War chest", label: "Earned on top for winning it", read: () => CP_WON, write: (v) => { CP_WON = v; } },
+  { key: "CP_SUPPLY_SHORT", group: "War chest", label: "A supply line this long pays", read: () => CP_SUPPLY_SHORT, write: (v) => { CP_SUPPLY_SHORT = v; } },
+  { key: "CP_SUPPLY_LONG", group: "War chest", label: "And this long pays double", read: () => CP_SUPPLY_LONG, write: (v) => { CP_SUPPLY_LONG = v; } },
+  { key: "DEPOT_CAP", group: "War chest", label: "How far a depot reaches", read: () => DEPOT_CAP, write: (v) => { DEPOT_CAP = v; } },
+  { key: "SUPPLY_CAP", group: "War chest", label: "How far a supply line reaches", read: () => SUPPLY_CAP, write: (v) => { SUPPLY_CAP = v; } },
+  { key: "STRANDED_PENALTY", group: "War chest", label: "What being cut off costs", read: () => STRANDED_PENALTY, write: (v) => { STRANDED_PENALTY = v; } },
+  { key: "ROAD_MODIFIER", group: "The march", label: "What each kind of going does to the roll", read: () => ROAD_MODIFIER, write: (v) => { ROAD_MODIFIER = v; } },
+  { key: "FORCED_MARCH", group: "The march", label: "The forced march table", read: () => FORCED_MARCH, write: (v) => { FORCED_MARCH = v; } },
+  { key: "STAGNATION", group: "The march", label: "What an army that sits still suffers", read: () => STAGNATION, write: (v) => { STAGNATION = v; } },
+  { key: "D100", group: "The march", label: "The hundred things that happen on a road", read: () => D100, write: (v) => { D100 = v; } },
+  { key: "PERILS", group: "The march", label: "The perils of each kind of country", read: () => PERILS, write: (v) => { PERILS = v; } },
+  { key: "MOTIVES", group: "Scenarios", label: "Why the battle is being fought", read: () => MOTIVES, write: (v) => { MOTIVES = v; } },
+  { key: "DEPLOYMENTS", group: "Scenarios", label: "The deployment maps", read: () => DEPLOYMENTS, write: (v) => { DEPLOYMENTS = v; } },
+  { key: "HAPPENINGS", group: "Scenarios", label: "The Random Happenings tables", read: () => HAPPENINGS, write: (v) => { HAPPENINGS = v; } },
+  { key: "FIRST_TURN", group: "Scenarios", label: "Who goes first, and why", read: () => FIRST_TURN, write: (v) => { FIRST_TURN = v; } },
+  { key: "LANDMARK_PROPS", group: "Scenarios", label: "What a strategic landmark does", read: () => LANDMARK_PROPS, write: (v) => { LANDMARK_PROPS = v; } },
+  { key: "DEPLOYMENT_OF_BIOME", group: "Scenarios", label: "Which map each kind of country draws", read: () => DEPLOYMENT_OF_BIOME, write: (v) => { DEPLOYMENT_OF_BIOME = v; } },
+  { key: "HAPPENING_OF_BIOME", group: "Scenarios", label: "Which happenings table it draws", read: () => HAPPENING_OF_BIOME, write: (v) => { HAPPENING_OF_BIOME = v; } },
+  { key: "TERRAIN_KIT", group: "Scenarios", label: "What terrain stands on each kind of table", read: () => TERRAIN_KIT, write: (v) => { TERRAIN_KIT = v; } },
+  { key: "TBL", group: "Scenarios", label: "The size of the table, in inches", read: () => TBL, write: (v) => { TBL = v; } },
+  { key: "BOONS", group: "The year", label: "What a smaller army is owed", read: () => BOONS, write: (v) => { BOONS = v; } },
+  { key: "SEASON_RULES", group: "The year", label: "What each season does", read: () => SEASON_RULES, write: (v) => { SEASON_RULES = v; } },
+  { key: "VIRTUES", group: "Bretonnia", label: "The virtues a knight may take", read: () => VIRTUES, write: (v) => { VIRTUES = v; } },
+  { key: "HONOURS", group: "Bretonnia", label: "Honours won in the field", read: () => HONOURS, write: (v) => { HONOURS = v; } },
+  { key: "DISGRACES", group: "Bretonnia", label: "Disgraces earned in it", read: () => DISGRACES, write: (v) => { DISGRACES = v; } },
+  { key: "HONOUR_CAP", group: "Bretonnia", label: "Honours a knight may hold", read: () => HONOUR_CAP, write: (v) => { HONOUR_CAP = v; } },
+  { key: "DISGRACE_CAP", group: "Bretonnia", label: "Disgraces before it tells", read: () => DISGRACE_CAP, write: (v) => { DISGRACE_CAP = v; } },
+  { key: "RETINUE_MAX", group: "Bretonnia", label: "Knights in a retinue", read: () => RETINUE_MAX, write: (v) => { RETINUE_MAX = v; } },
+  { key: "FAVOUR_GROUND", group: "Wood Elves", label: "What ground does to Athel Loren's favour", read: () => FAVOUR_GROUND, write: (v) => { FAVOUR_GROUND = v; } },
+  { key: "FAVOUR_LAND", group: "Wood Elves", label: "What holding land does to it", read: () => FAVOUR_LAND, write: (v) => { FAVOUR_LAND = v; } },
+  { key: "FAVOUR_STEPS", group: "Wood Elves", label: "The steps of favour, and what each grants", read: () => FAVOUR_STEPS, write: (v) => { FAVOUR_STEPS = v; } },
+  { key: "FAVOUR_MIN", group: "Wood Elves", label: "How far it can fall", read: () => FAVOUR_MIN, write: (v) => { FAVOUR_MIN = v; } },
+  { key: "FAVOUR_MAX", group: "Wood Elves", label: "How far it can rise", read: () => FAVOUR_MAX, write: (v) => { FAVOUR_MAX = v; } },
+  { key: "DEEDS", group: "Wood Elves", label: "Deeds the forest remembers", read: () => DEEDS, write: (v) => { DEEDS = v; } },
+  { key: "BROKEN_WORDS", group: "Wood Elves", label: "Words broken before it", read: () => BROKEN_WORDS, write: (v) => { BROKEN_WORDS = v; } },
+  { key: "BROKEN_CAP", group: "Wood Elves", label: "How many before the forest turns", read: () => BROKEN_CAP, write: (v) => { BROKEN_CAP = v; } },
+  { key: "WAAAGH_TIERS", group: "Orcs & Goblins", label: "The tiers of the Waaagh", read: () => WAAAGH_TIERS, write: (v) => { WAAAGH_TIERS = v; } },
+  { key: "WAAAGH_MAX", group: "Orcs & Goblins", label: "Where it tops out", read: () => WAAAGH_MAX, write: (v) => { WAAAGH_MAX = v; } },
+  { key: "CHALLENGE_AFTER", group: "Orcs & Goblins", label: "Losses before a challenge comes", read: () => CHALLENGE_AFTER, write: (v) => { CHALLENGE_AFTER = v; } },
+  { key: "CHALLENGE_FROM_SIZE", group: "Orcs & Goblins", label: "The size a challenger needs", read: () => CHALLENGE_FROM_SIZE, write: (v) => { CHALLENGE_FROM_SIZE = v; } },
+  { key: "RESTLESS_CAP", group: "Orcs & Goblins", label: "How restless the lads get", read: () => RESTLESS_CAP, write: (v) => { RESTLESS_CAP = v; } },
+  { key: "DEPOSED_SIZE", group: "Orcs & Goblins", label: "What it takes to depose a boss", read: () => DEPOSED_SIZE, write: (v) => { DEPOSED_SIZE = v; } },
+  { key: "SEND_OFF_COST", group: "Orcs & Goblins", label: "What seeing one off costs", read: () => SEND_OFF_COST, write: (v) => { SEND_OFF_COST = v; } },
+  { key: "GIFTS", group: "Chaos", label: "The gifts of the gods", read: () => GIFTS, write: (v) => { GIFTS = v; } },
+  { key: "PATRONS", group: "Chaos", label: "The patrons, and what they ask", read: () => PATRONS, write: (v) => { PATRONS = v; } },
+  { key: "PLOYS", group: "Chaos", label: "The ploys available to them", read: () => PLOYS, write: (v) => { PLOYS = v; } },
+  { key: "TRACK_ROLE", group: "Chaos", label: "What each faction's track is called", read: () => TRACK_ROLE, write: (v) => { TRACK_ROLE = v; } },
+];
+
+const TUNE_INDEX = Object.fromEntries(TUNABLES.map((t) => [t.key, t]));
+/* Taken once, at load, before anything has had a chance to override.
+   These are the book, and nothing may write through them: an override
+   replaces a value, it never edits one in place. */
+const TUNE_BOOK = Object.fromEntries(TUNABLES.map((t) => [t.key, t.read()]));
+
+/* Some values are worked out from others, so an override upstream has to
+   be followed downstream or the two disagree. */
+const TUNE_DERIVED = () => {
+  MUSTER_CEILING = MUSTER_LADDER[MUSTER_LADDER.length - 1];
+};
+
+/* Called during render from the campaign's own state, so every read in
+   that render sees the same values. Idempotent, and cheap: it assigns
+   references, it does not walk the tables. */
+let TUNE_AT = null;
+const applyTuning = (tuning) => {
+  const t = tuning && typeof tuning === "object" ? tuning : {};
+  if (TUNE_AT === t) return;
+  TUNE_AT = t;
+  for (const spec of TUNABLES) {
+    const over = t[spec.key];
+    spec.write(over === undefined || over === null ? TUNE_BOOK[spec.key] : over);
+  }
+  TUNE_DERIVED();
+};
+
+/* What a value is now, and what the book says, for the dashboard. */
+const tunedNow = (key) => (TUNE_INDEX[key] ? TUNE_INDEX[key].read() : undefined);
+const tuneBook = (key) => TUNE_BOOK[key];
+const tuneChanged = (tuning, key) =>
+  !!tuning && tuning[key] !== undefined && tuning[key] !== null;
