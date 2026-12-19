@@ -18,7 +18,7 @@ echo "=== browser ==="
 cd "$REPO"
 pgrep -f "http.server 8903" >/dev/null || (python3 -m http.server 8903 >/dev/null 2>&1 &)
 sleep 2
-for t in cost place flow admin season boon wipe pick draft tally bench share hub; do
+for t in cost place flow admin season boon wipe pick draft order tally bench share hub; do
   code="qa$t"
   python3 -I "$HERE/fork2.py" "$code" >/dev/null 2>&1
   # Wait for the fork to actually be readable before starting the

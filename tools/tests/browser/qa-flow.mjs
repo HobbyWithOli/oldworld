@@ -117,7 +117,12 @@ const pickProvince = async (name) => {
 };
 await pickProvince("Bretonnia (South)");
 await p.waitForTimeout(800);
-await p.locator("button").filter({ hasText: /^Give the order$/ }).first().click();
+/* Two steps now: the dialog sets the order down, and Confirm Order in
+   the top bar is what actually sends it. qa-order tests the pair; here
+   we only need the order to land, so go through both. */
+await p.locator("button").filter({ hasText: /^Set the order$/ }).first().click();
+await p.waitForTimeout(900);
+await p.locator("button").filter({ hasText: /^Confirm Order$/ }).first().click();
 await p.waitForTimeout(1500);
 const claimed = await until("the claim to land", async () =>
   ((await read()).turn || {}).claims?.[OLI] || null);

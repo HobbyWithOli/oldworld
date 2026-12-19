@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "7ac18ba68c";
+const BUILD = "769b33d147";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -9333,6 +9333,14 @@ function OldWorldCampaignMap() {
   const [armySel, setArmySel] = useState(null); // general id whose army is selected
   const [march, setMarch] = useState(null); // { generalId, to, kind, peril }
   const [marchNote, setMarchNote] = useState("");
+  /* An order a player has settled on but not yet sent. It lives here
+     and nowhere else: nothing about it is written to the shared
+     campaign until Confirm Order, so a player can change their mind as
+     many times as they like and the table learns nothing either way.
+     The cost of that is that it does not survive a reload — which is
+     the right way round, because an order nobody has confirmed is one
+     nobody is holding you to. { gid, kind, to, tourney, at, label } */
+  const [orderDraft, setOrderDraft] = useState(null);
   const [handoff, setHandoff] = useState(false);
 
   /* --- the reveal, played out ------------------------------------------
@@ -9904,7 +9912,35 @@ function OldWorldCampaignMap() {
       why: !mine ? "A tourney is held in your own country." : enemy ? "There is an enemy army here. See them off first." : backToBack ? "You held one last round. The knights will ride again, but not yet." : none ? knightsOf(campaign, generalId).length ? "No knight is entered in the lists. Choose one in the Armies panel." : "No knight in the army has taken a vow, so nobody can ride." : null
     };
   };
+
+  /* Holding and claiming go the same way as a march: inside a round
+     the order is set down and waits for Confirm Order; outside one it
+     takes the ground straight away, because there is no reveal to keep
+     it secret from. */
   const holdAndClaim = (generalId, tourney = false) => {
+    if (turn.running) {
+      const {
+        at,
+        takeable,
+        from
+      } = claimState(generalId);
+      setOrderDraft({
+        gid: generalId,
+        kind: tourney ? "tourney" : takeable ? "claim" : "hold",
+        to: null,
+        tourney: tourney || undefined,
+        at: at || null,
+        label: tourney ? `Call a tourney at ${territoryName(at)}` : takeable ? from ? `Take ${territoryName(at)} from ${from.name}` : `Claim ${territoryName(at)}` : `Hold position${at ? ` at ${territoryName(at)}` : ""}`
+      });
+      setMarch(null);
+      setArmySel(null);
+      setMarchNote("");
+      sfx.seal();
+      return;
+    }
+    sealHoldAndClaim(generalId, tourney);
+  };
+  const sealHoldAndClaim = (generalId, tourney = false) => {
     const {
       at,
       takeable,
@@ -11061,7 +11097,24 @@ function OldWorldCampaignMap() {
   };
   const confirmMarch = () => {
     if (!march) return;
-    if (turn.running) return giveOrder(march.generalId, march.to);
+    /* Mid-round the march is not sent, only set down. It waits in the
+       draft until Confirm Order, and can be taken back or replaced
+       with another until then. Outside a round there is nothing to
+       wait for, so the march is rolled at once as it always was. */
+    if (turn.running) {
+      setOrderDraft({
+        gid: march.generalId,
+        kind: "march",
+        to: march.to,
+        at: armies[march.generalId] || null,
+        label: `March on ${territoryName(march.to)}`
+      });
+      setMarch(null);
+      setArmySel(null);
+      setMarchNote("");
+      sfx.seal();
+      return;
+    }
     const line = supplyFor(march.generalId);
     const supply = {
       connected: line.connected,
@@ -11290,6 +11343,35 @@ function OldWorldCampaignMap() {
     setArmySel(null);
     if (!me) setHandoff(true);
   };
+
+  /* The only way a drafted order reaches the table. Everything the
+     player has been looking at up to now was theirs alone. */
+  const confirmOrder = () => {
+    const d = orderDraft;
+    if (!d || !turn.running) return;
+    setOrderDraft(null);
+    if (d.kind === "march") giveOrder(d.gid, d.to);else sealHoldAndClaim(d.gid, !!d.tourney);
+  };
+  const takeBackOrder = () => {
+    setOrderDraft(null);
+    setMarch(null);
+    setMarchNote("");
+  };
+
+  /* A draft belongs to the round it was written in. If the round is
+     revealed or moves on while one is still sitting there — the host
+     revealing early, a reload landing late — it is dropped rather than
+     confirmed into a round it was never meant for. */
+  useEffect(() => {
+    if (!orderDraft) return;
+    if (!turn.running || turn.reveal) setOrderDraft(null);
+  }, [turn.running, turn.reveal, campaign.round]);
+
+  /* An order already sent is sent. Drop the draft if one lands for the
+     same general by another route — the host entering it, say. */
+  useEffect(() => {
+    if (orderDraft && orders[orderDraft.gid]) setOrderDraft(null);
+  }, [orders, orderDraft]);
   const revealRound = () => {
     const nextArmies = {
       ...armies
@@ -13660,7 +13742,44 @@ function OldWorldCampaignMap() {
   const sheet = desktop => desktop;
   const overlayBusy = !!(armySel || claiming || march || battleAt);
   const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "" : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "";
-  const footHint = march ? `Confirm the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the territory it connects to.` : "Tap two territories to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the territory." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the territory a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a territory to reshape or rename it, or start a new one." : draft ? draftChoice ? `${territoryName(draftChoice.tid)} — confirm it in the panel, or pick again.` : hover && campaign.ownership[hover]
+
+  /* The pair of buttons an unsent order puts on the screen. Written
+     once and shown in two places, because where they belong depends on
+     the screen: in the bar on anything wide enough to show the bar,
+     and pinned over the top right corner on a phone, where the round
+     panel covers the bar completely and a button in it would be a
+     button nobody can reach. The campaign is played on phones. */
+  const orderButtons = orderDraft && turn.running ? _jsxs(_Fragment, {
+    children: [_jsxs("button", {
+      onClick: takeBackOrder,
+      "aria-label": "Take back the order",
+      title: "Forget this order and choose again. Nobody has seen it.",
+      className: "text-xs rounded px-2 py-1.5 shrink-0",
+      style: {
+        ...ghost,
+        color: INK.muted,
+        backgroundColor: INK.night
+      },
+      children: ["\u21a9", " ", _jsx("span", {
+        className: "hidden sm:inline",
+        children: "take it back"
+      })]
+    }), _jsx("button", {
+      onClick: confirmOrder,
+      "aria-label": `Confirm Order — ${orderDraft.label}`,
+      title: `${orderDraft.label}. Once confirmed it is sealed until the reveal.`,
+      className: "text-xs rounded px-3 py-1.5 shrink-0",
+      style: {
+        backgroundColor: INK.accent,
+        color: INK.night,
+        border: "none",
+        cursor: "pointer",
+        fontWeight: 600
+      },
+      children: "Confirm Order"
+    })]
+  }) : null;
+  const footHint = orderDraft && turn.running ? `${orderDraft.label} — not sent yet. Confirm Order to seal it, or take it back and choose again.` : march ? `${turn.running ? "Set" : "Confirm"} the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the territory it connects to.` : "Tap two territories to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the territory." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the territory a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a territory to reshape or rename it, or start a new one." : draft ? draftChoice ? `${territoryName(draftChoice.tid)} — confirm it in the panel, or pick again.` : hover && campaign.ownership[hover]
   /* Tapping taken ground does nothing, which on its own just looks
      broken. Say whose it is instead. */ ? `${territoryName(hover)} — already taken by ${nameOf(campaign.ownership[hover])}.` : hover ? `${territoryName(hover)} — unclaimed. ${isHost || me === draftTurn(draft) ? `Tap to raise ${nameOf(draftTurn(draft))}'s standard here.` : `${nameOf(draftTurn(draft))} is choosing.`}` : isHost || me === draftTurn(draft) ? `${nameOf(draftTurn(draft))} to choose their ground — tap an unclaimed province.` : `${nameOf(draftTurn(draft))} is choosing their ground.` : armySel && hover && forced.includes(hover) && !reachable.includes(hover)
   /* Say it before the tap, not after: this is the one move on the
@@ -13748,7 +13867,16 @@ function OldWorldCampaignMap() {
       onReset: tuneReset,
       onResetAll: tuneResetAll,
       onClose: () => setShowHub(false)
-    }), _jsxs("div", {
+    }), phone && orderButtons && createPortal(_jsx("div", {
+      className: "flex items-center gap-2",
+      style: {
+        position: "fixed",
+        top: "calc(env(safe-area-inset-top, 0px) + 8px)",
+        right: "calc(env(safe-area-inset-right, 0px) + 8px)",
+        zIndex: 95
+      },
+      children: orderButtons
+    }), document.body), _jsxs("div", {
       className: "flex flex-col lg:flex-row gap-4 mx-auto",
       style: {
         height: flow ? "auto" : "100%",
@@ -13919,7 +14047,7 @@ function OldWorldCampaignMap() {
               color: isFull ? INK.accent : INK.muted
             },
             children: isFull ? "⤡ exit" : "⤢ full screen"
-          })]
+          }), !phone && orderButtons]
         }), _jsxs("div", {
           className: "rounded overflow-hidden relative",
           style: {
@@ -14630,7 +14758,54 @@ function OldWorldCampaignMap() {
               stroke: INK.accent,
               strokeWidth: "5",
               pointerEvents: "none"
-            }), splitting && selectedT && _jsxs(_Fragment, {
+            }), orderDraft && turn.running && (() => {
+              const g = campaign.generals.find(x => x.id === orderDraft.gid);
+              const color = g?.color || INK.accent;
+              const from = cent[orderDraft.at];
+              const to = orderDraft.kind === "march" ? cent[orderDraft.to] : null;
+              if (!from && !to) return null;
+              const dash = `${u(14)} ${u(10)}`;
+              return _jsxs("g", {
+                pointerEvents: "none",
+                children: [from && to && _jsxs(_Fragment, {
+                  children: [_jsx("line", {
+                    x1: from[0],
+                    y1: from[1],
+                    x2: to[0],
+                    y2: to[1],
+                    stroke: INK.night,
+                    strokeWidth: u(9),
+                    strokeOpacity: "0.5",
+                    strokeLinecap: "round"
+                  }), _jsx("line", {
+                    x1: from[0],
+                    y1: from[1],
+                    x2: to[0],
+                    y2: to[1],
+                    stroke: color,
+                    strokeWidth: u(5),
+                    strokeDasharray: dash,
+                    strokeLinecap: "round"
+                  })]
+                }), to && _jsx("circle", {
+                  cx: to[0],
+                  cy: to[1],
+                  r: SHIELD_W * 0.78,
+                  fill: "none",
+                  stroke: color,
+                  strokeWidth: u(5),
+                  strokeDasharray: dash
+                }), !to && from && _jsx("circle", {
+                  cx: from[0],
+                  cy: from[1],
+                  r: SHIELD_W * 0.98,
+                  fill: "none",
+                  stroke: color,
+                  strokeWidth: u(5),
+                  strokeDasharray: dash
+                })]
+              });
+            })(), splitting && selectedT && _jsxs(_Fragment, {
               children: [_jsx("path", {
                 d: toPath(selectedT.points),
                 fill: INK.accent,
@@ -15242,7 +15417,7 @@ function OldWorldCampaignMap() {
                         border: "none",
                         cursor: "pointer"
                       },
-                      children: turn.running ? "Give the order" : "March"
+                      children: turn.running ? "Set the order" : "March"
                     }), _jsx("button", {
                       onClick: () => setMarch(null),
                       className: "rounded py-2 px-4 text-sm",

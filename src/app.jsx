@@ -6423,6 +6423,14 @@ export default function OldWorldCampaignMap() {
   const [armySel, setArmySel] = useState(null); // general id whose army is selected
   const [march, setMarch] = useState(null); // { generalId, to, kind, peril }
   const [marchNote, setMarchNote] = useState("");
+  /* An order a player has settled on but not yet sent. It lives here
+     and nowhere else: nothing about it is written to the shared
+     campaign until Confirm Order, so a player can change their mind as
+     many times as they like and the table learns nothing either way.
+     The cost of that is that it does not survive a reload — which is
+     the right way round, because an order nobody has confirmed is one
+     nobody is holding you to. { gid, kind, to, tourney, at, label } */
+  const [orderDraft, setOrderDraft] = useState(null);
   const [handoff, setHandoff] = useState(false);
 
   /* --- the reveal, played out ------------------------------------------
@@ -6963,7 +6971,37 @@ export default function OldWorldCampaignMap() {
     };
   };
 
+  /* Holding and claiming go the same way as a march: inside a round
+     the order is set down and waits for Confirm Order; outside one it
+     takes the ground straight away, because there is no reveal to keep
+     it secret from. */
   const holdAndClaim = (generalId, tourney = false) => {
+    if (turn.running) {
+      const { at, takeable, from } = claimState(generalId);
+      setOrderDraft({
+        gid: generalId,
+        kind: tourney ? "tourney" : takeable ? "claim" : "hold",
+        to: null,
+        tourney: tourney || undefined,
+        at: at || null,
+        label: tourney
+          ? `Call a tourney at ${territoryName(at)}`
+          : takeable
+            ? from
+              ? `Take ${territoryName(at)} from ${from.name}`
+              : `Claim ${territoryName(at)}`
+            : `Hold position${at ? ` at ${territoryName(at)}` : ""}`,
+      });
+      setMarch(null);
+      setArmySel(null);
+      setMarchNote("");
+      sfx.seal();
+      return;
+    }
+    sealHoldAndClaim(generalId, tourney);
+  };
+
+  const sealHoldAndClaim = (generalId, tourney = false) => {
     const { at, takeable, from } = claimState(generalId);
     const g = campaign.generals.find((x) => x.id === generalId);
     const beforeOwner = at ? campaign.ownership[at] || null : null;
@@ -7900,7 +7938,24 @@ export default function OldWorldCampaignMap() {
 
   const confirmMarch = () => {
     if (!march) return;
-    if (turn.running) return giveOrder(march.generalId, march.to);
+    /* Mid-round the march is not sent, only set down. It waits in the
+       draft until Confirm Order, and can be taken back or replaced
+       with another until then. Outside a round there is nothing to
+       wait for, so the march is rolled at once as it always was. */
+    if (turn.running) {
+      setOrderDraft({
+        gid: march.generalId,
+        kind: "march",
+        to: march.to,
+        at: armies[march.generalId] || null,
+        label: `March on ${territoryName(march.to)}`,
+      });
+      setMarch(null);
+      setArmySel(null);
+      setMarchNote("");
+      sfx.seal();
+      return;
+    }
     const line = supplyFor(march.generalId);
     const supply = { connected: line.connected, length: line.length };
     /* On a forced march both legs are paid for, so two passes in a
@@ -8052,6 +8107,37 @@ export default function OldWorldCampaignMap() {
     setArmySel(null);
     if (!me) setHandoff(true);
   };
+
+  /* The only way a drafted order reaches the table. Everything the
+     player has been looking at up to now was theirs alone. */
+  const confirmOrder = () => {
+    const d = orderDraft;
+    if (!d || !turn.running) return;
+    setOrderDraft(null);
+    if (d.kind === "march") giveOrder(d.gid, d.to);
+    else sealHoldAndClaim(d.gid, !!d.tourney);
+  };
+
+  const takeBackOrder = () => {
+    setOrderDraft(null);
+    setMarch(null);
+    setMarchNote("");
+  };
+
+  /* A draft belongs to the round it was written in. If the round is
+     revealed or moves on while one is still sitting there — the host
+     revealing early, a reload landing late — it is dropped rather than
+     confirmed into a round it was never meant for. */
+  useEffect(() => {
+    if (!orderDraft) return;
+    if (!turn.running || turn.reveal) setOrderDraft(null);
+  }, [turn.running, turn.reveal, campaign.round]);
+
+  /* An order already sent is sent. Drop the draft if one lands for the
+     same general by another route — the host entering it, say. */
+  useEffect(() => {
+    if (orderDraft && orders[orderDraft.gid]) setOrderDraft(null);
+  }, [orders, orderDraft]);
 
   const revealRound = () => {
     const nextArmies = { ...armies };
@@ -9797,8 +9883,45 @@ const drawRetreat = (opt, picked) => {
       ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in."
       : "";
 
-  const footHint = march
-    ? `Confirm the march to ${territoryName(march.to)}, or cancel to choose again.`
+  /* The pair of buttons an unsent order puts on the screen. Written
+     once and shown in two places, because where they belong depends on
+     the screen: in the bar on anything wide enough to show the bar,
+     and pinned over the top right corner on a phone, where the round
+     panel covers the bar completely and a button in it would be a
+     button nobody can reach. The campaign is played on phones. */
+  const orderButtons = orderDraft && turn.running ? (
+    <>
+      <button
+        onClick={takeBackOrder}
+        aria-label="Take back the order"
+        title="Forget this order and choose again. Nobody has seen it."
+        className="text-xs rounded px-2 py-1.5 shrink-0"
+        style={{ ...ghost, color: INK.muted, backgroundColor: INK.night }}
+      >
+        {"\u21a9"} <span className="hidden sm:inline">take it back</span>
+      </button>
+      <button
+        onClick={confirmOrder}
+        aria-label={`Confirm Order — ${orderDraft.label}`}
+        title={`${orderDraft.label}. Once confirmed it is sealed until the reveal.`}
+        className="text-xs rounded px-3 py-1.5 shrink-0"
+        style={{
+          backgroundColor: INK.accent,
+          color: INK.night,
+          border: "none",
+          cursor: "pointer",
+          fontWeight: 600,
+        }}
+      >
+        Confirm Order
+      </button>
+    </>
+  ) : null;
+
+  const footHint = orderDraft && turn.running
+    ? `${orderDraft.label} — not sent yet. Confirm Order to seal it, or take it back and choose again.`
+    : march
+    ? `${turn.running ? "Set" : "Confirm"} the march to ${territoryName(march.to)}, or cancel to choose again.`
     : armySel
     ? marchNote ||
       (armies[armySel]
@@ -9950,6 +10073,27 @@ const drawRetreat = (opt, picked) => {
           onClose={() => setShowHub(false)}
         />
       )}
+
+      {/* The same two buttons, pinned over the top right corner on a
+          phone. Through a portal, so that no transform or stacking
+          context on the way down the page can pull it out of the
+          corner or bury it under the round panel — which is exactly
+          what has happened to the bar they would otherwise sit in. */}
+      {phone && orderButtons && createPortal(
+        <div
+          className="flex items-center gap-2"
+          style={{
+            position: "fixed",
+            top: "calc(env(safe-area-inset-top, 0px) + 8px)",
+            right: "calc(env(safe-area-inset-right, 0px) + 8px)",
+            zIndex: 95,
+          }}
+        >
+          {orderButtons}
+        </div>,
+        document.body
+      )}
+
       <div
         className="flex flex-col lg:flex-row gap-4 mx-auto"
         style={{ height: flow ? "auto" : "100%", maxWidth: 1800 }}
@@ -10126,6 +10270,12 @@ const drawRetreat = (opt, picked) => {
             >
               {isFull ? "⤡ exit" : "⤢ full screen"}
             </button>
+
+            {/* An order waiting to be sent, last in the bar so it lands
+                in the top right corner. On a phone the bar is behind
+                the round panel, so there it is pinned over the corner
+                instead — see the portal below. */}
+            {!phone && orderButtons}
           </div>
 
           <div
@@ -10746,6 +10896,42 @@ const drawRetreat = (opt, picked) => {
                 <path d={toPath(pending)} fill={INK.accent} fillOpacity="0.3" stroke={INK.accent} strokeWidth="5" pointerEvents="none" />
               )}
 
+              {/* The order as it stands, drawn for its author alone —
+                  it is in nobody else's copy of the campaign, because
+                  it has not been sent. A march is a dashed line to the
+                  ground it is headed for; holding is a ring around the
+                  army where it stands. Both dashed, to say provisional:
+                  a road on this map is a solid line, and a confirmed
+                  move does not show at all until the reveal. */}
+              {orderDraft && turn.running && (() => {
+                const g = campaign.generals.find((x) => x.id === orderDraft.gid);
+                const color = g?.color || INK.accent;
+                const from = cent[orderDraft.at];
+                const to = orderDraft.kind === "march" ? cent[orderDraft.to] : null;
+                if (!from && !to) return null;
+                const dash = `${u(14)} ${u(10)}`;
+                return (
+                  <g pointerEvents="none">
+                    {from && to && (
+                      <>
+                        <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]}
+                              stroke={INK.night} strokeWidth={u(9)} strokeOpacity="0.5" strokeLinecap="round" />
+                        <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]}
+                              stroke={color} strokeWidth={u(5)} strokeDasharray={dash} strokeLinecap="round" />
+                      </>
+                    )}
+                    {to && (
+                      <circle cx={to[0]} cy={to[1]} r={SHIELD_W * 0.78} fill="none"
+                              stroke={color} strokeWidth={u(5)} strokeDasharray={dash} />
+                    )}
+                    {!to && from && (
+                      <circle cx={from[0]} cy={from[1]} r={SHIELD_W * 0.98} fill="none"
+                              stroke={color} strokeWidth={u(5)} strokeDasharray={dash} />
+                    )}
+                  </g>
+                );
+              })()}
+
               {splitting && selectedT && (
                 <>
                   <path d={toPath(selectedT.points)} fill={INK.accent} fillOpacity="0.18" stroke={INK.accent} strokeWidth="5" pointerEvents="none" />
@@ -11128,7 +11314,7 @@ const drawRetreat = (opt, picked) => {
                         <div className="p-3 flex gap-2" style={{ borderTop: `1px solid ${INK.rule}` }}>
                           <button onClick={confirmMarch} className="flex-1 rounded py-2 text-sm"
                                   style={{ backgroundColor: st.color, color: INK.night, border: "none", cursor: "pointer" }}>
-                            {turn.running ? "Give the order" : "March"}
+                            {turn.running ? "Set the order" : "March"}
                           </button>
                           <button onClick={() => setMarch(null)} className="rounded py-2 px-4 text-sm" style={ghost}>
                             Cancel
