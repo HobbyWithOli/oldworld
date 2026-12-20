@@ -208,6 +208,57 @@ marks = await chips();
 ok("...and only one wears the star", marks.filter((x) => /\u2605 General/.test(x)).length === 1,
    JSON.stringify(marks));
 
+/* ---- a character you have named is called by that name -------------
+
+   The list builder has a "Called" field, and the battle table has used
+   it all along — it is his name that appears on the button when
+   somebody kills him. The list itself did not: you could name a man
+   Sir Bertrand of Lyonesse and still find "Damsel" on every sheet you
+   took to the table, including the one you print. */
+const CALLED = "Sir Bertrand of Lyonesse";
+{
+  const c2 = await read();
+  const units = (c2.rosters[OLI] || {}).units || [];
+  const chr = units.find((u) => u.cat === "character");
+  if (chr) {
+    const openPreview = async () => {
+      const prev = p.locator("button").filter({ hasText: /^Preview$/ }).first();
+      if (!(await prev.count())) return false;
+      await prev.click();
+      await p.waitForTimeout(1600);
+      return true;
+    };
+    chr.title = CALLED;
+    await seed({ rosters: { ...c2.rosters, [OLI]: { ...c2.rosters[OLI], units } } });
+    await p.reload({ waitUntil: "domcontentloaded" });
+    await p.waitForTimeout(2600);
+    if (await p.locator("text=Who's playing on this device?").count()) {
+      await p.locator("button").filter({ hasText: /Bretonnia$/ }).first().click();
+      await p.waitForTimeout(1200);
+    }
+    /* A reload may land on the map or back in the builder, depending
+       on what the sections above left open. Only press the button if
+       it is there to press. */
+    const toBuilder = p.locator("button").filter({ hasText: /list builder/ }).first();
+    if (await toBuilder.count()) { await toBuilder.click(); await p.waitForTimeout(1800); }
+    const toEdit = p.locator("button").filter({ hasText: /^Edit$/ }).first();
+    if (await toEdit.count()) { await toEdit.click(); await p.waitForTimeout(1200); }
+
+    let t2 = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+    ok("the builder's list calls him by his name", t2.includes(CALLED));
+    ok("...and still says what he is", new RegExp(`${CALLED}\\s*${chr.name}`).test(t2),
+       (t2.match(new RegExp(`${CALLED}[^|]{0,24}`)) || ["none"])[0]);
+
+    /* The sheet that goes to the table. */
+    if (await openPreview()) {
+      t2 = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+      ok("the preview calls him by his name too", t2.includes(CALLED));
+      ok("...with the profile name beside it, not instead of it",
+         new RegExp(`${CALLED}\\s*${chr.name}`).test(t2));
+    }
+  }
+}
+
 ok("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
 await b.close();
 console.log(bad ? `\n${bad} FAILED` : "\nthe muster picker: all good");

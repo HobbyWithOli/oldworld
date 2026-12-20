@@ -5027,12 +5027,20 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                 {onOpen ? (
                   <button
                     onClick={() => onOpen(u.id)}
-                    aria-label={`Open ${u.name}`}
+                    aria-label={`Open ${callOf(u)}`}
                     className={phone ? "min-w-0 text-left" : "flex-1 min-w-0 truncate text-left"}
                     style={{ ...serif, fontSize: "0.95rem", color: col.ink, background: "transparent",
                              border: "none", cursor: "pointer", ...(phone ? { flexBasis: "100%" } : {}) }}
                   >
-                    {u.name}
+                    {/* The name he was given, where one was given. A
+                        character you have troubled to name should be
+                        that man in the list, not "Damsel" again — the
+                        profile name follows in a lighter hand so you
+                        can still see what he is. */}
+                    {callOf(u)}
+                    {titleOf(u) && (
+                      <span className="ml-2" style={{ fontSize: "0.8rem", color: col.faint }}>{u.name}</span>
+                    )}
                     {(u.options || []).length > 0 && <span style={{ color: col.accent }}> ›</span>}
                   </button>
                 ) : editable ? (
@@ -5044,7 +5052,7 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                     style={{ ...field, fontSize: "0.95rem", borderBottom: "none" }}
                   />
                 ) : (
-                  <span className="flex-1 min-w-0 truncate" style={{ ...serif, fontSize: "0.95rem", color: col.ink }}>{u.name}</span>
+                  <span className="flex-1 min-w-0 truncate" style={{ ...serif, fontSize: "0.95rem", color: col.ink }}>{callOf(u)}</span>
                 )}
                 {editable ? (
                   <>
@@ -5717,7 +5725,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                     className="rounded px-2 py-1"
                     style={{ ...serif, fontSize: "0.83rem", color: col.ink, background: "transparent",
                              border: `1px solid ${col.rule}`, cursor: "pointer" }}>
-              {unitN(u) > 1 ? `${unitN(u)} × ` : ""}{u.name}
+              {unitN(u) > 1 ? `${unitN(u)} × ` : ""}{callOf(u)}
             </button>
           ))}
         {rows.length > 1 && (
@@ -5791,7 +5799,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                   <div style={{ marginTop: 6 }}>
                     <button onClick={() => flip(u.id, keyName)}
                             aria-expanded={!isShut}
-                            aria-label={`${isShut ? "Open" : "Fold up"} ${name} for ${u.name}`}
+                            aria-label={`${isShut ? "Open" : "Fold up"} ${name} for ${callOf(u)}`}
                             style={{ ...caps, fontSize: "0.82rem", color: col.faint, background: "transparent",
                                      border: "none", padding: 0, cursor: "pointer", width: "100%",
                                      textAlign: "left", fontStyle: italic ? "italic" : undefined }}>
@@ -5824,7 +5832,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                               scrollMarginTop: 8 }}>
                   <button onClick={() => toggle(u.id)}
                           aria-expanded={!!open[u.id]}
-                          aria-label={`${open[u.id] ? "Fold up" : "Open"} ${u.name}`}
+                          aria-label={`${open[u.id] ? "Fold up" : "Open"} ${callOf(u)}`}
                           style={{ width: "100%", textAlign: "left", background: "transparent",
                                    border: "none", padding: 0, cursor: "pointer", color: "inherit" }}>
                     <div className="flex items-baseline justify-between gap-2">
@@ -5833,7 +5841,18 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                           {open[u.id] ? "▾ " : "▸ "}
                         </span>
                         {n > 1 && <span className="tnum" style={{ color: col.faint }}>{n} × </span>}
-                        {u.name}
+                        {/* What the player called him in the list
+                            builder, if he called him anything. The
+                            battle table has used this name all along;
+                            this is the sheet the man is read off at
+                            the table, so it is the last place that
+                            should still be calling him "Damsel". The
+                            profile name stays beside it — the other
+                            player still needs to know what he is. */}
+                        {callOf(u)}
+                        {titleOf(u) && (
+                          <span className="ml-2" style={{ fontSize: "0.8rem", color: col.faint }}>{u.name}</span>
+                        )}
                       </span>
                       <span className="tnum" style={{ ...serif, fontSize: "0.95rem", color: col.ink }}>{unitPts(u)}</span>
                     </div>

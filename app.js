@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "ec7d7ae377";
+const BUILD = "dce710722e";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -7050,7 +7050,7 @@ function MusterList({
             },
             children: [onOpen ? _jsxs("button", {
               onClick: () => onOpen(u.id),
-              "aria-label": `Open ${u.name}`,
+              "aria-label": `Open ${callOf(u)}`,
               className: phone ? "min-w-0 text-left" : "flex-1 min-w-0 truncate text-left",
               style: {
                 ...serif,
@@ -7063,7 +7063,14 @@ function MusterList({
                   flexBasis: "100%"
                 } : {})
               },
-              children: [u.name, (u.options || []).length > 0 && _jsx("span", {
+              children: [callOf(u), titleOf(u) && _jsx("span", {
+                className: "ml-2",
+                style: {
+                  fontSize: "0.8rem",
+                  color: col.faint
+                },
+                children: u.name
+              }), (u.options || []).length > 0 && _jsx("span", {
                 style: {
                   color: col.accent
                 },
@@ -7088,7 +7095,7 @@ function MusterList({
                 fontSize: "0.95rem",
                 color: col.ink
               },
-              children: u.name
+              children: callOf(u)
             }), editable ? _jsxs(_Fragment, {
               children: [editable && u.cat === "character" && (() => {
                 const lead = generalIn(roster.units);
@@ -8079,7 +8086,7 @@ function ArmyCards({
           border: `1px solid ${col.rule}`,
           cursor: "pointer"
         },
-        children: [unitN(u) > 1 ? `${unitN(u)} × ` : "", u.name]
+        children: [unitN(u) > 1 ? `${unitN(u)} × ` : "", callOf(u)]
       }, u.id)), rows.length > 1 && _jsx("button", {
         onClick: () => {
           const anyShut = rows.some(u => !open[u.id]);
@@ -8176,7 +8183,7 @@ function ArmyCards({
               children: [_jsxs("button", {
                 onClick: () => flip(u.id, keyName),
                 "aria-expanded": !isShut,
-                "aria-label": `${isShut ? "Open" : "Fold up"} ${name} for ${u.name}`,
+                "aria-label": `${isShut ? "Open" : "Fold up"} ${name} for ${callOf(u)}`,
                 style: {
                   ...caps,
                   fontSize: "0.82rem",
@@ -8259,7 +8266,7 @@ function ArmyCards({
             children: [_jsxs("button", {
               onClick: () => toggle(u.id),
               "aria-expanded": !!open[u.id],
-              "aria-label": `${open[u.id] ? "Fold up" : "Open"} ${u.name}`,
+              "aria-label": `${open[u.id] ? "Fold up" : "Open"} ${callOf(u)}`,
               style: {
                 width: "100%",
                 textAlign: "left",
@@ -8290,7 +8297,14 @@ function ArmyCards({
                       color: col.faint
                     },
                     children: [n, " × "]
-                  }), u.name]
+                  }), callOf(u), titleOf(u) && _jsx("span", {
+                    className: "ml-2",
+                    style: {
+                      fontSize: "0.8rem",
+                      color: col.faint
+                    },
+                    children: u.name
+                  })]
                 }), _jsx("span", {
                   className: "tnum",
                   style: {
