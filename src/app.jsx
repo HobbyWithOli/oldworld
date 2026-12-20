@@ -7738,6 +7738,30 @@ export default function OldWorldCampaignMap() {
         })
         .sort((a, b) => a.name.localeCompare(b.name));
 
+  /* The two-region marches, worked out the same way as the one-region
+     ones. These were lit on the map and nowhere else, so a player
+     choosing their move from the panel — which is where the moves are
+     — could only ever go one space, and had no way of knowing there
+     was a second rank of options at all. */
+  const forcedDestinations = !armyRegion
+    ? []
+    : forced
+        .map((id) => {
+          const path = forcedPath(armyRegion, id);
+          if (!path) return null;
+          const holder = campaign.generals.find((g) => g.id === (campaign.ownership || {})[id]);
+          const standing = Object.entries(armies)
+            .filter(([gid, tid]) => tid === id && gid !== armySel)
+            .map(([gid]) => campaign.generals.find((g) => g.id === gid))
+            .filter(Boolean);
+          return {
+            id, via: path.via, name: territoryName(id), holder, standing,
+            kinds: path.legs.map((l) => kindOf(l, armySel)),
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.name.localeCompare(b.name));
+
   const perilFor = (destId, kind) => {
     const t = territories.find((x) => x.id === destId);
     const custom = (t?.perils || []).map((p) => p.trim()).filter(Boolean);
@@ -11852,6 +11876,63 @@ const drawRetreat = (opt, picked) => {
                             );
                           })}
                         </div>
+
+                        {/* Two regions in one round. Kept under the
+                            ordinary roads and marked apart, because it
+                            is the same decision at a worse price: both
+                            legs count against the roll and a second
+                            table is rolled on top. Listed all the same
+                            — it was only ever on the map before, which
+                            meant a player working from this panel could
+                            not find it, and one under the panel could
+                            not be tapped at all. */}
+                        {canOrderFor(g.id) && forcedDestinations.length > 0 && (
+                          <>
+                            <p className="text-sm mb-2 mt-4" style={{ ...caps, color: "#d0a04a", letterSpacing: "0.08em" }}>
+                              Force the march
+                            </p>
+                            <p className="text-xs mb-2 leading-snug" style={{ color: INK.muted }}>
+                              Two regions in one round. The going of both
+                              legs counts, and a second roll is made on top.
+                            </p>
+                            <div style={{
+                              display: "grid",
+                              gridTemplateColumns: phone || forcedDestinations.length < 5 ? "1fr" : "1fr 1fr",
+                              gap: 8,
+                            }}>
+                              {forcedDestinations.map((d) => (
+                                <button
+                                  key={d.id}
+                                  onClick={() => attemptMarch(armySel, d.id)}
+                                  className="w-full rounded px-3 py-2 text-left flex items-start gap-2"
+                                  style={{
+                                    backgroundColor: "transparent",
+                                    border: `1px dashed ${"#d0a04a"}`,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  <span className="shrink-0 rounded-sm mt-1.5"
+                                        style={{ width: 10, height: 10, backgroundColor: "#d0a04a" }} />
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate" style={{ color: INK.paper, fontSize: "1rem" }}>{d.name}</span>
+                                    <span className="block text-xs" style={{ color: INK.muted }}>
+                                      through {territoryName(d.via)}
+                                      {d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"}
+                                    </span>
+                                    <span className="block text-xs" style={{ color: INK.muted }}>
+                                      {d.kinds.map((k) => (ROUTE_STYLES[k] || ROUTE_STYLES.land).label.toLowerCase()).join(", then ")}
+                                    </span>
+                                    {d.standing.length > 0 && (
+                                      <span className="block text-xs mt-0.5" style={{ color: "#e08a6a" }}>
+                                        {d.standing.map((s) => s.name).join(", ")} standing here
+                                      </span>
+                                    )}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
 

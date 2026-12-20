@@ -9046,6 +9046,20 @@ function OldWorldCampaignMap() {
       standing
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
+  const forcedDestinations = !armyRegion ? [] : forced.map(id => {
+    const path = forcedPath(armyRegion, id);
+    if (!path) return null;
+    const holder = campaign.generals.find(g => g.id === (campaign.ownership || {})[id]);
+    const standing = Object.entries(armies).filter(([gid, tid]) => tid === id && gid !== armySel).map(([gid]) => campaign.generals.find(g => g.id === gid)).filter(Boolean);
+    return {
+      id,
+      via: path.via,
+      name: territoryName(id),
+      holder,
+      standing,
+      kinds: path.legs.map(l => kindOf(l, armySel))
+    };
+  }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   const perilFor = (destId, kind) => {
     const t = territories.find(x => x.id === destId);
     const custom = (t?.perils || []).map(p => p.trim()).filter(Boolean);
@@ -13790,6 +13804,73 @@ function OldWorldCampaignMap() {
                             })]
                           }, d.id);
                         })
+                      }), canOrderFor(g.id) && forcedDestinations.length > 0 && _jsxs(_Fragment, {
+                        children: [_jsx("p", {
+                          className: "text-sm mb-2 mt-4",
+                          style: {
+                            ...caps,
+                            color: "#d0a04a",
+                            letterSpacing: "0.08em"
+                          },
+                          children: "Force the march"
+                        }), _jsx("p", {
+                          className: "text-xs mb-2 leading-snug",
+                          style: {
+                            color: INK.muted
+                          },
+                          children: "Two regions in one round. The going of both legs counts, and a second roll is made on top."
+                        }), _jsx("div", {
+                          style: {
+                            display: "grid",
+                            gridTemplateColumns: phone || forcedDestinations.length < 5 ? "1fr" : "1fr 1fr",
+                            gap: 8
+                          },
+                          children: forcedDestinations.map(d => _jsxs("button", {
+                            onClick: () => attemptMarch(armySel, d.id),
+                            className: "w-full rounded px-3 py-2 text-left flex items-start gap-2",
+                            style: {
+                              backgroundColor: "transparent",
+                              border: `1px dashed ${"#d0a04a"}`,
+                              cursor: "pointer"
+                            },
+                            children: [_jsx("span", {
+                              className: "shrink-0 rounded-sm mt-1.5",
+                              style: {
+                                width: 10,
+                                height: 10,
+                                backgroundColor: "#d0a04a"
+                              }
+                            }), _jsxs("span", {
+                              className: "min-w-0 flex-1",
+                              children: [_jsx("span", {
+                                className: "block truncate",
+                                style: {
+                                  color: INK.paper,
+                                  fontSize: "1rem"
+                                },
+                                children: d.name
+                              }), _jsxs("span", {
+                                className: "block text-xs",
+                                style: {
+                                  color: INK.muted
+                                },
+                                children: ["through ", territoryName(d.via), d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"]
+                              }), _jsx("span", {
+                                className: "block text-xs",
+                                style: {
+                                  color: INK.muted
+                                },
+                                children: d.kinds.map(k => (ROUTE_STYLES[k] || ROUTE_STYLES.land).label.toLowerCase()).join(", then ")
+                              }), d.standing.length > 0 && _jsxs("span", {
+                                className: "block text-xs mt-0.5",
+                                style: {
+                                  color: "#e08a6a"
+                                },
+                                children: [d.standing.map(s => s.name).join(", "), " standing here"]
+                              })]
+                            })]
+                          }, d.id))
+                        })]
                       })]
                     }), marchNote && _jsx("p", {
                       className: "text-xs mt-2 leading-snug",

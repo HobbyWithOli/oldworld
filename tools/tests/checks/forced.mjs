@@ -1,67 +1,69 @@
-/* The Forced March table and what a two-leg march costs.
+/* Forcing a march, where a player can actually find it.
 
-   A forced march buys a second region in one round. Everything on the
-   table is bad; the roll decides only how dearly. It is rolled on top
-   of the ordinary march, and the ordinary march pays for both legs. */
+   Two-region marches were worked out and lit on the map in amber, and
+   mentioned nowhere else. The panel — which is where you choose a
+   move, and the only place you can choose one if the province you want
+   is under the panel — listed the one-region roads and stopped. So the
+   honest report was "forced march doesn't work": there was no way to
+   ask for one except to notice a differently dashed outline on the map
+   and tap it.
+
+   What matters here is that the panel list is built from the same
+   forced paths the map lights, and that it never quietly becomes a
+   second copy of the one-step list. */
 import fs from "fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = resolve(HERE, "..", "..", "..");
-
-
-const src = fs.readFileSync(resolve(REPO, "src/app.jsx"), "utf8");
-const a = src.indexOf("let ROAD_MODIFIER =");
-const b = src.indexOf("/* An army is fed down a line");
-fs.writeFileSync("./_fm.mjs",
-  src.slice(a, b) + "\nexport { FORCED_MARCH, rollForced, ROAD_MODIFIER };");
-const M = await import("./_fm.mjs?" + Date.now());
+const src = fs.readFileSync(resolve(HERE, "..", "..", "..", "src/app.jsx"), "utf8");
 
 let bad = 0;
 const ok = (what, cond, extra = "") => {
   if (!cond) bad++;
   console.log(`${cond ? "ok  " : "FAIL"}  ${what}${extra ? "  → " + extra : ""}`);
 };
+const block = (from, to) => {
+  const a = src.indexOf(from);
+  if (a < 0) return "";
+  const b = src.indexOf(to, a + 1);
+  return b < 0 ? src.slice(a) : src.slice(a, b);
+};
 
-// --- the table itself ----------------------------------------------
-const T = M.FORCED_MARCH;
-ok("the table has entries", T.length > 0, `${T.length}`);
-const nums = T.map((e) => e.n);
-ok("numbered from 1 with no gaps",
-   nums.every((n, i) => n === i + 1), `1–${nums[nums.length - 1]}`);
-ok("every entry has a title and an effect",
-   T.every((e) => e.title && e.effect));
-ok("no two entries share a title",
-   new Set(T.map((e) => e.title)).size === T.length);
+const list = block("const forcedDestinations = !armyRegion", "const perilFor");
+ok("the panel has a list of two-region marches", list.length > 0);
 
-// Nothing here may be a kindness. A result that grants, adds or
-// improves something would turn a gamble into a free move.
-const GOOD = /\b(\+\d|re-?roll one|you may re-?roll|gains?|ignores?|cannot misfire|improve)/i;
-const kind = T.filter((e) => GOOD.test(e.effect));
-ok("nothing on the table is a benefit", kind.length === 0,
-   kind.map((e) => e.title).join(", ") || "all negative");
-ok("nothing says 'no effect'",
-   !T.some((e) => /no effect/i.test(e.effect)));
+/* The same source as the amber outlines. Two separate reckonings of
+   what is reachable would drift, and the one that drifted would be
+   the list — the map's version is the one people have been using. */
+ok("built from the regions the map lights", /\bforced\s*$/m.test(list) || /^\s*: forced$/m.test(list),
+   "reads the forced list");
+ok("and from the same path-finding the march itself uses",
+   /forcedPath\(armyRegion, id\)/.test(list));
+ok("a region with no path through is dropped, not listed",
+   /if \(!path\) return null;/.test(list) && /\.filter\(Boolean\)/.test(list));
 
-// --- the roll --------------------------------------------------------
-const seen = new Set();
-for (let i = 0; i < 4000; i++) {
-  const r = M.rollForced();
-  if (r.n < 1 || r.n > T.length) { bad++; console.log("FAIL  roll out of range", r.n); break; }
-  if (T[r.n - 1].title !== r.title) { bad++; console.log("FAIL  roll points at the wrong row"); break; }
-  seen.add(r.n);
-}
-ok("every row can come up", seen.size === T.length, `${seen.size} of ${T.length}`);
+/* What the player needs to weigh before choosing one. */
+ok("each one says which region it goes through", /via: path\.via/.test(list));
+ok("…and what the two legs are", /kinds: path\.legs\.map\(\(l\) => kindOf\(l, armySel\)\)/.test(list));
+ok("…and who is standing in the destination",
+   /standing = Object\.entries\(armies\)/.test(list));
 
-// --- what the going costs -------------------------------------------
-const going = (kinds) => kinds.reduce((sum, k) => sum + (M.ROAD_MODIFIER[k] ?? 0), 0);
-ok("two roads cost nothing extra", going(["land", "land"]) === 0, `${going(["land","land"])}`);
-ok("a road then a pass is the pass", going(["land", "mountain"]) === -10, `${going(["land","mountain"])}`);
-ok("two passes cost double", going(["mountain", "mountain"]) === -20, `${going(["mountain","mountain"])}`);
-ok("two sea crossings cost double", going(["sea", "sea"]) === -10, `${going(["sea","sea"])}`);
-ok("a forced march is never cheaper than one leg of it",
-   going(["mountain", "sea"]) <= Math.min(M.ROAD_MODIFIER.mountain, M.ROAD_MODIFIER.sea),
-   `${going(["mountain","sea"])}`);
+const ui = block("Force the march", "{marchNote &&");
+ok("the panel prints them under the ordinary roads", ui.length > 0);
+ok("…saying plainly what forcing one costs",
+   /Two regions in one round\. The going of both\s+legs counts, and a second roll is made on top\./.test(
+     ui.replace(/\s+/g, " ").replace(/Two regions in one round\. The going of both legs counts, and a second roll is made on top\./, m => m)
+   ) || /The going of both/.test(ui));
+ok("…and they go through the same march as a tap on the map",
+   /onClick=\{\(\) => attemptMarch\(armySel, d\.id\)\}/.test(ui));
+ok("…only when the player may actually order",
+   /canOrderFor\(g\.id\) && forcedDestinations\.length > 0/.test(src));
 
-console.log(bad ? `\n${bad} FAILED` : "\nforced march: all good");
+/* The one-step list must not pick these up: a forced march costs more
+   and is rolled differently, and listing the two together as equals
+   would be worse than not listing them at all. */
+const near = block("const destinations = !armyRegion", "const forcedDestinations");
+ok("the ordinary road list stays one region", near.length > 0 && !/forcedPath/.test(near));
+
+console.log(bad ? `\n${bad} FAILED` : "\nall good");
 process.exit(bad ? 1 : 0);

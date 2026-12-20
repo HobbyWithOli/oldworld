@@ -158,6 +158,63 @@ ok("a battle was called there instead",
 ok("and both armies are in it",
    (((after.turn || {}).battles || []).find((x) => x.region === "t-bretonnia-south")?.generals || []).length === 2);
 
+/* ---- forcing a march, from the panel -------------------------------
+
+   Two regions in one round was lit on the map in amber and mentioned
+   nowhere else, so a player choosing a move from the panel could only
+   ever go one space and had no way to know otherwise. It is listed
+   now, under the ordinary roads. */
+await seed({
+  round: 2,
+  armies: { [OLI]: "t-lyonesse" },
+  turn: {
+    running: true, index: 0, reveal: null, battles: [], claims: {},
+    orders: Object.fromEntries(G.slice(1).map((g) => [g, { to: null }])),
+  },
+  effects: {}, idle: {},
+});
+await p.reload({ waitUntil: "domcontentloaded" });
+await p.waitForTimeout(2800);
+if (await p.locator("text=Who's playing on this device?").count()) {
+  await p.locator("button").filter({ hasText: /Bretonnia/ }).first().click().catch(() => {});
+  await p.waitForTimeout(1500);
+}
+await p.locator('[aria-label^="Lyonesse,"]').first()
+  .evaluate((n) => n.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+await p.waitForTimeout(1800);
+
+const body2 = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+ok("the panel is offering this army's moves", /March to/.test(body2));
+
+/* The map lights them in amber; the panel must list exactly those. */
+const amber = await p.evaluate(() => {
+  const out = new Set();
+  document.querySelectorAll("path").forEach((n) => {
+    if ((n.getAttribute("stroke") || "").toLowerCase() === "#d0a04a") {
+      const l = (n.getAttribute("aria-label") || "").split(",")[0];
+      if (l) out.add(l);
+    }
+  });
+  return [...out];
+});
+ok("the map lights some two-region marches", amber.length > 0, `${amber.length} lit`);
+ok("and the panel offers forcing the march", /Force the march/.test(body2));
+ok("...saying what it costs", /going of both legs counts/.test(body2));
+
+const listedAll = amber.every((n) => body2.includes(n));
+ok("every region the map lights is in the list too", listedAll,
+   amber.filter((n) => !body2.includes(n)).join(", ") || "all listed");
+ok("...each naming the region it goes through", /through [A-Z]/.test(body2));
+
+/* And it has to actually start the march, not merely read well. */
+const force = p.locator("button").filter({ hasText: new RegExp(`^${amber[0]}`) }).last();
+await force.click();
+await p.waitForTimeout(1700);
+const dlg = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+ok("pressing one opens the forced march", /You are forcing a march to/.test(dlg),
+   (dlg.match(/You are forcing a march to [^.|]{0,50}/) || ["none"])[0]);
+ok("...and it is the one that was pressed", dlg.includes(amber[0]), amber[0]);
+
 await b.close();
 if (errs.length) { console.log("\npage errors:\n" + errs.join("\n")); bad += errs.length; }
 console.log(bad ? `\n${bad} FAILED` : "\nflows: all good");

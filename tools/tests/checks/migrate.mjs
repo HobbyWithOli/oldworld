@@ -21,7 +21,7 @@ const URL =
   "/campaigns/oldworld/oldworld-campaign-v3.json";
 
 const raw = await (await fetch(URL)).json();
-const live = typeof raw === "string" ? JSON.parse(raw) : raw;
+const liveSave = typeof raw === "string" ? JSON.parse(raw) : raw;
 
 const src = fs.readFileSync(resolve(REPO, "src/app.jsx"), "utf8");
 const grab = (from, to) => {
@@ -50,17 +50,28 @@ const eq = (what, got, want) =>
   ok(what, String(got) === String(want), `${got}${String(got) === String(want) ? "" : ` (wanted ${want})`}`);
 
 // --- what the live save actually has ---------------------------------
-console.log(`live campaign: round ${live.round}, ${(live.generals || []).length} generals, ` +
-            `${(live.territories || []).length} territories, ${(live.routes || []).length} routes`);
+console.log(`live campaign: round ${liveSave.round}, ${(liveSave.generals || []).length} generals, ` +
+            `${(liveSave.territories || []).length} territories, ${(liveSave.routes || []).length} routes`);
 const missing = ["points", "musterSteps", "forts", "roads", "harbours", "upgrades"]
-  .filter((k) => live[k] === undefined);
+  .filter((k) => liveSave[k] === undefined);
 console.log(`keys absent from the save: ${missing.join(", ") || "(none — it has been written since)"}`);
 
-ok("the save has generals", (live.generals || []).length > 0);
-ok("the save has territories", (live.territories || []).length > 0);
-ok("the save has routes", (live.routes || []).length > 0);
+ok("the save has generals", (liveSave.generals || []).length > 0);
+ok("the save has territories", (liveSave.territories || []).length > 0);
+ok("the save has routes", (liveSave.routes || []).length > 0);
 
 // --- every reader copes with the keys not being there -----------------
+/* The point of this section is the keys being ABSENT, so take them out
+   rather than hoping the live campaign still happens to lack them. It
+   is a real campaign being played: the moment anyone raised anything
+   from a war chest, "a balance reads 0 for everyone" started failing
+   on a save that was perfectly healthy. The shape is what is under
+   test here, never the state of somebody's game. */
+const live = Object.fromEntries(
+  Object.entries(liveSave).filter(
+    ([k]) => !["points", "musterSteps", "forts", "roads", "harbours", "upgrades"].includes(k)
+  )
+);
 const gids = (live.generals || []).map((g) => g.id);
 ok("a balance reads 0 for everyone",
    gids.every((g) => M.cpOf(live, g) === 0));

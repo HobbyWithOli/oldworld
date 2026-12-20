@@ -14,6 +14,13 @@ const setRound = async (n) => {
   const r = await (await fetch(U)).json();
   const c = typeof r === "string" ? JSON.parse(r) : r;
   c.round = n; c.updatedAt = Date.now();
+  /* This file is about the turn of the season and nothing else, and
+     what it mostly asserts is silence. A copy of a campaign that is
+     actually being played arrives with a reveal waiting and battles
+     to settle, and the map announces those the moment it opens — so
+     "does not sound" failed on a campaign in perfect health. Start
+     every round from a quiet board. */
+  c.turn = { running: false, index: 0, orders: {}, reveal: null, battles: [], claims: {} };
   await fetch(U, { method: "PUT", headers: { "Content-Type": "application/json" },
                    body: JSON.stringify(JSON.stringify(c)) });
 };
