@@ -42,6 +42,10 @@ const [OLI, JOSH, NICK] = G;
 let BOONS = ["Dry Powder", "Rested Horses", "They Know the Ground", "Word From the Villages", "The High Ground", "A Hot Meal", "Scouts Already Out", "The Lie of the Land", "Powder and Shot Aplenty", "A Hedge Wizard’s Help", "Stragglers in Their Column", "A Sympathetic Priest", "Righteous Fury", "The Ground Is Ours", "Hatred of the Oppressor", "Their Powder Is Damp", "The Enemy Overextends", "A Traitor in Their Camp", "The Ground Shakes", "The Whole Land Rises"];
 
 const nameOf = (id) => base.territories.find((t) => t.id === id)?.name || id;
+/* The two above are whoever comes first and second in the campaign,
+   whatever they are called this year — so read the name, never type
+   it into the test. */
+const generalName = (id) => base.generals.find((g) => g.id === id)?.name || id;
 
 let bad = 0;
 const ok = (what, cond, extra = "") => {
@@ -179,7 +183,12 @@ if (ready) {
     await open.click();
     await p.waitForTimeout(1800);
     const br = (await p.locator("body").innerText()).replace(/\s+/g, " ");
-    ok("the briefing prints each army's muster", /1000 points Oli/.test(br) && /500 points Josh/.test(br),
+    /* By the general's real name, not a name typed into the test.
+       These two are whoever comes first and second in the campaign,
+       and the second one has not been called Josh for a while. */
+    ok("the briefing prints each army's muster",
+       new RegExp(`1000 points ${generalName(OLI)}`).test(br) &&
+       new RegExp(`500 points ${generalName(JOSH)}`).test(br),
        (br.match(/\d{3,4} points \w+/g) || []).join(" "));
     ok("…and no longer says the armies are level", !/points a side/.test(br));
     ok("…and prints the boons", /Boons . for giving away the points/.test(br));

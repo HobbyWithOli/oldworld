@@ -92,6 +92,124 @@ ok("a general who has picked keeps the seat", /not you\?/.test(t));
 ok("...and is not offered the others", await seat(nameOf(G[3])).count() === 0, nameOf(G[3]));
 ok("...with a way out that does not need the host", /not you\?/.test(t));
 
+/* ---- reading a province before you commit to it --------------------
+
+   A starting position is worth what its roads are worth, and until now
+   you could not see them: routes are only drawn around a selected
+   army, and during the draft nobody has an army yet. So a general
+   chose their ground, founded a capital on it, and only then found out
+   it had one mountain pass and a dead end behind it.
+
+   Tapping a province now draws its routes and reads them out. Looking
+   is not choosing — anyone can look, at any province, on anyone's
+   turn. */
+stage = "reading the ground";
+await seed({
+  draft: { order: G, index: 0 }, capitals: {}, armies: {}, ownership: {}, released: [],
+  turn: { running: false, index: 0, reveal: null, battles: [], claims: {}, orders: {} },
+});
+await p.reload({ waitUntil: "domcontentloaded" });
+await p.waitForTimeout(2800);
+if (await p.locator("text=Who's playing on this device?").count()) {
+  await p.locator("button").filter({ hasText: /Bretonnia$/ }).first().click();
+  await p.waitForTimeout(1300);
+}
+
+const HOME = "t-couronne-gisoreux";
+const tname = (id) => (base.territories.find((x) => x.id === id) || {}).name || id;
+const tapRegion = async (id) => {
+  await p.locator(`[aria-label*="${tname(id)}"]`).first()
+    .evaluate((n) => n.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await p.waitForTimeout(1300);
+};
+const drawn = () => p.locator("[data-route]").count();
+
+ok("no routes clutter the map until something is tapped", (await drawn()) === 0);
+
+await tapRegion(HOME);
+/* What the campaign's own data says the answer should be — so the
+   test is checking the map against the routes, not against a number
+   someone typed into the test. */
+const want = (base.routes || []).filter((r) => r.a === HOME || r.b === HOME);
+ok("tapping a province draws its routes", (await drawn()) === want.length,
+   `${await drawn()} drawn, ${want.length} in the campaign`);
+
+t = await body();
+ok("and says how many there are",
+   new RegExp(`${want.length} ways? out`).test(t),
+   (t.match(/\d+ ways? out/) || ["none"])[0]);
+
+const missing = want
+  .map((r) => tname(r.a === HOME ? r.b : r.a))
+  .filter((n) => !t.includes(n));
+ok("every one of them is named", missing.length === 0, missing.join(", "));
+
+/* A road, a pass and a sea crossing are not worth the same, so the
+   kind has to be on screen too — it is the whole reason to look. */
+const kinds = [...new Set(want.map((r) => r.kind))];
+const words = { land: "road", mountain: "mountain pass", sea: "sea crossing" };
+const kindsMissing = kinds.filter((k) => !t.toLowerCase().includes(words[k]));
+ok("with what kind of way each one is", kindsMissing.length === 0, kindsMissing.join(", "));
+
+/* Only this province's roads, not every road on the map — the point
+   is to read one province, and 63 lines reads as nothing at all. */
+ok("and only this province's", (await drawn()) < (base.routes || []).length,
+   `${await drawn()} of ${(base.routes || []).length}`);
+
+stage = "looking without choosing";
+/* Hand the laptop to someone who is not up. They should still be able
+   to study the map while they wait for their turn. */
+await p.locator("button").filter({ hasText: new RegExp(`^${nameOf(G[3])}$`) }).first()
+  .click().catch(() => {});
+await p.waitForTimeout(1400);
+await tapRegion("t-athel-loren");
+t = await body();
+ok("a general waiting their turn can still read a province",
+   /ways? out|Nothing leads out/.test(t));
+ok("...without being offered the pick", !/Place here/.test(t));
+
+/* ---- what confirming a pick actually does --------------------------
+
+   Three things at once, and nothing was checking any of them: the
+   province changes hands, the capital is founded on it, and the army
+   is stood on it ready for round one. An army that failed to land
+   would not show until the first order of the campaign, by which
+   point the draft is over and there is no polite way back. */
+stage = "placing";
+await seed({
+  draft: { order: G, index: 0 }, capitals: {}, armies: {}, ownership: {}, released: [],
+  turn: { running: false, index: 0, reveal: null, battles: [], claims: {}, orders: {} },
+});
+await p.reload({ waitUntil: "domcontentloaded" });
+await p.waitForTimeout(2800);
+if (await p.locator("text=Who's playing on this device?").count()) {
+  await p.locator("button").filter({ hasText: /Bretonnia$/ }).first().click();
+  await p.waitForTimeout(1300);
+}
+/* The seat is kept on the device, so it survived the reload still
+   handed to whoever the section above passed it to. Hand it back to
+   the general who is actually up, or there is no pick to offer. */
+const seatBack = p.locator("button").filter({ hasText: new RegExp(`^${nameOf(G[0])}$`) }).first();
+if (await seatBack.count()) { await seatBack.click(); await p.waitForTimeout(1400); }
+await tapRegion(HOME);
+ok("the pick is offered", (await p.locator("button").filter({ hasText: /^Place here$/ }).count()) === 1);
+await p.locator("button").filter({ hasText: /^Place here$/ }).first().click();
+await p.waitForTimeout(2600);
+
+const after = await read();
+ok("the province changes hands", (after.ownership || {})[HOME] === G[0],
+   JSON.stringify(after.ownership || {}));
+ok("the capital is founded on it", (after.capitals || {})[G[0]] === HOME,
+   JSON.stringify(after.capitals || {}));
+ok("and the army is standing there", (after.armies || {})[G[0]] === HOME,
+   JSON.stringify(after.armies || {}));
+ok("the draft moves on to the next general", (after.draft || {}).index === 1,
+   String((after.draft || {}).index));
+
+t = await body();
+ok("the board shows whose ground it is now", t.includes(tname(HOME)));
+ok("and the reading clears with the pick", !/ways? out/.test(t));
+
 ok("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
 await b.close();
 console.log(bad ? `\n${bad} FAILED` : "\nthe draft: all good");

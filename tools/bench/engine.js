@@ -7862,6 +7862,7 @@ function OldWorldCampaignMap() {
   applyTuning(campaign.tuning);
   const [claiming, setClaiming] = useState(null);
   const [draftChoice, setDraftChoice] = useState(null);
+  const [draftLook, setDraftLook] = useState(null);
   const [confirmDraft, setConfirmDraft] = useState(false);
   const [hover, setHover] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -8978,13 +8979,14 @@ function OldWorldCampaignMap() {
     const isReach = reachable.includes(id);
     const isHover = hover === id;
     const isPush = !isReach && forced.includes(id);
+    const isLook = !!draft && draftLook === id;
     const lit = isReach || isPush;
     return {
-      stroke: isSel ? INK.accent : isReach ? "#8fd18a" : isPush ? "#d0a04a" : isHover ? INK.paper : INK.stroke,
-      strokeWidth: u(isSel ? 5 : lit ? 6 : isHover ? 4.5 : 2.6),
+      stroke: isSel || isLook ? INK.accent : isReach ? "#8fd18a" : isPush ? "#d0a04a" : isHover ? INK.paper : INK.stroke,
+      strokeWidth: u(isSel ? 5 : isLook ? 6 : lit ? 6 : isHover ? 4.5 : 2.6),
       strokeDasharray: isReach ? `${u(20)} ${u(12)}` : isPush ? `${u(7)} ${u(9)}` : undefined,
-      strokeOpacity: backdrop && !isHover && !isSel && !lit ? 0.7 : 1,
-      lift: isSel ? 3 : isHover ? 2 : lit ? 1 : 0
+      strokeOpacity: backdrop && !isHover && !isSel && !isLook && !lit ? 0.7 : 1,
+      lift: isSel ? 3 : isLook ? 3 : isHover ? 2 : lit ? 1 : 0
     };
   };
   const supplyTrail = useMemo(() => {
@@ -9014,7 +9016,17 @@ function OldWorldCampaignMap() {
     };
   }, [armySel, me, armies, campaign.ownership, campaign.capitals, routes, campaign.generals, neighboursOf]);
   const armyRegion = armySel ? armies[armySel] : null;
-  const visibleRoutes = routing || showRoutes || placing && placing.kind === "route" ? routes : armyRegion ? routes.filter(r => r.a === armyRegion || r.b === armyRegion) : [];
+  const lookRegion = draft ? draftLook : null;
+  const visibleRoutes = routing || showRoutes || placing && placing.kind === "route" ? routes : armyRegion ? routes.filter(r => r.a === armyRegion || r.b === armyRegion) : lookRegion ? routes.filter(r => r.a === lookRegion || r.b === lookRegion) : [];
+  const draftWays = !lookRegion ? [] : routes.filter(r => r.a === lookRegion || r.b === lookRegion).map(r => {
+    const id = r.a === lookRegion ? r.b : r.a;
+    return {
+      id,
+      kind: r.kind,
+      name: territoryName(id),
+      holder: campaign.generals.find(g => g.id === (campaign.ownership || {})[id]) || null
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
   const destinations = !armyRegion ? [] : routes.filter(r => r.a === armyRegion || r.b === armyRegion).map(r => {
     const id = r.a === armyRegion ? r.b : r.a;
     const holder = campaign.generals.find(g => g.id === (campaign.ownership || {})[id]);
@@ -10969,6 +10981,7 @@ function OldWorldCampaignMap() {
   });
   const draftPick = (gid, tid) => {
     setDraftChoice(null);
+    setDraftLook(null);
     commit(c => {
       const d = c.draft;
       if (!d || draftTurn(d) !== gid) return c;
@@ -11072,8 +11085,9 @@ function OldWorldCampaignMap() {
     }
     if (draft) {
       const whose = draftTurn(draft);
+      setDraftLook(id);
       if (!whose || !(isHost || me === whose)) return;
-      if (campaign.ownership[id]) return;
+      if (campaign.ownership[id]) return setDraftChoice(null);
       return setDraftChoice({
         gid: whose,
         tid: id
@@ -14674,6 +14688,60 @@ function OldWorldCampaignMap() {
                     children: [i + 1, ". ", nameOf(gid), done ? ` · ${territoryName(campaign.capitals[gid])}` : ""]
                   }, gid);
                 })
+              }), draftLook && _jsxs("div", {
+                className: "rounded px-2 py-2 flex flex-col gap-1",
+                style: {
+                  border: `1px solid ${INK.rule}`
+                },
+                children: [_jsxs("p", {
+                  className: "text-sm",
+                  style: {
+                    color: INK.paper
+                  },
+                  children: [territoryName(draftLook), _jsx("span", {
+                    style: {
+                      color: campaign.ownership[draftLook] ? (campaign.generals.find(g => g.id === campaign.ownership[draftLook]) || {}).color || INK.muted : INK.muted
+                    },
+                    children: campaign.ownership[draftLook] ? ` · ${nameOf(campaign.ownership[draftLook])}` : " · open ground"
+                  })]
+                }), _jsx("p", {
+                  className: "text-xs",
+                  style: {
+                    color: INK.muted
+                  },
+                  children: draftWays.length === 0 ? "Nothing leads out of it." : `${draftWays.length} way${draftWays.length === 1 ? "" : "s"} out, drawn on the map`
+                }), draftWays.map(w => {
+                  const st = ROUTE_STYLES[w.kind] || ROUTE_STYLES.land;
+                  return _jsxs("div", {
+                    className: "flex items-baseline gap-2 text-xs",
+                    children: [_jsx("span", {
+                      "aria-hidden": "true",
+                      style: {
+                        width: 14,
+                        height: 0,
+                        flexShrink: 0,
+                        borderTop: `3px ${w.kind === "land" ? "dashed" : "dotted"} ${st.color}`,
+                        transform: "translateY(-3px)"
+                      }
+                    }), _jsx("span", {
+                      style: {
+                        color: INK.paper
+                      },
+                      children: w.name
+                    }), _jsx("span", {
+                      style: {
+                        color: INK.muted
+                      },
+                      children: st.label.toLowerCase()
+                    }), w.holder && _jsx("span", {
+                      style: {
+                        color: w.holder.color,
+                        marginLeft: "auto"
+                      },
+                      children: w.holder.name
+                    })]
+                  }, w.id);
+                })]
               }), draftChoice ? _jsxs("div", {
                 className: "flex flex-col gap-2",
                 children: [_jsxs("p", {
