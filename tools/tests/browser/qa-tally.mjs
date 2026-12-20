@@ -89,18 +89,31 @@ ok("every enemy unit is offered", theirs.length > 0 && theirs.every((u) =>
 
 /* What the roster says a unit is worth is what the button says. */
 const labelled = (name) => offered.find((lab) => lab && lab.startsWith(name));
-const sorcerer = labelled("Exalted Sorcerer");
+
+/* Their General, found the way the app finds him: the character
+   marked as general, or failing that the first character. He used to
+   be named in here — "Exalted Sorcerer" — which is one particular
+   player's character in one particular army. The moment the second
+   general in the campaign was somebody else, this read as the
+   General's +50 having gone missing, when all that had happened was
+   that a different man was leading a different army. */
+const theirChars = theirs.filter((u) => u.cat === "character");
+const theirGeneral = theirChars.find((u) => u.general) || theirChars[0] || null;
+const genLabel = theirGeneral && labelled(theirGeneral.title || theirGeneral.name);
+ok("their army has a General to kill", !!theirGeneral,
+   theirGeneral ? (theirGeneral.title || theirGeneral.name) : "no character in their roster");
 ok("their General carries his 50 with him",
-   sorcerer && /(\d+) points$/.test(sorcerer) && Number(sorcerer.match(/(\d+) points$/)[1]) >= 50,
-   sorcerer);
+   genLabel && /(\d+) points$/.test(genLabel) &&
+   Number(genLabel.match(/(\d+) points$/)[1]) >= (theirGeneral.per || 0) + 50,
+   genLabel);
 
 stage = "killing";
 const before = await vpFor(nameOf(gens[0]));
 ok("nothing is claimed to begin with", before === 0, String(before));
-const btn = p.locator(`button[aria-label="${sorcerer}"]`).first();
+const btn = p.locator(`button[aria-label="${genLabel}"]`).first();
 await btn.click({ force: true });
 await p.waitForTimeout(1300);
-const worth = Number(sorcerer.match(/(\d+) points$/)[1]);
+const worth = Number(genLabel.match(/(\d+) points$/)[1]);
 ok("killing a unit claims everything it was worth, in one tap",
    (await vpFor(nameOf(gens[0]))) === worth, `${await vpFor(nameOf(gens[0]))} of ${worth}`);
 ok("...and is struck through so you can see it is gone",
@@ -119,17 +132,17 @@ await p.waitForTimeout(1300);
 ok("tapping it again takes the points back", (await vpFor(nameOf(gens[0]))) === 0,
    String(await vpFor(nameOf(gens[0]))));
 ok("...and it is standing again, not struck through",
-   (await p.locator(`button[aria-label="${sorcerer}"]`).first()
+   (await p.locator(`button[aria-label="${genLabel}"]`).first()
       .evaluate((n) => getComputedStyle(n).textDecorationLine)) !== "line-through");
 
 // ---- and the entry in the list still undoes it -------------------------
 stage = "undo";
-await p.locator(`button[aria-label="${sorcerer}"]`).first().click({ force: true });
+await p.locator(`button[aria-label="${genLabel}"]`).first().click({ force: true });
 await p.waitForTimeout(1200);
 await press(/^undo$/);
 ok("the entry in the list undoes it too", (await vpFor(nameOf(gens[0]))) === 0,
    String(await vpFor(nameOf(gens[0]))));
-await p.locator(`button[aria-label="${sorcerer}"]`).first().click({ force: true });
+await p.locator(`button[aria-label="${genLabel}"]`).first().click({ force: true });
 await p.waitForTimeout(1200);
 
 // ---- the rounds run out and the battle is decided ----------------------
@@ -192,7 +205,8 @@ t = await body();
 ok("with larger armies the General is worth 100", /their General \+100/.test(t),
    (t.match(/their General \+\d+/) || ["none"])[0]);
 ok("...and colours 50", /colours \+50/.test(t), (t.match(/colours \+\d+/) || ["none"])[0]);
-const big = await p.locator("button[aria-label^='Exalted Sorcerer']").first().getAttribute("aria-label");
+const big = await p.locator(`button[aria-label^="${theirGeneral.title || theirGeneral.name}"]`)
+  .first().getAttribute("aria-label");
 ok("...so their General costs 50 more to kill than he did",
    Number(big.match(/(\d+) points$/)[1]) === worth + 50, `${big} against ${worth} before`);
 

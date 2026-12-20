@@ -5,9 +5,13 @@
    what can only be tested here is that the raised muster is public
    before anybody writes a list, and that the boons actually reach
    the matchup card when the battle forms. */
+import fs from "fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 import { chromium } from "playwright";
 import { clickWhenReady } from "./_wait.mjs";
 import { isBrowserNoise } from "./_noise.mjs";
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 const DB = "https://oldworld-d81c1-default-rtdb.europe-west1.firebasedatabase.app/campaigns";
 const CODE = process.env.QA_CODE || "qaboon";
@@ -39,7 +43,22 @@ const seed = async (state) => {
 const base = await read();
 const G = base.generals.map((g) => g.id);
 const [OLI, JOSH, NICK] = G;
-let BOONS = ["Dry Powder", "Rested Horses", "They Know the Ground", "Word From the Villages", "The High Ground", "A Hot Meal", "Scouts Already Out", "The Lie of the Land", "Powder and Shot Aplenty", "A Hedge Wizard’s Help", "Stragglers in Their Column", "A Sympathetic Priest", "Righteous Fury", "The Ground Is Ours", "Hatred of the Oppressor", "Their Powder Is Damp", "The Enemy Overextends", "A Traitor in Their Camp", "The Ground Shakes", "The Whole Land Rises"];
+/* The boon titles, read out of the table the app actually rolls on.
+   They used to be typed in here, and the day one was renamed —
+   "Rested Horses" became "Corn for the Horses" — this file started
+   reporting that a two-step gap rolls only one boon. It rolls two;
+   the test simply could not recognise one of them. A copy of the
+   app's own data kept by hand is a copy that will be wrong one day,
+   and wrong in a way that reads as a bug in the game. */
+const BOONS = (() => {
+  const src = fs.readFileSync(resolve(HERE, "..", "..", "..", "src/app.jsx"), "utf8");
+  const from = src.indexOf("BOONS = [");
+  const to = src.indexOf("].map(([n, title, effect])", from);
+  if (from < 0 || to < 0) throw new Error("cannot find the boon table in src/app.jsx");
+  return [...src.slice(from, to).matchAll(/\[\s*\d+,\s*("(?:[^"\\]|\\.)*")/g)]
+    .map((m) => JSON.parse(m[1]));
+})();
+if (BOONS.length !== 20) throw new Error(`read ${BOONS.length} boons, expected 20`);
 
 const nameOf = (id) => base.territories.find((t) => t.id === id)?.name || id;
 /* The two above are whoever comes first and second in the campaign,
