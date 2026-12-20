@@ -12313,9 +12313,9 @@ function OldWorldCampaignMap() {
                 owner: campaign.ownership[id] || null,
                 color: colorOf(id)
               }));
-              const NAME = u(26);
-              const w = Math.max(st.label.length * u(19) * 0.6, ...ends.map(e => e.name.length * NAME * 0.56 + u(30))) + u(46);
-              const h = u(142);
+              const NAME = u(17);
+              const w = Math.max(st.label.length * u(13) * 0.6, ...ends.map(e => e.name.length * NAME * 0.56 + u(20))) + u(30);
+              const h = u(95);
               const x = Math.min(Math.max(selRouteGeom.apex[0] - w / 2, 10), VB_W - w - 10);
               const y = Math.min(Math.max(selRouteGeom.apex[1] - h / 2, 10), VB_H - h - 10);
               return _jsxs("g", {
@@ -12325,32 +12325,32 @@ function OldWorldCampaignMap() {
                   y: y,
                   width: w,
                   height: h,
-                  rx: u(12),
+                  rx: u(8),
                   fill: INK.night,
                   fillOpacity: "0.92",
                   stroke: st.color,
                   strokeOpacity: "0.7",
-                  strokeWidth: u(2.5)
+                  strokeWidth: u(1.8)
                 }), _jsx("text", {
                   x: x + w / 2,
-                  y: y + u(34),
+                  y: y + u(23),
                   textAnchor: "middle",
                   fill: st.color,
                   style: {
                     ...sans,
-                    fontSize: u(19),
+                    fontSize: u(13),
                     letterSpacing: "0.09em"
                   },
                   children: st.label
                 }), ends.map((e, i) => _jsxs("g", {
                   children: [_jsx("circle", {
-                    cx: x + u(26),
-                    cy: y + u(70) + i * u(40),
-                    r: u(9),
+                    cx: x + u(17),
+                    cy: y + u(47) + i * u(26),
+                    r: u(6),
                     fill: e.owner ? e.color : INK.muted
                   }), _jsx("text", {
-                    x: x + u(44),
-                    y: y + u(78) + i * u(40),
+                    x: x + u(30),
+                    y: y + u(52) + i * u(26),
                     fill: INK.paper,
                     style: {
                       ...serif,

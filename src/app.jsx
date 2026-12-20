@@ -10747,21 +10747,27 @@ const drawRetreat = (opt, picked) => {
                   owner: campaign.ownership[id] || null,
                   color: colorOf(id),
                 }));
-                const NAME = u(26);
-                const w = Math.max(st.label.length * u(19) * 0.6, ...ends.map((e) => e.name.length * NAME * 0.56 + u(30))) + u(46);
-                const h = u(142);
+                /* Two thirds of what it was. The names in here were set
+                   larger than the province names printed on the map
+                   itself, so tapping a road put a card over the board
+                   that shouted louder than the board. It is a label on
+                   a line, not an announcement: it should read at a
+                   glance and then be got out of the way. */
+                const NAME = u(17);
+                const w = Math.max(st.label.length * u(13) * 0.6, ...ends.map((e) => e.name.length * NAME * 0.56 + u(20))) + u(30);
+                const h = u(95);
                 const x = Math.min(Math.max(selRouteGeom.apex[0] - w / 2, 10), VB_W - w - 10);
                 const y = Math.min(Math.max(selRouteGeom.apex[1] - h / 2, 10), VB_H - h - 10);
                 return (
                   <g pointerEvents="none">
-                    <rect x={x} y={y} width={w} height={h} rx={u(12)} fill={INK.night} fillOpacity="0.92" stroke={st.color} strokeOpacity="0.7" strokeWidth={u(2.5)} />
-                    <text x={x + w / 2} y={y + u(34)} textAnchor="middle" fill={st.color} style={{ ...sans, fontSize: u(19), letterSpacing: "0.09em" }}>
+                    <rect x={x} y={y} width={w} height={h} rx={u(8)} fill={INK.night} fillOpacity="0.92" stroke={st.color} strokeOpacity="0.7" strokeWidth={u(1.8)} />
+                    <text x={x + w / 2} y={y + u(23)} textAnchor="middle" fill={st.color} style={{ ...sans, fontSize: u(13), letterSpacing: "0.09em" }}>
                       {st.label}
                     </text>
                     {ends.map((e, i) => (
                       <g key={i}>
-                        <circle cx={x + u(26)} cy={y + u(70) + i * u(40)} r={u(9)} fill={e.owner ? e.color : INK.muted} />
-                        <text x={x + u(44)} y={y + u(78) + i * u(40)} fill={INK.paper} style={{ ...serif, fontSize: NAME }}>
+                        <circle cx={x + u(17)} cy={y + u(47) + i * u(26)} r={u(6)} fill={e.owner ? e.color : INK.muted} />
+                        <text x={x + u(30)} y={y + u(52) + i * u(26)} fill={INK.paper} style={{ ...serif, fontSize: NAME }}>
                           {e.name}
                         </text>
                       </g>
