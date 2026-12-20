@@ -7890,10 +7890,17 @@ function OldWorldCampaignMap() {
   const movedRef = useRef(false);
   const viewW = VB_W / zoom;
   const viewH = VB_H / zoom;
+  const PANEL_PX = 344;
+  const panelGutter = z => {
+    if (phone) return 0;
+    const r = svgRef.current?.getBoundingClientRect();
+    if (!r || !r.width) return 0;
+    return PANEL_PX / r.width * (VB_W / z);
+  };
   const clampPan = (p, z = zoom) => {
     const w = VB_W / z,
       h = VB_H / z;
-    return [Math.min(Math.max(p[0], 0), Math.max(0, VB_W - w)), Math.min(Math.max(p[1], 0), Math.max(0, VB_H - h))];
+    return [Math.min(Math.max(p[0], 0), Math.max(0, VB_W - w) + panelGutter(z)), Math.min(Math.max(p[1], 0), Math.max(0, VB_H - h))];
   };
   const zoomAbout = (nextZoom, focus) => {
     const z = Math.min(MAX_ZOOM, Math.max(1, nextZoom));
@@ -14712,8 +14719,15 @@ function OldWorldCampaignMap() {
                   children: draftWays.length === 0 ? "Nothing leads out of it." : `${draftWays.length} way${draftWays.length === 1 ? "" : "s"} out, drawn on the map`
                 }), draftWays.map(w => {
                   const st = ROUTE_STYLES[w.kind] || ROUTE_STYLES.land;
-                  return _jsxs("div", {
-                    className: "flex items-baseline gap-2 text-xs",
+                  return _jsxs("button", {
+                    onClick: () => handleTerritoryClick(w.id),
+                    "aria-label": `${w.name}, ${st.label.toLowerCase()} from ${territoryName(draftLook)}`,
+                    className: "flex items-baseline gap-2 text-xs w-full text-left rounded px-1 py-0.5",
+                    style: {
+                      background: "transparent",
+                      border: "none",
+                      cursor: "pointer"
+                    },
                     children: [_jsx("span", {
                       "aria-hidden": "true",
                       style: {

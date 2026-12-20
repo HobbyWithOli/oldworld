@@ -168,6 +168,51 @@ ok("a general waiting their turn can still read a province",
    /ways? out|Nothing leads out/.test(t));
 ok("...without being offered the pick", !/Place here/.test(t));
 
+/* ---- a province the panel sits on top of ---------------------------
+
+   The campaign panel floats over the right of the map, and at zoom 1 a
+   drag scrolls the page rather than panning, so there is no way to
+   shift the map out from under it. Anything beneath it cannot be
+   tapped at all. The Goromadny lives there, and could not be drafted.
+
+   Every province is on the end of a road from somewhere, so the ways
+   out are a way in: walk to it from a province you can reach, without
+   touching the map at all. */
+stage = "under the panel";
+const COVERED = "t-the-goromadny";
+const VIA = "t-troll-country";
+if (base.territories.some((x) => x.id === COVERED)) {
+  await seed({
+    draft: { order: G, index: 0 }, capitals: {}, armies: {}, ownership: {}, released: [],
+    turn: { running: false, index: 0, reveal: null, battles: [], claims: {}, orders: {} },
+  });
+  await p.reload({ waitUntil: "domcontentloaded" });
+  await p.waitForTimeout(2800);
+  if (await p.locator("text=Who's playing on this device?").count()) {
+    await p.locator("button").filter({ hasText: /Bretonnia$/ }).first().click();
+    await p.waitForTimeout(1300);
+  }
+  const seat0 = p.locator("button").filter({ hasText: new RegExp(`^${nameOf(G[0])}$`) }).first();
+  if (await seat0.count()) { await seat0.click(); await p.waitForTimeout(1300); }
+
+  /* Walk the road from a province that is in the clear. */
+  await tapRegion(VIA);
+  t = await body();
+  ok("a reachable province lists the covered one as a way out",
+     t.includes(tname(COVERED)));
+
+  const walk = p.locator(`button[aria-label^="${tname(COVERED)},"]`).first();
+  ok("...and that way out can be taken from the panel", (await walk.count()) === 1);
+  await walk.click();
+  await p.waitForTimeout(1600);
+  t = await body();
+  ok("...which reads the covered province out", /ways? out|Nothing leads out/.test(t) &&
+     t.includes(tname(COVERED)));
+  ok("...and offers it as a pick, map or no map",
+     new RegExp(`Raise .{1,20}standard over ${tname(COVERED).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(t),
+     (t.match(/Raise [^?]{0,60}\?/) || ["none"])[0]);
+}
+
 /* ---- what confirming a pick actually does --------------------------
 
    Three things at once, and nothing was checking any of them: the
@@ -186,12 +231,17 @@ if (await p.locator("text=Who's playing on this device?").count()) {
   await p.locator("button").filter({ hasText: /Bretonnia$/ }).first().click();
   await p.waitForTimeout(1300);
 }
-/* The seat is kept on the device, so it survived the reload still
-   handed to whoever the section above passed it to. Hand it back to
-   the general who is actually up, or there is no pick to offer. */
-const seatBack = p.locator("button").filter({ hasText: new RegExp(`^${nameOf(G[0])}$`) }).first();
-if (await seatBack.count()) { await seatBack.click(); await p.waitForTimeout(1400); }
+/* The seat is kept on the device and survives a reload, so it may
+   still be handed to whoever a section above passed it to — or it may
+   already be right, and tapping the seat you are sitting in gives it
+   up again. So try the tap first and only go looking for the seat if
+   the pick is not offered. */
 await tapRegion(HOME);
+if (!(await p.locator("button").filter({ hasText: /^Place here$/ }).count())) {
+  const seatBack = p.locator("button").filter({ hasText: new RegExp(`^${nameOf(G[0])}$`) }).first();
+  if (await seatBack.count()) { await seatBack.click(); await p.waitForTimeout(1400); }
+  await tapRegion(HOME);
+}
 ok("the pick is offered", (await p.locator("button").filter({ hasText: /^Place here$/ }).count()) === 1);
 await p.locator("button").filter({ hasText: /^Place here$/ }).first().click();
 await p.waitForTimeout(2600);

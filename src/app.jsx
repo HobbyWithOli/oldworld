@@ -6383,11 +6383,27 @@ export default function OldWorldCampaignMap() {
   const viewW = VB_W / zoom;
   const viewH = VB_H / zoom;
 
+  /* The campaign panel floats over the right-hand side of the map.
+     Keeping the map filling the frame means that at zoom 1 there is
+     nowhere to scroll to at all, so whatever lies under the panel
+     cannot be reached by any amount of dragging — The Goromadny sits
+     there and simply could not be tapped. So the map may be pulled
+     left by as much as the panel covers, and no further: enough to
+     bring anything out from under it, not enough to go wandering off
+     into the margin. */
+  const PANEL_PX = 344;              // 330 wide, 14 clear of the edge
+  const panelGutter = (z) => {
+    if (phone) return 0;
+    const r = svgRef.current?.getBoundingClientRect();
+    if (!r || !r.width) return 0;
+    return (PANEL_PX / r.width) * (VB_W / z);
+  };
+
   /* Keep the map filling the frame: never scroll past its edges. */
   const clampPan = (p, z = zoom) => {
     const w = VB_W / z, h = VB_H / z;
     return [
-      Math.min(Math.max(p[0], 0), Math.max(0, VB_W - w)),
+      Math.min(Math.max(p[0], 0), Math.max(0, VB_W - w) + panelGutter(z)),
       Math.min(Math.max(p[1], 0), Math.max(0, VB_H - h)),
     ];
   };
@@ -12511,10 +12527,23 @@ const drawRetreat = (opt, picked) => {
                             ? "Nothing leads out of it."
                             : `${draftWays.length} way${draftWays.length === 1 ? "" : "s"} out, drawn on the map`}
                         </p>
+                        {/* Each one is a way in as well as a way out. The
+                            panel covers the right of the map, and what
+                            is under it cannot be tapped — The Goromadny
+                            lives there — so walking the roads from a
+                            province you can reach is how you get to one
+                            you cannot. It reads the next province out,
+                            and offers the pick if it is yours to make. */}
                         {draftWays.map((w) => {
                           const st = ROUTE_STYLES[w.kind] || ROUTE_STYLES.land;
                           return (
-                            <div key={w.id} className="flex items-baseline gap-2 text-xs">
+                            <button
+                              key={w.id}
+                              onClick={() => handleTerritoryClick(w.id)}
+                              aria-label={`${w.name}, ${st.label.toLowerCase()} from ${territoryName(draftLook)}`}
+                              className="flex items-baseline gap-2 text-xs w-full text-left rounded px-1 py-0.5"
+                              style={{ background: "transparent", border: "none", cursor: "pointer" }}
+                            >
                               <span aria-hidden="true" style={{
                                 width: 14, height: 0, flexShrink: 0,
                                 borderTop: `3px ${w.kind === "land" ? "dashed" : "dotted"} ${st.color}`,
@@ -12527,7 +12556,7 @@ const drawRetreat = (opt, picked) => {
                                   {w.holder.name}
                                 </span>
                               )}
-                            </div>
+                            </button>
                           );
                         })}
                       </div>
