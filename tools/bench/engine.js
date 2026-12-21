@@ -9815,40 +9815,67 @@ function OldWorldCampaignMap() {
     const intercepted = new Map();
     const roadBattles = [];
     const slips = gid => hasUpgrade(campaign, gid, "pathfinders");
-    for (let i = 0; i < moves.length; i++) {
-      for (let j = i + 1; j < moves.length; j++) {
-        const a = moves[i],
-          b2 = moves[j];
-        if (a.held || b2.held || !a.from || !b2.from) continue;
-        if (intercepted.has(a.generalId) || intercepted.has(b2.generalId)) continue;
-        if (slips(a.generalId) || slips(b2.generalId)) continue;
-        let hit = null;
-        for (const ra of a.legRoads) {
-          const rb = b2.legRoads.find(x => x.id && x.id === ra.id);
-          if (rb) {
-            hit = {
-              ra,
-              rb
-            };
-            break;
-          }
+    const runners = moves.filter(m => !m.held && m.from && !slips(m.generalId) && (m.legRoads || []).length);
+    const reach = new Map(runners.map(m => [m.generalId, m.legRoads.length - 1]));
+    const caughtAt = new Map();
+    for (let pass = 0; pass < runners.length + 2; pass++) {
+      const onRoad = new Map();
+      for (const m of runners) {
+        for (const r of m.legRoads) {
+          if (!r.id || r.leg > reach.get(m.generalId)) continue;
+          if (!onRoad.has(r.id)) onRoad.set(r.id, []);
+          onRoad.get(r.id).push({
+            m,
+            r
+          });
         }
-        if (!hit) continue;
-        const standA = hit.ra.leg === 0 ? a.from : a.via;
-        const standB = hit.rb.leg === 0 ? b2.from : b2.via;
-        intercepted.set(a.generalId, standA);
-        intercepted.set(b2.generalId, standB);
-        roadBattles.push({
-          region: null,
-          road: hit.ra.id,
-          between: [hit.ra.a, hit.ra.b],
-          generals: [a.generalId, b2.generalId],
-          home: {
-            [a.generalId]: standA,
-            [b2.generalId]: standB
-          }
-        });
       }
+      let changed = false;
+      caughtAt.clear();
+      for (const [, users] of onRoad) {
+        if (users.length < 2) continue;
+        for (const {
+          m,
+          r
+        } of users) {
+          const prev = caughtAt.get(m.generalId);
+          if (!prev || r.leg < prev.leg) caughtAt.set(m.generalId, r);
+        }
+      }
+      for (const m of runners) {
+        const hit = caughtAt.get(m.generalId);
+        if (!hit) continue;
+        if (hit.leg < reach.get(m.generalId)) {
+          reach.set(m.generalId, hit.leg);
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    const fights = new Map();
+    for (const m of runners) {
+      const hit = caughtAt.get(m.generalId);
+      if (!hit) continue;
+      const stand = hit.leg === 0 ? m.from : m.via;
+      intercepted.set(m.generalId, stand);
+      if (!fights.has(hit.id)) fights.set(hit.id, {
+        road: hit,
+        generals: [],
+        home: {}
+      });
+      const f = fights.get(hit.id);
+      f.generals.push(m.generalId);
+      f.home[m.generalId] = stand;
+    }
+    for (const [, f] of fights) {
+      if (f.generals.length < 2) continue;
+      roadBattles.push({
+        region: null,
+        road: f.road.id,
+        between: [f.road.a, f.road.b],
+        generals: f.generals,
+        home: f.home
+      });
     }
     for (const m of moves) {
       if (!intercepted.has(m.generalId)) continue;

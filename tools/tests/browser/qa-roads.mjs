@@ -29,7 +29,7 @@ const read = async () => {
 };
 const base = await read();
 const G = base.generals.map((g) => g.id);
-const [OLI, NICK] = G;
+const [OLI, NICK, JONNY] = G;
 const idOf = (name) => {
   const t = base.territories.find((x) => x.name === name);
   if (!t) throw new Error(`no territory called ${name}`);
@@ -173,6 +173,38 @@ ok("nobody is caught", r.battles.length === 0, JSON.stringify(r.battles));
 ok("the forced march goes the whole way", r.armies[OLI] === EST,
    `${who(OLI)} is in ${nameOf(r.armies[OLI])}`);
 ok("and the army it slipped past arrives too", r.armies[NICK] === LY);
+
+// ---- three with a claim on one road ----------------------------------
+/* Pairing armies two at a time would settle the first clash and let a
+   third army walk the same road untouched. A contested road is one
+   fight, with everyone on it. */
+console.log("\nthree on one road");
+await seed({ [OLI]: LY, [NICK]: EST, [JONNY]: BIL },
+           { [OLI]: { to: EST, via: BIL }, [NICK]: { to: BIL }, [JONNY]: { to: EST } });
+r = await revealAndRead();
+ok("one battle, not two", r.battles.length === 1, JSON.stringify(r.battles));
+ok("...on the road all three wanted", r.battles[0] &&
+   r.battles[0].between.includes("Bilbali & Novareno") && r.battles[0].between.includes("Estalia"));
+ok("...with all three in it", r.battles[0] && r.battles[0].generals.length === 3,
+   (r.battles[0] || {}).generals?.join(", "));
+ok("the forced march keeps its first leg", r.armies[OLI] === BIL);
+ok("the two ordinary marches never left", r.armies[NICK] === EST && r.armies[JONNY] === BIL,
+   `${who(NICK)} in ${nameOf(r.armies[NICK])}, ${who(JONNY)} in ${nameOf(r.armies[JONNY])}`);
+
+// ---- stopped early, so a later meeting never happens -----------------
+/* Oli is caught on his first leg. The army that was only ever going to
+   meet him on his second leg meets nobody, because he never gets
+   there. */
+console.log("\nstopped early, so the second clash never happens");
+await seed({ [OLI]: LY, [NICK]: BIL, [JONNY]: EST },
+           { [OLI]: { to: EST, via: BIL }, [NICK]: { to: LY }, [JONNY]: { to: BIL } });
+r = await revealAndRead();
+ok("only the first-leg road is fought over", r.battles.length === 1,
+   JSON.stringify(r.battles));
+ok("...by the two who shared it", r.battles[0] &&
+   r.battles[0].between.includes("Lyonesse") && r.battles[0].between.includes("Bilbali & Novareno"));
+ok("the army waiting further on is untouched", r.armies[JONNY] === BIL,
+   `${who(JONNY)} is in ${nameOf(r.armies[JONNY])}`);
 
 ok("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
 await b.close();

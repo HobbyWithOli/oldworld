@@ -68,17 +68,29 @@ ok("a via means it is a forced march, not an ordinary one",
 const clash = block("const intercepted = new Map();", "// Anywhere two or more armies now stand");
 ok("every road an army takes is written down",
    /const legRoads = path\s*\n?\s*\? path\.legs\.map/.test(src.replace(/\r/g, "")));
-ok("two armies on one road meet, whichever way round they go",
-   /const rb = b2\.legRoads\.find\(\(x\) => x\.id && x\.id === ra\.id\);/.test(clash),
-   "matched on the road's id alone, with no direction test");
-ok("the earliest shared road is the one that stops them",
-   /for \(const ra of a\.legRoads\) \{[\s\S]*?break;/.test(clash));
-ok("caught on the second leg, the army keeps the first",
-   /hit\.ra\.leg === 0 \? a\.from : a\.via/.test(clash));
-ok("caught on the first, it never left", /hit\.rb\.leg === 0 \? b2\.from : b2\.via/.test(clash));
+ok("armies are gathered per road, not paired off two at a time",
+   /const onRoad = new Map\(\);/.test(clash) && /onRoad\.get\(r\.id\)\.push/.test(clash),
+   "a road with three armies on it must be one fight, not the first pair found");
+ok("...and a road is contested only when two or more are on it",
+   /if \(users\.length < 2\) continue;/.test(clash));
+ok("they meet whichever way round they go",
+   !/\.a === .*\.a|direction|reverse/.test(clash),
+   "roads are matched by id alone, with no direction test");
+ok("the earliest road an army contests is the one that stops it",
+   /if \(!prev \|\| r\.leg < prev\.leg\) caughtAt\.set/.test(clash));
+ok("the board is settled by running it again until nothing changes",
+   /for \(let pass = 0; pass < runners\.length \+ 2; pass\+\+\)/.test(clash) &&
+   /if \(!changed\) break;/.test(clash));
+ok("...and an army's march only ever gets shorter",
+   /if \(hit\.leg < reach\.get\(m\.generalId\)\)/.test(clash),
+   "letting it grow back would flip the board between two readings for ever");
+ok("an army caught on a leg still fights on that leg's road",
+   /if \(!r\.id \|\| r\.leg > reach\.get\(m\.generalId\)\) continue;/.test(clash));
+ok("caught on the second leg the army keeps the first, on the first it never left",
+   /const stand = hit\.leg === 0 \? m\.from : m\.via;/.test(clash));
 ok("Pathfinders are never caught",
    /const slips = \(gid\) => hasUpgrade\(campaign, gid, "pathfinders"\);/.test(clash) &&
-   /if \(slips\(a\.generalId\) \|\| slips\(b2\.generalId\)\) continue;/.test(clash));
+   /!slips\(m\.generalId\)/.test(clash));
 ok("an army stopped on the road stands where it was stopped",
    /nextArmies\[m\.generalId\] = intercepted\.get\(m\.generalId\);/.test(clash));
 

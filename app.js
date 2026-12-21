@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "a0c406322c";
+const BUILD = "831e458b4b";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -11736,46 +11736,94 @@ function OldWorldCampaignMap() {
     const intercepted = new Map(); // generalId -> the region it is left in
     const roadBattles = [];
     const slips = gid => hasUpgrade(campaign, gid, "pathfinders");
-    for (let i = 0; i < moves.length; i++) {
-      for (let j = i + 1; j < moves.length; j++) {
-        const a = moves[i],
-          b2 = moves[j];
-        if (a.held || b2.held || !a.from || !b2.from) continue;
-        if (intercepted.has(a.generalId) || intercepted.has(b2.generalId)) continue;
-        if (slips(a.generalId) || slips(b2.generalId)) continue;
-        /* The first road they share, taken in the order each of them
-           travels, so an army is stopped at the earliest clash and not
-           a later one it would never have reached. */
-        let hit = null;
-        for (const ra of a.legRoads) {
-          const rb = b2.legRoads.find(x => x.id && x.id === ra.id);
-          if (rb) {
-            hit = {
-              ra,
-              rb
-            };
-            break;
-          }
+
+    /* A road is contested by everyone on it, not by the first two found.
+       Three armies taking one road is one fight on that road, because an
+       army that walked past a battle it had every claim on would make
+       nonsense of the rule.
+        An army is caught at the earliest road it contests, which means an
+       army stopped on its first leg never reaches its second — and an
+       enemy who was only going to meet it there is no longer met by
+       anyone. So the roads are settled by running the whole board again
+       until nothing more changes, rather than in one pass. With six
+       armies and two legs each that settles in a step or two. */
+    const runners = moves.filter(m => !m.held && m.from && !slips(m.generalId) && (m.legRoads || []).length);
+    /* The last leg an army still travels. An army caught on a leg is on
+       that leg's road — that is where the fight is — but goes no
+       further, so being caught sets this to the leg it was caught on. */
+    const reach = new Map(runners.map(m => [m.generalId, m.legRoads.length - 1]));
+    const caughtAt = new Map(); // generalId -> the legRoad it is caught on
+
+    for (let pass = 0; pass < runners.length + 2; pass++) {
+      /* Who is on each road, counting only the legs each army still gets
+         to travel. */
+      const onRoad = new Map();
+      for (const m of runners) {
+        for (const r of m.legRoads) {
+          if (!r.id || r.leg > reach.get(m.generalId)) continue;
+          if (!onRoad.has(r.id)) onRoad.set(r.id, []);
+          onRoad.get(r.id).push({
+            m,
+            r
+          });
         }
-        if (!hit) continue;
-        /* Caught on leg 0 the army never left; on leg 1 it keeps the
-           ground the first leg won it. */
-        const standA = hit.ra.leg === 0 ? a.from : a.via;
-        const standB = hit.rb.leg === 0 ? b2.from : b2.via;
-        intercepted.set(a.generalId, standA);
-        intercepted.set(b2.generalId, standB);
-        roadBattles.push({
-          region: null,
-          road: hit.ra.id,
-          between: [hit.ra.a, hit.ra.b],
-          generals: [a.generalId, b2.generalId],
-          // where each army stands once the road is decided
-          home: {
-            [a.generalId]: standA,
-            [b2.generalId]: standB
-          }
-        });
       }
+      let changed = false;
+      caughtAt.clear();
+      for (const [, users] of onRoad) {
+        if (users.length < 2) continue;
+        for (const {
+          m,
+          r
+        } of users) {
+          const prev = caughtAt.get(m.generalId);
+          if (!prev || r.leg < prev.leg) caughtAt.set(m.generalId, r);
+        }
+      }
+      /* Only ever shorter. An army stopped on its first leg stops being
+         a danger on its second, which can leave a road uncontested —
+         but that must not hand the stopped army its march back, or the
+         board would flip between the two readings for ever. */
+      for (const m of runners) {
+        const hit = caughtAt.get(m.generalId);
+        if (!hit) continue;
+        if (hit.leg < reach.get(m.generalId)) {
+          reach.set(m.generalId, hit.leg);
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+
+    /* Settled: every road with two or more armies still on it is a
+       battle, and each army stands at the end of the leg it finished —
+       caught on the first leg it never left; on the second it keeps the
+       ground the first leg won it. */
+    const fights = new Map();
+    for (const m of runners) {
+      const hit = caughtAt.get(m.generalId);
+      if (!hit) continue;
+      const stand = hit.leg === 0 ? m.from : m.via;
+      intercepted.set(m.generalId, stand);
+      if (!fights.has(hit.id)) fights.set(hit.id, {
+        road: hit,
+        generals: [],
+        home: {}
+      });
+      const f = fights.get(hit.id);
+      f.generals.push(m.generalId);
+      f.home[m.generalId] = stand;
+    }
+    for (const [, f] of fights) {
+      if (f.generals.length < 2) continue;
+      roadBattles.push({
+        region: null,
+        road: f.road.id,
+        between: [f.road.a, f.road.b],
+        generals: f.generals,
+        // where each army stands once the road is decided
+        home: f.home
+      });
     }
     for (const m of moves) {
       if (!intercepted.has(m.generalId)) continue;
