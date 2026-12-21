@@ -1762,7 +1762,7 @@ const motiveWhy = (m, nameOf, placeOf) => {
     case "access-rights":
       return m.road
         ? "Two columns met head-on, and neither can go on until the other is driven off."
-        : "The pass is the only way through, and whoever holds it closes it.";
+        : "The pass is the only way through, and whoever holds it decides who may pass through.";
     case "conquer-new-lands": {
       const held = nameOf(m.owner);
       return (m.generals || []).includes(m.owner)
@@ -2754,7 +2754,7 @@ let VIRTUES = [
   { n: 5, name: "Noble Disdain", note: "Shrugs off the first wound entirely, with a great show of indifference." },
   { n: 6, name: "Purity", note: "May never swipe or dodge, but such faith re-rolls a failed save." },
   { n: 7, name: "Valour", note: "A favourite of the crowd, and begins with D3+1 of the Lady's favours." },
-  { n: 8, name: "Jousting Virtue", note: "The lance never misses. Only one knight in a team may carry it." },
+  { n: 8, name: "Jousting Virtue", note: "The lance never misses. Only one Noble Knight in a team may carry it." },
 ];
 
 /* Chosen in secret each pass and revealed together. The number is also
@@ -3330,7 +3330,7 @@ let TRACK_ROLE = {
   warboss:  { name: "Warboss",  of: (g) => isGreenskin(g),  one: true },
   champion: { name: "champion", of: (g) => isChaos(g),      one: true },
   prince:   { name: "prince",   of: (g) => isHighElf(g),    one: true },
-  knight:   { name: "knight",   of: (g) => isBretonnian(g), one: false },
+  knight:   { name: "Noble Knight", of: (g) => isBretonnian(g), one: false },
 };
 const roleFor = (g) => {
   for (const [key, r] of Object.entries(TRACK_ROLE)) if (r.of(g)) return { key, ...r };
@@ -5103,7 +5103,7 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                         <span className="inline-flex items-baseline" style={{ gap: 0 }}>
                           <button onClick={() => step(-1)} disabled={n <= lo}
                                   aria-label={`One fewer in ${u.name || "this unit"}`}
-                                  title={n <= lo ? `${lo} is the smallest this unit may be` : "One fewer"}
+                                  title={n <= lo ? `Minimum unit size ${lo} models` : "One fewer"}
                                   style={nub(n > lo)}>&minus;</button>
                           <input
                             value={u.n === undefined ? 1 : u.n}
@@ -5115,7 +5115,7 @@ function MusterList({ general, roster, muster, catalogue, editable, onAdd, onSet
                           />
                           <button onClick={() => step(1)} disabled={hi > 0 && n >= hi}
                                   aria-label={`One more in ${u.name || "this unit"}`}
-                                  title={hi > 0 && n >= hi ? `${hi} is the most this unit may be` : "One more"}
+                                  title={hi > 0 && n >= hi ? `Maximum unit size ${hi} models` : "One more"}
                                   style={nub(!(hi > 0 && n >= hi))}>+</button>
                           <span className="ml-2" style={{ color: col.faint, fontSize: "0.8rem" }}>×</span>
                         </span>
@@ -6140,10 +6140,10 @@ const RULES = [
   {
     h: "Bretonnia · the Tourney",
     p: [
-      "Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot. You may not call a tourney two rounds running.",
-      "Up to three knights from a Bretonnian army may compete. They will participate in three jousts, three passes each, played in the app against a rival dukedom, following the rules from Full Tilt. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together.",
-      "Up to three knights ride for you, and each one is a character on your roster who has taken a vow — the Knight's Vow, the Grail Vow, the Exile's Vow. Damsels, prophetesses and sergeants-at-arms have taken no vow and do not ride. Enter them in the lists from the Armies panel. Field fewer than three knights and fewer ride; the rival house sends the same number you do. With none entered there is no tourney to hold.",
-      "Win the day and the knight who rode best is raised before the court and a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items is awarded. Lose and the knight who rode worst is marked with a disgrace. A draw has no effect. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from. Only one knight can be honoured or disgraced per tourney, and nobody can be honoured or disgraced more than three times.",
+      "Bretonnia keeps its Noble Knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot. You may not call a tourney two rounds running.",
+      "Up to three Noble Knights from a Bretonnian army may compete. They will participate in three jousts, three passes each, played in the app against a rival dukedom, following the rules from Full Tilt. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together.",
+      "Up to three Noble Knights ride for you, and each one is a character on your roster who has taken a vow — the Knight's Vow, the Grail Vow, the Exile's Vow. Damsels, prophetesses and sergeants-at-arms have taken no vow and do not ride. Enter them in the lists from the Armies panel. Field fewer than three Noble Knights and fewer ride; the rival house sends the same number you do. With none entered there is no tourney to hold.",
+      "Win the day and the Noble Knight who rode best is raised before the court and a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items is awarded. Lose and the Noble Knight who rode worst is marked with a disgrace. A draw has no effect. A marked Noble Knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from. Only one Noble Knight can be honoured or disgraced per tourney, and nobody can be honoured or disgraced more than three times.",
     ],
   },
   {
@@ -6998,11 +6998,11 @@ export default function OldWorldCampaignMap() {
         : enemy
           ? "There is an enemy army here. See them off first."
           : backToBack
-            ? "You held one last round. The knights will ride again, but not yet."
+            ? "You held one last round. The Noble Knights will ride again, but not yet."
             : none
               ? knightsOf(campaign, generalId).length
-                ? "No knight is entered in the lists. Choose one in the Armies panel."
-                : "No knight in the army has taken a vow, so nobody can ride."
+                ? "No Noble Knight is entered in the lists. Choose one in the Armies panel."
+                : "No Noble Knight in the army has taken a vow, so nobody can ride."
               : null,
     };
   };
@@ -10185,13 +10185,13 @@ const drawRetreat = (opt, picked) => {
   const orderInPanel = !editing && !routing && showCampaign;
 
   const footHint = orderDraft && turn.running
-    ? `${orderDraft.label} — not sent yet. Confirm Order to seal it, or take it back and choose again.`
+    ? `${orderDraft.label}, not sent yet. Confirm Order or take it back and choose again.`
     : march
     ? `${turn.running ? "Set" : "Confirm"} the march to ${territoryName(march.to)}, or cancel to choose again.`
     : armySel
     ? marchNote ||
       (armies[armySel]
-        ? `${campaign.generals.find((g) => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.`
+        ? `${campaign.generals.find((g) => g.id === armySel)?.name}'s army selected. Escape to close.`
         : `${campaign.generals.find((g) => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`)
     : routing
     ? routePick
@@ -12466,7 +12466,7 @@ const drawRetreat = (opt, picked) => {
                             return (
                               <p key={tn.generalId} className="text-sm mb-1" style={{ color: INK.paper }}>
                                 <span style={{ color: g?.color }}>■</span> {g?.name} calls a tourney at{" "}
-                                {territoryName(tn.region)} — the camp does not rot, and three knights ride.
+                                {territoryName(tn.region)} — the camp does not rot, and three Noble Knights ride.
                               </p>
                             );
                           })}
@@ -13278,7 +13278,7 @@ const drawRetreat = (opt, picked) => {
                     <input
                       value={k.name}
                       onChange={(e) => renameKnight(t.generalId, t.j, e.target.value)}
-                      aria-label="This knight's name"
+                      aria-label="This Noble Knight's name"
                       className="w-full bg-transparent"
                       style={{ ...serif, fontSize: "1.2rem", color: g?.color || INK.paper, border: "none", borderBottom: `1px dashed ${INK.rule}`, padding: 0 }}
                     />
@@ -13317,7 +13317,7 @@ const drawRetreat = (opt, picked) => {
                         The tourney at {territoryName(t.region)}
                       </div>
                       <div className="text-sm mt-1" style={{ color: INK.muted }}>
-                        {g?.name} against the knights of {t.house} · joust {Math.min(t.j + 1, 3)} of 3
+                        {g?.name} against the Noble Knights of {t.house} · joust {Math.min(t.j + 1, 3)} of 3
                         {!t.done && ` · pass ${t.pass + 1} of 3`}
                         {" · "}
                         {t.jousts.filter((x) => x.winner === "mine").length}–
@@ -13393,7 +13393,7 @@ const drawRetreat = (opt, picked) => {
                                   </>
                                 )}
                                 {o.kind === "none" && (o.full
-                                  ? "Your knights are already as honoured as the lists can make them."
+                                  ? "Your Noble Knights are already as honoured as the lists can make them."
                                   : "Nothing is won and nothing is lost. Everyone rides home as they came.")}
                               </span>
                             );
@@ -13405,7 +13405,7 @@ const drawRetreat = (opt, picked) => {
                         </>
                       ) : (
                         <span className="text-xs" style={{ color: INK.muted }}>
-                          Both lances are levelled at once — choose, and the knights of {t.house} choose with you.
+                          Both lances are levelled at once — choose, and the Noble Knights of {t.house} choose with you.
                         </span>
                       )}
                     </div>

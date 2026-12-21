@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "43f11b9272";
+const BUILD = "6add75445f";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -2161,7 +2161,7 @@ const motiveWhy = (m, nameOf, placeOf) => {
         return `${list(m.cornered)} set out with no line home. There is no supply, and no road out of this one.`;
       }
     case "access-rights":
-      return m.road ? "Two columns met head-on, and neither can go on until the other is driven off." : "The pass is the only way through, and whoever holds it closes it.";
+      return m.road ? "Two columns met head-on, and neither can go on until the other is driven off." : "The pass is the only way through, and whoever holds it decides who may pass through.";
     case "conquer-new-lands":
       {
         const held = nameOf(m.owner);
@@ -3413,7 +3413,7 @@ let VIRTUES = [{
 }, {
   n: 8,
   name: "Jousting Virtue",
-  note: "The lance never misses. Only one knight in a team may carry it."
+  note: "The lance never misses. Only one Noble Knight in a team may carry it."
 }];
 
 /* Chosen in secret each pass and revealed together. The number is also
@@ -4116,7 +4116,7 @@ let TRACK_ROLE = {
     one: true
   },
   knight: {
-    name: "knight",
+    name: "Noble Knight",
     of: g => isBretonnian(g),
     one: false
   }
@@ -7147,7 +7147,7 @@ function MusterList({
                     onClick: () => step(-1),
                     disabled: n <= lo,
                     "aria-label": `One fewer in ${u.name || "this unit"}`,
-                    title: n <= lo ? `${lo} is the smallest this unit may be` : "One fewer",
+                    title: n <= lo ? `Minimum unit size ${lo} models` : "One fewer",
                     style: nub(n > lo),
                     children: "−"
                   }), _jsx("input", {
@@ -7168,7 +7168,7 @@ function MusterList({
                     onClick: () => step(1),
                     disabled: hi > 0 && n >= hi,
                     "aria-label": `One more in ${u.name || "this unit"}`,
-                    title: hi > 0 && n >= hi ? `${hi} is the most this unit may be` : "One more",
+                    title: hi > 0 && n >= hi ? `Maximum unit size ${hi} models` : "One more",
                     style: nub(!(hi > 0 && n >= hi)),
                     children: "+"
                   }), _jsx("span", {
@@ -8535,7 +8535,7 @@ const RULES = [
   p: ["Each faction has a bespoke risk-reward faction rule that plays to their own particular strengths. These are listed below."]
 }, {
   h: "Bretonnia · the Tourney",
-  p: ["Bretonnia keeps its knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot. You may not call a tourney two rounds running.", "Up to three knights from a Bretonnian army may compete. They will participate in three jousts, three passes each, played in the app against a rival dukedom, following the rules from Full Tilt. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together.", "Up to three knights ride for you, and each one is a character on your roster who has taken a vow — the Knight's Vow, the Grail Vow, the Exile's Vow. Damsels, prophetesses and sergeants-at-arms have taken no vow and do not ride. Enter them in the lists from the Armies panel. Field fewer than three knights and fewer ride; the rival house sends the same number you do. With none entered there is no tourney to hold.", "Win the day and the knight who rode best is raised before the court and a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items is awarded. Lose and the knight who rode worst is marked with a disgrace. A draw has no effect. A marked knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from. Only one knight can be honoured or disgraced per tourney, and nobody can be honoured or disgraced more than three times."]
+  p: ["Bretonnia keeps its Noble Knights sharp between wars. An army standing still in its own country may call a tourney instead of letting the camp rot. You may not call a tourney two rounds running.", "Up to three Noble Knights from a Bretonnian army may compete. They will participate in three jousts, three passes each, played in the app against a rival dukedom, following the rules from Full Tilt. Both lances are levelled at once: you choose a ploy, they choose theirs, and the two are turned over together.", "Up to three Noble Knights ride for you, and each one is a character on your roster who has taken a vow — the Knight's Vow, the Grail Vow, the Exile's Vow. Damsels, prophetesses and sergeants-at-arms have taken no vow and do not ride. Enter them in the lists from the Armies panel. Field fewer than three Noble Knights and fewer ride; the rival house sends the same number you do. With none entered there is no tourney to hold.", "Win the day and the Noble Knight who rode best is raised before the court and a permanent honour on that character, worth a point of a characteristic, a point of armour, or a little more room for magic items is awarded. Lose and the Noble Knight who rode worst is marked with a disgrace. A draw has no effect. A marked Noble Knight who later wins the day rides out from under it instead of taking a new honour, so a bad tourney is something you can ride back from. Only one Noble Knight can be honoured or disgraced per tourney, and nobody can be honoured or disgraced more than three times."]
 }, {
   h: "Chaos · the Path to Glory",
   p: ["Chaos grows by single combat to draw the Gaze of the Dark Gods. When one of your characters kills their opponent in a challenge, a gift is offered from the table below. It does not end with the game: your champion keeps it permanently, accruing gifts for their service to their patron. Record the challenges you won when you write up a battle.", "For each challenge won, you may either refuse or accept a gift from your patron god. If you refuse, nothing happens. If you accept a gift you roll a D6 and compare it to the number of gifts already received. If the roll is equal to or lower than the number of gifts already received, your character is lost, either turned into a chaos spawn, or a fate much worse at the whims of their dark masters. Replace them with a new character of the same type without any gifts."]
@@ -9929,7 +9929,7 @@ function OldWorldCampaignMap() {
     return {
       can: mine && !backToBack && !enemy && !none,
       riding: riding.length,
-      why: !mine ? "A tourney is held in your own country." : enemy ? "There is an enemy army here. See them off first." : backToBack ? "You held one last round. The knights will ride again, but not yet." : none ? knightsOf(campaign, generalId).length ? "No knight is entered in the lists. Choose one in the Armies panel." : "No knight in the army has taken a vow, so nobody can ride." : null
+      why: !mine ? "A tourney is held in your own country." : enemy ? "There is an enemy army here. See them off first." : backToBack ? "You held one last round. The Noble Knights will ride again, but not yet." : none ? knightsOf(campaign, generalId).length ? "No Noble Knight is entered in the lists. Choose one in the Armies panel." : "No Noble Knight in the army has taken a vow, so nobody can ride." : null
     };
   };
 
@@ -14075,7 +14075,7 @@ function OldWorldCampaignMap() {
      nowhere in it to put the buttons, and they go back to being pinned
      over the top right corner. */
   const orderInPanel = !editing && !routing && showCampaign;
-  const footHint = orderDraft && turn.running ? `${orderDraft.label} — not sent yet. Confirm Order to seal it, or take it back and choose again.` : march ? `${turn.running ? "Set" : "Confirm"} the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the territory it connects to.` : "Tap two territories to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the territory." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the territory a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a territory to reshape or rename it, or start a new one." : draft ? draftChoice ? `${territoryName(draftChoice.tid)} — confirm it in the panel, or pick again.` : hover && campaign.ownership[hover]
+  const footHint = orderDraft && turn.running ? `${orderDraft.label}, not sent yet. Confirm Order or take it back and choose again.` : march ? `${turn.running ? "Set" : "Confirm"} the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the territory it connects to.` : "Tap two territories to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the territory." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the territory a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a territory to reshape or rename it, or start a new one." : draft ? draftChoice ? `${territoryName(draftChoice.tid)} — confirm it in the panel, or pick again.` : hover && campaign.ownership[hover]
   /* Tapping taken ground does nothing, which on its own just looks
      broken. Say whose it is instead. */ ? `${territoryName(hover)} — already taken by ${nameOf(campaign.ownership[hover])}.` : hover ? `${territoryName(hover)} — unclaimed. ${isHost || me === draftTurn(draft) ? `Tap to raise ${nameOf(draftTurn(draft))}'s standard here.` : `${nameOf(draftTurn(draft))} is choosing.`}` : isHost || me === draftTurn(draft) ? `${nameOf(draftTurn(draft))} to choose their ground — tap an unclaimed province.` : `${nameOf(draftTurn(draft))} is choosing their ground.` : armySel && hover && forced.includes(hover) && !reachable.includes(hover)
   /* Say it before the tap, not after: this is the one move on the
@@ -16916,7 +16916,7 @@ function OldWorldCampaignMap() {
                             color: g?.color
                           },
                           children: "■"
-                        }), " ", g?.name, " calls a tourney at", " ", territoryName(tn.region), " — the camp does not rot, and three knights ride."]
+                        }), " ", g?.name, " calls a tourney at", " ", territoryName(tn.region), " — the camp does not rot, and three Noble Knights ride."]
                       }, tn.generalId);
                     })]
                   }), ((turn.reveal || {}).favourMoves || []).length > 0 && _jsxs("div", {
@@ -17937,7 +17937,7 @@ function OldWorldCampaignMap() {
               children: [mineSide ? _jsx("input", {
                 value: k.name,
                 onChange: e => renameKnight(t.generalId, t.j, e.target.value),
-                "aria-label": "This knight's name",
+                "aria-label": "This Noble Knight's name",
                 className: "w-full bg-transparent",
                 style: {
                   ...serif,
@@ -18030,7 +18030,7 @@ function OldWorldCampaignMap() {
                     style: {
                       color: INK.muted
                     },
-                    children: [g?.name, " against the knights of ", t.house, " · joust ", Math.min(t.j + 1, 3), " of 3", !t.done && ` · pass ${t.pass + 1} of 3`, " · ", t.jousts.filter(x => x.winner === "mine").length, "–", t.jousts.filter(x => x.winner === "theirs").length]
+                    children: [g?.name, " against the Noble Knights of ", t.house, " · joust ", Math.min(t.j + 1, 3), " of 3", !t.done && ` · pass ${t.pass + 1} of 3`, " · ", t.jousts.filter(x => x.winner === "mine").length, "–", t.jousts.filter(x => x.winner === "theirs").length]
                   })]
                 }), _jsxs("div", {
                   className: "px-5 py-4 overflow-y-auto",
@@ -18148,7 +18148,7 @@ function OldWorldCampaignMap() {
                             },
                             children: mark.name
                           }), ": ", mark.effect, " It stands until won back at another tourney."]
-                        }), o.kind === "none" && (o.full ? "Your knights are already as honoured as the lists can make them." : "Nothing is won and nothing is lost. Everyone rides home as they came.")]
+                        }), o.kind === "none" && (o.full ? "Your Noble Knights are already as honoured as the lists can make them." : "Nothing is won and nothing is lost. Everyone rides home as they came.")]
                       });
                     })(), _jsx("button", {
                       onClick: () => endTourney(t),
@@ -18166,7 +18166,7 @@ function OldWorldCampaignMap() {
                     style: {
                       color: INK.muted
                     },
-                    children: ["Both lances are levelled at once — choose, and the knights of ", t.house, " choose with you."]
+                    children: ["Both lances are levelled at once — choose, and the Noble Knights of ", t.house, " choose with you."]
                   })
                 })]
               })
