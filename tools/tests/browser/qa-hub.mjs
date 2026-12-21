@@ -76,10 +76,24 @@ const openHub = async () => {
   const search = page.locator('input[aria-label="Search the workings"]');
   for (let i = 0; i < 5; i++) {
     if (await search.count()) return;
-    await page.locator('button[aria-label="The workings"]').first().click({ force: true });
-    await page.waitForTimeout(900);
-    if (await search.count()) return;
+    /* The workings live inside the admin drawer now — they are the
+       Grand Duke's and rarely opened, and the bar on a phone has room
+       for what a general uses every round and nothing else. So the
+       drawer has to be open before the button is there to press. */
+    /* A battle or a reveal sits over the board, and the drawer opens
+       underneath it, so the first press of either can go nowhere. A
+       press that lands on nothing is not a failure here — the loop
+       closes what is over the board and comes round again. */
+    const tap = async (sel) => {
+      const n = page.locator(sel).first();
+      if (!(await n.count())) return;
+      try { await n.click({ force: true, timeout: 2500 }); } catch { /* covered */ }
+      await page.waitForTimeout(700);
+    };
     await press(/^Close$/);
+    await tap('button[aria-label="Admin"]');
+    await tap('button[aria-label="The workings"]');
+    if (await search.count()) return;
   }
   throw new Error("could not open the workings");
 };

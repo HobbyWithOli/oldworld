@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "9f8f1ae1e2";
+const BUILD = "70fe5388ec";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -9497,6 +9497,7 @@ function OldWorldCampaignMap() {
     }
   });
   const flow = !fitMap; // laid out in flow, page scrolls
+
   useEffect(() => {
     try {
       localStorage.setItem("oldworld-fitmap", fitMap ? "1" : "0");
@@ -9546,6 +9547,54 @@ function OldWorldCampaignMap() {
   const [actingAs, setActingAs] = useState(null);
   const [briefTab, setBriefTab] = useState("scenario");
   const phone = usePhone(); // a finger, not a pointer
+
+  /* How tall the bar at the top has come out. The round panel is
+     pinned to the screen on a phone, and pinning it to the very top
+     put it over the campaign's own name and the controls beside it.
+     Measured rather than assumed, because the bar's height depends on
+     who is looking: the Grand Duke carries admin and the workings,
+     and a general does not. */
+  const topBarRef = useRef(null);
+  const [barH, setBarH] = useState(0);
+  useEffect(() => {
+    if (!phone) {
+      setBarH(0);
+      return;
+    }
+    const el = topBarRef.current;
+    if (!el) return;
+    const measure = () => setBarH(Math.round(el.getBoundingClientRect().bottom));
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+    };
+    /* A ResizeObserver on the bar itself watches for the rest: who is
+       looking decides how many controls it carries, and that changes
+       its height without anything here being told. */
+  }, [phone]);
+
+  /* And how tall the round panel is when it is folded shut, which is
+     how much of the chart it would otherwise sit on top of. */
+  const foldRef = useRef(null);
+  const [foldH, setFoldH] = useState(0);
+  useEffect(() => {
+    const el = foldRef.current;
+    if (!phone || !el) {
+      setFoldH(0);
+      return;
+    }
+    const measure = () => setFoldH(Math.round(el.getBoundingClientRect().height));
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    return () => ro && ro.disconnect();
+  }, [phone, showCampaign]);
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
   /* Which army sheet the printer gets. Kept on the device: it is about
      the paper in your printer, not about the campaign. */
@@ -14267,194 +14316,217 @@ function OldWorldCampaignMap() {
           minHeight: 0
         },
         children: [_jsxs("div", {
-          className: "flex items-center gap-x-3 gap-y-1 mb-1.5 flex-wrap",
-          children: [_jsx("input", {
+          ref: topBarRef,
+          children: [phone && _jsx("input", {
             value: campaign.title,
             onChange: e => commit(c => ({
               ...c,
               title: e.target.value
             })),
-            className: "bg-transparent border-none outline-none shrink-0",
+            className: "bg-transparent border-none outline-none w-full",
             style: {
               ...serif,
               fontSize: "1.15rem",
               color: INK.paper,
-              width: "23ch",
-              maxWidth: "min(38%, 100%)",
-              minWidth: 0,
-              flex: "1 1 auto"
+              minWidth: 0
             },
             "aria-label": "Campaign name"
-          }), _jsx("p", {
-            className: "text-xs flex-1 min-w-0 truncate",
+          }), _jsxs("div", {
+            className: phone ? "" : "flex items-center gap-x-3 gap-y-1 mb-1.5 flex-wrap",
+            style: phone ? {
+              overflowX: "auto",
+              overflowY: "hidden",
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              paddingBottom: 2,
+              scrollbarWidth: "none",
+              WebkitOverflowScrolling: "touch"
+            } : undefined,
+            children: [!phone && _jsx("input", {
+              value: campaign.title,
+              onChange: e => commit(c => ({
+                ...c,
+                title: e.target.value
+              })),
+              className: "bg-transparent border-none outline-none shrink-0",
+              style: {
+                ...serif,
+                fontSize: "1.15rem",
+                color: INK.paper,
+                width: "23ch",
+                maxWidth: "min(38%, 100%)",
+                minWidth: 0,
+                flex: "1 1 auto"
+              },
+              "aria-label": "Campaign name"
+            }), !phone && _jsx("p", {
+              className: "text-xs flex-1 min-w-0 truncate",
+              style: {
+                color: INK.muted
+              },
+              children: statusLine
+            }), !phone && _jsxs("button", {
+              onClick: () => {
+                const next = window.prompt("Campaign code — everyone who types the same code plays the same campaign.", campaignCode());
+                if (next && next.trim().toLowerCase() !== campaignCode()) setCampaignCode(next);
+              },
+              title: shared ? "Shared with everyone using this code" : "Not shared — this screen only",
+              className: "shrink-0",
+              style: tappable({
+                ...LABEL,
+                color: shared ? INK.muted : BLOOD,
+                border: `1px solid ${INK.rule}`
+              }, phone),
+              children: [_jsxs("span", {
+                style: {
+                  opacity: 0.7
+                },
+                children: [shared ? "shared" : "local", " ·"]
+              }), " ", campaignCode()]
+            }), _jsx("button", {
+              onClick: () => setMuted(sfx.toggleMute()),
+              "aria-label": muted ? "Turn sound on" : "Turn sound off",
+              title: muted ? "Turn sound on" : "Turn sound off",
+              className: "shrink-0",
+              style: tappable({
+                ...LABEL,
+                color: muted ? INK.rule : INK.muted
+              }, phone),
+              children: muted ? "♪ off" : "♪ on"
+            }), meLoaded && !me && _jsx("button", {
+              onClick: () => {
+                setSkipMe(false);
+                setShowCampaign(true);
+              },
+              className: "text-xs rounded px-2 py-1.5 shrink-0",
+              style: {
+                backgroundColor: INK.accent,
+                color: INK.night,
+                border: "none",
+                cursor: "pointer"
+              },
+              children: "Pick your general"
+            }), !phone && _jsx("button", {
+              onClick: () => setRulesOpen(true),
+              "aria-label": "How the campaign works",
+              title: "How the campaign works",
+              className: "text-xs rounded shrink-0",
+              style: {
+                backgroundColor: "transparent",
+                cursor: "pointer",
+                color: GOLD,
+                border: `1px solid ${GOLD}`,
+                width: phone ? 40 : 28,
+                height: phone ? 40 : 28,
+                borderRadius: 999,
+                lineHeight: 1,
+                padding: 0,
+                ...serif,
+                fontSize: 14
+              },
+              children: "i"
+            }), !!me && _jsx("button", {
+              onClick: () => setBuilderFor(me),
+              "aria-label": "List builder",
+              title: "Write your muster list",
+              className: "shrink-0",
+              style: tappable({
+                ...LABEL,
+                color: builderFor ? INK.paper : INK.muted,
+                borderBottomColor: builderFor ? GOLD : "transparent"
+              }, phone),
+              children: "▤ list builder"
+            }), me && !draft && _jsxs("button", {
+              onClick: () => {
+                setShowChest(true);
+                setTimeout(() => {
+                  const el = document.getElementById("war-chest");
+                  if (el) el.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center"
+                  });
+                }, 60);
+              },
+              "aria-label": "Campaign Points",
+              title: "Campaign points",
+              className: "shrink-0",
+              style: tappable({
+                ...LABEL,
+                color: cpOf(campaign, me) ? GOLD : INK.muted
+              }, phone),
+              children: ["⛁ ", _jsx("span", {
+                className: "hidden sm:inline",
+                children: "campaign points · "
+              }), cpOf(campaign, me)]
+            }), !phone && _jsx("span", {
+              "aria-hidden": "true",
+              className: "shrink-0",
+              style: {
+                width: 1,
+                height: 16,
+                backgroundColor: INK.rule,
+                margin: `0 ${SP[1]}px`
+              }
+            }), isHost && !phone && _jsx("button", {
+              onClick: () => setPanelOpen(v => !v),
+              "aria-label": "Admin",
+              title: "Admin",
+              className: "shrink-0",
+              style: tappable({
+                ...LABEL,
+                fontSize: "0.72rem",
+                color: panelOpen ? INK.paper : INK.muted,
+                opacity: 0.75
+              }, phone),
+              children: "☰ admin"
+            }), !phone && _jsx("button", {
+              onClick: () => setFitMap(v => !v),
+              "aria-label": fitMap ? "Show the map full width" : "Fit the whole map on screen",
+              title: fitMap ? "Full width — bigger map, the page scrolls" : "Fit the whole map on one screen",
+              className: "shrink-0",
+              style: tappable({
+                ...LABEL,
+                fontSize: "0.72rem",
+                color: fitMap ? INK.paper : INK.muted,
+                opacity: 0.75
+              }, phone),
+              children: fitMap ? "▣ whole map" : "▭ full width"
+            }), !phone && _jsx("button", {
+              onClick: async () => {
+                try {
+                  if (document.fullscreenElement) await document.exitFullscreen();else await document.documentElement.requestFullscreen();
+                } catch {
+                  // refused, or not supported — the button simply does nothing
+                }
+              },
+              "aria-label": isFull ? "Leave full screen" : "Fill the screen",
+              title: isFull ? "Leave full screen" : "Fill the screen",
+              className: "shrink-0",
+              style: tappable({
+                ...LABEL,
+                fontSize: "0.72rem",
+                color: isFull ? INK.paper : INK.muted,
+                opacity: 0.75
+              }, phone),
+              children: isFull ? "⤡ exit" : "⤢ full screen"
+            })]
+          }), phone && _jsx("p", {
+            className: "text-xs truncate",
             style: {
-              color: INK.muted
+              color: INK.muted,
+              marginTop: 2
             },
             children: statusLine
-          }), _jsxs("button", {
-            onClick: () => {
-              const next = window.prompt("Campaign code — everyone who types the same code plays the same campaign.", campaignCode());
-              if (next && next.trim().toLowerCase() !== campaignCode()) setCampaignCode(next);
-            },
-            title: shared ? "Shared with everyone using this code" : "Not shared — this screen only",
-            className: "shrink-0",
-            style: tappable({
-              ...LABEL,
-              color: shared ? INK.muted : BLOOD,
-              border: `1px solid ${INK.rule}`
-            }, phone),
-            children: [_jsxs("span", {
-              style: {
-                opacity: 0.7
-              },
-              children: [shared ? "shared" : "local", " ·"]
-            }), " ", campaignCode()]
-          }), _jsx("button", {
-            onClick: () => setMuted(sfx.toggleMute()),
-            "aria-label": muted ? "Turn sound on" : "Turn sound off",
-            title: muted ? "Turn sound on" : "Turn sound off",
-            className: "shrink-0",
-            style: tappable({
-              ...LABEL,
-              color: muted ? INK.rule : INK.muted
-            }, phone),
-            children: muted ? "♪ off" : "♪ on"
-          }), meLoaded && !me && _jsx("button", {
-            onClick: () => {
-              setSkipMe(false);
-              setShowCampaign(true);
-            },
-            className: "text-xs rounded px-2 py-1.5 shrink-0",
-            style: {
-              backgroundColor: INK.accent,
-              color: INK.night,
-              border: "none",
-              cursor: "pointer"
-            },
-            children: "Pick your general"
-          }), _jsx("button", {
-            onClick: () => setRulesOpen(true),
-            "aria-label": "How the campaign works",
-            title: "How the campaign works",
-            className: "text-xs rounded shrink-0",
-            style: {
-              backgroundColor: "transparent",
-              cursor: "pointer",
-              color: GOLD,
-              border: `1px solid ${GOLD}`,
-              width: phone ? 40 : 28,
-              height: phone ? 40 : 28,
-              borderRadius: 999,
-              lineHeight: 1,
-              padding: 0,
-              ...serif,
-              fontSize: 14
-            },
-            children: "i"
-          }), !!me && _jsx("button", {
-            onClick: () => setBuilderFor(me),
-            "aria-label": "List builder",
-            title: "Write your muster list",
-            className: "shrink-0",
-            style: tappable({
-              ...LABEL,
-              color: builderFor ? INK.paper : INK.muted,
-              borderBottomColor: builderFor ? GOLD : "transparent"
-            }, phone),
-            children: "▤ list builder"
-          }), me && !draft && _jsxs("button", {
-            onClick: () => {
-              setShowChest(true);
-              setTimeout(() => {
-                const el = document.getElementById("war-chest");
-                if (el) el.scrollIntoView({
-                  behavior: "smooth",
-                  block: "center"
-                });
-              }, 60);
-            },
-            "aria-label": "Campaign Points",
-            title: "Campaign points",
-            className: "shrink-0",
-            style: tappable({
-              ...LABEL,
-              color: cpOf(campaign, me) ? GOLD : INK.muted
-            }, phone),
-            children: ["⛁ ", _jsx("span", {
-              className: "hidden sm:inline",
-              children: "campaign points · "
-            }), cpOf(campaign, me)]
-          }), isHost && _jsxs("button", {
-            onClick: () => setShowHub(true),
-            "aria-label": "The workings",
-            title: "Change values for the campaign",
-            className: "shrink-0",
-            style: tappable({
-              ...LABEL,
-              fontSize: "0.72rem",
-              color: tuneCount ? GOLD : INK.muted,
-              opacity: 0.75
-            }, phone),
-            children: ["\u2699", " ", _jsx("span", {
-              className: "hidden sm:inline",
-              children: "workings"
-            }), tuneCount ? ` · ${tuneCount}` : ""]
-          }), _jsx("span", {
-            "aria-hidden": "true",
-            className: "shrink-0",
-            style: {
-              width: 1,
-              height: 16,
-              backgroundColor: INK.rule,
-              margin: `0 ${SP[1]}px`
-            }
-          }), isHost && _jsx("button", {
-            onClick: () => setPanelOpen(v => !v),
-            "aria-label": "Admin",
-            title: "Admin",
-            className: "shrink-0",
-            style: tappable({
-              ...LABEL,
-              fontSize: "0.72rem",
-              color: panelOpen ? INK.paper : INK.muted,
-              opacity: 0.75
-            }, phone),
-            children: "☰ admin"
-          }), _jsx("button", {
-            onClick: () => setFitMap(v => !v),
-            "aria-label": fitMap ? "Show the map full width" : "Fit the whole map on screen",
-            title: fitMap ? "Full width — bigger map, the page scrolls" : "Fit the whole map on one screen",
-            className: "shrink-0",
-            style: tappable({
-              ...LABEL,
-              fontSize: "0.72rem",
-              color: fitMap ? INK.paper : INK.muted,
-              opacity: 0.75
-            }, phone),
-            children: fitMap ? "▣ whole map" : "▭ full width"
-          }), _jsx("button", {
-            onClick: async () => {
-              try {
-                if (document.fullscreenElement) await document.exitFullscreen();else await document.documentElement.requestFullscreen();
-              } catch {
-                // refused, or not supported — the button simply does nothing
-              }
-            },
-            "aria-label": isFull ? "Leave full screen" : "Fill the screen",
-            title: isFull ? "Leave full screen" : "Fill the screen",
-            className: "shrink-0",
-            style: tappable({
-              ...LABEL,
-              fontSize: "0.72rem",
-              color: isFull ? INK.paper : INK.muted,
-              opacity: 0.75
-            }, phone),
-            children: isFull ? "⤡ exit" : "⤢ full screen"
           })]
         }), _jsxs("div", {
           className: "rounded overflow-hidden relative",
           style: {
             border: `1px solid ${editing ? INK.accent : INK.rule}`,
+            /* Folded, the round panel is pinned across the top of the
+               screen, which on a phone is over the chart. Give the
+               map that much room back so nothing is hidden under it. */
+            marginTop: phone && !showCampaign ? foldH : undefined,
             /* On a desktop the map takes whatever height is left over,
                so the whole campaign fits the window with no scrolling.
                The frame keeps the map's own proportions and sits in the
@@ -15293,7 +15365,7 @@ function OldWorldCampaignMap() {
                  a phone — where clearing it means standing on the
                  other side of the map instead. */
               ...(phone ? {
-                left: SP[3] + 44
+                left: SP[3] + FINGER + SP[2]
               } : {
                 right: 384
               }),
@@ -17277,6 +17349,7 @@ function OldWorldCampaignMap() {
               })]
             })
           }), !editing && !routing && _jsxs("div", {
+            ref: foldRef,
             className: "absolute rounded",
             style: {
               ...sheet(phone && showCampaign ? {
@@ -17288,16 +17361,23 @@ function OldWorldCampaignMap() {
                    the map. */
                 position: "fixed",
                 zIndex: 40,
-                inset: 0,
+                top: barH,
+                left: 0,
+                right: 0,
+                bottom: 0,
                 width: "auto",
                 maxWidth: "none",
                 maxHeight: "none",
                 borderRadius: 0,
                 overflowY: "auto"
               } : phone ? {
+                /* Under the bar, not over it. Folded, this is
+                   the only way back to the round, so it stays
+                   pinned — but pinned to nothing was covering
+                   the campaign's own name. */
                 position: "fixed",
                 zIndex: 40,
-                top: 0,
+                top: barH,
                 left: 0,
                 right: 0,
                 width: "auto",
@@ -18046,6 +18126,33 @@ function OldWorldCampaignMap() {
                     },
                     children: [g.name, orders[g.id] ? " ✓" : ""]
                   }, g.id))
+                })]
+              }), phone && _jsxs("div", {
+                className: "flex gap-2",
+                style: {
+                  paddingTop: SP[1]
+                },
+                children: [_jsxs("button", {
+                  onClick: () => setRulesOpen(true),
+                  "aria-label": "How the campaign works",
+                  style: tappable({
+                    ...LABEL,
+                    flex: 1,
+                    justifyContent: "center",
+                    border: `1px solid ${INK.rule}`,
+                    color: GOLD
+                  }, phone),
+                  children: ["\u2139", " the handbook"]
+                }), isHost && _jsx("button", {
+                  onClick: () => setPanelOpen(true),
+                  "aria-label": "Admin",
+                  style: tappable({
+                    ...LABEL,
+                    flex: 1,
+                    justifyContent: "center",
+                    border: `1px solid ${INK.rule}`
+                  }, phone),
+                  children: "☰ admin"
                 })]
               }), turn.running && isHost && _jsx("button", {
                 onClick: stopCampaign,
@@ -20878,20 +20985,33 @@ function OldWorldCampaignMap() {
           boxShadow: "-14px 0 38px rgba(0,0,0,0.5)",
           padding: 12
         },
-        children: [_jsx("div", {
-          className: "flex justify-end mb-2",
-          children: _jsx("button", {
+        children: [_jsxs("div", {
+          className: "flex items-center justify-between mb-2",
+          children: [isHost ? _jsxs("button", {
+            onClick: () => {
+              setPanelOpen(false);
+              setShowHub(true);
+            },
+            "aria-label": "The workings",
+            title: "Change values for the campaign",
+            style: tappable({
+              ...LABEL,
+              border: `1px solid ${INK.rule}`,
+              color: tuneCount ? GOLD : INK.muted
+            }, phone),
+            children: ["\u2699", " workings", tuneCount ? ` · ${tuneCount}` : ""]
+          }) : _jsx("span", {}), _jsx("button", {
             onClick: () => setPanelOpen(false),
             "aria-label": "Close the panel",
             className: "bg-transparent border-none text-2xl leading-none px-2",
             style: {
               color: INK.muted,
               cursor: "pointer",
-              minHeight: 36,
-              minWidth: 36
+              minHeight: FINGER,
+              minWidth: FINGER
             },
             children: "×"
-          })
+          })]
         }), (() => {
           const rows = [];
           for (const g of campaign.generals) {

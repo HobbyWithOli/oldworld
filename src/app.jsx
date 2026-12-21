@@ -6595,6 +6595,7 @@ export default function OldWorldCampaignMap() {
     try { return localStorage.getItem("oldworld-fitmap") === "1"; } catch { return false; }
   });
   const flow = !fitMap; // laid out in flow, page scrolls
+
   useEffect(() => {
     try { localStorage.setItem("oldworld-fitmap", fitMap ? "1" : "0"); } catch {}
     /* index.html pins html, body and #root to exactly the window
@@ -6644,6 +6645,48 @@ export default function OldWorldCampaignMap() {
   const [actingAs, setActingAs] = useState(null);
   const [briefTab, setBriefTab] = useState("scenario");
   const phone = usePhone();                               // a finger, not a pointer
+
+  /* How tall the bar at the top has come out. The round panel is
+     pinned to the screen on a phone, and pinning it to the very top
+     put it over the campaign's own name and the controls beside it.
+     Measured rather than assumed, because the bar's height depends on
+     who is looking: the Grand Duke carries admin and the workings,
+     and a general does not. */
+  const topBarRef = useRef(null);
+  const [barH, setBarH] = useState(0);
+  useEffect(() => {
+    if (!phone) { setBarH(0); return; }
+    const el = topBarRef.current;
+    if (!el) return;
+    const measure = () => setBarH(Math.round(el.getBoundingClientRect().bottom));
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+    };
+    /* A ResizeObserver on the bar itself watches for the rest: who is
+       looking decides how many controls it carries, and that changes
+       its height without anything here being told. */
+  }, [phone]);
+
+  /* And how tall the round panel is when it is folded shut, which is
+     how much of the chart it would otherwise sit on top of. */
+  const foldRef = useRef(null);
+  const [foldH, setFoldH] = useState(0);
+  useEffect(() => {
+    const el = foldRef.current;
+    if (!phone || !el) { setFoldH(0); return; }
+    const measure = () => setFoldH(Math.round(el.getBoundingClientRect().height));
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    return () => ro && ro.disconnect();
+  }, [phone, showCampaign]);
   const [armyCardsFor, setArmyCardsFor] = useState(null); // whose cards are on screen
   /* Which army sheet the printer gets. Kept on the device: it is about
      the paper in your printer, not about the campaign. */
@@ -10448,21 +10491,45 @@ const drawRetreat = (opt, picked) => {
           {/* Title, status and controls on one line. The map is nearly
               square, so on a wide screen its size is decided entirely by
               the height left over — every row above it costs map. */}
-          {/* On a phone this row is longer than the screen, so it
-              wraps rather than running off the edge, and its controls
-              are tall enough to hit with a thumb. */}
-          <div className="flex items-center gap-x-3 gap-y-1 mb-1.5 flex-wrap">
+          {/* On a phone this row is longer than the screen. It used to
+              wrap, which on a 360 handset cost three rows of the little
+              height a map has to live in. Now it runs off the edge and
+              scrolls sideways under the thumb, with the campaign's name
+              on its own line above it. */}
+          <div ref={topBarRef}>
+          {phone && (
             <input
               value={campaign.title}
               onChange={(e) => commit((c) => ({ ...c, title: e.target.value }))}
-              className="bg-transparent border-none outline-none shrink-0"
-              style={{ ...serif, fontSize: "1.15rem", color: INK.paper, width: "23ch",
-                       maxWidth: "min(38%, 100%)", minWidth: 0, flex: "1 1 auto" }}
+              className="bg-transparent border-none outline-none w-full"
+              style={{ ...serif, fontSize: "1.15rem", color: INK.paper, minWidth: 0 }}
               aria-label="Campaign name"
             />
-            <p className="text-xs flex-1 min-w-0 truncate" style={{ color: INK.muted }}>{statusLine}</p>
+          )}
+          <div
+               className={phone ? "" : "flex items-center gap-x-3 gap-y-1 mb-1.5 flex-wrap"}
+               style={phone ? { overflowX: "auto", overflowY: "hidden", display: "flex",
+                                alignItems: "center", gap: 10, paddingBottom: 2,
+                                scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } : undefined}>
+            {!phone && (
+              <input
+                value={campaign.title}
+                onChange={(e) => commit((c) => ({ ...c, title: e.target.value }))}
+                className="bg-transparent border-none outline-none shrink-0"
+                style={{ ...serif, fontSize: "1.15rem", color: INK.paper, width: "23ch",
+                         maxWidth: "min(38%, 100%)", minWidth: 0, flex: "1 1 auto" }}
+                aria-label="Campaign name"
+              />
+            )}
+            {/* Saving, saved, offline. It sits between the controls on a
+                desktop; on a phone it goes under them, where it has the
+                width to say what it has to say. */}
+            {!phone && (
+              <p className="text-xs flex-1 min-w-0 truncate" style={{ color: INK.muted }}>{statusLine}</p>
+            )}
 
             {/* Which campaign this screen is in, and whether it is shared. */}
+            {!phone && (
             <button
               onClick={() => {
                 const next = window.prompt(
@@ -10478,6 +10545,7 @@ const drawRetreat = (opt, picked) => {
             >
               <span style={{ opacity: 0.7 }}>{shared ? "shared" : "local"} ·</span> {campaignCode()}
             </button>
+            )}
 
             <button
               onClick={() => setMuted(sfx.toggleMute())}
@@ -10503,7 +10571,9 @@ const drawRetreat = (opt, picked) => {
             )}
 
             {/* The rules, for everyone. One copy, and it is the one
-                everybody is looking at. */}
+                everybody is looking at. On a phone it moves into the
+                round panel, where there is room for its name. */}
+            {!phone && (
             <button
               onClick={() => setRulesOpen(true)}
               aria-label="How the campaign works"
@@ -10518,6 +10588,7 @@ const drawRetreat = (opt, picked) => {
             >
               i
             </button>
+            )}
 
             {/* The muster list is a page of its own. It was tucked into
                 the army card and the battle sheet, where there is no
@@ -10557,32 +10628,19 @@ const drawRetreat = (opt, picked) => {
               </button>
             )}
 
-            {/* The host's, and nobody else's. It sits in the bar rather
-                than in the drawer because the drawer is not somewhere a
-                phone can go — the narrow layout keeps its panel in the
-                page — and the Grand Duke runs the campaign from a phone
-                like everyone else. */}
-            {isHost && (
-              <button
-                onClick={() => setShowHub(true)}
-                aria-label="The workings"
-                title="Change values for the campaign"
-                className="shrink-0"
-                style={tappable({ ...LABEL, fontSize: "0.72rem", color: tuneCount ? GOLD : INK.muted, opacity: 0.75 }, phone)}
-              >
-                {"\u2699"} <span className="hidden sm:inline">workings</span>
-                {tuneCount ? ` · ${tuneCount}` : ""}
-              </button>
-            )}
-
             {/* From here on the bar carries utilities rather than
                 places to go, so a hairline sets them apart and they
-                are drawn a shade back. */}
+                are drawn a shade back. None of it is on a phone's bar,
+                where there is room for the three things a general uses
+                every round and nothing else: the sound, the lists and
+                what he has to spend. */}
+            {!phone && (
             <span aria-hidden="true" className="shrink-0"
                   style={{ width: 1, height: 16, backgroundColor: INK.rule, margin: `0 ${SP[1]}px` }} />
+            )}
 
             {/* Generals, armies and admin are the host's controls. */}
-            {isHost && (
+            {isHost && !phone && (
               <button
                 onClick={() => setPanelOpen((v) => !v)}
                 aria-label="Admin"
@@ -10594,6 +10652,7 @@ const drawRetreat = (opt, picked) => {
               </button>
             )}
 
+            {!phone && (
             <button
               onClick={() => setFitMap((v) => !v)}
               aria-label={fitMap ? "Show the map full width" : "Fit the whole map on screen"}
@@ -10603,11 +10662,13 @@ const drawRetreat = (opt, picked) => {
             >
               {fitMap ? "▣ whole map" : "▭ full width"}
             </button>
+            )}
 
             {/* The page has almost nothing left to give the map — it is
                 already 92% of the window. The browser's own tab bar and
                 address bar are worth more than anything left to trim
                 inside it, so hand the map the whole screen. */}
+            {!phone && (
             <button
               onClick={async () => {
                 try {
@@ -10624,13 +10685,22 @@ const drawRetreat = (opt, picked) => {
             >
               {isFull ? "⤡ exit" : "⤢ full screen"}
             </button>
+            )}
 
+          </div>
+          {phone && (
+            <p className="text-xs truncate" style={{ color: INK.muted, marginTop: 2 }}>{statusLine}</p>
+          )}
           </div>
 
           <div
             className="rounded overflow-hidden relative"
             style={{
               border: `1px solid ${editing ? INK.accent : INK.rule}`,
+              /* Folded, the round panel is pinned across the top of the
+                 screen, which on a phone is over the chart. Give the
+                 map that much room back so nothing is hidden under it. */
+              marginTop: phone && !showCampaign ? foldH : undefined,
               /* On a desktop the map takes whatever height is left over,
                  so the whole campaign fits the window with no scrolling.
                  The frame keeps the map's own proportions and sits in the
@@ -11364,7 +11434,7 @@ const drawRetreat = (opt, picked) => {
                    330 wide on a desktop and takes the whole screen on
                    a phone — where clearing it means standing on the
                    other side of the map instead. */
-                ...(phone ? { left: SP[3] + 44 } : { right: 384 }),
+                ...(phone ? { left: SP[3] + FINGER + SP[2] } : { right: 384 }),
                 boxShadow: "0 6px 18px rgba(0,0,0,0.45)",
                 borderBottom: boardOpen ? `2px solid ${GOLD}` : `1px solid ${INK.rule}`,
                 color: boardOpen ? INK.paper : INK.muted,
@@ -12726,6 +12796,7 @@ const drawRetreat = (opt, picked) => {
 
             {!editing && !routing && (
               <div
+                ref={foldRef}
                 className="absolute rounded"
                 style={{
                   ...sheet(
@@ -12739,7 +12810,7 @@ const drawRetreat = (opt, picked) => {
                              the map. */
                           position: "fixed",
                           zIndex: 40,
-                          inset: 0,
+                          top: barH, left: 0, right: 0, bottom: 0,
                           width: "auto",
                           maxWidth: "none",
                           maxHeight: "none",
@@ -12748,7 +12819,11 @@ const drawRetreat = (opt, picked) => {
                         }
                       : phone
                       ? {
-                          position: "fixed", zIndex: 40, top: 0, left: 0, right: 0,
+                          /* Under the bar, not over it. Folded, this is
+                             the only way back to the round, so it stays
+                             pinned — but pinned to nothing was covering
+                             the campaign's own name. */
+                          position: "fixed", zIndex: 40, top: barH, left: 0, right: 0,
                           width: "auto", maxWidth: "none", borderRadius: 0,
                         }
                       : {
@@ -13359,6 +13434,34 @@ const drawRetreat = (opt, picked) => {
                           ))}
                         </div>
                       </>
+                    )}
+
+                    {/* What came off the bar on a phone. A general
+                        needs the rules to hand, and the Grand Duke runs
+                        the campaign from a phone like everybody else —
+                        so both live here, where the panel has the room
+                        the bar did not. */}
+                    {phone && (
+                      <div className="flex gap-2" style={{ paddingTop: SP[1] }}>
+                        <button
+                          onClick={() => setRulesOpen(true)}
+                          aria-label="How the campaign works"
+                          style={tappable({ ...LABEL, flex: 1, justifyContent: "center",
+                                            border: `1px solid ${INK.rule}`, color: GOLD }, phone)}
+                        >
+                          {"\u2139"} the handbook
+                        </button>
+                        {isHost && (
+                          <button
+                            onClick={() => setPanelOpen(true)}
+                            aria-label="Admin"
+                            style={tappable({ ...LABEL, flex: 1, justifyContent: "center",
+                                              border: `1px solid ${INK.rule}` }, phone)}
+                          >
+                            ☰ admin
+                          </button>
+                        )}
+                      </div>
                     )}
 
                     {turn.running && isHost && (
@@ -15472,12 +15575,27 @@ const drawRetreat = (opt, picked) => {
             padding: 12,
           }}
         >
-          <div className="flex justify-end mb-2">
+          <div className="flex items-center justify-between mb-2">
+              {/* The workings live in here rather than in the bar: they
+                  are the Grand Duke's, they are rarely opened, and the
+                  bar on a phone has room for what a general uses every
+                  round and nothing else. */}
+              {isHost ? (
+              <button
+                onClick={() => { setPanelOpen(false); setShowHub(true); }}
+                aria-label="The workings"
+                title="Change values for the campaign"
+                style={tappable({ ...LABEL, border: `1px solid ${INK.rule}`,
+                                  color: tuneCount ? GOLD : INK.muted }, phone)}
+              >
+                {"\u2699"} workings{tuneCount ? ` · ${tuneCount}` : ""}
+              </button>
+              ) : <span />}
               <button
                 onClick={() => setPanelOpen(false)}
                 aria-label="Close the panel"
                 className="bg-transparent border-none text-2xl leading-none px-2"
-                style={{ color: INK.muted, cursor: "pointer", minHeight: 36, minWidth: 36 }}
+                style={{ color: INK.muted, cursor: "pointer", minHeight: FINGER, minWidth: FINGER }}
               >
                 ×
               </button>
