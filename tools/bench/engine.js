@@ -15199,7 +15199,7 @@ function OldWorldCampaignMap() {
                             style: {
                               color: INK.paper
                             },
-                            children: "Raised for good"
+                            children: "Permanent upgrades"
                           }), _jsx("div", {
                             className: "flex flex-col gap-1",
                             children: UPGRADES.map(up => {
@@ -17856,7 +17856,7 @@ function OldWorldCampaignMap() {
                       style: {
                         color: INK.muted
                       },
-                      children: "The beaten fall back"
+                      children: "The defeated fall back"
                     }), b.generals.filter(gid => !victors.includes(gid)).map(gid => {
                       const g = campaign.generals.find(x => x.id === gid);
                       if (!g) return null;

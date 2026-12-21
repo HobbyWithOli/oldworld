@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "cb42dee643";
+const BUILD = "fe047c4eb7";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -17578,7 +17578,7 @@ function OldWorldCampaignMap() {
                             style: {
                               color: INK.paper
                             },
-                            children: "Raised for good"
+                            children: "Permanent upgrades"
                           }), _jsx("div", {
                             className: "flex flex-col gap-1",
                             children: UPGRADES.map(up => {
@@ -20304,7 +20304,7 @@ function OldWorldCampaignMap() {
                       style: {
                         color: INK.muted
                       },
-                      children: "The beaten fall back"
+                      children: "The defeated fall back"
                     }), b.generals.filter(gid => !victors.includes(gid)).map(gid => {
                       const g = campaign.generals.find(x => x.id === gid);
                       if (!g) return null;

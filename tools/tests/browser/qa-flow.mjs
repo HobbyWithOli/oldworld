@@ -70,7 +70,7 @@ const load = async () => {
 /* The chest opens over the whole screen now, so it has to be shut
    again before anything behind it can be clicked. */
 const chest = async () => {
-  if (await p.locator("text=Raised for good").count()) return;
+  if (await p.locator("text=Permanent upgrades").count()) return;
   const h = p.locator("button").filter({ hasText: /campaign points/ }).first();
   await clickWhenReady(p, h, "the campaign points button in the top bar");
   await p.waitForTimeout(900);

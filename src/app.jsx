@@ -12994,7 +12994,7 @@ const drawRetreat = (opt, picked) => {
 
                               {/* Upgrades: bought once and kept. */}
                               <div>
-                                <div className="text-xs mb-1" style={{ color: INK.paper }}>Raised for good</div>
+                                <div className="text-xs mb-1" style={{ color: INK.paper }}>Permanent upgrades</div>
                                 <div className="flex flex-col gap-1">
                                   {UPGRADES.map((up) => {
                                     /* The three that go on the map may be
@@ -15033,7 +15033,7 @@ const drawRetreat = (opt, picked) => {
 
                         {victors.length > 0 && b.generals.some((gid) => !victors.includes(gid)) && (
                           <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${INK.rule}` }}>
-                            <div className="text-xs mb-2" style={{ color: INK.muted }}>The beaten fall back</div>
+                            <div className="text-xs mb-2" style={{ color: INK.muted }}>The defeated fall back</div>
                             {b.generals
                               .filter((gid) => !victors.includes(gid))
                               .map((gid) => {
