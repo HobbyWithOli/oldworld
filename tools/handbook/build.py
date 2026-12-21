@@ -9,7 +9,7 @@ scripts, and the PDF says the new thing.
 import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-import json, os
+import json, os, sys
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.lib import colors
@@ -27,77 +27,18 @@ D = json.load(open(os.path.join(HERE, "rules.json"), encoding="utf-8"))
 # ---- the look -------------------------------------------------------
 # Paper and ink taken off the map itself, so the handbook and the
 # screen are plainly the same campaign.
-PAPER  = colors.HexColor("#f0e9d8")
-INK    = colors.HexColor("#2b2721")
-FAINT  = colors.HexColor("#6d6454")
-RULE   = colors.HexColor("#b9ad92")
-GOLD   = colors.HexColor("#8a6a1e")
-BLOOD  = colors.HexColor("#7d2b2f")
-SEASON = {"Spring": colors.HexColor("#4a6f39"), "Summer": colors.HexColor("#8f6a14"),
-          "Autumn": colors.HexColor("#8c4512"), "Winter": colors.HexColor("#3f6e92")}
+# The paper, the ink, the faces and the furniture all live in house.py,
+# so that anything else set for this campaign is set in the same hand.
+# pack.sh runs this isolated (python3 -I), which drops the script's own
+# directory from the path, so put it back before reaching for a sibling.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from house import (PAPER, INK, FAINT, RULE, GOLD, BLOOD, SEASON, S, st, hx, rule,
+                   PAGE_W, PAGE_H, MARGIN, make_painter)
 
-G = "/usr/share/fonts/truetype/google-fonts/ofl"
-for name, path in [
-    ("Cardo",   f"{G}/cardo/Cardo-Regular.ttf"),
-    ("Cardo-B", f"{G}/cardo/Cardo-Bold.ttf"),
-    ("Cardo-I", f"{G}/cardo/Cardo-Italic.ttf"),
-    ("Body",    f"{G}/crimsontext/CrimsonText-Regular.ttf"),
-    ("Body-B",  f"{G}/crimsontext/CrimsonText-SemiBold.ttf"),
-    ("Body-I",  f"{G}/crimsontext/CrimsonText-Italic.ttf"),
-]:
-    pdfmetrics.registerFont(TTFont(name, path))
-pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body-B", italic="Body-I")
-pdfmetrics.registerFontFamily("Cardo", normal="Cardo", bold="Cardo-B", italic="Cardo-I")
-
-def st(name, **kw):
-    base = dict(fontName="Body", fontSize=9.6, leading=12.6, textColor=INK, spaceAfter=0)
-    base.update(kw)
-    return ParagraphStyle(name, **base)
-
-S = {
-    "title":   st("title", fontName="Cardo", fontSize=34, leading=38, alignment=TA_CENTER, textColor=INK),
-    "sub":     st("sub", fontName="Cardo-I", fontSize=14, leading=19, alignment=TA_CENTER, textColor=FAINT),
-    "part":    st("part", fontName="Cardo", fontSize=23, leading=27, textColor=INK, spaceAfter=2),
-    "h1":      st("h1", fontName="Cardo", fontSize=16, leading=19, textColor=INK, spaceAfter=3,
-                  keepWithNext=1),
-    "h2":      st("h2", fontName="Cardo", fontSize=12.4, leading=15, textColor=GOLD, spaceAfter=2,
-                  keepWithNext=1),
-    "body":    st("body", alignment=TA_JUSTIFY, spaceAfter=5),
-    "lead":    st("lead", fontName="Body-I", fontSize=10.2, leading=13.4, textColor=FAINT, spaceAfter=6),
-    "note":    st("note", fontSize=8.8, leading=11.4, textColor=FAINT, spaceAfter=4),
-    "cell":    st("cell", fontSize=8.7, leading=11.0),
-    "cellb":   st("cellb", fontName="Body-B", fontSize=8.7, leading=11.0),
-    "roll":    st("roll", fontName="Cardo-B", fontSize=9.2, leading=11.0, alignment=TA_CENTER, textColor=GOLD),
-    "toc":     st("toc", fontSize=10.2, leading=15.5),
-}
+ZEBRA = colors.HexColor("#e7dfca")
+painter = make_painter("The Campaign for the Old World")
 
 def P(t, s="body"):  return Paragraph(t, S[s])
-
-def hx(c):
-    """#rrggbb for use inside <font color=...> markup."""
-    return "#" + c.hexval()[2:]
-
-def rule(w=1.0, col=RULE, space=5):
-    return HRFlowable(width="100%", thickness=w, color=col,
-                      spaceBefore=space, spaceAfter=space, lineCap="round")
-
-# ---- page furniture -------------------------------------------------
-PAGE_W, PAGE_H = A4
-MARGIN = 17 * mm
-def painter(canvas, doc):
-    canvas.saveState()
-    canvas.setFillColor(PAPER)
-    canvas.rect(0, 0, PAGE_W, PAGE_H, stroke=0, fill=1)
-    n = canvas.getPageNumber()
-    if n > 1:
-        canvas.setFont("Cardo-I", 8.2)
-        canvas.setFillColor(FAINT)
-        canvas.drawString(MARGIN, 11 * mm, "The Campaign for the Old World")
-        canvas.drawRightString(PAGE_W - MARGIN, 11 * mm, str(n))
-        canvas.setStrokeColor(RULE)
-        canvas.setLineWidth(0.5)
-        canvas.line(MARGIN, 14.2 * mm, PAGE_W - MARGIN, 14.2 * mm)
-    canvas.restoreState()
 
 class Book(BaseDocTemplate):
     """Two passes: the first lays the book out and reports where every
