@@ -199,7 +199,7 @@ const press = async (re, ms = 9000) => {
 const body2 = async () => (await p.locator("body").innerText()).replace(/\s+/g, " ");
 
 let t2 = await body2();
-ok("three orders are offered", /Hold|Claim|Take it from/.test(t2) && /March/.test(t2) && /Forced March/.test(t2));
+ok("three orders are offered", /Hold|Claim/.test(t2) && /March/.test(t2) && /Forced March/.test(t2));
 ok("no roads are listed until one is chosen", !/March to/.test(t2) && !/First, where does it go/.test(t2));
 
 ok("March shows the roads out", await press(/^March$/) && /March to/.test(await body2()));

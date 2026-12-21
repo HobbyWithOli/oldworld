@@ -1739,6 +1739,15 @@ const motiveKeyFor = (f) => {
   return "lost-riches";
 };
 
+/* Small numbers read better spelled out in a sentence. Anything above
+   ten keeps its digits, where the word would be the harder read. */
+const WORD_FOR = ["zero", "one", "two", "three", "four", "five",
+                  "six", "seven", "eight", "nine", "ten"];
+const roundWord = (n) => {
+  const w = WORD_FOR[n];
+  return w ? w.charAt(0).toUpperCase() + w.slice(1) : String(n);
+};
+
 /* The one line of why, written from the facts rather than stored as a
    sentence, so it still reads correctly if a general is renamed. */
 const motiveWhy = (m, nameOf, placeOf) => {
@@ -11602,9 +11611,9 @@ const drawRetreat = (opt, picked) => {
               const copy = {
                 route: ["Where does the road go?",
                         "Click any route on the map. It becomes a road for every army on the board, yours and theirs \u2014 nothing off the march roll in any season, winter never shuts it, and no ill result on the road table for an army that marches the whole way along it."],
-                region: ["Where does the fort go?",
+                region: ["Where do you want to place a fort?",
                          "Click a region you hold. Your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power. If the region is ever taken, the fort is taken with it."],
-                harbour: [placing.first ? "And the other end?" : "Where does the harbour go?",
+                harbour: [placing.first ? "Where will the sea lane end?" : "Where do you want to place a harbour?",
                           placing.first
                             ? `Click a second region you hold where ships put in. The lane will run from ${territoryName(placing.first)}, and supply will run along it like any other route.`
                             : "Click a region you hold where ships already put in, then a second one. The two are joined by a sea lane, and supply runs along it like any other route."],
@@ -12003,7 +12012,7 @@ const drawRetreat = (opt, picked) => {
                           const choices = [
                             { id: "hold",
                               label: cs.takeable
-                                ? (cs.from ? `Take it from ${cs.from.name}` : "Claim")
+                                ? (cs.from ? `Claim it from ${cs.from.name}` : "Claim")
                                 : "Hold",
                               tip: cs.takeable
                                 ? "Stand your ground and take the region."
@@ -13693,7 +13702,7 @@ const drawRetreat = (opt, picked) => {
                             <button onClick={() => liveRound(briefAt, Math.min(roundCap, lv.round + 1))}
                                     disabled={lv.round >= roundCap}
                                     title={lv.round >= roundCap
-                                      ? `${sc.rounds} rounds, and one more for Drawn-out Conflict. That is the lot.`
+                                      ? `${sc.rounds} rounds, and one more for Drawn-out Conflict.`
                                       : undefined}
                                     className="rounded px-3 py-2 text-sm"
                                     style={lv.round >= roundCap
@@ -13709,11 +13718,9 @@ const drawRetreat = (opt, picked) => {
                         {over && (
                           <p style={{ fontSize: "0.86rem", color: "#9c2b2f", margin: "8px 0 0" }}>
                             {lv.round >= roundCap
-                              ? `That is the ${sc.rounds} rounds gone, and the extra one Drawn-out Conflict `
-                                + "allows. Count the field below — what is still standing and running, or cut "
-                                + "to a quarter — and settle it."
-                              : `That is the ${sc.rounds} rounds gone. Count the field below and settle it — `
-                                + "or play on if Drawn-out Conflict came up, which is worth one more round."}
+                              ? "Drawn-out Conflict completed. Count the field below and settle it."
+                              : `${roundWord(sc.rounds)} rounds completed. Count the field below and settle `
+                                + "it, or play one more round if Drawn-out Conflict came up."}
                           </p>
                         )}
 
@@ -13877,8 +13884,8 @@ const drawRetreat = (opt, picked) => {
                                         disabled={full}
                                         title={cap === null ? undefined
                                           : full
-                                            ? `${cap} regiment${cap === 1 ? "" : "s"} left standing, and ${cap === 1 ? "it is" : "they are"} all claimed`
-                                            : `${cap - got} more to claim \u2014 you have ${cap} regiment${cap === 1 ? "" : "s"} still standing`}
+                                            ? `${cap} unit${cap === 1 ? "" : "s"} left standing, and ${cap === 1 ? "it is" : "they are"} all claimed`
+                                            : `${cap - got} more to claim \u2014 you have ${cap} unit${cap === 1 ? "" : "s"} still standing`}
                                         className="rounded px-2 py-2 text-sm"
                                         style={{ backgroundColor: "transparent",
                                                  border: `1px solid ${RULE}`,

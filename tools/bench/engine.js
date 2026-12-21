@@ -1719,6 +1719,11 @@ const motiveKeyFor = f => {
   if (f.disputed) return "border-dispute";
   return "lost-riches";
 };
+const WORD_FOR = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const roundWord = n => {
+  const w = WORD_FOR[n];
+  return w ? w.charAt(0).toUpperCase() + w.slice(1) : String(n);
+};
 const motiveWhy = (m, nameOf, placeOf) => {
   if (!m) return null;
   const list = ids => ids.map(nameOf).filter(Boolean).join(" and ");
@@ -13406,8 +13411,8 @@ function OldWorldCampaignMap() {
             const g = campaign.generals.find(x => x.id === placing.gid);
             const copy = {
               route: ["Where does the road go?", "Click any route on the map. It becomes a road for every army on the board, yours and theirs \u2014 nothing off the march roll in any season, winter never shuts it, and no ill result on the road table for an army that marches the whole way along it."],
-              region: ["Where does the fort go?", "Click a region you hold. Your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power. If the region is ever taken, the fort is taken with it."],
-              harbour: [placing.first ? "And the other end?" : "Where does the harbour go?", placing.first ? `Click a second region you hold where ships put in. The lane will run from ${territoryName(placing.first)}, and supply will run along it like any other route.` : "Click a region you hold where ships already put in, then a second one. The two are joined by a sea lane, and supply runs along it like any other route."]
+              region: ["Where do you want to place a fort?", "Click a region you hold. Your supply lines may run home to it as well as to your capital, and an enemy attacking into it fights for a seat of power. If the region is ever taken, the fort is taken with it."],
+              harbour: [placing.first ? "Where will the sea lane end?" : "Where do you want to place a harbour?", placing.first ? `Click a second region you hold where ships put in. The lane will run from ${territoryName(placing.first)}, and supply will run along it like any other route.` : "Click a region you hold where ships already put in, then a second one. The two are joined by a sea lane, and supply runs along it like any other route."]
             }[placing.kind] || ["Where does it go?", "Click the map."];
             return _jsxs("div", {
               className: "absolute left-1/2 rounded px-4 py-3",
@@ -13895,7 +13900,7 @@ function OldWorldCampaignMap() {
                         const cs = claimState(g.id);
                         const choices = [{
                           id: "hold",
-                          label: cs.takeable ? cs.from ? `Take it from ${cs.from.name}` : "Claim" : "Hold",
+                          label: cs.takeable ? cs.from ? `Claim it from ${cs.from.name}` : "Claim" : "Hold",
                           tip: cs.takeable ? "Stand your ground and take the region." : "Stay where you are."
                         }, {
                           id: "march",
@@ -16098,7 +16103,7 @@ function OldWorldCampaignMap() {
                       }), _jsx("button", {
                         onClick: () => liveRound(briefAt, Math.min(roundCap, lv.round + 1)),
                         disabled: lv.round >= roundCap,
-                        title: lv.round >= roundCap ? `${sc.rounds} rounds, and one more for Drawn-out Conflict. That is the lot.` : undefined,
+                        title: lv.round >= roundCap ? `${sc.rounds} rounds, and one more for Drawn-out Conflict.` : undefined,
                         className: "rounded px-3 py-2 text-sm",
                         style: lv.round >= roundCap ? {
                           backgroundColor: "transparent",
@@ -16125,7 +16130,7 @@ function OldWorldCampaignMap() {
                       color: "#9c2b2f",
                       margin: "8px 0 0"
                     },
-                    children: lv.round >= roundCap ? `That is the ${sc.rounds} rounds gone, and the extra one Drawn-out Conflict ` + "allows. Count the field below — what is still standing and running, or cut " + "to a quarter — and settle it." : `That is the ${sc.rounds} rounds gone. Count the field below and settle it — ` + "or play on if Drawn-out Conflict came up, which is worth one more round."
+                    children: lv.round >= roundCap ? "Drawn-out Conflict completed. Count the field below and settle it." : `${roundWord(sc.rounds)} rounds completed. Count the field below and settle ` + "it, or play one more round if Drawn-out Conflict came up."
                   }), isHost && gens.length > 1 && _jsxs("div", {
                     style: {
                       marginTop: 12,
@@ -16301,7 +16306,7 @@ function OldWorldCampaignMap() {
                                 });
                               },
                               disabled: full,
-                              title: cap === null ? undefined : full ? `${cap} regiment${cap === 1 ? "" : "s"} left standing, and ${cap === 1 ? "it is" : "they are"} all claimed` : `${cap - got} more to claim \u2014 you have ${cap} regiment${cap === 1 ? "" : "s"} still standing`,
+                              title: cap === null ? undefined : full ? `${cap} unit${cap === 1 ? "" : "s"} left standing, and ${cap === 1 ? "it is" : "they are"} all claimed` : `${cap - got} more to claim \u2014 you have ${cap} unit${cap === 1 ? "" : "s"} still standing`,
                               className: "rounded px-2 py-2 text-sm",
                               style: {
                                 backgroundColor: "transparent",
