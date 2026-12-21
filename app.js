@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "66e2d95a45";
+const BUILD = "43f11b9272";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -5926,6 +5926,16 @@ const sectionsFor = u => {
   return out;
 };
 
+/* What a budget section would actually offer, worked out before the
+   page is opened rather than after: an allowance whose types nothing
+   in the catalogue answers to has nothing to show, and a page with
+   nothing on it is not worth the tap. */
+const sectionEmpty = (sec, items) => {
+  if (!sec.budget) return false;
+  const want = sec.entries[0].o.types || [];
+  return !(items || []).some(it => !want.length || want.includes(it.type));
+};
+
 /* An allowance can depend on something being bought first - a magic
    standard needs a standard bearer. */
 const sectionLocked = (u, sec) => {
@@ -6078,14 +6088,7 @@ function UnitEditor({
           },
           children: r.page || ""
         })]
-      }, r.name)), _jsx("p", {
-        className: "text-sm",
-        style: {
-          color: col.faint,
-          marginTop: 8
-        },
-        children: "Rule text lives on the rules index, with the errata already folded in."
-      })]
+      }, r.name))]
     });
     if (sec.key === "magic") {
       const mine = (u.lores || []).map(k => ({
@@ -6102,14 +6105,7 @@ function UnitEditor({
           style: {
             color: col.faint
           },
-          children: "No lores loaded."
-        }), mine.length > 1 && _jsx("p", {
-          className: "text-sm",
-          style: {
-            color: col.faint,
-            marginBottom: 4
-          },
-          children: "A wizard knows one lore. Pick the one this one studies."
+          children: "Select a Lore"
         }), mine.map(l => _jsxs("div", {
           style: {
             padding: "7px 0",
@@ -6184,12 +6180,6 @@ function UnitEditor({
             marginBottom: 4
           },
           children: e.o.note
-        }), choices.length === 0 && _jsx("p", {
-          className: "text-sm",
-          style: {
-            color: col.faint
-          },
-          children: "Nothing available here."
         }), choices.map(it => {
           const on = chosen.some(x => x.name === it.name);
           const wouldBust = cap > 0 && !on && spentOn(u, e.i) + num(it.pts) > cap;
@@ -6412,7 +6402,7 @@ function UnitEditor({
         },
         children: ["× ", unitPer(u), " = ", unitPer(u) * n]
       })]
-    }), secs.map(sec => {
+    }), secs.filter(sec => !sectionEmpty(sec, items)).map(sec => {
       const locked = sectionLocked(u, sec);
       return _jsxs("button", {
         onClick: () => !locked && setSection(sec.key),
@@ -6755,7 +6745,7 @@ function UnitPicker({
           color: INK.muted,
           padding: "18px 4px"
         },
-        children: "Nothing in the catalogue answers to that."
+        children: "No results"
       }), groups.map(g => {
         const on = shown(g);
         if (term && !g.rows.length) return null;
@@ -8360,20 +8350,8 @@ function ArmyCards({
                       fontWeight: 600
                     },
                     children: l.name
-                  }), l.name && l.effect ? " · " : "", flavour ? l.effect : ruleOnly(l.effect), l.kind !== "vow" && !l.moves && _jsx("span", {
-                    style: {
-                      color: col.faint
-                    },
-                    children: "\xA0°"
-                  })]
-                }, i)), bear.lines.some(l => l.kind !== "vow" && !l.moves) && _jsx("div", {
-                  style: {
-                    fontSize: "0.72rem",
-                    color: col.faint,
-                    marginTop: 2
-                  },
-                  children: "° carried, but nothing on the profile moves"
-                })]
+                  }), l.name && l.effect ? " · " : "", flavour ? l.effect : ruleOnly(l.effect)]
+                }, i))]
               })]
             }), _jsxs("div", {
               className: "card-body",
@@ -8455,7 +8433,7 @@ function ArmyCards({
                   color: col.faint,
                   marginTop: 6
                 },
-                children: "No lore chosen yet — pick one on the unit's Magic page."
+                children: "Please select a Lore in the List Builder page"
               }), myLores.length > 0 && _jsx(Section, {
                 name: "Magic",
                 keyName: "magic",
@@ -12176,7 +12154,7 @@ function OldWorldCampaignMap() {
       return k;
     });
     const who = o.knight !== undefined ? t.roster[o.knight].name : null;
-    const tail = o.kind === "honour" ? `${who} is raised: ${HONOURS[o.mark - 1].name}` : o.kind === "disgrace" ? `${who} is marked: ${DISGRACES[o.mark - 1].name}` : o.kind === "redeem" ? `${who} rides out from under ${DISGRACES[o.mark - 1].name}` : "and nothing changes hands";
+    const tail = o.kind === "honour" ? `${who} is raised: ${HONOURS[o.mark - 1].name}` : o.kind === "disgrace" ? `${who} is marked: ${DISGRACES[o.mark - 1].name}` : o.kind === "redeem" ? `${who} is free of ${DISGRACES[o.mark - 1].name}` : "and nothing changes hands";
     commit(c => ({
       ...c,
       retinue: {
@@ -14060,7 +14038,7 @@ function OldWorldCampaignMap() {
     children: [_jsxs("button", {
       onClick: takeBackOrder,
       "aria-label": "Take back the order",
-      title: "Forget this order and choose again. Nobody has seen it.",
+      title: "Forget this order and choose again.",
       className: "text-xs rounded px-2 py-1.5 shrink-0",
       style: {
         ...ghost,
@@ -14306,7 +14284,7 @@ function OldWorldCampaignMap() {
               }, 60);
             },
             "aria-label": "War chest",
-            title: "Campaign points — what you have, and what they buy",
+            title: "Campaign points",
             className: "text-xs rounded px-2 py-1.5 shrink-0",
             style: {
               ...ghost,
@@ -14319,7 +14297,7 @@ function OldWorldCampaignMap() {
           }), isHost && _jsxs("button", {
             onClick: () => setShowHub(true),
             "aria-label": "The workings",
-            title: "Every figure and table the campaign runs on",
+            title: "Change values for the campaign",
             className: "text-xs rounded px-2 py-1.5 shrink-0",
             style: {
               ...ghost,
@@ -14332,7 +14310,7 @@ function OldWorldCampaignMap() {
           }), isHost && _jsx("button", {
             onClick: () => setPanelOpen(v => !v),
             "aria-label": "Admin",
-            title: "Rounds, muster, generals, armies and the pieces on the map",
+            title: "Admin",
             className: "text-xs rounded px-2 py-1.5 shrink-0",
             style: {
               ...ghost,
@@ -15477,7 +15455,7 @@ function OldWorldCampaignMap() {
                 style: {
                   color: INK.muted
                 },
-                children: "No battles fought yet — only the land count means anything so far."
+                children: "No battles fought yet"
               })]
             }, "board")];
           })(), _jsxs("div", {
@@ -16532,7 +16510,7 @@ function OldWorldCampaignMap() {
                     style: {
                       color: INK.muted
                     },
-                    children: "Everything a general needs. The map is shared — everyone sees the same one, as it stands now."
+                    children: "Everything a general needs."
                   })]
                 }), _jsx("button", {
                   onClick: () => setRulesOpen(false),
@@ -17115,15 +17093,9 @@ function OldWorldCampaignMap() {
                   ...serif,
                   fontSize: "1.5rem",
                   color: INK.paper,
-                  marginBottom: 4
+                  marginBottom: 20
                 },
                 children: "Who's playing on this device?"
-              }), _jsx("p", {
-                className: "text-sm mb-5",
-                style: {
-                  color: INK.muted
-                },
-                children: "Pick once and this device remembers you. It's how the map knows whose turn it is."
               }), _jsx("div", {
                 className: "flex flex-col gap-2 overflow-y-auto",
                 style: {
@@ -17585,7 +17557,7 @@ function OldWorldCampaignMap() {
                           style: {
                             color: INK.muted
                           },
-                          children: "Points come in at every reveal: for the ground you hold, for the line home behind your army, and for every battle you turn up to — more for winning it."
+                          children: "Points are earned at the start of each round for the ground you hold, the line home behind your army, and for every battle you engage in."
                         }), _jsxs("div", {
                           children: [_jsxs("div", {
                             className: "text-xs mb-1",
@@ -17615,13 +17587,13 @@ function OldWorldCampaignMap() {
                               style: {
                                 color: INK.muted
                               },
-                              children: "At the top of the ladder."
+                              children: "Your army cannot grow any larger."
                             }), _jsx("span", {
                               className: "text-xs leading-snug flex-1",
                               style: {
                                 color: INK.muted
                               },
-                              children: "Permanent. Anyone who meets you below your muster rolls a boon for every 250 they give away."
+                              children: "Permanent. Anyone who meets you below your muster rolls a boon for every 250 points less than you they have."
                             })]
                           })]
                         }), _jsxs("div", {
@@ -17715,7 +17687,7 @@ function OldWorldCampaignMap() {
                   style: {
                     color: INK.muted
                   },
-                  children: "Turn order. Change it with the arrows in the Armies panel."
+                  children: "Turn order"
                 }), isHost ? _jsxs("button", {
                   onClick: startCampaign,
                   className: "w-full rounded py-2 text-sm",
@@ -18163,12 +18135,12 @@ function OldWorldCampaignMap() {
                             children: mark.name
                           }), ": ", mark.effect]
                         }), o.kind === "redeem" && _jsxs(_Fragment, {
-                          children: [who, " rides out from under ", _jsx("span", {
+                          children: [who, " is free of ", _jsx("span", {
                             style: {
                               color: tone
                             },
                             children: mark.name
-                          }), ". The mark is struck from the rolls."]
+                          }), "."]
                         }), o.kind === "disgrace" && _jsxs(_Fragment, {
                           children: [who, " is marked by it — ", _jsx("span", {
                             style: {
@@ -18516,7 +18488,7 @@ function OldWorldCampaignMap() {
                           fontSize: "0.78rem",
                           color: FAINT
                         },
-                        children: "Put points in as they are scored. The battle is filed from this, so there is no tally at the end."
+                        children: "Enter the points you earned each round."
                       })]
                     }), _jsxs("div", {
                       className: "flex gap-1",
@@ -18820,7 +18792,7 @@ function OldWorldCampaignMap() {
                             fontSize: "0.8rem",
                             color: FAINT
                           },
-                          children: "No muster list for the other side, so points go in below."
+                          children: "No muster list for the other side, enter points manually below."
                         }) : _jsx("div", {
                           className: "flex flex-wrap",
                           style: {
@@ -19087,7 +19059,7 @@ function OldWorldCampaignMap() {
                             color: FAINT,
                             margin: "10px 0 4px"
                           },
-                          children: "Who was left holding the ground?"
+                          children: "Who emerged victorious?"
                         }), _jsxs("div", {
                           className: "flex flex-wrap",
                           style: {
@@ -19242,7 +19214,7 @@ function OldWorldCampaignMap() {
                           marginBottom: 12
                         },
                         children: [_jsx(H, {
-                          children: "Boons · for giving away the points"
+                          children: "Boons · Compensation for smaller force"
                         }), owed.map(g => _jsxs("div", {
                           style: {
                             marginTop: 3
@@ -19324,7 +19296,7 @@ function OldWorldCampaignMap() {
                             children: "25"
                           }), " for every enemy standard taken as a trophy, and", " ", _jsx("strong", {
                             children: "25"
-                          }), " more if their Battle Standard Bearer goes the same way as the General. Generals Companion p27."]
+                          }), " more for their Battle Standard Bearer. Generals Companion p27."]
                         }), _jsx("div", {
                           style: {
                             height: 10
@@ -19480,7 +19452,7 @@ function OldWorldCampaignMap() {
                               }), " ", g.name]
                             }), notes.length === 0 ? _jsx(P, {
                               muted: true,
-                              children: "Nothing but the army list."
+                              children: "No additional effects."
                             }) : notes.map(([t, d], i) => _jsxs(P, {
                               children: [_jsxs("strong", {
                                 children: [t, "."]
@@ -19595,7 +19567,7 @@ function OldWorldCampaignMap() {
                             fontSize: "1.2rem"
                           },
                           children: lg.heir
-                        }), " takes up the march, bearing nothing."]
+                        }), " takes up the march, unsullied by the gods."]
                       })]
                     })]
                   }) : _jsxs(_Fragment, {
@@ -19653,7 +19625,7 @@ function OldWorldCampaignMap() {
                         style: {
                           color: INK.muted
                         },
-                        children: "Keep what he has. Nothing gained, nothing risked."
+                        children: "Refuse their gifts. Nothing risked, but nothing gained."
                       })]
                     })]
                   }), gl.gifts.length > 0 && _jsxs("div", {
@@ -20106,7 +20078,7 @@ function OldWorldCampaignMap() {
                             style: {
                               color: INK.muted
                             },
-                            children: "One boon for every 250 points given away to the largest army, and no two the same."
+                            children: "One boon for every 250 points less than the larger army. No duplicates"
                           })]
                         });
                       })(), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => g && ((campaign.retinue || {})[g.id] || []).some(k => (k.honours || []).length || (k.disgraces || []).length)).map(g => _jsx(Row, {
@@ -20342,7 +20314,7 @@ function OldWorldCampaignMap() {
                           style: {
                             color: INK.muted
                           },
-                          children: "Nothing from the road or the camp — this army fights as it stands."
+                          children: "No effect from the road or the camp. Fight as you are."
                         })]
                       })]
                     }, gid);

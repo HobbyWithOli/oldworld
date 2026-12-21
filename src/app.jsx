@@ -4415,6 +4415,16 @@ const sectionsFor = (u) => {
   return out;
 };
 
+/* What a budget section would actually offer, worked out before the
+   page is opened rather than after: an allowance whose types nothing
+   in the catalogue answers to has nothing to show, and a page with
+   nothing on it is not worth the tap. */
+const sectionEmpty = (sec, items) => {
+  if (!sec.budget) return false;
+  const want = sec.entries[0].o.types || [];
+  return !(items || []).some((it) => !want.length || want.includes(it.type));
+};
+
 /* An allowance can depend on something being bought first - a magic
    standard needs a standard bearer. */
 const sectionLocked = (u, sec) => {
@@ -4503,9 +4513,6 @@ function UnitEditor({ u, items, lores, col, editable, onSet, onBack, role, bound
               <span className="text-sm" style={{ color: col.faint }}>{r.page || ""}</span>
             </div>
           ))}
-          <p className="text-sm" style={{ color: col.faint, marginTop: 8 }}>
-            Rule text lives on the rules index, with the errata already folded in.
-          </p>
         </div>
       );
 
@@ -4514,12 +4521,7 @@ function UnitEditor({ u, items, lores, col, editable, onSet, onBack, role, bound
       return (
         <div>
           <Head name="Magic" right={tally(sec)} onBackTo={() => setSection(null)} />
-          {mine.length === 0 && <p className="text-sm" style={{ color: col.faint }}>No lores loaded.</p>}
-          {mine.length > 1 && (
-            <p className="text-sm" style={{ color: col.faint, marginBottom: 4 }}>
-              A wizard knows one lore. Pick the one this one studies.
-            </p>
-          )}
+          {mine.length === 0 && <p className="text-sm" style={{ color: col.faint }}>Select a Lore</p>}
           {mine.map((l) => (
             <div key={l.key} style={{ padding: "7px 0", borderBottom: `1px solid ${col.rule}`,
                                       opacity: !u.lore || u.lore === l.key ? 1 : 0.45 }}>
@@ -4556,7 +4558,6 @@ function UnitEditor({ u, items, lores, col, editable, onSet, onBack, role, bound
         <div>
           <Head name={sec.name} right={tally(sec)} onBackTo={() => setSection(null)} />
           {e.o.note && <p className="text-sm" style={{ color: col.faint, marginBottom: 4 }}>{e.o.note}</p>}
-          {choices.length === 0 && <p className="text-sm" style={{ color: col.faint }}>Nothing available here.</p>}
           {choices.map((it) => {
             const on = chosen.some((x) => x.name === it.name);
             const wouldBust = cap > 0 && !on && spentOn(u, e.i) + num(it.pts) > cap;
@@ -4667,7 +4668,7 @@ function UnitEditor({ u, items, lores, col, editable, onSet, onBack, role, bound
           <span className="tnum text-sm" style={{ color: col.faint }}>× {unitPer(u)} = {unitPer(u) * n}</span>
         </div>
       )}
-      {secs.map((sec) => {
+      {secs.filter((sec) => !sectionEmpty(sec, items)).map((sec) => {
         const locked = sectionLocked(u, sec);
         return (
           <button key={sec.key} onClick={() => !locked && setSection(sec.key)} disabled={!!locked}
@@ -4863,7 +4864,7 @@ function UnitPicker({ catalogue, roster, col, onAdd, onClose }) {
 
         {groups.every((g) => !g.rows.length) && (
           <p style={{ ...serif, fontSize: "0.9rem", color: INK.muted, padding: "18px 4px" }}>
-            Nothing in the catalogue answers to that.
+            No results
           </p>
         )}
 
@@ -5893,20 +5894,8 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
                             {l.name && <span style={{ fontWeight: 600 }}>{l.name}</span>}
                             {l.name && l.effect ? " · " : ""}
                             {flavour ? l.effect : ruleOnly(l.effect)}
-                            {/* Most marks move a column on the profile above and
-                                you can see them do it. Some read like they should
-                                and do not, so say which those are rather than
-                                leave somebody hunting for the change. */}
-                            {l.kind !== "vow" && !l.moves && (
-                              <span style={{ color: col.faint }}>&nbsp;°</span>
-                            )}
                           </div>
                         ))}
-                        {bear.lines.some((l) => l.kind !== "vow" && !l.moves) && (
-                          <div style={{ fontSize: "0.72rem", color: col.faint, marginTop: 2 }}>
-                            ° carried, but nothing on the profile moves
-                          </div>
-                        )}
                       </div>
                     )}
                   </button>
@@ -5959,7 +5948,7 @@ function ArmyCards({ general, roster, catalogue, items, lores, base = RULES_BASE
 
                   {loreUnset && (
                     <p style={{ fontSize: "0.8rem", color: col.faint, marginTop: 6 }}>
-                      No lore chosen yet — pick one on the unit's Magic page.
+                      Please select a Lore in the List Builder page
                     </p>
                   )}
                   {myLores.length > 0 && (
@@ -8776,7 +8765,7 @@ export default function OldWorldCampaignMap() {
     const tail =
       o.kind === "honour" ? `${who} is raised: ${HONOURS[o.mark - 1].name}`
       : o.kind === "disgrace" ? `${who} is marked: ${DISGRACES[o.mark - 1].name}`
-      : o.kind === "redeem" ? `${who} rides out from under ${DISGRACES[o.mark - 1].name}`
+      : o.kind === "redeem" ? `${who} is free of ${DISGRACES[o.mark - 1].name}`
       : "and nothing changes hands";
     commit(
       (c) => ({
@@ -10160,7 +10149,7 @@ const drawRetreat = (opt, picked) => {
       <button
         onClick={takeBackOrder}
         aria-label="Take back the order"
-        title="Forget this order and choose again. Nobody has seen it."
+        title="Forget this order and choose again."
         className="text-xs rounded px-2 py-1.5 shrink-0"
         style={{ ...ghost, color: INK.muted, backgroundColor: INK.night }}
       >
@@ -10478,7 +10467,7 @@ const drawRetreat = (opt, picked) => {
                   }, 60);
                 }}
                 aria-label="War chest"
-                title="Campaign points — what you have, and what they buy"
+                title="Campaign points"
                 className="text-xs rounded px-2 py-1.5 shrink-0"
                 style={{ ...ghost, color: cpOf(campaign, me) ? "#d0a04a" : INK.muted }}
               >
@@ -10495,7 +10484,7 @@ const drawRetreat = (opt, picked) => {
               <button
                 onClick={() => setShowHub(true)}
                 aria-label="The workings"
-                title="Every figure and table the campaign runs on"
+                title="Change values for the campaign"
                 className="text-xs rounded px-2 py-1.5 shrink-0"
                 style={{ ...ghost, color: tuneCount ? "#d0a04a" : INK.muted }}
               >
@@ -10509,7 +10498,7 @@ const drawRetreat = (opt, picked) => {
               <button
                 onClick={() => setPanelOpen((v) => !v)}
                 aria-label="Admin"
-                title="Rounds, muster, generals, armies and the pieces on the map"
+                title="Admin"
                 className="text-xs rounded px-2 py-1.5 shrink-0"
                 style={{ ...ghost, color: panelOpen ? INK.accent : INK.muted }}
               >
@@ -11406,7 +11395,7 @@ const drawRetreat = (opt, picked) => {
 
                   {!fought && (
                     <p className="px-4 py-3 text-xs" style={{ color: INK.muted }}>
-                      No battles fought yet — only the land count means anything so far.
+                      No battles fought yet
                     </p>
                   )}
                 </div>,
@@ -12220,7 +12209,7 @@ const drawRetreat = (opt, picked) => {
                     <div className="flex-1 min-w-0">
                       <h2 style={{ ...serif, fontSize: "1.8rem", color: INK.paper }}>How the campaign works</h2>
                       <p className="text-sm mt-1" style={{ color: INK.muted }}>
-                        Everything a general needs. The map is shared — everyone sees the same one, as it stands now.
+                        Everything a general needs.
                       </p>
                     </div>
                     <button onClick={() => setRulesOpen(false)} aria-label="Close"
@@ -12601,11 +12590,8 @@ const drawRetreat = (opt, picked) => {
               <div className="absolute inset-0 flex items-center justify-center px-4"
                    style={{ zIndex: 30, backgroundColor: "rgba(8,12,15,0.93)" }}>
                 <div className="w-full" style={{ maxWidth: 420 }}>
-                  <p style={{ ...serif, fontSize: "1.5rem", color: INK.paper, marginBottom: 4 }}>
+                  <p style={{ ...serif, fontSize: "1.5rem", color: INK.paper, marginBottom: 20 }}>
                     Who's playing on this device?
-                  </p>
-                  <p className="text-sm mb-5" style={{ color: INK.muted }}>
-                    Pick once and this device remembers you. It's how the map knows whose turn it is.
                   </p>
 
                   <div className="flex flex-col gap-2 overflow-y-auto" style={{ maxHeight: "58vh" }}>
@@ -12975,9 +12961,9 @@ const drawRetreat = (opt, picked) => {
                                 </p>
                               ) : (
                                 <p className="text-xs leading-snug" style={{ color: INK.muted }}>
-                                  Points come in at every reveal: for the ground you hold,
-                                  for the line home behind your army, and for every battle
-                                  you turn up to — more for winning it.
+                                  Points are earned at the start of each round for the ground
+                                  you hold, the line home behind your army, and for every battle
+                                  you engage in.
                                 </p>
                               )}
 
@@ -13002,12 +12988,12 @@ const drawRetreat = (opt, picked) => {
                                     </button>
                                   ) : (
                                     <span className="text-xs" style={{ color: INK.muted }}>
-                                      At the top of the ladder.
+                                      Your army cannot grow any larger.
                                     </span>
                                   )}
                                   <span className="text-xs leading-snug flex-1" style={{ color: INK.muted }}>
                                     Permanent. Anyone who meets you below your muster rolls
-                                    a boon for every 250 they give away.
+                                    a boon for every 250 points less than you they have.
                                   </span>
                                 </div>
                               </div>
@@ -13085,7 +13071,7 @@ const drawRetreat = (opt, picked) => {
                           ))}
                         </div>
                         <p className="text-xs leading-snug" style={{ color: INK.muted }}>
-                          Turn order. Change it with the arrows in the Armies panel.
+                          Turn order
                         </p>
                         {isHost ? (
                           <button onClick={startCampaign} className="w-full rounded py-2 text-sm"
@@ -13398,7 +13384,7 @@ const drawRetreat = (opt, picked) => {
                                 )}
                                 {o.kind === "redeem" && (
                                   <>
-                                    {who} rides out from under <span style={{ color: tone }}>{mark.name}</span>. The mark is struck from the rolls.
+                                    {who} is free of <span style={{ color: tone }}>{mark.name}</span>.
                                   </>
                                 )}
                                 {o.kind === "disgrace" && (
@@ -13679,7 +13665,7 @@ const drawRetreat = (opt, picked) => {
                               </span>
                             </div>
                             <div style={{ fontSize: "0.78rem", color: FAINT }}>
-                              Put points in as they are scored. The battle is filed from this, so there is no tally at the end.
+                              Enter the points you earned each round.
                             </div>
                           </div>
                           <div className="flex gap-1">
@@ -13947,7 +13933,7 @@ const drawRetreat = (opt, picked) => {
                                 </div>
                                 {theirs.length === 0 ? (
                                   <div style={{ fontSize: "0.8rem", color: FAINT }}>
-                                    No muster list for the other side, so points go in below.
+                                    No muster list for the other side, enter points manually below.
                                   </div>
                                 ) : (
                                   <div className="flex flex-wrap" style={{ gap: 5 }}>
@@ -14179,7 +14165,7 @@ const drawRetreat = (opt, picked) => {
                                 </P>
 
                                 <div style={{ fontSize: "0.78rem", color: FAINT, margin: "10px 0 4px" }}>
-                                  Who was left holding the ground?
+                                  Who emerged victorious?
                                 </div>
                                 <div className="flex flex-wrap" style={{ gap: 5 }}>
                                   {gens.map((g) => {
@@ -14281,7 +14267,7 @@ const drawRetreat = (opt, picked) => {
                       return (
                         <div style={{ border: `1px solid ${FAINT}`, borderRadius: 4,
                                       padding: "7px 10px", marginBottom: 12 }}>
-                          <H>Boons · for giving away the points</H>
+                          <H>Boons · Compensation for smaller force</H>
                           {owed.map((g) => (
                             <div key={`bn-${g.id}`} style={{ marginTop: 3 }}>
                               <P>
@@ -14331,7 +14317,7 @@ const drawRetreat = (opt, picked) => {
                           On top of what you win for the ground and for what you kill:{" "}
                           <strong>50</strong> if the enemy General is slain, has fled, or is fleeing at the end;{" "}
                           <strong>25</strong> for every enemy standard taken as a trophy, and{" "}
-                          <strong>25</strong> more if their Battle Standard Bearer goes the same way as the General.
+                          <strong>25</strong> more for their Battle Standard Bearer.
                           Generals Companion p27.
                         </P>
 
@@ -14458,7 +14444,7 @@ const drawRetreat = (opt, picked) => {
                                   <span style={{ color: g.color }}>■</span> {g.name}
                                 </div>
                                 {notes.length === 0 ? (
-                                  <P muted>Nothing but the army list.</P>
+                                  <P muted>No additional effects.</P>
                                 ) : notes.map(([t, d], i) => (
                                   <P key={i}><strong>{t}.</strong> {d}</P>
                                 ))}
@@ -14529,7 +14515,7 @@ const drawRetreat = (opt, picked) => {
                               </p>
                               <p className="text-sm leading-snug mt-1" style={{ color: "#c9683f" }}>{p.doom}</p>
                               <p className="text-sm leading-snug mt-2" style={{ color: INK.paper }}>
-                                <span style={{ ...serif, fontSize: "1.2rem" }}>{lg.heir}</span> takes up the march, bearing nothing.
+                                <span style={{ ...serif, fontSize: "1.2rem" }}>{lg.heir}</span> takes up the march, unsullied by the gods.
                               </p>
                             </>
                           )}
@@ -14555,7 +14541,7 @@ const drawRetreat = (opt, picked) => {
                                   style={{ border: `1px solid ${INK.rule}`, cursor: "pointer" }}>
                             <span className="block" style={{ ...serif, fontSize: "1.1rem", color: INK.paper }}>{p.refuse}</span>
                             <span className="block text-sm" style={{ color: INK.muted }}>
-                              Keep what he has. Nothing gained, nothing risked.
+                              Refuse their gifts. Nothing risked, but nothing gained.
                             </span>
                           </button>
                         </>
@@ -14853,8 +14839,8 @@ const drawRetreat = (opt, picked) => {
                                         );
                                       })}
                                       <span className="block mt-1" style={{ color: INK.muted }}>
-                                        One boon for every 250 points given away to the largest
-                                        army, and no two the same.
+                                        One boon for every 250 points less than the larger army.
+                                        No duplicates
                                       </span>
                                     </Row>
                                   );
@@ -15045,7 +15031,7 @@ const drawRetreat = (opt, picked) => {
                                   </span>
                                 ) : (
                                   <span className="block text-sm" style={{ color: INK.muted }}>
-                                    Nothing from the road or the camp — this army fights as it stands.
+                                    No effect from the road or the camp. Fight as you are.
                                   </span>
                                 )}
                               </span>
