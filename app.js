@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "23a6d7c002";
+const BUILD = "cb42dee643";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -6323,14 +6323,14 @@ function UnitEditor({
           color: col.faint,
           flex: 1
         },
-        children: "Called"
+        children: "Name"
       }), editable ? _jsx("input", {
         defaultValue: titleOf(u),
         onBlur: ev => onSet(u.id, {
           title: ev.target.value.trim().slice(0, 60)
         }),
         placeholder: u.name,
-        "aria-label": `What this ${u.name} is called`,
+        "aria-label": `Name for this ${u.name}`,
         style: {
           ...serif,
           fontSize: "0.95rem",
@@ -14291,7 +14291,7 @@ function OldWorldCampaignMap() {
                 });
               }, 60);
             },
-            "aria-label": "War chest",
+            "aria-label": "Campaign Points",
             title: "Campaign points",
             className: "text-xs rounded px-2 py-1.5 shrink-0",
             style: {
@@ -14300,7 +14300,7 @@ function OldWorldCampaignMap() {
             },
             children: ["⛁ ", _jsx("span", {
               className: "hidden sm:inline",
-              children: "war chest · "
+              children: "campaign points · "
             }), cpOf(campaign, me)]
           }), isHost && _jsxs("button", {
             onClick: () => setShowHub(true),
@@ -17485,41 +17485,9 @@ function OldWorldCampaignMap() {
                 const got = last.find(x => x.generalId === gid) || null;
                 const upCost = musterUpCost(steps);
                 const canUp = canRaiseMuster(campaign, gid);
-                return _jsxs("div", {
+                return _jsx("div", {
                   id: "war-chest",
-                  className: "rounded px-2 py-2",
-                  style: {
-                    border: `1px solid ${INK.rule}`,
-                    backgroundColor: "rgba(255,255,255,0.025)"
-                  },
-                  children: [_jsxs("button", {
-                    onClick: () => setShowChest(v => !v),
-                    className: "w-full bg-transparent border-none text-left flex items-baseline gap-2",
-                    style: {
-                      cursor: "pointer",
-                      padding: 0
-                    },
-                    children: [_jsx("span", {
-                      style: {
-                        ...serif,
-                        fontSize: "0.95rem",
-                        color: INK.paper
-                      },
-                      children: "War chest"
-                    }), _jsxs("span", {
-                      className: "text-xs flex-1 truncate",
-                      style: {
-                        color: have ? "#d0a04a" : INK.muted
-                      },
-                      children: [have, " point", have === 1 ? "" : "s", steps ? ` · ${musterFor(campaign, gid)} muster` : "", mine.length ? ` · ${mine.length} raised` : ""]
-                    }), _jsx("span", {
-                      className: "text-xs",
-                      style: {
-                        color: INK.muted
-                      },
-                      children: showChest ? "\u25be" : "\u25b8"
-                    })]
-                  }), showChest && createPortal(_jsx("div", {
+                  children: showChest && createPortal(_jsx("div", {
                     className: "fixed inset-0 overflow-y-auto",
                     style: {
                       zIndex: 70,
@@ -17539,7 +17507,7 @@ function OldWorldCampaignMap() {
                             fontSize: "1.5rem",
                             color: INK.paper
                           },
-                          children: "War chest"
+                          children: "Campaign Points"
                         }), _jsxs("span", {
                           className: "flex-1 text-sm",
                           style: {
@@ -17669,7 +17637,7 @@ function OldWorldCampaignMap() {
                         })]
                       })]
                     })
-                  }), document.body)]
+                  }), document.body)
                 });
               })(), whoPanel, !turn.running ? _jsxs(_Fragment, {
                 children: [_jsx("div", {
@@ -22889,7 +22857,7 @@ const TUNABLES = [{
   }
 }, {
   key: "UPGRADES",
-  group: "War chest",
+  group: "Campaign Points",
   label: "What campaign points can be spent on",
   read: () => UPGRADES,
   write: v => {
@@ -22897,7 +22865,7 @@ const TUNABLES = [{
   }
 }, {
   key: "CP_GROUND_FULL",
-  group: "War chest",
+  group: "Campaign Points",
   label: "Regions paid at the full rate",
   read: () => CP_GROUND_FULL,
   write: v => {
@@ -22905,7 +22873,7 @@ const TUNABLES = [{
   }
 }, {
   key: "CP_FOUGHT",
-  group: "War chest",
+  group: "Campaign Points",
   label: "Earned for fighting a battle",
   read: () => CP_FOUGHT,
   write: v => {
@@ -22913,7 +22881,7 @@ const TUNABLES = [{
   }
 }, {
   key: "CP_WON",
-  group: "War chest",
+  group: "Campaign Points",
   label: "Earned on top for winning it",
   read: () => CP_WON,
   write: v => {
@@ -22921,7 +22889,7 @@ const TUNABLES = [{
   }
 }, {
   key: "CP_SUPPLY_SHORT",
-  group: "War chest",
+  group: "Campaign Points",
   label: "A supply line this long pays",
   read: () => CP_SUPPLY_SHORT,
   write: v => {
@@ -22929,7 +22897,7 @@ const TUNABLES = [{
   }
 }, {
   key: "CP_SUPPLY_LONG",
-  group: "War chest",
+  group: "Campaign Points",
   label: "And this long pays double",
   read: () => CP_SUPPLY_LONG,
   write: v => {
@@ -22937,7 +22905,7 @@ const TUNABLES = [{
   }
 }, {
   key: "DEPOT_CAP",
-  group: "War chest",
+  group: "Campaign Points",
   label: "How far a depot reaches",
   read: () => DEPOT_CAP,
   write: v => {
@@ -22945,7 +22913,7 @@ const TUNABLES = [{
   }
 }, {
   key: "SUPPLY_CAP",
-  group: "War chest",
+  group: "Campaign Points",
   label: "How far a supply line reaches",
   read: () => SUPPLY_CAP,
   write: v => {
@@ -22953,7 +22921,7 @@ const TUNABLES = [{
   }
 }, {
   key: "STRANDED_PENALTY",
-  group: "War chest",
+  group: "Campaign Points",
   label: "What being cut off costs",
   read: () => STRANDED_PENALTY,
   write: v => {

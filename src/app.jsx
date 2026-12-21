@@ -4631,11 +4631,11 @@ function UnitEditor({ u, items, lores, col, editable, onSet, onBack, role, bound
           campaign's own track shows once the two are bound. */}
       {u.cat === "character" && (
         <div className="flex items-baseline gap-2" style={row}>
-          <span style={{ fontSize: "0.95rem", color: col.faint, flex: 1 }}>Called</span>
+          <span style={{ fontSize: "0.95rem", color: col.faint, flex: 1 }}>Name</span>
           {editable ? (
             <input key={`t-${u.id}`} defaultValue={titleOf(u)}
                    onBlur={(ev) => onSet(u.id, { title: ev.target.value.trim().slice(0, 60) })}
-                   placeholder={u.name} aria-label={`What this ${u.name} is called`}
+                   placeholder={u.name} aria-label={`Name for this ${u.name}`}
                    style={{ ...serif, fontSize: "0.95rem", width: "11em", textAlign: "right", color: col.ink,
                             background: "transparent", border: "none", borderBottom: `1px dashed ${col.rule}` }} />
           ) : <span style={{ ...serif }}>{callOf(u)}</span>}
@@ -10475,12 +10475,12 @@ const drawRetreat = (opt, picked) => {
                     if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
                   }, 60);
                 }}
-                aria-label="War chest"
+                aria-label="Campaign Points"
                 title="Campaign points"
                 className="text-xs rounded px-2 py-1.5 shrink-0"
                 style={{ ...ghost, color: cpOf(campaign, me) ? "#d0a04a" : INK.muted }}
               >
-                ⛁ <span className="hidden sm:inline">war chest · </span>{cpOf(campaign, me)}
+                ⛁ <span className="hidden sm:inline">campaign points · </span>{cpOf(campaign, me)}
               </button>
             )}
 
@@ -12904,9 +12904,11 @@ const drawRetreat = (opt, picked) => {
                       );
                     })()}
 
-                    {/* The war chest. Points are a currency rather than a
-                        score, so this says what you have and what it
-                        buys, and nothing about who is ahead. */}
+                    {/* Campaign points. The row that used to sit here is
+                        gone: the top bar already carries the button and
+                        the total, and two ways in to the same screen is
+                        one more than the panel has room for. What stays
+                        is the screen itself, which the bar opens. */}
                     {(() => {
                       const gid = me || null;
                       if (!gid || draft) return null;
@@ -12918,24 +12920,7 @@ const drawRetreat = (opt, picked) => {
                       const upCost = musterUpCost(steps);
                       const canUp = canRaiseMuster(campaign, gid);
                       return (
-                        <div id="war-chest" className="rounded px-2 py-2"
-                             style={{ border: `1px solid ${INK.rule}`,
-                                      backgroundColor: "rgba(255,255,255,0.025)" }}>
-                          <button onClick={() => setShowChest((v) => !v)}
-                                  className="w-full bg-transparent border-none text-left flex items-baseline gap-2"
-                                  style={{ cursor: "pointer", padding: 0 }}>
-                            <span style={{ ...serif, fontSize: "0.95rem", color: INK.paper }}>
-                              War chest
-                            </span>
-                            <span className="text-xs flex-1 truncate" style={{ color: have ? "#d0a04a" : INK.muted }}>
-                              {have} point{have === 1 ? "" : "s"}
-                              {steps ? ` · ${musterFor(campaign, gid)} muster` : ""}
-                              {mine.length ? ` · ${mine.length} raised` : ""}
-                            </span>
-                            <span className="text-xs" style={{ color: INK.muted }}>
-                              {showChest ? "\u25be" : "\u25b8"}
-                            </span>
-                          </button>
+                        <div id="war-chest">
 
                           {/* Full screen: there is a lot to read here, and
                               a fold in a narrow column made a general
@@ -12947,7 +12932,7 @@ const drawRetreat = (opt, picked) => {
                             <div className="mx-auto" style={{ maxWidth: 820 }}>
                               <div className="flex items-baseline gap-2 mb-3">
                                 <span style={{ ...serif, fontSize: "1.5rem", color: INK.paper }}>
-                                  War chest
+                                  Campaign Points
                                 </span>
                                 <span className="flex-1 text-sm" style={{ color: have ? "#d0a04a" : INK.muted }}>
                                   {have} point{have === 1 ? "" : "s"}
@@ -16551,15 +16536,15 @@ const TUNABLES = [
   { key: "STD_MIN_UNITS", group: "Muster", label: "Non-character units a standard army needs", read: () => STD_MIN_UNITS, write: (v) => { STD_MIN_UNITS = v; } },
   { key: "STD_CAT", group: "Muster", label: "The Grand Army percentages", read: () => STD_CAT, write: (v) => { STD_CAT = v; } },
   { key: "BM_SINGLE", group: "Muster", label: "What one unit may take up, in a Battle March", read: () => BM_SINGLE, write: (v) => { BM_SINGLE = v; } },
-  { key: "UPGRADES", group: "War chest", label: "What campaign points can be spent on", read: () => UPGRADES, write: (v) => { UPGRADES = v; } },
-  { key: "CP_GROUND_FULL", group: "War chest", label: "Regions paid at the full rate", read: () => CP_GROUND_FULL, write: (v) => { CP_GROUND_FULL = v; } },
-  { key: "CP_FOUGHT", group: "War chest", label: "Earned for fighting a battle", read: () => CP_FOUGHT, write: (v) => { CP_FOUGHT = v; } },
-  { key: "CP_WON", group: "War chest", label: "Earned on top for winning it", read: () => CP_WON, write: (v) => { CP_WON = v; } },
-  { key: "CP_SUPPLY_SHORT", group: "War chest", label: "A supply line this long pays", read: () => CP_SUPPLY_SHORT, write: (v) => { CP_SUPPLY_SHORT = v; } },
-  { key: "CP_SUPPLY_LONG", group: "War chest", label: "And this long pays double", read: () => CP_SUPPLY_LONG, write: (v) => { CP_SUPPLY_LONG = v; } },
-  { key: "DEPOT_CAP", group: "War chest", label: "How far a depot reaches", read: () => DEPOT_CAP, write: (v) => { DEPOT_CAP = v; } },
-  { key: "SUPPLY_CAP", group: "War chest", label: "How far a supply line reaches", read: () => SUPPLY_CAP, write: (v) => { SUPPLY_CAP = v; } },
-  { key: "STRANDED_PENALTY", group: "War chest", label: "What being cut off costs", read: () => STRANDED_PENALTY, write: (v) => { STRANDED_PENALTY = v; } },
+  { key: "UPGRADES", group: "Campaign Points", label: "What campaign points can be spent on", read: () => UPGRADES, write: (v) => { UPGRADES = v; } },
+  { key: "CP_GROUND_FULL", group: "Campaign Points", label: "Regions paid at the full rate", read: () => CP_GROUND_FULL, write: (v) => { CP_GROUND_FULL = v; } },
+  { key: "CP_FOUGHT", group: "Campaign Points", label: "Earned for fighting a battle", read: () => CP_FOUGHT, write: (v) => { CP_FOUGHT = v; } },
+  { key: "CP_WON", group: "Campaign Points", label: "Earned on top for winning it", read: () => CP_WON, write: (v) => { CP_WON = v; } },
+  { key: "CP_SUPPLY_SHORT", group: "Campaign Points", label: "A supply line this long pays", read: () => CP_SUPPLY_SHORT, write: (v) => { CP_SUPPLY_SHORT = v; } },
+  { key: "CP_SUPPLY_LONG", group: "Campaign Points", label: "And this long pays double", read: () => CP_SUPPLY_LONG, write: (v) => { CP_SUPPLY_LONG = v; } },
+  { key: "DEPOT_CAP", group: "Campaign Points", label: "How far a depot reaches", read: () => DEPOT_CAP, write: (v) => { DEPOT_CAP = v; } },
+  { key: "SUPPLY_CAP", group: "Campaign Points", label: "How far a supply line reaches", read: () => SUPPLY_CAP, write: (v) => { SUPPLY_CAP = v; } },
+  { key: "STRANDED_PENALTY", group: "Campaign Points", label: "What being cut off costs", read: () => STRANDED_PENALTY, write: (v) => { STRANDED_PENALTY = v; } },
   { key: "ROAD_MODIFIER", group: "The march", label: "What each kind of going does to the roll", read: () => ROAD_MODIFIER, write: (v) => { ROAD_MODIFIER = v; } },
   { key: "FORCED_MARCH", group: "The march", label: "The forced march table", read: () => FORCED_MARCH, write: (v) => { FORCED_MARCH = v; } },
   { key: "STAGNATION", group: "The march", label: "What an army that sits still suffers", read: () => STAGNATION, write: (v) => { STAGNATION = v; } },

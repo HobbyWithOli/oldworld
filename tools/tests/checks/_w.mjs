@@ -201,7 +201,7 @@ let TRACK_ROLE = {
   warboss:  { name: "Warboss",  of: (g) => isGreenskin(g),  one: true },
   champion: { name: "champion", of: (g) => isChaos(g),      one: true },
   prince:   { name: "prince",   of: (g) => isHighElf(g),    one: true },
-  knight:   { name: "knight",   of: (g) => isBretonnian(g), one: false },
+  knight:   { name: "Noble Knight", of: (g) => isBretonnian(g), one: false },
 };
 const roleFor = (g) => {
   for (const [key, r] of Object.entries(TRACK_ROLE)) if (r.of(g)) return { key, ...r };

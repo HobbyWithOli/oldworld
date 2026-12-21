@@ -131,7 +131,7 @@ if (await place.count()) {
   await place.click();
   await p.waitForTimeout(1200);
   const banner = await body();
-  ok("…which opens a picker on the map", /Where does the (fort|harbour) go\?/.test(banner));
+  ok("…which opens a picker on the map", /Where do you want to place a (fort|harbour)\?/.test(banner));
   ok("…and closes the panel to get out of the way", !/On the map/.test(banner));
 }
 

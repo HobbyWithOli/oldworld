@@ -230,7 +230,7 @@ catches = [
      "March into the same province as somebody else in the same round and the claim does "
      "not stand — a battle decides it."),
     ("Name your characters.",
-     "The Called field in the list builder is what the sheets and the kill buttons use, so "
+     "The Name field in the list builder is what the sheets and the kill buttons use, so "
      "a man you have named is that man all campaign."),
     ("The i button has the rules.",
      "The Rot, supply lines, seasons, campaign points, your faction rule, why you are "

@@ -71,8 +71,8 @@ const load = async () => {
    again before anything behind it can be clicked. */
 const chest = async () => {
   if (await p.locator("text=Raised for good").count()) return;
-  const h = p.locator("text=/^War chest$/").first();
-  await clickWhenReady(p, h, "the war chest");
+  const h = p.locator("button").filter({ hasText: /campaign points/ }).first();
+  await clickWhenReady(p, h, "the campaign points button in the top bar");
   await p.waitForTimeout(900);
 };
 const shutChest = async () => {

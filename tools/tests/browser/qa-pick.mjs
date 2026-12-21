@@ -115,7 +115,7 @@ await box.fill("lance"); await p.waitForTimeout(600);
 t = await sheetText();
 ok("a search reaches wargear too", /Knights/.test(t), (t.match(/Knights[^0-9]{0,30}/) || ["none"])[0]);
 await box.fill("zzzz"); await p.waitForTimeout(600);
-ok("and says so when there is nothing", /answers to that/.test(await sheetText()));
+ok("and says so when there is nothing", /^No results$|No results/.test(await sheetText()));
 await box.fill(""); await p.waitForTimeout(500);
 
 stage = "closing";

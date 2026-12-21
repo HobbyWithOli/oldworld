@@ -125,7 +125,7 @@ await openHub();
 const groups = await page.locator("h3").allInnerTexts();
 ok("the workings are grouped by what they govern", groups.length >= 8, groups.join(", "));
 ok("...and cover the battle, the war chest and the faction tracks",
-   ["Victory points", "War chest", "Scenarios", "Chaos"].every((g) => groups.includes(g)),
+   ["Victory points", "Campaign Points", "Scenarios", "Chaos"].every((g) => groups.includes(g)),
    groups.join(", "));
 ok("nothing starts out changed from the book",
    /nothing changed from the book/.test(await body()));

@@ -94,8 +94,8 @@ const load = async () => {
    again before anything behind it can be clicked. */
 const chest = async () => {
   if (await p.locator("text=Raised for good").count()) return;
-  const h = p.locator("text=/^War chest$/").first();
-  await clickWhenReady(p, h, "the war chest");
+  const h = p.locator("button").filter({ hasText: /campaign points/ }).first();
+  await clickWhenReady(p, h, "the campaign points button in the top bar");
   await p.waitForTimeout(900);
 };
 const shutChest = async () => {
@@ -189,7 +189,7 @@ if (ready) {
   ok("…names what the big army brings", /1000 points/.test(card), (card.match(/\d{3,4} points/g)||[]).join(" "));
   ok("…and what the smaller one does", /500 points/.test(card));
   ok("…marks the largest army as such", /largest army on the field/.test(card));
-  ok("…and explains the rate", /every 250 points given away/.test(card));
+  ok("…and explains the rate", /every 250 points less than the larger army/.test(card));
   const named = BOONS.filter((t) => card.includes(t));
   ok("…and rolls two boons for a two-step gap", named.length === 2,
      named.join(" / ") || "none found");
@@ -210,7 +210,7 @@ if (ready) {
        new RegExp(`500 points ${generalName(JOSH)}`).test(br),
        (br.match(/\d{3,4} points \w+/g) || []).join(" "));
     ok("…and no longer says the armies are level", !/points a side/.test(br));
-    ok("…and prints the boons", /Boons . for giving away the points/.test(br));
+    ok("…and prints the boons", /Boons . Compensation for smaller force/.test(br));
     ok("…naming who is owed them", /500 points against 1000/.test(br));
     const got = BOONS.filter((t) => br.includes(t));
     ok("…and both boons for a two-step gap", got.length === 2, got.join(" / ") || "none");

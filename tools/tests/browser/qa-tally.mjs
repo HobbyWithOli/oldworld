@@ -75,7 +75,7 @@ await p.waitForTimeout(1000);
 
 let t = await body();
 ok("the battle is kept at the table", /Destroyed this battle/.test(t));
-ok("...and says so", /no tally at the end/.test(t));
+ok("...and says so", /Enter the points you earned each round/.test(t));
 ok("nobody claims a standard by hand", !/Standard \+25/.test(t));
 ok("nor their general", !/Their general \+50/.test(t));
 

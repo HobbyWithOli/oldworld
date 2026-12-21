@@ -61,7 +61,7 @@ if (await p.locator("text=Who's playing on this device?").count()) {
   await p.locator("button").filter({ hasText: /Bretonnia$/ }).first().click();
   await p.waitForTimeout(900);
 }
-await clickWhenReady(p, p.locator("text=/^War chest$/").first(), "the war chest");
+await clickWhenReady(p, p.locator("button").filter({ hasText: /campaign points/ }).first(), "the campaign points button in the top bar");
 await p.waitForTimeout(800);
 
 const body = () => p.innerText("body");
@@ -82,32 +82,32 @@ const buy = async (label) => {
 
 // ---- the fort ---------------------------------------------------------
 await buy("A Fort Raised");
-ok("the fort picker opens", /Where does the fort go/.test(await body()));
+ok("the fort picker opens", /Where do you want to place a fort/.test(await body()));
 
 await region("t-averland-stirland");                 // Josh's ground
 ok("a fort is refused in ground somebody else holds",
    /only be raised in ground you hold/.test(await body()));
 ok("…and nothing is written", Object.keys((await read()).forts || {}).length === 0);
-ok("…and the picker is still waiting", /Where does the fort go/.test(await body()));
+ok("…and the picker is still waiting", /Where do you want to place a fort/.test(await body()));
 
 await region("t-couronne-gisoreux");                 // Oli's own
 await p.waitForTimeout(1200);
 let now = await read();
 ok("a fort is raised in ground you hold", !!(now.forts || {})["t-couronne-gisoreux"]);
 ok("…recorded against whoever paid", (now.forts || {})["t-couronne-gisoreux"]?.by === OLI);
-ok("…and the picker closes", !/Where does the fort go/.test(await body()));
+ok("…and the picker closes", !/Where do you want to place a fort/.test(await body()));
 ok("…and the card stops nagging", !/A Fort Raised · raised · not placed/.test(await body()));
 
 // ---- the harbour ------------------------------------------------------
 await buy("A Harbour");
-ok("the harbour picker opens", /Where does the harbour go/.test(await body()));
+ok("the harbour picker opens", /Where do you want to place a harbour/.test(await body()));
 
 await region("t-middenland-talabecland");            // held, but inland
 ok("a harbour is refused where no ships put in",
    /No ships put in at/.test(await body()), (await body()).match(/No ships put in[^\n]*/)?.[0]);
 
 await region("t-couronne-gisoreux");                 // held and coastal
-ok("the first end is taken", /And the other end\?/.test(await body()));
+ok("the first end is taken", /Where will the sea lane end\?/.test(await body()));
 ok("…and the prompt names it", /from Couronne/.test(await body()));
 
 await region("t-lyonesse");                          // already joined by road

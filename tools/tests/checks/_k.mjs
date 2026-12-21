@@ -9,7 +9,7 @@ let VIRTUES = [
   { n: 5, name: "Noble Disdain", note: "Shrugs off the first wound entirely, with a great show of indifference." },
   { n: 6, name: "Purity", note: "May never swipe or dodge, but such faith re-rolls a failed save." },
   { n: 7, name: "Valour", note: "A favourite of the crowd, and begins with D3+1 of the Lady's favours." },
-  { n: 8, name: "Jousting Virtue", note: "The lance never misses. Only one knight in a team may carry it." },
+  { n: 8, name: "Jousting Virtue", note: "The lance never misses. Only one Noble Knight in a team may carry it." },
 ];
 
 /* Chosen in secret each pass and revealed together. The number is also
@@ -585,7 +585,7 @@ let TRACK_ROLE = {
   warboss:  { name: "Warboss",  of: (g) => isGreenskin(g),  one: true },
   champion: { name: "champion", of: (g) => isChaos(g),      one: true },
   prince:   { name: "prince",   of: (g) => isHighElf(g),    one: true },
-  knight:   { name: "knight",   of: (g) => isBretonnian(g), one: false },
+  knight:   { name: "Noble Knight", of: (g) => isBretonnian(g), one: false },
 };
 const roleFor = (g) => {
   for (const [key, r] of Object.entries(TRACK_ROLE)) if (r.of(g)) return { key, ...r };
