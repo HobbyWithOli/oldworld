@@ -207,10 +207,12 @@ ok("and it cannot be confirmed into the revealed round", !(await orderOf(OLI)));
 
 // ---- and it has to be reachable on a phone --------------------------
 /* Everyone plays on their own phone, and at phone width the round
-   panel covers the top bar completely — so a Confirm Order living only
-   in the bar would be a button nobody at the table could press. It
-   is pinned over the corner there instead. Being present is not
-   enough: it has to be the thing under the finger. */
+   panel takes the whole screen — so the buttons live inside it, under
+   its header, which is also where the order was chosen. Fold the panel
+   and there is nowhere in it to put them, so they go back to being
+   pinned over the corner. Being drawn is not enough either way: the
+   button has to be the thing under the finger, and pressing it has to
+   send the order. */
 stage = "on a phone";
 await seed({
   turn: {
@@ -227,21 +229,48 @@ await p.waitForTimeout(1500);
 await p.evaluate(() => window.scrollTo(0, 0));
 await p.waitForTimeout(500);
 
-ok("Confirm Order is still on the screen at phone width",
+ok("Confirm Order is on the screen at phone width",
    (await confirmBtn().count()) === 1);
-const box = await confirmBtn().boundingBox();
-ok("pinned in the top right corner, not wrapped to the left",
-   !!box && box.y < 70 && box.x + box.width > 430 - 30,
-   JSON.stringify(box));
-const hit = await p.evaluate(() => {
+
+/* The header is what the floating version used to cover, so read it
+   back whole. */
+const headerOf = () => p.evaluate(() => {
+  const n = [...document.querySelectorAll("span")]
+    .find((x) => /^Round \d/.test((x.textContent || "").trim()));
+  if (!n) return null;
+  const r = n.getBoundingClientRect();
+  return { text: n.textContent.replace(/\s+/g, " ").trim(), bottom: r.bottom };
+});
+const head = await headerOf();
+ok("the panel's header is not covered by it", !!head && /in play/.test(head.text),
+   head ? head.text : "no header");
+
+let box = await confirmBtn().boundingBox();
+ok("it sits under that header, inside the panel",
+   !!box && !!head && box.y >= head.bottom - 2,
+   JSON.stringify({ button: box, headerBottom: head && head.bottom }));
+
+const onTop = () => p.evaluate(() => {
   const el = [...document.querySelectorAll("button")].find((n) => n.textContent.trim() === "Confirm Order");
   if (!el) return "missing";
   const r = el.getBoundingClientRect();
   const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return el === top || el.contains(top) ? "on top" : "buried";
 });
-ok("and it is the thing under the finger, not the panel over it",
-   hit === "on top", hit);
+let hit = await onTop();
+ok("and it is the thing under the finger", hit === "on top", hit);
+
+/* Folded shut, it comes back out to the corner — otherwise folding the
+   panel to see the map would hide the only way to send the order. */
+await p.locator('button[aria-label="Toggle campaign panel"]').first().evaluate((e) => e.click());
+await p.waitForTimeout(1300);
+ok("folding the panel does not take it away", (await confirmBtn().count()) === 1);
+box = await confirmBtn().boundingBox();
+ok("...it is pinned over the top right corner instead",
+   !!box && box.y < 70 && box.x + box.width > 430 - 30, JSON.stringify(box));
+hit = await onTop();
+ok("...and still the thing under the finger", hit === "on top", hit);
+
 /* The proof that it works, not just that it is drawn. */
 await confirmBtn().click();
 const sentFromPhone = await until(async () => await orderOf(OLI));

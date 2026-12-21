@@ -136,7 +136,8 @@ story += [
       "modifiers and what moved them.", "step"),
     P("<b>6.</b>&nbsp; Press <b>Set the order</b>. The dialog closes and a dashed line "
       "shows where your army is headed.", "step"),
-    P(f"<b>7.</b>&nbsp; Press <b>{gold('Confirm Order')}</b>, top right, to send it.", "step"),
+    P(f"<b>7.</b>&nbsp; Press <b>{gold('Confirm Order')}</b>, at the top of the round "
+   "panel, to send it.", "step"),
     Spacer(1, 1.5 * mm),
     plate("order-pair.png", 150,
           "Oli’s army at Lyonesse. Left: March lists every road out, each naming the going "
@@ -147,9 +148,10 @@ story += [
       "it, nothing is written down, and <b>take it back</b> beside the button clears it so "
       "you can choose again. Choosing a different destination simply replaces it."),
     P("Once confirmed, the order is sealed until the Grand Duke reveals the round."),
-    plate("confirm-order.png", 112,
-          "The right-hand end of the top bar, once an order is set. Nothing has been sent "
-          "until the pale button is pressed."),
+    plate("confirm-order.png", 104,
+          "The top of the round panel, once an order is set. Nothing has been sent until "
+          "the pale button is pressed. Fold the panel away and the pair moves to the top "
+          "right corner of the screen, so it is never out of reach."),
 ]
 
 # ---- reading the map ------------------------------------------------
@@ -208,7 +210,9 @@ story += [
 
 # ---- what catches people out ----------------------------------------
 catches = [
-    ("An order you have set is not an order you have sent.", "Confirm Order, top right."),
+    ("An order you have set is not an order you have sent.",
+     "<b>Confirm Order</b>, at the top of the round panel — or in the top right corner "
+     "of the screen if you have folded the panel away."),
     ("You are not limited to one province.",
      "<b>Forced March</b> covers two in a round. It asks for the first province, then the "
      "second from there, so the road the army takes is the one you picked."),

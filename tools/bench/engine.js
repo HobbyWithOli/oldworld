@@ -11803,7 +11803,7 @@ function OldWorldCampaignMap() {
   const sheet = desktop => desktop;
   const overlayBusy = !!(armySel || claiming || march || battleAt);
   const statusLine = status === "loading" ? "Loading campaign…" : status === "saving" ? "Saving…" : status === "offline" ? "" : loadedSaved === false ? "No saved campaign here — this is the starter map. Restore a backup to bring yours in." : "";
-  const orderButtons = orderDraft && turn.running ? _jsxs(_Fragment, {
+  const orderBar = roomy => orderDraft && turn.running ? _jsxs(_Fragment, {
     children: [_jsxs("button", {
       onClick: takeBackOrder,
       "aria-label": "Take back the order",
@@ -11814,9 +11814,11 @@ function OldWorldCampaignMap() {
         color: INK.muted,
         backgroundColor: INK.night
       },
-      children: ["\u21a9", " ", _jsx("span", {
+      children: ["\u21a9", roomy ? _jsx("span", {
+        children: " take it back"
+      }) : _jsx("span", {
         className: "hidden sm:inline",
-        children: "take it back"
+        children: " take it back"
       })]
     }), _jsx("button", {
       onClick: confirmOrder,
@@ -11833,6 +11835,8 @@ function OldWorldCampaignMap() {
       children: "Confirm Order"
     })]
   }) : null;
+  const orderButtons = orderBar(false);
+  const orderInPanel = !editing && !routing && showCampaign;
   const footHint = orderDraft && turn.running ? `${orderDraft.label} — not sent yet. Confirm Order to seal it, or take it back and choose again.` : march ? `${turn.running ? "Set" : "Confirm"} the march to ${territoryName(march.to)}, or cancel to choose again.` : armySel ? marchNote || (armies[armySel] ? `${campaign.generals.find(g => g.id === armySel)?.name}'s army selected — march it, hold, or claim the ground it stands on. Escape to close.` : `${campaign.generals.find(g => g.id === armySel)?.name}'s army isn't on the map. Click any region to place it.`) : routing ? routePick ? `${territoryName(routePick)} picked — tap the territory it connects to.` : "Tap two territories to link them. The number on each is how many routes it has." : selRoute ? `${ROUTE_STYLES[selRoute.kind].label}: ${territoryName(selRoute.a)} to ${territoryName(selRoute.b)}. Escape to deselect.` : splitting ? splitting.length === 0 ? "Tap where the cut starts — just outside the territory." : "Now tap the far side. The line runs straight between the two." : drawing ? `Tap to drop corners — ${drawing.length} placed. Three or more, then Finish. Escape cancels.` : pending ? "Give the territory a name in the panel, then save it." : editing ? selectedT ? `${selectedT.name} — drag a corner to reshape, double-tap one to remove it.` : "Tap a territory to reshape or rename it, or start a new one." : draft ? draftChoice ? `${territoryName(draftChoice.tid)} — confirm it in the panel, or pick again.` : hover && campaign.ownership[hover] ? `${territoryName(hover)} — already taken by ${nameOf(campaign.ownership[hover])}.` : hover ? `${territoryName(hover)} — unclaimed. ${isHost || me === draftTurn(draft) ? `Tap to raise ${nameOf(draftTurn(draft))}'s standard here.` : `${nameOf(draftTurn(draft))} is choosing.`}` : isHost || me === draftTurn(draft) ? `${nameOf(draftTurn(draft))} to choose their ground — tap an unclaimed province.` : `${nameOf(draftTurn(draft))} is choosing their ground.` : armySel && hover && forced.includes(hover) && !reachable.includes(hover) ? `${territoryName(hover)} — two regions away. A forced march, and the Forced March table is rolled on top.` : hover ? `${territoryName(hover)} — held by ${nameOf(campaign.ownership[hover])}` : isHost ? "Tap a territory, then choose who holds it." : turn.running ? "Click an army to see where it could march. Yours moves on your turn." : `Waiting for Grand Duke ${hostName} to set the board and start the round.`;
   const whoPanel = _jsxs("div", {
     children: [_jsx("div", {
@@ -11904,7 +11908,7 @@ function OldWorldCampaignMap() {
       onReset: tuneReset,
       onResetAll: tuneResetAll,
       onClose: () => setShowHub(false)
-    }), phone && orderButtons && createPortal(_jsx("div", {
+    }), !orderInPanel && orderButtons && createPortal(_jsx("div", {
       className: "flex items-center gap-2",
       style: {
         position: "fixed",
@@ -12082,7 +12086,7 @@ function OldWorldCampaignMap() {
               color: isFull ? INK.accent : INK.muted
             },
             children: isFull ? "⤡ exit" : "⤢ full screen"
-          }), !phone && orderButtons]
+          })]
         }), _jsxs("div", {
           className: "rounded overflow-hidden relative",
           style: {
@@ -12876,7 +12880,7 @@ function OldWorldCampaignMap() {
             className: "absolute rounded px-3",
             style: {
               top: 14,
-              right: 352,
+              right: 384,
               zIndex: 12,
               height: 34,
               backgroundColor: boardOpen ? INK.accent : "rgba(16,26,31,0.86)",
@@ -12902,7 +12906,7 @@ function OldWorldCampaignMap() {
             className: "absolute rounded",
             style: {
               top: 14,
-              right: 316,
+              right: 348,
               zIndex: 12,
               height: 34,
               width: 32,
@@ -14874,6 +14878,13 @@ function OldWorldCampaignMap() {
                 "aria-label": "Toggle campaign panel",
                 children: showCampaign ? "▾" : "▸"
               })]
+            }), orderInPanel && orderDraft && turn.running && _jsx("div", {
+              className: "flex items-center justify-end gap-2 px-3 py-2",
+              style: {
+                borderBottom: `1px solid ${INK.rule}`,
+                backgroundColor: INK.panelHi
+              },
+              children: orderBar(true)
             }), showCampaign && draft && _jsxs("div", {
               className: "px-3 py-3 flex flex-col gap-3",
               children: [_jsx("p", {

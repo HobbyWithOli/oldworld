@@ -10152,7 +10152,10 @@ const drawRetreat = (opt, picked) => {
      and pinned over the top right corner on a phone, where the round
      panel covers the bar completely and a button in it would be a
      button nobody can reach. The campaign is played on phones. */
-  const orderButtons = orderDraft && turn.running ? (
+  /* `roomy` is the version with words on the take-back: it has the
+     panel's width to sit in. Pinned over the corner the glyph goes
+     alone, or the pair runs off a narrow screen. */
+  const orderBar = (roomy) => orderDraft && turn.running ? (
     <>
       <button
         onClick={takeBackOrder}
@@ -10161,7 +10164,8 @@ const drawRetreat = (opt, picked) => {
         className="text-xs rounded px-2 py-1.5 shrink-0"
         style={{ ...ghost, color: INK.muted, backgroundColor: INK.night }}
       >
-        {"\u21a9"} <span className="hidden sm:inline">take it back</span>
+        {"\u21a9"}{roomy ? <span> take it back</span>
+                         : <span className="hidden sm:inline"> take it back</span>}
       </button>
       <button
         onClick={confirmOrder}
@@ -10180,6 +10184,16 @@ const drawRetreat = (opt, picked) => {
       </button>
     </>
   ) : null;
+
+  const orderButtons = orderBar(false);
+
+  /* The order is chosen in the round panel, so it is confirmed there
+     too — under the panel's own header, above everything else in it,
+     where the eye already is. The panel is not always on screen: folded
+     shut, or while the map is being edited or roads laid, there is
+     nowhere in it to put the buttons, and they go back to being pinned
+     over the top right corner. */
+  const orderInPanel = !editing && !routing && showCampaign;
 
   const footHint = orderDraft && turn.running
     ? `${orderDraft.label} — not sent yet. Confirm Order to seal it, or take it back and choose again.`
@@ -10337,12 +10351,12 @@ const drawRetreat = (opt, picked) => {
         />
       )}
 
-      {/* The same two buttons, pinned over the top right corner on a
-          phone. Through a portal, so that no transform or stacking
-          context on the way down the page can pull it out of the
-          corner or bury it under the round panel — which is exactly
-          what has happened to the bar they would otherwise sit in. */}
-      {phone && orderButtons && createPortal(
+      {/* The fallback, for when the round panel has nowhere to show
+          them: pinned over the top right corner. Through a portal, so
+          that no transform or stacking context on the way down the
+          page can pull it out of the corner or bury it under the
+          panel — which is exactly what happens to the top bar. */}
+      {!orderInPanel && orderButtons && createPortal(
         <div
           className="flex items-center gap-2"
           style={{
@@ -10534,11 +10548,6 @@ const drawRetreat = (opt, picked) => {
               {isFull ? "⤡ exit" : "⤢ full screen"}
             </button>
 
-            {/* An order waiting to be sent, last in the bar so it lands
-                in the top right corner. On a phone the bar is behind
-                the round panel, so there it is pinned over the corner
-                instead — see the portal below. */}
-            {!phone && orderButtons}
           </div>
 
           <div
@@ -11268,8 +11277,11 @@ const drawRetreat = (opt, picked) => {
               title="Leaderboard"
               className="absolute rounded px-3"
               style={{
-                /* Left of the round card, which owns the top-right corner. */
-                top: 14, right: 352, zIndex: 12, height: 34,
+                /* Left of the round card, which owns the top-right
+                   corner: it sits 14 from the edge and is 330 wide, so
+                   its own left edge is 344 in. Clear that, or the card
+                   loses the first letter of its heading. */
+                top: 14, right: 384, zIndex: 12, height: 34,
                 backgroundColor: boardOpen ? INK.accent : "rgba(16,26,31,0.86)",
                 color: boardOpen ? INK.night : INK.paper,
                 border: `1px solid ${boardOpen ? INK.accent : INK.rule}`,
@@ -11290,7 +11302,7 @@ const drawRetreat = (opt, picked) => {
               title={sound ? "Season music on \u2014 click to silence" : "Season music off \u2014 click to hear it"}
               className="absolute rounded"
               style={{
-                top: 14, right: 316, zIndex: 12, height: 34, width: 32,
+                top: 14, right: 348, zIndex: 12, height: 34, width: 32,
                 display: "flex", alignItems: "center", justifyContent: "center",
                 backgroundColor: "rgba(16,26,31,0.86)",
                 color: sound ? INK.paper : INK.muted,
@@ -12684,6 +12696,23 @@ const drawRetreat = (opt, picked) => {
                     {showCampaign ? "▾" : "▸"}
                   </button>
                 </div>
+
+                {/* An order set but not sent. First thing in the panel,
+                    because until it is confirmed it is the only thing
+                    that matters: it is on this screen and nowhere
+                    else. Picked out against the panel so it does not
+                    read as another row of campaign furniture. */}
+                {orderInPanel && orderDraft && turn.running && (
+                  <div
+                    className="flex items-center justify-end gap-2 px-3 py-2"
+                    style={{
+                      borderBottom: `1px solid ${INK.rule}`,
+                      backgroundColor: INK.panelHi,
+                    }}
+                  >
+                    {orderBar(true)}
+                  </div>
+                )}
 
                 {showCampaign && draft && (
                   <div className="px-3 py-3 flex flex-col gap-3">
