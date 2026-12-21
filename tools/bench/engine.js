@@ -7921,8 +7921,8 @@ const barCell = (key, mark, name, on, onClick, tint, small) => _jsxs("button", {
   }), !small && _jsx("span", {
     style: {
       ...caps,
-      fontSize: "0.66rem",
-      letterSpacing: "0.05em",
+      fontSize: "0.54rem",
+      letterSpacing: "0.02em",
       lineHeight: 1,
       whiteSpace: "nowrap",
       overflow: "hidden",

@@ -6427,9 +6427,9 @@ const barCell = (key, mark, name, on, onClick, tint, small) => (
     }}
   >
     <span style={{ fontSize: small ? 15 : 23, lineHeight: 1 }}>{mark}</span>
+    {/* The names are set to fit the cell at the app's larger scale:
+        a label that ends in an ellipsis is a label that failed. */}
     {!small && (
-      {/* The names are set to fit the cell at the app's larger scale:
-          a label that ends in an ellipsis is a label that failed. */}
       <span style={{ ...caps, fontSize: "0.54rem", letterSpacing: "0.02em", lineHeight: 1,
                      whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
                      maxWidth: "100%" }}>
