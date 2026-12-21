@@ -10,3 +10,7 @@ tools/handbook/md/
 tools/sheets/out/
 tools/tests/node_modules/
 tools/tests/package-lock.json
+
+# Python bytecode from the handbook and cheatsheet builds
+__pycache__/
+*.pyc
