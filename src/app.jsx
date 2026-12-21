@@ -6403,29 +6403,39 @@ const tappable = (style, phone) =>
    a target. A thumb is about 9mm across and a finger's 44 is the floor
    for something you aim at, not the size for something you reach for
    while holding the phone in the other hand and a brush in this one. */
-const THUMB = 56;
-const barCell = (key, mark, name, on, onClick, tint) => (
+const THUMB = 64;
+/* The sound is a switch and the rest are places to go, so the switch
+   takes a square at the end of the row and the four screens share
+   everything else. Width is what makes a target look like the thing to
+   press, and on a phone these four are the app. */
+const barCell = (key, mark, name, on, onClick, tint, small) => (
   <button
     key={key}
     onClick={onClick}
     aria-label={name}
     title={name}
     style={{
-      ...sans, flex: "1 1 0", minWidth: 0, minHeight: THUMB,
+      ...sans, minWidth: 0, minHeight: small ? FINGER : THUMB,
+      ...(small ? { flex: `0 0 ${FINGER}px`, width: FINGER, alignSelf: "center" }
+                : { flex: "1 1 0" }),
       display: "flex", flexDirection: "column",
-      alignItems: "center", justifyContent: "center", gap: 3,
+      alignItems: "center", justifyContent: "center", gap: small ? 0 : 4,
       backgroundColor: on ? INK.panelHi : "transparent",
       border: `1px solid ${on ? GOLD : INK.rule}`,
-      borderRadius: 2, cursor: "pointer", padding: "4px 2px",
+      borderRadius: 2, cursor: "pointer", padding: small ? 0 : "6px 2px",
       color: tint || (on ? INK.paper : INK.muted),
     }}
   >
-    <span style={{ fontSize: 18, lineHeight: 1 }}>{mark}</span>
-    <span style={{ ...caps, fontSize: "0.58rem", letterSpacing: "0.05em", lineHeight: 1,
-                   whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-                   maxWidth: "100%" }}>
-      {name}
-    </span>
+    <span style={{ fontSize: small ? 15 : 23, lineHeight: 1 }}>{mark}</span>
+    {!small && (
+      {/* The names are set to fit the cell at the app's larger scale:
+          a label that ends in an ellipsis is a label that failed. */}
+      <span style={{ ...caps, fontSize: "0.54rem", letterSpacing: "0.02em", lineHeight: 1,
+                     whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                     maxWidth: "100%" }}>
+        {name}
+      </span>
+    )}
   </button>
 );
 
@@ -10533,15 +10543,10 @@ const drawRetreat = (opt, picked) => {
               does, because a 360-wide window inside a 360-wide screen
               only wastes the edges. */}
           <div ref={topBarRef}>
-          {phone && (
-            <input
-              value={campaign.title}
-              onChange={(e) => commit((c) => ({ ...c, title: e.target.value }))}
-              className="bg-transparent border-none outline-none w-full"
-              style={{ ...serif, fontSize: "1.15rem", color: INK.paper, minWidth: 0 }}
-              aria-label="Campaign name"
-            />
-          )}
+          {/* The campaign's name is not on a phone's bar. It is the one
+              thing on the screen that nobody needs twice a round, and
+              the row of screens is worth the line it was taking. The
+              host renames the campaign from a desktop. */}
           {phone && (
             <div style={{ display: "flex", gap: 5, paddingBottom: 4, alignItems: "stretch" }}>
               {/* Lit means a screen is open behind it. The sound is a
@@ -10551,13 +10556,6 @@ const drawRetreat = (opt, picked) => {
                   cue that marks the turn of the season. A phone has one
                   button called sound, and a player pressing it in a
                   quiet room means all of it. */}
-              {barCell("sfx", muted ? "\u266a" : "\u266b", muted ? "muted" : "sound", false,
-                       () => {
-                         const off = sfx.toggleMute();
-                         setMuted(off);
-                         setSound(!off);
-                         setSoundOn(!off);
-                       }, muted ? INK.rule : null)}
               {barCell("book", "\u2139", "handbook", rulesOpen, () => setRulesOpen(true), GOLD)}
               {barCell("board", "\u2691", "standings", boardOpen, () => setBoardOpen((v) => !v))}
               {meLoaded && !me && barCell("pick", "\u2726", "pick a general", false,
@@ -10571,6 +10569,13 @@ const drawRetreat = (opt, picked) => {
                                            if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
                                          }, 60);
                                        }, cpOf(campaign, me) ? GOLD : null)}
+              {barCell("sfx", muted ? "\u266a" : "\u266b", muted ? "muted" : "sound", false,
+                       () => {
+                         const off = sfx.toggleMute();
+                         setMuted(off);
+                         setSound(!off);
+                         setSoundOn(!off);
+                       }, muted ? INK.rule : null, true)}
             </div>
           )}
           <div
@@ -10648,7 +10653,7 @@ const drawRetreat = (opt, picked) => {
                 backgroundColor: "transparent", cursor: "pointer",
                 color: GOLD, border: `1px solid ${GOLD}`,
                 width: phone ? 40 : 28, height: phone ? 40 : 28, borderRadius: 999, lineHeight: 1, padding: 0,
-                ...serif, fontSize: 14,
+                ...serif, fontSize: "0.82rem",
               }}
             >
               i
@@ -11507,7 +11512,7 @@ const drawRetreat = (opt, picked) => {
                 borderBottom: boardOpen ? `2px solid ${GOLD}` : `1px solid ${INK.rule}`,
                 color: boardOpen ? INK.paper : INK.muted,
                 backdropFilter: "blur(2px)", cursor: "pointer",
-                ...caps, fontSize: 12, letterSpacing: "0.1em",
+                ...caps, fontSize: "0.72rem", letterSpacing: "0.1em",
               }}
             >
               Standings
@@ -11560,10 +11565,10 @@ const drawRetreat = (opt, picked) => {
                  drop a figure somebody came to read, the type and the
                  gutters come in on a phone, and the table may still be
                  pushed sideways if a name runs long. */
-              const num = phone ? 12 : 14;
+              const num = phone ? "0.66rem" : "0.84rem";
               const gut = phone ? "pl-1.5" : "pl-3";
               const edge = phone ? "pl-1.5 pr-3" : "pl-3 pr-4";
-              const head = { ...sans, fontSize: phone ? 9.5 : 11, color: INK.muted };
+              const head = { ...sans, fontSize: phone ? "0.53rem" : "0.66rem", color: INK.muted };
               const cell = (v, best) => (
                 <td className={`text-right tabular-nums py-2 ${gut}`} style={{ color: best && v === best ? INK.accent : INK.paper, ...sans, fontSize: num }}>
                   {v}
@@ -11627,7 +11632,7 @@ const drawRetreat = (opt, picked) => {
                             <span className="flex items-center gap-2 min-w-0">
                               <span className="rounded-sm shrink-0" style={{ width: 12, height: 12, backgroundColor: r.color, border: `1px solid ${INK.stroke}` }} />
                               <span className="min-w-0">
-                                <span className="block truncate" style={{ ...serif, fontSize: phone ? 14 : 15, color: INK.paper }}>{r.name}</span>
+                                <span className="block truncate" style={{ ...serif, fontSize: phone ? "0.78rem" : "0.92rem", color: INK.paper }}>{r.name}</span>
                                 {r.faction && <span className="block truncate text-xs" style={{ color: INK.muted }}>{r.faction}</span>}
                                 {musterFor(campaign, r.id) !== musterOf(campaign) && (
                                   <span className="block truncate text-xs" style={{ color: "#d0a04a" }}>
@@ -11679,7 +11684,7 @@ const drawRetreat = (opt, picked) => {
                 aria-label="Zoom in"
                 title="Zoom in"
                 style={{
-                  width: phone ? FINGER : 34, height: phone ? FINGER : 34, lineHeight: 1, fontSize: 19,
+                  width: phone ? FINGER : 34, height: phone ? FINGER : 34, lineHeight: 1, fontSize: "1.1rem",
                   backgroundColor: "transparent", border: "none",
                   color: zoom >= MAX_ZOOM ? INK.rule : INK.paper,
                   cursor: zoom >= MAX_ZOOM ? "default" : "pointer",
@@ -11694,7 +11699,7 @@ const drawRetreat = (opt, picked) => {
                 aria-label="Zoom out"
                 title="Zoom out"
                 style={{
-                  width: phone ? FINGER : 34, height: phone ? FINGER : 34, lineHeight: 1, fontSize: 19,
+                  width: phone ? FINGER : 34, height: phone ? FINGER : 34, lineHeight: 1, fontSize: "1.1rem",
                   backgroundColor: "transparent", border: "none",
                   color: zoom <= 1 ? INK.rule : INK.paper,
                   cursor: zoom <= 1 ? "default" : "pointer",
@@ -11710,7 +11715,7 @@ const drawRetreat = (opt, picked) => {
                     aria-label="Fit the whole map"
                     title="Fit the whole map"
                     style={{
-                      width: 34, height: 26, lineHeight: 1, fontSize: 10,
+                      width: 34, height: 26, lineHeight: 1, fontSize: "0.6rem",
                       backgroundColor: "transparent", border: "none",
                       color: INK.muted, cursor: "pointer", ...sans,
                     }}
@@ -15019,7 +15024,7 @@ const drawRetreat = (opt, picked) => {
               };
               const field = {
                 backgroundColor: INK.night, border: `1px solid ${INK.rule}`, color: INK.paper,
-                borderRadius: 3, padding: "5px 7px", width: 78, ...sans, fontSize: 14,
+                borderRadius: 3, padding: "5px 7px", width: 78, ...sans, fontSize: "0.82rem",
               };
 
               return (

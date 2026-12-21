@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "170d1c7a48";
+const BUILD = "ef40fc3bfb";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -9302,38 +9302,48 @@ const tappable = (style, phone) => phone ? {
    a target. A thumb is about 9mm across and a finger's 44 is the floor
    for something you aim at, not the size for something you reach for
    while holding the phone in the other hand and a brush in this one. */
-const THUMB = 56;
-const barCell = (key, mark, name, on, onClick, tint) => _jsxs("button", {
+const THUMB = 64;
+/* The sound is a switch and the rest are places to go, so the switch
+   takes a square at the end of the row and the four screens share
+   everything else. Width is what makes a target look like the thing to
+   press, and on a phone these four are the app. */
+const barCell = (key, mark, name, on, onClick, tint, small) => _jsxs("button", {
   onClick: onClick,
   "aria-label": name,
   title: name,
   style: {
     ...sans,
-    flex: "1 1 0",
     minWidth: 0,
-    minHeight: THUMB,
+    minHeight: small ? FINGER : THUMB,
+    ...(small ? {
+      flex: `0 0 ${FINGER}px`,
+      width: FINGER,
+      alignSelf: "center"
+    } : {
+      flex: "1 1 0"
+    }),
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: small ? 0 : 4,
     backgroundColor: on ? INK.panelHi : "transparent",
     border: `1px solid ${on ? GOLD : INK.rule}`,
     borderRadius: 2,
     cursor: "pointer",
-    padding: "4px 2px",
+    padding: small ? 0 : "6px 2px",
     color: tint || (on ? INK.paper : INK.muted)
   },
   children: [_jsx("span", {
     style: {
-      fontSize: 18,
+      fontSize: small ? 15 : 23,
       lineHeight: 1
     },
     children: mark
-  }), _jsx("span", {
+  }), !small && _jsx("span", {
     style: {
       ...caps,
-      fontSize: "0.58rem",
+      fontSize: "0.66rem",
       letterSpacing: "0.05em",
       lineHeight: 1,
       whiteSpace: "nowrap",
@@ -14364,33 +14374,14 @@ function OldWorldCampaignMap() {
         },
         children: [_jsxs("div", {
           ref: topBarRef,
-          children: [phone && _jsx("input", {
-            value: campaign.title,
-            onChange: e => commit(c => ({
-              ...c,
-              title: e.target.value
-            })),
-            className: "bg-transparent border-none outline-none w-full",
-            style: {
-              ...serif,
-              fontSize: "1.15rem",
-              color: INK.paper,
-              minWidth: 0
-            },
-            "aria-label": "Campaign name"
-          }), phone && _jsxs("div", {
+          children: [phone && _jsxs("div", {
             style: {
               display: "flex",
               gap: 5,
               paddingBottom: 4,
               alignItems: "stretch"
             },
-            children: [barCell("sfx", muted ? "\u266a" : "\u266b", muted ? "muted" : "sound", false, () => {
-              const off = sfx.toggleMute();
-              setMuted(off);
-              setSound(!off);
-              setSoundOn(!off);
-            }, muted ? INK.rule : null), barCell("book", "\u2139", "handbook", rulesOpen, () => setRulesOpen(true), GOLD), barCell("board", "\u2691", "standings", boardOpen, () => setBoardOpen(v => !v)), meLoaded && !me && barCell("pick", "\u2726", "pick a general", false, () => {
+            children: [barCell("book", "\u2139", "handbook", rulesOpen, () => setRulesOpen(true), GOLD), barCell("board", "\u2691", "standings", boardOpen, () => setBoardOpen(v => !v)), meLoaded && !me && barCell("pick", "\u2726", "pick a general", false, () => {
               setSkipMe(false);
               setShowCampaign(true);
             }, GOLD), !!me && barCell("list", "\u25a4", "lists", !!builderFor, () => setBuilderFor(me)), me && !draft && barCell("cp", "\u26c1", `points \u00b7 ${cpOf(campaign, me)}`, false, () => {
@@ -14402,7 +14393,12 @@ function OldWorldCampaignMap() {
                   block: "center"
                 });
               }, 60);
-            }, cpOf(campaign, me) ? GOLD : null)]
+            }, cpOf(campaign, me) ? GOLD : null), barCell("sfx", muted ? "\u266a" : "\u266b", muted ? "muted" : "sound", false, () => {
+              const off = sfx.toggleMute();
+              setMuted(off);
+              setSound(!off);
+              setSoundOn(!off);
+            }, muted ? INK.rule : null, true)]
           }), _jsxs("div", {
             className: phone ? "hidden" : "flex items-center gap-x-3 gap-y-1 mb-1.5 flex-wrap",
             style: phone ? {
@@ -14488,7 +14484,7 @@ function OldWorldCampaignMap() {
                 lineHeight: 1,
                 padding: 0,
                 ...serif,
-                fontSize: 14
+                fontSize: "0.82rem"
               },
               children: "i"
             }), !!me && _jsx("button", {
@@ -15443,7 +15439,7 @@ function OldWorldCampaignMap() {
               backdropFilter: "blur(2px)",
               cursor: "pointer",
               ...caps,
-              fontSize: 12,
+              fontSize: "0.72rem",
               letterSpacing: "0.1em"
             },
             children: "Standings"
@@ -15517,12 +15513,12 @@ function OldWorldCampaignMap() {
                drop a figure somebody came to read, the type and the
                gutters come in on a phone, and the table may still be
                pushed sideways if a name runs long. */
-            const num = phone ? 12 : 14;
+            const num = phone ? "0.66rem" : "0.84rem";
             const gut = phone ? "pl-1.5" : "pl-3";
             const edge = phone ? "pl-1.5 pr-3" : "pl-3 pr-4";
             const head = {
               ...sans,
-              fontSize: phone ? 9.5 : 11,
+              fontSize: phone ? "0.53rem" : "0.66rem",
               color: INK.muted
             };
             const cell = (v, best) => _jsx("td", {
@@ -15668,7 +15664,7 @@ function OldWorldCampaignMap() {
                               className: "block truncate",
                               style: {
                                 ...serif,
-                                fontSize: phone ? 14 : 15,
+                                fontSize: phone ? "0.78rem" : "0.92rem",
                                 color: INK.paper
                               },
                               children: r.name
@@ -15747,7 +15743,7 @@ function OldWorldCampaignMap() {
                 width: phone ? FINGER : 34,
                 height: phone ? FINGER : 34,
                 lineHeight: 1,
-                fontSize: 19,
+                fontSize: "1.1rem",
                 backgroundColor: "transparent",
                 border: "none",
                 color: zoom >= MAX_ZOOM ? INK.rule : INK.paper,
@@ -15768,7 +15764,7 @@ function OldWorldCampaignMap() {
                 width: phone ? FINGER : 34,
                 height: phone ? FINGER : 34,
                 lineHeight: 1,
-                fontSize: 19,
+                fontSize: "1.1rem",
                 backgroundColor: "transparent",
                 border: "none",
                 color: zoom <= 1 ? INK.rule : INK.paper,
@@ -15789,7 +15785,7 @@ function OldWorldCampaignMap() {
                   width: 34,
                   height: 26,
                   lineHeight: 1,
-                  fontSize: 10,
+                  fontSize: "0.6rem",
                   backgroundColor: "transparent",
                   border: "none",
                   color: INK.muted,
@@ -20194,7 +20190,7 @@ function OldWorldCampaignMap() {
               padding: "5px 7px",
               width: 78,
               ...sans,
-              fontSize: 14
+              fontSize: "0.82rem"
             };
             return _jsx("div", {
               className: `fixed inset-0 flex items-center justify-center ${phone ? "" : "px-4 py-5"}`,

@@ -37,9 +37,14 @@
      map full width, where the page is meant to scroll. */
   html, body { overflow: hidden; }
   #root { height: 100%; }
+  /* Garamond sets small, and the app is read at arm's length on a
+     phone propped against a paint pot and across a desk on a PC. The
+     whole scale keys off html, so these two lines carry every size in
+     the app that is written in rem - which is nearly all of them. */
+  html { font-size: 18px; }
   body {
     font-family: 'EB Garamond', Georgia, 'Iowan Old Style', serif;
-    font-size: 17px;          /* Garamond sets small; this is its 15px */
+    font-size: 1.06rem;
     line-height: 1.45;
     color: #e9e3d3;
     -webkit-font-smoothing: antialiased;
@@ -60,7 +65,7 @@
      finger whatever the width says, and the size follows the viewport
      so it holds up at either. */
   @media (max-width: 900px), (pointer: coarse) {
-    html { font-size: clamp(19px, 5.1vw, 34px); }
+    html { font-size: clamp(21.5px, 5.8vw, 36px); }
     body { font-size: inherit; }
     .text-xs { font-size: 0.86rem !important; }
     .text-sm { font-size: 0.97rem !important; }
@@ -288,7 +293,7 @@
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=170d1c7a48"></script>
+  <script type="module" src="app.js?v=ef40fc3bfb"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>
