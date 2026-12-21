@@ -127,19 +127,22 @@ story += [
       "people miss."),
     P("<b>1.</b>&nbsp; Wait for your turn. The panel says whose it is.", "step"),
     P("<b>2.</b>&nbsp; Tap your army shield, or the province it stands in.", "step"),
-    P("<b>3.</b>&nbsp; Pick what it does. <b>March to</b> lists every road out. "
-      "<b>Force the march</b> lists the provinces two roads away. <b>Hold position</b>, "
-      "<b>Claim</b> and <b>Call a tourney</b> are the buttons underneath.", "step"),
-    P("<b>4.</b>&nbsp; The dialog prices the march before you commit — the going, the "
+    P("<b>3.</b>&nbsp; Pick one of three orders: <b>Hold</b> (or <b>Claim</b>, in "
+      "ground that is not yours), <b>March</b>, or <b>Forced March</b>.", "step"),
+    P("<b>4.</b>&nbsp; <b>March</b> lists every road out — pick one. <b>Forced March</b> "
+      "asks twice: first where the army goes, then where it goes on from there. You "
+      "choose the way through yourself, and it cannot turn back the way it came.", "step"),
+    P("<b>5.</b>&nbsp; The dialog prices the march before you commit — the going, the "
       "modifiers and what moved them.", "step"),
-    P("<b>5.</b>&nbsp; Press <b>Set the order</b>. The dialog closes and a dashed line "
+    P("<b>6.</b>&nbsp; Press <b>Set the order</b>. The dialog closes and a dashed line "
       "shows where your army is headed.", "step"),
-    P(f"<b>6.</b>&nbsp; Press <b>{gold('Confirm Order')}</b>, top right, to send it.", "step"),
+    P(f"<b>7.</b>&nbsp; Press <b>{gold('Confirm Order')}</b>, top right, to send it.", "step"),
     Spacer(1, 1.5 * mm),
-    plate("order-panel.png", 92,
-          "Oli’s army at Lyonesse. Three roads out under March to; four provinces two roads "
-          "away under Force the march, each naming the ground it goes through and the two "
-          "legs it crosses."),
+    plate("order-pair.png", 150,
+          "Oli’s army at Lyonesse. Left: March lists every road out, each naming the going "
+          "and what it costs. Right: the same army forcing the march — having chosen "
+          "Bilbali & Novareno as the way through, it is asked where the round ends, and "
+          "Lyonesse, where it set out, is not on the list."),
     P("Until you press it, the order is on your screen and nowhere else. Nobody can see "
       "it, nothing is written down, and <b>take it back</b> beside the button clears it so "
       "you can choose again. Choosing a different destination simply replaces it."),
@@ -159,7 +162,7 @@ story += [
           "army, the disc beside it the roll its last march made, and the small keep a capital."),
     key_table([
         ("Green dashed outline", "One road away. March there this round."),
-        ("Amber short-dashed outline", "Two roads away. Only by forcing the march."),
+        ("Amber short-dashed outline", "Where a forced march can go next. Tappable."),
         ("Pale solid line", "Road. No modifier to the going."),
         ("Blue dashed line with a disc",
          "Sea crossing. &#8722;15 in autumn, &#8722;20 in winter, otherwise &#8722;5."),
@@ -207,8 +210,12 @@ story += [
 catches = [
     ("An order you have set is not an order you have sent.", "Confirm Order, top right."),
     ("You are not limited to one province.",
-     "If only the roads out are listed, scroll past them — <b>Force the march</b> is "
-     "underneath, and reaches anything two roads away."),
+     "<b>Forced March</b> covers two in a round. It asks for the first province, then the "
+     "second from there, so the road the army takes is the one you picked."),
+    ("A forced march can be caught on the road.",
+     "If anyone takes a road your march was going to use, either way round, you meet them "
+     "on it and fight there — and your army stops at the end of whichever leg it had "
+     "reached."),
     ("The panel covers the right of the map.",
      "Anything under it cannot be tapped. Fold it with the small arrow in its header and "
      "the map underneath comes back."),

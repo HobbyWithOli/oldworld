@@ -95,6 +95,10 @@ const clickRegion = async (id) => {
   await p.waitForTimeout(1400);
 };
 const pickProvince = async (name) => {
+  /* The panel opens on the three orders — Hold, March, Forced March —
+     and lists the roads out only once March is chosen. */
+  const march = p.locator("button").filter({ hasText: /^March$/ }).first();
+  if (await march.count()) { await march.click().catch(() => {}); await p.waitForTimeout(600); }
   const btn = p.locator("button").filter({ hasText: name }).first();
   for (let i = 0; i < 40; i++) {
     if ((await btn.count()) && !(await btn.isDisabled())) break;

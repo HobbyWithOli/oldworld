@@ -189,7 +189,7 @@ let UPGRADES = [
   { id: "camp", cost: 14, name: "Fortified Camp",
     note: "The Rot begins on your third round of holding rather than your second, and worsens a round later at every step." },
   { id: "pathfinders", cost: 14, name: "Pathfinders",
-    note: "Your forced marches may pass through a region another army is standing in." },
+    note: "Your armies are never caught on the road. They know the country well enough to go round whatever else is using it." },
   { id: "quarter", cost: 14, name: "The Quartermaster",
     note: "Your wagons reach two regions beyond your border rather than one." },
   { id: "pilots", cost: 16, name: "Coastal Pilots",

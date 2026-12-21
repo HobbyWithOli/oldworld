@@ -46,7 +46,8 @@ ok("outside a round it still takes the ground at once",
 
 // ---- confirming is the only way out ---------------------------------
 const confirm = block("const confirmOrder = () => {", "const takeBackOrder");
-ok("confirming a march gives the order", /giveOrder\(d\.gid, d\.to\)/.test(confirm));
+ok("confirming a march gives the order, by the way through it chose",
+   /giveOrder\(d\.gid, d\.to, d\.via \|\| null\)/.test(confirm));
 ok("confirming a hold seals it", /sealHoldAndClaim\(d\.gid, !!d\.tourney\)/.test(confirm));
 ok("confirming clears the draft first", /setOrderDraft\(null\);[\s\S]*giveOrder/.test(confirm));
 ok("nothing is confirmed outside a running round",

@@ -108,6 +108,10 @@ await clickRegion("t-couronne-gisoreux");
    works out which are reachable. Alone that is too quick to see; with
    the whole suite running on two cores it is not. */
 const pickProvince = async (name) => {
+  /* The roads out are behind the March button now: the panel opens on
+     the three orders and shows a list only once one is chosen. */
+  const march = p.locator("button").filter({ hasText: /^March$/ }).first();
+  if (await march.count()) { await march.click().catch(() => {}); await p.waitForTimeout(600); }
   const btn = p.locator("button").filter({ hasText: name }).first();
   for (let i = 0; i < 40; i++) {
     if (await btn.count() && !(await btn.isDisabled())) break;
@@ -158,12 +162,12 @@ ok("a battle was called there instead",
 ok("and both armies are in it",
    (((after.turn || {}).battles || []).find((x) => x.region === "t-bretonnia-south")?.generals || []).length === 2);
 
-/* ---- forcing a march, from the panel -------------------------------
+/* ---- forcing a march, leg by leg -----------------------------------
 
-   Two regions in one round was lit on the map in amber and mentioned
-   nowhere else, so a player choosing a move from the panel could only
-   ever go one space and had no way to know otherwise. It is listed
-   now, under the ordinary roads. */
+   The app used to work the way through out for you, and sometimes sent
+   an army by a road its general never meant to take. The road is what
+   decides whether an army is caught now, so the general picks both
+   legs himself. */
 await seed({
   round: 2,
   armies: { [OLI]: "t-lyonesse" },
@@ -183,37 +187,66 @@ await p.locator('[aria-label^="Lyonesse,"]').first()
   .evaluate((n) => n.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 await p.waitForTimeout(1800);
 
-const body2 = (await p.locator("body").innerText()).replace(/\s+/g, " ");
-ok("the panel is offering this army's moves", /March to/.test(body2));
+const press = async (re, ms = 9000) => {
+  const q = p.locator("button").filter({ hasText: re }).first();
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await q.count()) { try { await q.evaluate((el) => el.click()); return true; } catch {} }
+    await p.waitForTimeout(250);
+  }
+  return false;
+};
+const body2 = async () => (await p.locator("body").innerText()).replace(/\s+/g, " ");
 
-/* The map lights them in amber; the panel must list exactly those. */
-const amber = await p.evaluate(() => {
-  const out = new Set();
-  document.querySelectorAll("path").forEach((n) => {
-    if ((n.getAttribute("stroke") || "").toLowerCase() === "#d0a04a") {
-      const l = (n.getAttribute("aria-label") || "").split(",")[0];
-      if (l) out.add(l);
-    }
-  });
-  return [...out];
-});
-ok("the map lights some two-region marches", amber.length > 0, `${amber.length} lit`);
-ok("and the panel offers forcing the march", /Force the march/.test(body2));
-ok("...saying what it costs", /going of both legs counts/.test(body2));
+let t2 = await body2();
+ok("three orders are offered", /Hold|Claim|Take it from/.test(t2) && /March/.test(t2) && /Forced March/.test(t2));
+ok("no roads are listed until one is chosen", !/March to/.test(t2) && !/First, where does it go/.test(t2));
 
-const listedAll = amber.every((n) => body2.includes(n));
-ok("every region the map lights is in the list too", listedAll,
-   amber.filter((n) => !body2.includes(n)).join(", ") || "all listed");
-ok("...each naming the region it goes through", /through [A-Z]/.test(body2));
+ok("March shows the roads out", await press(/^March$/) && /March to/.test(await body2()));
 
-/* And it has to actually start the march, not merely read well. */
-const force = p.locator("button").filter({ hasText: new RegExp(`^${amber[0]}`) }).last();
-await force.click();
-await p.waitForTimeout(1700);
-const dlg = (await p.locator("body").innerText()).replace(/\s+/g, " ");
-ok("pressing one opens the forced march", /You are forcing a march to/.test(dlg),
-   (dlg.match(/You are forcing a march to [^.|]{0,50}/) || ["none"])[0]);
-ok("...and it is the one that was pressed", dlg.includes(amber[0]), amber[0]);
+ok("Forced March asks for the first leg", await press(/^Forced March$/));
+t2 = await body2();
+ok("...by name", /First, where does it go\?/.test(t2), (t2.match(/First[^?]{0,30}\?/) || ["none"])[0]);
+
+/* The neighbours of Lyonesse, read off the campaign rather than typed
+   in here. */
+const nb = (id) => (base.routes || [])
+  .filter((r) => r.a === id || r.b === id).map((r) => (r.a === id ? r.b : r.a));
+const tname = (id) => (base.territories.find((x) => x.id === id) || {}).name || id;
+const firstLegs = nb("t-lyonesse").map(tname);
+ok("every road out is offered as a first leg",
+   firstLegs.every((n) => t2.includes(n)), firstLegs.join(", "));
+
+ok("choosing one asks where it goes on to", await press(/^Bilbali & Novareno/));
+t2 = await body2();
+ok("...naming the region it goes through", /Through Bilbali & Novareno/.test(t2));
+ok("...and the way back home is not on offer", !/Then, from there[\s\S]{0,500}?Lyonesse/.test(t2));
+const onward = nb("t-bilbali-novareno").filter((x) => x !== "t-lyonesse").map(tname);
+ok("every road on from there is offered", onward.every((n) => t2.includes(n)), onward.join(", "));
+
+ok("there is a way back to the first leg", await press(/another first leg/));
+t2 = await body2();
+ok("...which asks for it again", /First, where does it go\?/.test(t2));
+
+/* And the order that is finally sent carries the way through, so the
+   reveal does not have to guess it. */
+await press(/^Bilbali & Novareno/);
+await p.waitForTimeout(900);
+ok("picking the second leg prices the whole march", await press(/^Estalia/));
+await p.waitForTimeout(1400);
+t2 = await body2();
+ok("...as a forced march", /You are forcing a march to/.test(t2),
+   (t2.match(/You are forcing a march to [^.|]{0,60}/) || ["none"])[0]);
+ok("...through the region that was chosen", /through Bilbali & Novareno/i.test(t2));
+
+await press(/^Set the order$/);
+await p.waitForTimeout(900);
+await press(/^Confirm Order$/);
+await p.waitForTimeout(2000);
+const sent = ((await read()).turn || {}).orders || {};
+ok("the order records the way through",
+   sent[OLI] && sent[OLI].to === "t-estalia" && sent[OLI].via === "t-bilbali-novareno",
+   JSON.stringify(sent[OLI] || {}));
 
 await b.close();
 if (errs.length) { console.log("\npage errors:\n" + errs.join("\n")); bad += errs.length; }

@@ -1886,7 +1886,7 @@ let UPGRADES = [
   { id: "camp", cost: 14, name: "Fortified Camp",
     note: "The Rot begins on your third round of holding rather than your second, and worsens a round later at every step." },
   { id: "pathfinders", cost: 14, name: "Pathfinders",
-    note: "Your forced marches may pass through a region another army is standing in." },
+    note: "Your armies are never caught on the road. They know the country well enough to go round whatever else is using it." },
   { id: "quarter", cost: 14, name: "The Quartermaster",
     note: "Your wagons reach two regions beyond your border rather than one." },
   { id: "pilots", cost: 16, name: "Coastal Pilots",
@@ -6037,7 +6037,7 @@ const RULES = [
       "To order your army click your army shield. The panel shows every road out of it, where each one leads and who holds it.",
       "Each round you give your army one order. There are four, though Hold and Claim are the same choice made on different ground:",
       "March: pick a destination one route away and move your army to that location. Every March you make rolls a d100, with varying results for your next battle (higher results better). You may March by road, mountain pass or sea, with roads being the safest (no modifier), while a sea crossing is −5 and a mountain pass −10 for the dangers of those routes. Additional effects such as the season may also impact these rolls as described later. The order dialog shows you any modifiers that will apply before you commit to the march.",
-      "Forced March: a region two routes away can be reached in one round. Both legs of the journey are rolled as with a March. Additionally a roll is made on the Forced March table. These results are all punitive, in recognition of the hardships faced on these gruelling maneuvers. A forced march is high value but risky, if an enemy army moves into your path before you complete your move, battle will be joined, and you will still suffer the ill effects of the Forced March table.",
+      "Forced March: two regions in one round. You choose the way through yourself \u2014 first the region you march into, then where you go on to from there, which may be anywhere but the ground you set out from. Both legs are rolled as with a March, and a roll is made on the Forced March table on top. These results are all punitive, in recognition of the hardships faced on these gruelling maneuvers. Marching through a region somebody else is standing in costs you nothing, so long as you do not end the round there. What a forced march risks is the road: if any other army takes a road you were going to take, on either leg and whichever way round they are going, you meet them on it and a battle follows. Caught on the second leg you keep the first and stand in the region you had reached; caught on the first you never left. And if an army is standing in the region you end the round in, you fight it there. Either way you still suffer the ill effects of the Forced March table.",
       "Hold: stay where you are. With the perils of the road this may seem appealing, but beware, the Rot will soon set in if you remain still for too long.",
       "Claim: Replaces Hold if you are standing in a territory that is not already yours. Your army claims that territory and it will change to your colour at the end of the round. However, if an enemy marches into that territory in the same round, the claim fails and a battle decides who holds it.",
     ],
@@ -6471,6 +6471,13 @@ export default function OldWorldCampaignMap() {
      the right way round, because an order nobody has confirmed is one
      nobody is holding you to. { gid, kind, to, tourney, at, label } */
   const [orderDraft, setOrderDraft] = useState(null);
+  /* Which kind of order is being written, and how far through it the
+     player is. A forced march is walked leg by leg rather than picked
+     off a list of worked-out destinations: two regions can have more
+     than one way between them, and the army that gets caught on a road
+     should be caught on the road its general actually chose. */
+  const [orderMode, setOrderMode] = useState(null);   // null | "march" | "forced"
+  const [leg1, setLeg1] = useState(null);
   const [handoff, setHandoff] = useState(false);
 
   /* --- the reveal, played out ------------------------------------------
@@ -7035,6 +7042,8 @@ export default function OldWorldCampaignMap() {
       setMarch(null);
       setArmySel(null);
       setMarchNote("");
+      setOrderMode(null);
+      setLeg1(null);
       sfx.seal();
       return;
     }
@@ -7621,36 +7630,6 @@ export default function OldWorldCampaignMap() {
   const reachable =
     armySel && armies[armySel] && canOrderFor(armySel) ? stepsFrom(armies[armySel]) : [];
 
-  /* Two regions in one round. The way through has to be a region you
-     could have stopped in: no slipping past an army that is standing in
-     the road, and no counting a region you are already next to as a
-     forced march when a single step would do. */
-  const forcedPath = (at, destId, moverId = armySel) => {
-    if (!at || !destId || destId === at) return null;
-    if (stepsFrom(at, moverId).includes(destId)) return null;   // one step is enough
-    /* Pathfinders slip through a region somebody else is standing in.
-       For everyone else an army in the road is the end of the route. */
-    const throughAnyone = hasUpgrade(campaign, moverId, "pathfinders");
-    const held = new Set(Object.entries(armies)
-      .filter(([gid, tid]) => tid && gid !== moverId)
-      .map(([, tid]) => tid));
-    for (const via of stepsFrom(at, moverId)) {
-      if (held.has(via) && !throughAnyone) continue;      // somebody is in the way
-      if (!stepsFrom(via, moverId).includes(destId)) continue;
-      const first = openBetween(at, via, moverId);
-      const second = openBetween(via, destId, moverId);
-      if (first && second) return { via, legs: [first, second] };
-    }
-    return null;
-  };
-
-  const forced =
-    armySel && armies[armySel] && canOrderFor(armySel)
-      ? territories
-          .map((t) => t.id)
-          .filter((id) => forcedPath(armies[armySel], id))
-      : [];
-
   /* How a territory's edge is drawn, in one place: the map paints it
      once with the fill and again on top when it is lit, and the two
      must not drift apart. lift is 0 for a plain border and rises with
@@ -7742,50 +7721,142 @@ export default function OldWorldCampaignMap() {
         .sort((a, b) => a.name.localeCompare(b.name));
 
   /* Where this army could march, with what it would meet there. */
-  const destinations = !armyRegion
-    ? []
-    : routes
-        .filter((r) => r.a === armyRegion || r.b === armyRegion)
-        .map((r) => {
-          const id = r.a === armyRegion ? r.b : r.a;
-          const holder = campaign.generals.find((g) => g.id === (campaign.ownership || {})[id]);
-          const standing = Object.entries(armies)
-            .filter(([gid, tid]) => tid === id && gid !== armySel)
-            .map(([gid]) => campaign.generals.find((g) => g.id === gid))
-            .filter(Boolean);
-          return { id, route: r, name: territoryName(id), holder, standing };
-        })
-        .sort((a, b) => a.name.localeCompare(b.name));
+  /* Every road out of a region, as the panel draws them. Written for
+     any origin rather than only the army's own, because a forced march
+     now asks for its second leg out of the region the first leg ends
+     in. */
+  const roadsOutOf = (from, moverId = armySel, exclude = null) =>
+    !from
+      ? []
+      : routes
+          .filter((r) => r.a === from || r.b === from)
+          .map((r) => {
+            const id = r.a === from ? r.b : r.a;
+            if (id === exclude) return null;
+            if (!openBetween(from, id, moverId)) return null;   // winter may have shut it
+            const holder = campaign.generals.find((g) => g.id === (campaign.ownership || {})[id]);
+            const standing = Object.entries(armies)
+              .filter(([gid, tid]) => tid === id && gid !== moverId)
+              .map(([gid]) => campaign.generals.find((g) => g.id === gid))
+              .filter(Boolean);
+            return { id, route: r, name: territoryName(id), holder, standing };
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.name.localeCompare(b.name));
 
-  /* The two-region marches, worked out the same way as the one-region
-     ones. These were lit on the map and nowhere else, so a player
-     choosing their move from the panel — which is where the moves are
-     — could only ever go one space, and had no way of knowing there
-     was a second rank of options at all. */
-  const forcedDestinations = !armyRegion
-    ? []
-    : forced
-        .map((id) => {
-          const path = forcedPath(armyRegion, id);
-          if (!path) return null;
-          const holder = campaign.generals.find((g) => g.id === (campaign.ownership || {})[id]);
-          const standing = Object.entries(armies)
-            .filter(([gid, tid]) => tid === id && gid !== armySel)
-            .map(([gid]) => campaign.generals.find((g) => g.id === gid))
-            .filter(Boolean);
-          return {
-            id, via: path.via, name: territoryName(id), holder, standing,
-            kinds: path.legs.map((l) => kindOf(l, armySel)),
-          };
-        })
-        .filter(Boolean)
-        .sort((a, b) => a.name.localeCompare(b.name));
+  const destinations = roadsOutOf(armyRegion);
+
+  /* One road, drawn once. The panel shows a list of roads three times
+     over now — the ordinary march, and each leg of a forced one — and
+     three copies of this markup would be three things to keep in step. */
+  const RoadRow = ({ d, enabled, onPick }) => {
+    const st = ROUTE_STYLES[d.route.kind] || ROUTE_STYLES.land;
+    const isShut = shut(d.route);
+    const live = enabled && !isShut;
+    return (
+      <button
+        disabled={!live}
+        onClick={() => live && onPick(d)}
+        onMouseEnter={() => setHoverRoute(d.route.id)}
+        onMouseLeave={() => setHoverRoute((h) => (h === d.route.id ? null : h))}
+        className="w-full rounded px-3 py-2 text-left flex items-start gap-2"
+        style={{
+          backgroundColor: hoverRoute === d.route.id && live ? "rgba(255,255,255,0.07)" : "transparent",
+          border: `1px solid ${hoverRoute === d.route.id && live ? st.stroke : INK.rule}`,
+          cursor: live ? "pointer" : "default",
+          opacity: isShut ? 0.5 : 1,
+        }}
+      >
+        <span className="shrink-0 rounded-sm mt-1.5" style={{ width: 10, height: 10, backgroundColor: st.stroke }} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate" style={{ color: INK.paper, fontSize: "1rem" }}>{d.name}</span>
+          <span className="block text-xs" style={{ color: INK.muted }}>
+            {st.label}
+            {d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"}
+            {biomeOf(d.id) ? ` · ${biomeOf(d.id).name.toLowerCase()}` : ""}
+          </span>
+          {seatOfTerritory(d.id) && (
+            <span className="block text-xs" style={{ color: INK.muted, opacity: 0.7, fontStyle: "italic" }}>
+              {seatOfTerritory(d.id).name}
+            </span>
+          )}
+          {isShut && (
+            <span className="block text-xs mt-0.5" style={{ color: "#8fb8d8" }}>
+              Snowed shut until the thaw
+            </span>
+          )}
+          {d.standing.length > 0 && (
+            <span className="block text-xs mt-0.5" style={{ color: "#e08a6a" }}>
+              {d.standing.map((s) => s.name).join(", ")} standing here
+            </span>
+          )}
+        </span>
+      </button>
+    );
+  };
+
+  const RoadList = ({ list, enabled, onPick }) => (
+    <div style={{
+      display: "grid",
+      /* Two across needs the width of two. A phone has the width of
+         one, and a road whose name runs off the edge is worse than a
+         road you have to scroll to. */
+      gridTemplateColumns: phone || list.length < 5 ? "1fr" : "1fr 1fr",
+      gap: 8,
+    }}>
+      {list.map((d) => <RoadRow key={d.id} d={d} enabled={enabled} onPick={onPick} />)}
+    </div>
+  );
+
+  /* The second leg: everywhere the first leg can reach, except the
+     ground the army set out from. Turning round and coming home is not
+     a forced march, it is a wasted round. */
+  const secondLegs = roadsOutOf(leg1, armySel, armyRegion);
+
+  /* The map lights whatever the panel is asking for, so that tapping a
+     region and pressing a line in the list are the same act. Marching,
+     that is every road out. Forcing, it is the first leg until one is
+     chosen and the second leg after — never a worked-out destination
+     two regions off, because the way through is the general's to pick
+     and the app has no business choosing it for him. */
+  const forced =
+    armySel && armies[armySel] && canOrderFor(armySel) && orderMode === "forced"
+      ? (leg1 ? secondLegs : destinations).map((d) => d.id)
+      : [];
+
 
   const perilFor = (destId, kind) => {
     const t = territories.find((x) => x.id === destId);
     const custom = (t?.perils || []).map((p) => p.trim()).filter(Boolean);
     const pool = custom.length ? custom : PERILS[kind] || PERILS.none;
     return pool[Math.floor(Math.random() * pool.length)];
+  };
+
+  /* A forced march whose way through the general chose himself. No
+     path-finding: the two legs are exactly the two roads he picked, so
+     the road an army is caught on is the road it actually took. */
+  const beginForced = (generalId, via, destId) => {
+    const from = armies[generalId] || null;
+    setMarchNote("");
+    if (!canOrderFor(generalId) || !from) return;
+    const first = openBetween(from, via, generalId);
+    const second = openBetween(via, destId, generalId);
+    if (!first || !second) {
+      setMarchNote(`That way through ${territoryName(via)} is shut.`);
+      return;
+    }
+    const legs = [first, second].map((l) => ({ ...l, kind: kindOf(l, generalId) }));
+    const worst = legs.slice()
+      .sort((a, b) => going(a.kind, a.a, a.b) - going(b.kind, b.a, b.b))[0];
+    setMarch({
+      generalId,
+      to: destId,
+      via,
+      kind: worst.kind,
+      forced: { via, kinds: legs.map((l) => l.kind),
+                legs: legs.map((l) => ({ kind: l.kind, a: l.a, b: l.b })) },
+      peril: perilFor(destId, worst.kind),
+    });
   };
 
   const attemptMarch = (generalId, destId) => {
@@ -7810,30 +7881,16 @@ export default function OldWorldCampaignMap() {
     }
     const route = openBetween(from, destId, generalId);
     if (!route) {
-      /* Two regions away is still reachable, at a price. The going of
-         both legs counts, and a second table is rolled on top. */
-      const path = forcedPath(from, destId, generalId);
-      if (!path) {
-        const blocked = routeBetween(from, destId);
-        setMarchNote(
-          blocked
-            ? `The pass from ${territoryName(from)} to ${territoryName(destId)} is shut until the thaw.`
-            : `No route runs from ${territoryName(from)} to ${territoryName(destId)}.`
-        );
-        return;
-      }
-      const legs = path.legs.map((l) => ({ ...l, kind: kindOf(l, generalId) }));
-      const worst = legs
-        .slice()
-        .sort((a, b) => going(a.kind, a.a, a.b) - going(b.kind, b.a, b.b))[0];
-      setMarch({
-        generalId,
-        to: destId,
-        kind: worst.kind,
-        forced: { via: path.via, kinds: legs.map((l) => l.kind),
-                  legs: legs.map((l) => ({ kind: l.kind, a: l.a, b: l.b })) },
-        peril: perilFor(destId, worst.kind),
-      });
+      /* Two regions off is a forced march, and a forced march is
+         walked leg by leg now: the app no longer picks a way through
+         on the general's behalf, because the road he ends up on is the
+         road he can be caught on. */
+      const blocked = routeBetween(from, destId);
+      setMarchNote(
+        blocked
+          ? `The pass from ${territoryName(from)} to ${territoryName(destId)} is shut until the thaw.`
+          : `No road runs straight from ${territoryName(from)} to ${territoryName(destId)}. Press Forced March and choose the way through.`
+      );
       return;
     }
     const kind = kindOf(route, generalId);
@@ -8041,12 +8098,17 @@ export default function OldWorldCampaignMap() {
         gid: march.generalId,
         kind: "march",
         to: march.to,
+        via: march.via || null,
         at: armies[march.generalId] || null,
-        label: `March on ${territoryName(march.to)}`,
+        label: march.via
+          ? `Force the march to ${territoryName(march.to)}, through ${territoryName(march.via)}`
+          : `March on ${territoryName(march.to)}`,
       });
       setMarch(null);
       setArmySel(null);
       setMarchNote("");
+      setOrderMode(null);
+      setLeg1(null);
       sfx.seal();
       return;
     }
@@ -8174,8 +8236,12 @@ export default function OldWorldCampaignMap() {
   };
 
   /* An order is stored but never shown, so the next player learns nothing. */
-  const giveOrder = (generalId, to) => {
-    const next = { ...orders, [generalId]: { to: to || null } };
+  /* `via` is the region a forced march goes through. It is the player's
+     own choice now, not something worked out again at the reveal: two
+     regions can have more than one way between them, and the army that
+     is caught on the road is caught on the road it actually took. */
+  const giveOrder = (generalId, to, via = null) => {
+    const next = { ...orders, [generalId]: { to: to || null, ...(via ? { via } : {}) } };
     const idx = campaign.generals.findIndex((g) => !next[g.id]);
     const g = campaign.generals.find((x) => x.id === generalId);
     /* Swift Annexation lets the march carry a claim with it. The claim
@@ -8208,7 +8274,7 @@ export default function OldWorldCampaignMap() {
     const d = orderDraft;
     if (!d || !turn.running) return;
     setOrderDraft(null);
-    if (d.kind === "march") giveOrder(d.gid, d.to);
+    if (d.kind === "march") giveOrder(d.gid, d.to, d.via || null);
     else sealHoldAndClaim(d.gid, !!d.tourney);
   };
 
@@ -8300,11 +8366,18 @@ export default function OldWorldCampaignMap() {
       }
       nextIdle[g.id] = 0;
       const from = armies[g.id] || null;
-      const route = from ? openBetween(from, o.to, g.id) : null;
-      /* No road straight there means the order was a forced march. The
-         way through is worked out again here rather than trusted from
-         the order, because the board may have moved since it was given. */
-      const rawPath = !route && from ? forcedPath(from, o.to, g.id) : null;
+      const route = o.via ? null : (from ? openBetween(from, o.to, g.id) : null);
+      /* A via on the order means a forced march, and names the way
+         through the general chose. It is taken as given: working the
+         route out again here is how an army ended up on a road its
+         general never picked, which matters now that a road is where
+         armies meet. */
+      const rawPath = (() => {
+        if (!from || !o.via) return null;
+        const a = openBetween(from, o.via, g.id);
+        const b2 = openBetween(o.via, o.to, g.id);
+        return a && b2 ? { via: o.via, legs: [a, b2] } : null;
+      })();
       /* Each leg is read as this general sees it, so a route they have
          made a road of is a road here too. The endpoints go into the
          sort as well, or the climate would be left out of the choice
@@ -8325,43 +8398,69 @@ export default function OldWorldCampaignMap() {
       const roll = rollTravel(kind, o.to, supplyFor(g.id, campaign.ownership, from, foundedCaps), path, from, g.id, paved);
       nextArmies[g.id] = o.to;
       nextEffects[g.id] = roll;
+      /* The roads this army is on this round, in the order it takes
+         them, so a clash can be told from where along the way it
+         happened and the army left standing at the end of the leg it
+         actually finished. */
+      const legRoads = path
+        ? path.legs.map((l, i) => ({ id: (routeBetween(l.a, l.b) || {}).id, a: l.a, b: l.b, leg: i }))
+        : route ? [{ id: route.id, a: from, b: o.to, leg: 0 }] : [];
       moves.push({ generalId: g.id, from, to: o.to, kind: route ? route.kind : null,
-                   forced: path ? path.via : null, roll });
+                   forced: path ? path.via : null, via: path ? path.via : null,
+                   legRoads, roll });
     }
 
-    /* Two armies taking the same road in opposite directions meet in
-       the middle of it. Without this they pass clean through each
-       other and both arrive, which is the one way to cross an enemy
-       army and not have to fight it.
+    /* Two armies on the same road in the same round meet on it,
+       whichever way round each of them is going. Without this they pass
+       clean through one another and both arrive, which is the one way
+       to cross an enemy army and not have to fight it.
 
-       They are stopped where they set out and fight on the road. The
-       winner finishes the march afterwards, so neither has staked any
-       ground on it. */
-    const intercepted = new Set();
+       A forced march is on two roads, so it can be caught on either.
+       Where it is caught decides where it is left standing: caught on
+       the second leg, the army keeps the first and stands in the region
+       it had already reached; caught on the first, it never left.
+
+       Pathfinders know the country well enough to go round whatever is
+       using the road, and are never caught on one. */
+    const intercepted = new Map();   // generalId -> the region it is left in
     const roadBattles = [];
+    const slips = (gid) => hasUpgrade(campaign, gid, "pathfinders");
     for (let i = 0; i < moves.length; i++) {
       for (let j = i + 1; j < moves.length; j++) {
         const a = moves[i], b2 = moves[j];
         if (a.held || b2.held || !a.from || !b2.from) continue;
-        if (a.from !== b2.to || a.to !== b2.from) continue;
         if (intercepted.has(a.generalId) || intercepted.has(b2.generalId)) continue;
-        intercepted.add(a.generalId);
-        intercepted.add(b2.generalId);
-        const route = routeBetween(a.from, a.to);
+        if (slips(a.generalId) || slips(b2.generalId)) continue;
+        /* The first road they share, taken in the order each of them
+           travels, so an army is stopped at the earliest clash and not
+           a later one it would never have reached. */
+        let hit = null;
+        for (const ra of a.legRoads) {
+          const rb = b2.legRoads.find((x) => x.id && x.id === ra.id);
+          if (rb) { hit = { ra, rb }; break; }
+        }
+        if (!hit) continue;
+        /* Caught on leg 0 the army never left; on leg 1 it keeps the
+           ground the first leg won it. */
+        const standA = hit.ra.leg === 0 ? a.from : a.via;
+        const standB = hit.rb.leg === 0 ? b2.from : b2.via;
+        intercepted.set(a.generalId, standA);
+        intercepted.set(b2.generalId, standB);
         roadBattles.push({
           region: null,
-          road: route?.id || `${a.from}|${a.to}`,
-          between: [a.from, a.to],
+          road: hit.ra.id,
+          between: [hit.ra.a, hit.ra.b],
           generals: [a.generalId, b2.generalId],
-          // where each army must go back to if it loses
-          home: { [a.generalId]: a.from, [b2.generalId]: b2.from },
+          // where each army stands once the road is decided
+          home: { [a.generalId]: standA, [b2.generalId]: standB },
         });
       }
     }
     for (const m of moves) {
       if (!intercepted.has(m.generalId)) continue;
-      m.blocked = true;        // the march did not happen
-      nextArmies[m.generalId] = m.from;
+      m.blocked = true;                 // the march did not finish
+      m.stoppedAt = intercepted.get(m.generalId);
+      nextArmies[m.generalId] = intercepted.get(m.generalId);
     }
 
     // Anywhere two or more armies now stand is also a battle.
@@ -9539,7 +9638,19 @@ const drawRetreat = (opt, picked) => {
 
     if (editing) return setSelected(id);
     if (routing) return pickForRoute(id);
-    if (armySel) return attemptMarch(armySel, id);
+    if (armySel) {
+      /* The map answers whatever the panel is asking. Mid-forced-march
+         a tap picks the leg being chosen, so pressing a region and
+         pressing its line in the list do the same thing. */
+      if (orderMode === "forced" && canOrderFor(armySel)) {
+        if (!leg1) {
+          if (destinations.some((d) => d.id === id)) { setMarchNote(""); return setLeg1(id); }
+        } else if (secondLegs.some((d) => d.id === id)) {
+          return beginForced(armySel, leg1, id);
+        }
+      }
+      return attemptMarch(armySel, id);
+    }
 
     /* A region with an army in it opens that army. Tapping the small
        shield was the only way before, which is a poor target and not
@@ -9551,6 +9662,7 @@ const drawRetreat = (opt, picked) => {
       setClaiming(null);
       setSelectedRoute(null);
       setMarchNote("");
+      if (pick !== armySel) { setOrderMode(null); setLeg1(null); }
       return setArmySel(pick);
     }
 
@@ -9789,7 +9901,7 @@ const drawRetreat = (opt, picked) => {
       if (march) setMarch(null);
       else if (matchups) setMatchups(null);
       else if (panelOpen) setPanelOpen(false);
-      else if (armySel) { setArmySel(null); setMarchNote(""); }
+      else if (armySel) { setArmySel(null); setMarchNote(""); setOrderMode(null); setLeg1(null); }
       else if (claiming) setClaiming(null);
       else if (selectedRoute) setSelectedRoute(null);
       else if (routePick) setRoutePick(null);
@@ -11480,7 +11592,7 @@ const drawRetreat = (opt, picked) => {
                 <div
                   className="fixed inset-0 flex items-center justify-center px-4 py-5"
                   style={{ zIndex: 55, backgroundColor: "rgba(6,10,13,0.9)" }}
-                  onClick={(e) => { if (e.target === e.currentTarget) { setArmySel(null); setMarchNote(""); } }}
+                  onClick={(e) => { if (e.target === e.currentTarget) { setArmySel(null); setMarchNote(""); setOrderMode(null); setLeg1(null); } }}
                 >
                 <div
                   className="rounded w-full flex flex-col"
@@ -11708,7 +11820,7 @@ const drawRetreat = (opt, picked) => {
                       })()}
                     </div>
                     <button
-                      onClick={() => { setArmySel(null); setMarchNote(""); }}
+                      onClick={() => { setArmySel(null); setMarchNote(""); setOrderMode(null); setLeg1(null); }}
                       aria-label="Close"
                       className="shrink-0 bg-transparent border-none text-2xl leading-none px-2"
                       style={{ color: INK.muted, cursor: "pointer" }}
@@ -11828,130 +11940,110 @@ const drawRetreat = (opt, picked) => {
                     )}
 
                     {/* --- where it can go --- */}
+                    {/* --- the order --- */}
                     {at && destinations.length > 0 && (
                       <div className="mt-3">
-                        <p className="text-sm mb-2" style={{ ...caps, color: INK.muted, letterSpacing: "0.08em" }}>
-                          {canOrderFor(g.id) ? "March to" : "Roads out"}
-                        </p>
-                        {/* Two across, so every road out is on screen at
-                            once. Seven is the most any region has, and
-                            a choice you have to scroll through is not a
-                            choice you can weigh. */}
-                        <div
-                          style={{
-                            display: "grid",
-                            /* Two across needs the width of two. A
-                               phone has the width of one, and a road
-                               whose name runs off the edge is worse
-                               than a road you have to scroll to. */
-                            gridTemplateColumns: phone || destinations.length < 5 ? "1fr" : "1fr 1fr",
-                            gap: 8,
-                          }}
-                        >
-                          {destinations.map((d) => {
-                            const st = ROUTE_STYLES[d.route.kind] || ROUTE_STYLES.land;
-                            const isShut = shut(d.route);
-                            const mine = canOrderFor(g.id) && !isShut;
-                            return (
-                              <button
-                                key={d.id}
-                                disabled={!mine}
-                                onClick={() => mine && attemptMarch(armySel, d.id)}
-                                onMouseEnter={() => setHoverRoute(d.route.id)}
-                                onMouseLeave={() => setHoverRoute((h) => (h === d.route.id ? null : h))}
-                                className="w-full rounded px-3 py-2 text-left flex items-start gap-2"
-                                style={{
-                                  backgroundColor: hoverRoute === d.route.id && mine ? "rgba(255,255,255,0.07)" : "transparent",
-                                  border: `1px solid ${hoverRoute === d.route.id && mine ? st.stroke : INK.rule}`,
-                                  cursor: mine ? "pointer" : "default",
-                                  opacity: isShut ? 0.5 : 1,
-                                }}
-                              >
-                                <span className="shrink-0 rounded-sm mt-1.5" style={{ width: 10, height: 10, backgroundColor: st.stroke }} />
-                                <span className="min-w-0 flex-1">
-                                  <span className="block truncate" style={{ color: INK.paper, fontSize: "1rem" }}>{d.name}</span>
-                                  <span className="block text-xs" style={{ color: INK.muted }}>
-                                    {st.label}
-                                    {d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"}
-                                    {biomeOf(d.id) ? ` · ${biomeOf(d.id).name.toLowerCase()}` : ""}
-                                  </span>
-                                  {seatOfTerritory(d.id) && (
-                                    <span className="block text-xs" style={{ color: INK.muted, opacity: 0.7, fontStyle: "italic" }}>
-                                      {seatOfTerritory(d.id).name}
-                                    </span>
-                                  )}
-                                  {isShut && (
-                                    <span className="block text-xs mt-0.5" style={{ color: "#8fb8d8" }}>
-                                      Snowed shut until the thaw
-                                    </span>
-                                  )}
-                                  {d.standing.length > 0 && (
-                                    <span className="block text-xs mt-0.5" style={{ color: "#e08a6a" }}>
-                                      {d.standing.map((s) => s.name).join(", ")} standing here
-                                    </span>
-                                  )}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* Two regions in one round. Kept under the
-                            ordinary roads and marked apart, because it
-                            is the same decision at a worse price: both
-                            legs count against the roll and a second
-                            table is rolled on top. Listed all the same
-                            — it was only ever on the map before, which
-                            meant a player working from this panel could
-                            not find it, and one under the panel could
-                            not be tapped at all. */}
-                        {canOrderFor(g.id) && forcedDestinations.length > 0 && (
+                        {!canOrderFor(g.id) ? (
                           <>
-                            <p className="text-sm mb-2 mt-4" style={{ ...caps, color: "#d0a04a", letterSpacing: "0.08em" }}>
-                              Force the march
+                            <p className="text-sm mb-2" style={{ ...caps, color: INK.muted, letterSpacing: "0.08em" }}>
+                              Roads out
                             </p>
-                            <p className="text-xs mb-2 leading-snug" style={{ color: INK.muted }}>
-                              Two regions in one round. The going of both
-                              legs counts, and a second roll is made on top.
-                            </p>
-                            <div style={{
-                              display: "grid",
-                              gridTemplateColumns: phone || forcedDestinations.length < 5 ? "1fr" : "1fr 1fr",
-                              gap: 8,
-                            }}>
-                              {forcedDestinations.map((d) => (
-                                <button
-                                  key={d.id}
-                                  onClick={() => attemptMarch(armySel, d.id)}
-                                  className="w-full rounded px-3 py-2 text-left flex items-start gap-2"
-                                  style={{
-                                    backgroundColor: "transparent",
-                                    border: `1px dashed ${"#d0a04a"}`,
-                                    cursor: "pointer",
-                                  }}
-                                >
-                                  <span className="shrink-0 rounded-sm mt-1.5"
-                                        style={{ width: 10, height: 10, backgroundColor: "#d0a04a" }} />
-                                  <span className="min-w-0 flex-1">
-                                    <span className="block truncate" style={{ color: INK.paper, fontSize: "1rem" }}>{d.name}</span>
-                                    <span className="block text-xs" style={{ color: INK.muted }}>
-                                      through {territoryName(d.via)}
-                                      {d.holder ? ` · held by ${d.holder.name}` : " · unclaimed"}
-                                    </span>
-                                    <span className="block text-xs" style={{ color: INK.muted }}>
-                                      {d.kinds.map((k) => (ROUTE_STYLES[k] || ROUTE_STYLES.land).label.toLowerCase()).join(", then ")}
-                                    </span>
-                                    {d.standing.length > 0 && (
-                                      <span className="block text-xs mt-0.5" style={{ color: "#e08a6a" }}>
-                                        {d.standing.map((s) => s.name).join(", ")} standing here
-                                      </span>
-                                    )}
-                                  </span>
-                                </button>
-                              ))}
-                            </div>
+                            <RoadList list={destinations} enabled={false} onPick={() => {}} />
                           </>
-                        )}
+                        ) : (() => {
+                          const cs = claimState(g.id);
+                          const choices = [
+                            { id: "hold",
+                              label: cs.takeable
+                                ? (cs.from ? `Take it from ${cs.from.name}` : "Claim")
+                                : "Hold",
+                              tip: cs.takeable
+                                ? "Stand your ground and take the region."
+                                : "Stay where you are." },
+                            { id: "march",  label: "March",
+                              tip: "One region, by any road out." },
+                            { id: "forced", label: "Forced March",
+                              tip: "Two regions in one round, by a way through of your own choosing." },
+                          ];
+                          return (
+                            <>
+                              {/* Three orders, side by side. Hold and Claim
+                                  are the same choice made on different
+                                  ground, so they share a button. */}
+                              <div className="flex flex-wrap gap-2 mb-3">
+                                {choices.map((c) => {
+                                  const on = c.id !== "hold" && orderMode === c.id;
+                                  const gold = c.id === "forced";
+                                  return (
+                                    <button
+                                      key={c.id}
+                                      title={c.tip}
+                                      onClick={() => {
+                                        if (c.id === "hold") return holdAndClaim(g.id);
+                                        setOrderMode(c.id); setLeg1(null); setMarchNote("");
+                                      }}
+                                      className="rounded px-3 py-2 text-sm"
+                                      style={on
+                                        ? { backgroundColor: gold ? "#d0a04a" : g.color, color: INK.night,
+                                            border: "none", cursor: "pointer", fontWeight: 600 }
+                                        : { ...ghost, color: gold ? "#d0a04a" : INK.paper,
+                                            borderColor: gold ? "#d0a04a" : INK.rule }}
+                                    >
+                                      {c.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {orderMode === "march" && (
+                                <>
+                                  <p className="text-sm mb-2" style={{ ...caps, color: INK.muted, letterSpacing: "0.08em" }}>
+                                    March to
+                                  </p>
+                                  <RoadList list={destinations} enabled onPick={(d) => attemptMarch(armySel, d.id)} />
+                                </>
+                              )}
+
+                              {/* The two legs, walked one at a time. The app
+                                  used to work the way through out for you,
+                                  which meant it sometimes sent an army by a
+                                  road its general never meant to take — and
+                                  on a road is where armies now meet. */}
+                              {orderMode === "forced" && (
+                                <>
+                                  <p className="text-sm mb-1" style={{ ...caps, color: "#d0a04a", letterSpacing: "0.08em" }}>
+                                    {leg1 ? "Then, from there" : "First, where does it go?"}
+                                  </p>
+                                  <p className="text-xs mb-2 leading-snug" style={{ color: INK.muted }}>
+                                    {leg1
+                                      ? `Through ${territoryName(leg1)}. Pick where the army ends the round.`
+                                      : "Two regions in one round. The going of both legs counts, and a second roll is made on top."}
+                                  </p>
+                                  {leg1 && (
+                                    <button
+                                      onClick={() => { setLeg1(null); setMarchNote(""); }}
+                                      className="text-xs rounded px-2 py-1 mb-2"
+                                      style={{ ...ghost, color: INK.muted }}
+                                    >
+                                      {"\u2190"} another first leg
+                                    </button>
+                                  )}
+                                  {leg1 && secondLegs.length === 0 ? (
+                                    <p className="text-xs leading-snug" style={{ color: "#e08a6a" }}>
+                                      Nothing leads on from {territoryName(leg1)} but the road you came in by.
+                                    </p>
+                                  ) : (
+                                    <RoadList
+                                      list={leg1 ? secondLegs : destinations}
+                                      enabled
+                                      onPick={(d) => (leg1 ? beginForced(armySel, leg1, d.id) : setLeg1(d.id))}
+                                    />
+                                  )}
+                                </>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                     )}
 
@@ -11976,36 +12068,10 @@ const drawRetreat = (opt, picked) => {
                   </div>
 
                   <div className="p-2 flex gap-2 items-center" style={{ borderTop: `1px solid ${INK.rule}` }}>
-                    {/* Holding is an order like marching, so it belongs
-                        here beside the roads out rather than off in the
-                        round card. On ground nobody holds it claims as
-                        well — staying put is how you take a region. */}
-                    {at && canOrderFor(g.id) && (() => {
-                      const cs = claimState(g.id);
-                      const sat = (campaign.idle || {})[g.id] || 0;
-                      return (
-                        <button
-                          onClick={() => holdAndClaim(g.id)}
-                          className="flex-1 rounded py-2 text-sm"
-                          style={cs.takeable
-                            ? { backgroundColor: g.color, color: INK.night, border: "none", cursor: "pointer" }
-                            : { ...ghost, color: INK.paper, borderColor: g.color }}
-                          title={
-                            cs.contested
-                              ? "There is an enemy army here — fight the battle first."
-                              : sat >= 1
-                                ? "This army has already stood still. Another round and the camp starts to rot."
-                                : undefined
-                          }
-                        >
-                          {cs.takeable
-                            ? cs.from
-                              ? `Take ${territoryName(at)} from ${cs.from.name}`
-                              : `Claim ${territoryName(at)}`
-                            : "Hold position"}
-                        </button>
-                      );
-                    })()}
+                    {/* Hold used to stand here as well as among the
+                        orders. It is one of the three now, up with
+                        March and Forced March, so this row is left to
+                        the things that are not orders at all. */}
                     {/* Bretonnia's answer to a quiet season. */}
                     {at && canOrderFor(g.id) && isBretonnian(g) && (() => {
                       const ts = tourneyState(g.id);
@@ -12026,7 +12092,7 @@ const drawRetreat = (opt, picked) => {
                         Withdraw
                       </button>
                     )}
-                    <button onClick={() => { setArmySel(null); setMarchNote(""); }} className="rounded py-2 px-4 text-sm" style={ghost}>
+                    <button onClick={() => { setArmySel(null); setMarchNote(""); setOrderMode(null); setLeg1(null); }} className="rounded py-2 px-4 text-sm" style={ghost}>
                       Close
                     </button>
                   </div>

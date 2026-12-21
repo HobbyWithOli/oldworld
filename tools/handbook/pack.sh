@@ -11,7 +11,10 @@
 # and the Cardo and Crimson Text families installed.
 set -e
 cd "$(dirname "$0")"
-echo "=== lifting the rules out of the app ==="   && python3 -I extract.py | tail -2
+# No pipe here. A pipeline reports the exit status of its last
+# command, so `extract.py | tail` turned a dead extractor into a
+# success and the build carried on with stale rules.
+echo "=== lifting the rules out of the app ==="   && python3 -I extract.py
 echo "=== building ==="                           && python3 -I build.py  | tail -1
 echo "=== checking it against the app ==="        && python3 -I verify.py | tail -1
 echo "=== checking the layout ==="                && python3 -I spill.py

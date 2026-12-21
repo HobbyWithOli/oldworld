@@ -21,7 +21,11 @@ WANT = ["RULES", "D100", "FORCED_MARCH", "STAGNATION", "BOONS", "UPGRADES",
 OPEN, CLOSE = {"[": "]", "{": "}"}, {"]": "[", "}": "{"}
 
 def grab(name):
-    m = re.search(r"^const %s = " % re.escape(name), s, re.M)
+    # const or let: the tuning layer rewrites the constants it can
+    # change at runtime into `let`, and a scanner that only knew `const`
+    # quietly stopped finding them — so the handbook went on rebuilding
+    # itself out of a rules.json nobody had refreshed in days.
+    m = re.search(r"^(?:const|let) %s = " % re.escape(name), s, re.M)
     if not m:
         sys.exit("cannot find " + name)
     j = m.end()

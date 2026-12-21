@@ -1,16 +1,15 @@
-/* Forcing a march, where a player can actually find it.
+/* Forcing a march: the general picks the way through.
 
-   Two-region marches were worked out and lit on the map in amber, and
-   mentioned nowhere else. The panel — which is where you choose a
-   move, and the only place you can choose one if the province you want
-   is under the panel — listed the one-region roads and stopped. So the
-   honest report was "forced march doesn't work": there was no way to
-   ask for one except to notice a differently dashed outline on the map
-   and tap it.
+   The app used to work the route out for you. That was wrong twice
+   over. It sometimes sent an army by a road its general never meant to
+   take — Bretonnia (South) went via Couronne when the player was
+   plainly thinking of Bilbali — and the road an army takes is now the
+   thing that decides whether it is caught, so guessing it is guessing
+   the outcome of the round.
 
-   What matters here is that the panel list is built from the same
-   forced paths the map lights, and that it never quietly becomes a
-   second copy of the one-step list. */
+   So the panel walks the two legs instead, and the chosen way through
+   rides on the order itself. What matters here is that nothing works
+   the route out again behind the player's back. */
 import fs from "fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -29,41 +28,80 @@ const block = (from, to) => {
   return b < 0 ? src.slice(a) : src.slice(a, b);
 };
 
-const list = block("const forcedDestinations = !armyRegion", "const perilFor");
-ok("the panel has a list of two-region marches", list.length > 0);
+// ---- nothing picks the route for you any more -----------------------
+ok("no path-finder is left anywhere", !/forcedPath/.test(src));
+ok("the order carries the way through",
+   /const giveOrder = \(generalId, to, via = null\)/.test(src) &&
+   /\.\.\.\(via \? \{ via \} : \{\}\)/.test(src));
+ok("and the draft carries it too, so Confirm Order sends it",
+   /giveOrder\(d\.gid, d\.to, d\.via \|\| null\)/.test(src));
 
-/* The same source as the amber outlines. Two separate reckonings of
-   what is reachable would drift, and the one that drifted would be
-   the list — the map's version is the one people have been using. */
-ok("built from the regions the map lights", /\bforced\s*$/m.test(list) || /^\s*: forced$/m.test(list),
-   "reads the forced list");
-ok("and from the same path-finding the march itself uses",
-   /forcedPath\(armyRegion, id\)/.test(list));
-ok("a region with no path through is dropped, not listed",
-   /if \(!path\) return null;/.test(list) && /\.filter\(Boolean\)/.test(list));
+// ---- the two legs ---------------------------------------------------
+const second = block("const secondLegs = roadsOutOf(", "const forced =");
+ok("the second leg is read out of the first", /roadsOutOf\(leg1, armySel, armyRegion\)/.test(second));
+ok("...and cannot turn round and go home",
+   /roadsOutOf\(leg1, armySel, armyRegion\)/.test(second),
+   "armyRegion is passed as the excluded region");
 
-/* What the player needs to weigh before choosing one. */
-ok("each one says which region it goes through", /via: path\.via/.test(list));
-ok("…and what the two legs are", /kinds: path\.legs\.map\(\(l\) => kindOf\(l, armySel\)\)/.test(list));
-ok("…and who is standing in the destination",
-   /standing = Object\.entries\(armies\)/.test(list));
+const roads = block("const roadsOutOf = (from, moverId", "const destinations =");
+ok("a road nobody can take is left out", /if \(!openBetween\(from, id, moverId\)\) return null;/.test(roads));
+ok("the excluded region is dropped", /if \(id === exclude\) return null;/.test(roads));
+/* The old rule removed a region somebody was standing in. Passing
+   through one is free now, so nothing here may filter on armies. */
+ok("an army standing in a region no longer removes it",
+   !/held\.has|somebody is in the way/.test(roads));
 
-const ui = block("Force the march", "{marchNote &&");
-ok("the panel prints them under the ordinary roads", ui.length > 0);
-ok("…saying plainly what forcing one costs",
-   /Two regions in one round\. The going of both\s+legs counts, and a second roll is made on top\./.test(
-     ui.replace(/\s+/g, " ").replace(/Two regions in one round\. The going of both legs counts, and a second roll is made on top\./, m => m)
-   ) || /The going of both/.test(ui));
-ok("…and they go through the same march as a tap on the map",
-   /onClick=\{\(\) => attemptMarch\(armySel, d\.id\)\}/.test(ui));
-ok("…only when the player may actually order",
-   /canOrderFor\(g\.id\) && forcedDestinations\.length > 0/.test(src));
+const begin = block("const beginForced = (generalId, via, destId) => {", "const attemptMarch");
+ok("the chosen legs are the legs that are rolled",
+   /const first = openBetween\(from, via, generalId\);/.test(begin) &&
+   /const second = openBetween\(via, destId, generalId\);/.test(begin));
+ok("the march carries its via", /\s{6}via,\n/.test(begin) || /\bvia,/.test(begin));
 
-/* The one-step list must not pick these up: a forced march costs more
-   and is rolled differently, and listing the two together as equals
-   would be worse than not listing them at all. */
-const near = block("const destinations = !armyRegion", "const forcedDestinations");
-ok("the ordinary road list stays one region", near.length > 0 && !/forcedPath/.test(near));
+// ---- the reveal trusts the order ------------------------------------
+const reveal = block("const rawPath = (() => {", "const kind = route");
+ok("the reveal reads the way through off the order", /if \(!from \|\| !o\.via\) return null;/.test(reveal));
+ok("...and works nothing out for itself", !/stepsFrom/.test(reveal));
+ok("a via means it is a forced march, not an ordinary one",
+   /const route = o\.via \? null : /.test(src));
+
+// ---- meeting on a road ----------------------------------------------
+const clash = block("const intercepted = new Map();", "// Anywhere two or more armies now stand");
+ok("every road an army takes is written down",
+   /const legRoads = path\s*\n?\s*\? path\.legs\.map/.test(src.replace(/\r/g, "")));
+ok("two armies on one road meet, whichever way round they go",
+   /const rb = b2\.legRoads\.find\(\(x\) => x\.id && x\.id === ra\.id\);/.test(clash),
+   "matched on the road's id alone, with no direction test");
+ok("the earliest shared road is the one that stops them",
+   /for \(const ra of a\.legRoads\) \{[\s\S]*?break;/.test(clash));
+ok("caught on the second leg, the army keeps the first",
+   /hit\.ra\.leg === 0 \? a\.from : a\.via/.test(clash));
+ok("caught on the first, it never left", /hit\.rb\.leg === 0 \? b2\.from : b2\.via/.test(clash));
+ok("Pathfinders are never caught",
+   /const slips = \(gid\) => hasUpgrade\(campaign, gid, "pathfinders"\);/.test(clash) &&
+   /if \(slips\(a\.generalId\) \|\| slips\(b2\.generalId\)\) continue;/.test(clash));
+ok("an army stopped on the road stands where it was stopped",
+   /nextArmies\[m\.generalId\] = intercepted\.get\(m\.generalId\);/.test(clash));
+
+// ---- the panel ------------------------------------------------------
+ok("three orders are offered", /{ id: "hold",/.test(src) && /{ id: "march",  label: "March"/.test(src) &&
+   /{ id: "forced", label: "Forced March"/.test(src));
+ok("the first leg is asked for before the second",
+   /leg1 \? "Then, from there" : "First, where does it go\?"/.test(src));
+ok("the map lights whatever the panel is asking for",
+   /\? \(leg1 \? secondLegs : destinations\)\.map\(\(d\) => d\.id\)/.test(src));
+ok("a half-written order is cleared when the card closes",
+   /setOrderMode\(null\); setLeg1\(null\);/.test(src));
+
+// ---- and the rule says so -------------------------------------------
+const rule = block("\"Forced March: two regions in one round.", "\"Hold: stay where you are.");
+ok("the written rule matches what the code does", rule.length > 0);
+ok("...it says you choose the way through", /You choose the way through yourself/.test(rule));
+ok("...that passing through costs nothing", /costs you nothing, so long as you do not end the round there/.test(rule));
+ok("...that the risk is the road", /if any other army takes a road you were going to take/.test(rule));
+ok("...and where you are left standing",
+   /Caught on the second leg you keep the first/.test(rule));
+ok("Pathfinders buys what the code gives it",
+   /note: "Your armies are never caught on the road/.test(src));
 
 console.log(bad ? `\n${bad} FAILED` : "\nall good");
 process.exit(bad ? 1 : 0);
