@@ -8,7 +8,7 @@ import { campaignCode, setCampaignCode, isShared, isConfigured, watchForNewBuild
    lifetime: a stale copy of it beside a fresh app.js would report a new
    version that is already running. */
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "https://esm.sh/react@18.3.1/jsx-runtime";
-const BUILD = "03790bf418";
+const BUILD = "9f8f1ae1e2";
 
 /* ------------------------------------------------------------------
    Starting provinces. These are only a seed — once you draw your own
@@ -9283,6 +9283,20 @@ const LABEL = {
   padding: "5px 9px",
   transition: "color .14s ease, border-color .14s ease"
 };
+
+/* The same label with a finger-sized box around it. The text does not
+   change size — the room to hit it does, and only where there are
+   fingers rather than a pointer. 44 is what both Apple and Google ask
+   for, and the bar was coming out at 28 to 39. */
+const FINGER = 44;
+const tappable = (style, phone) => phone ? {
+  ...style,
+  minHeight: FINGER,
+  display: "inline-flex",
+  alignItems: "center",
+  paddingTop: 0,
+  paddingBottom: 0
+} : style;
 function OldWorldCampaignMap() {
   const [campaign, setCampaign] = useState(emptyCampaign);
 
@@ -14188,8 +14202,11 @@ function OldWorldCampaignMap() {
           if (released.includes(me)) passRelease(me, next);
           chooseMe(next);
         },
-        className: "px-2 py-1 text-xs",
+        className: "px-2 text-xs",
         style: {
+          minHeight: phone ? FINGER : 28,
+          paddingTop: 4,
+          paddingBottom: 4,
           backgroundColor: "transparent",
           color: me === g.id ? INK.paper : INK.muted,
           border: `1px solid ${INK.rule}`,
@@ -14207,6 +14224,14 @@ function OldWorldCampaignMap() {
       backgroundColor: INK.night,
       color: INK.paper,
       ...sans,
+      /* Installed to a home screen the app draws under the status
+         bar and the home indicator, which is what makes it look
+         like an app rather than a page. These keep the top bar out
+         from under the clock. In a browser tab they are all zero. */
+      paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.5rem)",
+      paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.5rem)",
+      paddingLeft: "calc(env(safe-area-inset-left, 0px) + 0.5rem)",
+      paddingRight: "calc(env(safe-area-inset-right, 0px) + 0.5rem)",
       /* Fills the window on a desktop and never scrolls the page:
          the map takes the room that is left and each panel scrolls
          inside itself. A phone goes back to an ordinary tall page. */
@@ -14272,11 +14297,12 @@ function OldWorldCampaignMap() {
               if (next && next.trim().toLowerCase() !== campaignCode()) setCampaignCode(next);
             },
             title: shared ? "Shared with everyone using this code" : "Not shared — this screen only",
-            className: "text-xs rounded px-2 py-1.5 shrink-0",
-            style: {
-              ...ghost,
-              color: shared ? INK.accent : INK.muted
-            },
+            className: "shrink-0",
+            style: tappable({
+              ...LABEL,
+              color: shared ? INK.muted : BLOOD,
+              border: `1px solid ${INK.rule}`
+            }, phone),
             children: [_jsxs("span", {
               style: {
                 opacity: 0.7
@@ -14288,10 +14314,10 @@ function OldWorldCampaignMap() {
             "aria-label": muted ? "Turn sound on" : "Turn sound off",
             title: muted ? "Turn sound on" : "Turn sound off",
             className: "shrink-0",
-            style: {
+            style: tappable({
               ...LABEL,
               color: muted ? INK.rule : INK.muted
-            },
+            }, phone),
             children: muted ? "♪ off" : "♪ on"
           }), meLoaded && !me && _jsx("button", {
             onClick: () => {
@@ -14316,8 +14342,8 @@ function OldWorldCampaignMap() {
               cursor: "pointer",
               color: GOLD,
               border: `1px solid ${GOLD}`,
-              width: 28,
-              height: 28,
+              width: phone ? 40 : 28,
+              height: phone ? 40 : 28,
               borderRadius: 999,
               lineHeight: 1,
               padding: 0,
@@ -14330,11 +14356,11 @@ function OldWorldCampaignMap() {
             "aria-label": "List builder",
             title: "Write your muster list",
             className: "shrink-0",
-            style: {
+            style: tappable({
               ...LABEL,
               color: builderFor ? INK.paper : INK.muted,
               borderBottomColor: builderFor ? GOLD : "transparent"
-            },
+            }, phone),
             children: "▤ list builder"
           }), me && !draft && _jsxs("button", {
             onClick: () => {
@@ -14350,10 +14376,10 @@ function OldWorldCampaignMap() {
             "aria-label": "Campaign Points",
             title: "Campaign points",
             className: "shrink-0",
-            style: {
+            style: tappable({
               ...LABEL,
               color: cpOf(campaign, me) ? GOLD : INK.muted
-            },
+            }, phone),
             children: ["⛁ ", _jsx("span", {
               className: "hidden sm:inline",
               children: "campaign points · "
@@ -14363,12 +14389,12 @@ function OldWorldCampaignMap() {
             "aria-label": "The workings",
             title: "Change values for the campaign",
             className: "shrink-0",
-            style: {
+            style: tappable({
               ...LABEL,
               fontSize: "0.72rem",
               color: tuneCount ? GOLD : INK.muted,
               opacity: 0.75
-            },
+            }, phone),
             children: ["\u2699", " ", _jsx("span", {
               className: "hidden sm:inline",
               children: "workings"
@@ -14387,24 +14413,24 @@ function OldWorldCampaignMap() {
             "aria-label": "Admin",
             title: "Admin",
             className: "shrink-0",
-            style: {
+            style: tappable({
               ...LABEL,
               fontSize: "0.72rem",
               color: panelOpen ? INK.paper : INK.muted,
               opacity: 0.75
-            },
+            }, phone),
             children: "☰ admin"
           }), _jsx("button", {
             onClick: () => setFitMap(v => !v),
             "aria-label": fitMap ? "Show the map full width" : "Fit the whole map on screen",
             title: fitMap ? "Full width — bigger map, the page scrolls" : "Fit the whole map on one screen",
             className: "shrink-0",
-            style: {
+            style: tappable({
               ...LABEL,
               fontSize: "0.72rem",
               color: fitMap ? INK.paper : INK.muted,
               opacity: 0.75
-            },
+            }, phone),
             children: fitMap ? "▣ whole map" : "▭ full width"
           }), _jsx("button", {
             onClick: async () => {
@@ -14417,12 +14443,12 @@ function OldWorldCampaignMap() {
             "aria-label": isFull ? "Leave full screen" : "Fill the screen",
             title: isFull ? "Leave full screen" : "Fill the screen",
             className: "shrink-0",
-            style: {
+            style: tappable({
               ...LABEL,
               fontSize: "0.72rem",
               color: isFull ? INK.paper : INK.muted,
               opacity: 0.75
-            },
+            }, phone),
             children: isFull ? "⤡ exit" : "⤢ full screen"
           })]
         }), _jsxs("div", {
@@ -15260,9 +15286,17 @@ function OldWorldCampaignMap() {
                  loses the first letter of its heading. */
               ...SHEET,
               top: 14,
-              right: 384,
               zIndex: 12,
-              height: 34,
+              height: phone ? FINGER : 34,
+              /* The offsets clear the round panel, which floats at
+                 330 wide on a desktop and takes the whole screen on
+                 a phone — where clearing it means standing on the
+                 other side of the map instead. */
+              ...(phone ? {
+                left: SP[3] + 44
+              } : {
+                right: 384
+              }),
               boxShadow: "0 6px 18px rgba(0,0,0,0.45)",
               borderBottom: boardOpen ? `2px solid ${GOLD}` : `1px solid ${INK.rule}`,
               color: boardOpen ? INK.paper : INK.muted,
@@ -15287,10 +15321,14 @@ function OldWorldCampaignMap() {
             style: {
               ...SHEET,
               top: 14,
-              right: 348,
               zIndex: 12,
-              height: 34,
-              width: 32,
+              height: phone ? FINGER : 34,
+              width: phone ? FINGER : 32,
+              ...(phone ? {
+                left: SP[3]
+              } : {
+                right: 348
+              }),
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -15556,8 +15594,8 @@ function OldWorldCampaignMap() {
               "aria-label": "Zoom in",
               title: "Zoom in",
               style: {
-                width: 34,
-                height: 34,
+                width: phone ? FINGER : 34,
+                height: phone ? FINGER : 34,
                 lineHeight: 1,
                 fontSize: 19,
                 backgroundColor: "transparent",
@@ -15577,8 +15615,8 @@ function OldWorldCampaignMap() {
               "aria-label": "Zoom out",
               title: "Zoom out",
               style: {
-                width: 34,
-                height: 34,
+                width: phone ? FINGER : 34,
+                height: phone ? FINGER : 34,
                 lineHeight: 1,
                 fontSize: 19,
                 backgroundColor: "transparent",
@@ -17292,17 +17330,20 @@ function OldWorldCampaignMap() {
                 borderBottom: showCampaign ? `1px solid ${INK.rule}` : "none"
               },
               children: [_jsxs("span", {
-                style: {
-                  ...serif,
-                  fontSize: "1.05rem",
-                  color: INK.paper
-                },
-                children: [draft ? "The draft" : `Round ${campaign.round}`, _jsxs("span", {
-                  className: "text-xs",
+                className: "min-w-0",
+                children: [_jsx("span", {
+                  style: {
+                    ...serif,
+                    fontSize: "1.05rem",
+                    color: INK.paper
+                  },
+                  children: draft ? "The draft" : `Round ${campaign.round}`
+                }), _jsxs("span", {
+                  className: phone ? "block text-xs" : "text-xs",
                   style: {
                     color: INK.muted
                   },
-                  children: [draft ? " · choosing ground" : ` · ${dateLabel(campaign.round)} · ${dateOf(campaign.round).season.toLowerCase()}`, !draft && turn.running ? " · in play" : ""]
+                  children: [draft ? phone ? "choosing ground" : " · choosing ground" : `${phone ? "" : " · "}${dateLabel(campaign.round)} · ${dateOf(campaign.round).season.toLowerCase()}`, !draft && turn.running ? " · in play" : ""]
                 })]
               }), _jsx("button", {
                 onClick: () => setShowCampaign(v => !v),
@@ -17310,8 +17351,8 @@ function OldWorldCampaignMap() {
                 style: {
                   color: INK.muted,
                   cursor: "pointer",
-                  minWidth: 32,
-                  minHeight: 32,
+                  minWidth: FINGER,
+                  minHeight: FINGER,
                   padding: 0
                 },
                 "aria-label": "Toggle campaign panel",
@@ -17465,7 +17506,8 @@ function OldWorldCampaignMap() {
                     className: "w-full bg-transparent border-none text-left flex items-baseline gap-2",
                     style: {
                       cursor: "pointer",
-                      padding: 0
+                      padding: 0,
+                      minHeight: phone ? FINGER : undefined
                     },
                     children: [_jsx("span", {
                       style: {
@@ -17783,10 +17825,10 @@ function OldWorldCampaignMap() {
                       battles,
                       moves: (turn.reveal || {}).moves || []
                     }),
-                    style: {
+                    style: tappable({
                       ...LABEL,
                       border: `1px solid ${INK.rule}`
-                    },
+                    }, phone),
                     children: "Show the matchups"
                   })]
                 }), (turn.tourneys || []).map(tn => {
@@ -18008,11 +18050,12 @@ function OldWorldCampaignMap() {
               }), turn.running && isHost && _jsx("button", {
                 onClick: stopCampaign,
                 className: "w-full py-1",
-                style: {
+                style: tappable({
                   ...LABEL,
                   border: `1px solid ${INK.rule}`,
-                  color: INK.muted
-                },
+                  color: INK.muted,
+                  justifyContent: "center"
+                }, phone),
                 children: "Stop the round"
               })]
             })]

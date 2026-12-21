@@ -6389,6 +6389,16 @@ const LABEL = {
   transition: "color .14s ease, border-color .14s ease",
 };
 
+/* The same label with a finger-sized box around it. The text does not
+   change size — the room to hit it does, and only where there are
+   fingers rather than a pointer. 44 is what both Apple and Google ask
+   for, and the bar was coming out at 28 to 39. */
+const FINGER = 44;
+const tappable = (style, phone) =>
+  phone ? { ...style, minHeight: FINGER, display: "inline-flex", alignItems: "center",
+            paddingTop: 0, paddingBottom: 0 }
+        : style;
+
 export default function OldWorldCampaignMap() {
   const [campaign, setCampaign] = useState(emptyCampaign);
 
@@ -10350,8 +10360,10 @@ const drawRetreat = (opt, picked) => {
         <div className="flex gap-1 flex-wrap">
           {campaign.generals.map((g) => (
             <button key={g.id} onClick={() => { setSkipMe(false); const next = me === g.id ? null : g.id; if (released.includes(me)) passRelease(me, next); chooseMe(next); }}
-                    className="px-2 py-1 text-xs"
+                    className="px-2 text-xs"
                     style={{
+                      minHeight: phone ? FINGER : 28,
+                      paddingTop: 4, paddingBottom: 4,
                       backgroundColor: "transparent",
                       color: me === g.id ? INK.paper : INK.muted,
                       border: `1px solid ${INK.rule}`,
@@ -10372,6 +10384,14 @@ const drawRetreat = (opt, picked) => {
       className="w-full p-2 md:p-3"
       style={{
         backgroundColor: INK.night, color: INK.paper, ...sans,
+        /* Installed to a home screen the app draws under the status
+           bar and the home indicator, which is what makes it look
+           like an app rather than a page. These keep the top bar out
+           from under the clock. In a browser tab they are all zero. */
+        paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.5rem)",
+        paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.5rem)",
+        paddingLeft: "calc(env(safe-area-inset-left, 0px) + 0.5rem)",
+        paddingRight: "calc(env(safe-area-inset-right, 0px) + 0.5rem)",
         /* Fills the window on a desktop and never scrolls the page:
            the map takes the room that is left and each panel scrolls
            inside itself. A phone goes back to an ordinary tall page. */
@@ -10452,8 +10472,9 @@ const drawRetreat = (opt, picked) => {
                 if (next && next.trim().toLowerCase() !== campaignCode()) setCampaignCode(next);
               }}
               title={shared ? "Shared with everyone using this code" : "Not shared — this screen only"}
-              className="text-xs rounded px-2 py-1.5 shrink-0"
-              style={{ ...ghost, color: shared ? INK.accent : INK.muted }}
+              className="shrink-0"
+              style={tappable({ ...LABEL, color: shared ? INK.muted : BLOOD,
+                                border: `1px solid ${INK.rule}` }, phone)}
             >
               <span style={{ opacity: 0.7 }}>{shared ? "shared" : "local"} ·</span> {campaignCode()}
             </button>
@@ -10463,7 +10484,7 @@ const drawRetreat = (opt, picked) => {
               aria-label={muted ? "Turn sound on" : "Turn sound off"}
               title={muted ? "Turn sound on" : "Turn sound off"}
               className="shrink-0"
-              style={{ ...LABEL, color: muted ? INK.rule : INK.muted }}
+              style={tappable({ ...LABEL, color: muted ? INK.rule : INK.muted }, phone)}
             >
               {muted ? "♪ off" : "♪ on"}
             </button>
@@ -10491,7 +10512,7 @@ const drawRetreat = (opt, picked) => {
               style={{
                 backgroundColor: "transparent", cursor: "pointer",
                 color: GOLD, border: `1px solid ${GOLD}`,
-                width: 28, height: 28, borderRadius: 999, lineHeight: 1, padding: 0,
+                width: phone ? 40 : 28, height: phone ? 40 : 28, borderRadius: 999, lineHeight: 1, padding: 0,
                 ...serif, fontSize: 14,
               }}
             >
@@ -10508,8 +10529,8 @@ const drawRetreat = (opt, picked) => {
                 aria-label="List builder"
                 title="Write your muster list"
                 className="shrink-0"
-                style={{ ...LABEL, color: builderFor ? INK.paper : INK.muted,
-                         borderBottomColor: builderFor ? GOLD : "transparent" }}
+                style={tappable({ ...LABEL, color: builderFor ? INK.paper : INK.muted,
+                                   borderBottomColor: builderFor ? GOLD : "transparent" }, phone)}
               >
                 ▤ list builder
               </button>
@@ -10530,7 +10551,7 @@ const drawRetreat = (opt, picked) => {
                 aria-label="Campaign Points"
                 title="Campaign points"
                 className="shrink-0"
-                style={{ ...LABEL, color: cpOf(campaign, me) ? GOLD : INK.muted }}
+                style={tappable({ ...LABEL, color: cpOf(campaign, me) ? GOLD : INK.muted }, phone)}
               >
                 ⛁ <span className="hidden sm:inline">campaign points · </span>{cpOf(campaign, me)}
               </button>
@@ -10547,7 +10568,7 @@ const drawRetreat = (opt, picked) => {
                 aria-label="The workings"
                 title="Change values for the campaign"
                 className="shrink-0"
-                style={{ ...LABEL, fontSize: "0.72rem", color: tuneCount ? GOLD : INK.muted, opacity: 0.75 }}
+                style={tappable({ ...LABEL, fontSize: "0.72rem", color: tuneCount ? GOLD : INK.muted, opacity: 0.75 }, phone)}
               >
                 {"\u2699"} <span className="hidden sm:inline">workings</span>
                 {tuneCount ? ` · ${tuneCount}` : ""}
@@ -10567,7 +10588,7 @@ const drawRetreat = (opt, picked) => {
                 aria-label="Admin"
                 title="Admin"
                 className="shrink-0"
-                style={{ ...LABEL, fontSize: "0.72rem", color: panelOpen ? INK.paper : INK.muted, opacity: 0.75 }}
+                style={tappable({ ...LABEL, fontSize: "0.72rem", color: panelOpen ? INK.paper : INK.muted, opacity: 0.75 }, phone)}
               >
                 ☰ admin
               </button>
@@ -10578,7 +10599,7 @@ const drawRetreat = (opt, picked) => {
               aria-label={fitMap ? "Show the map full width" : "Fit the whole map on screen"}
               title={fitMap ? "Full width — bigger map, the page scrolls" : "Fit the whole map on one screen"}
               className="shrink-0"
-              style={{ ...LABEL, fontSize: "0.72rem", color: fitMap ? INK.paper : INK.muted, opacity: 0.75 }}
+              style={tappable({ ...LABEL, fontSize: "0.72rem", color: fitMap ? INK.paper : INK.muted, opacity: 0.75 }, phone)}
             >
               {fitMap ? "▣ whole map" : "▭ full width"}
             </button>
@@ -10599,7 +10620,7 @@ const drawRetreat = (opt, picked) => {
               aria-label={isFull ? "Leave full screen" : "Fill the screen"}
               title={isFull ? "Leave full screen" : "Fill the screen"}
               className="shrink-0"
-              style={{ ...LABEL, fontSize: "0.72rem", color: isFull ? INK.paper : INK.muted, opacity: 0.75 }}
+              style={tappable({ ...LABEL, fontSize: "0.72rem", color: isFull ? INK.paper : INK.muted, opacity: 0.75 }, phone)}
             >
               {isFull ? "⤡ exit" : "⤢ full screen"}
             </button>
@@ -11338,7 +11359,12 @@ const drawRetreat = (opt, picked) => {
                    its own left edge is 344 in. Clear that, or the card
                    loses the first letter of its heading. */
                 ...SHEET,
-                top: 14, right: 384, zIndex: 12, height: 34,
+                top: 14, zIndex: 12, height: phone ? FINGER : 34,
+                /* The offsets clear the round panel, which floats at
+                   330 wide on a desktop and takes the whole screen on
+                   a phone — where clearing it means standing on the
+                   other side of the map instead. */
+                ...(phone ? { left: SP[3] + 44 } : { right: 384 }),
                 boxShadow: "0 6px 18px rgba(0,0,0,0.45)",
                 borderBottom: boardOpen ? `2px solid ${GOLD}` : `1px solid ${INK.rule}`,
                 color: boardOpen ? INK.paper : INK.muted,
@@ -11360,7 +11386,8 @@ const drawRetreat = (opt, picked) => {
               className="absolute rounded"
               style={{
                 ...SHEET,
-                top: 14, right: 348, zIndex: 12, height: 34, width: 32,
+                top: 14, zIndex: 12, height: phone ? FINGER : 34, width: phone ? FINGER : 32,
+                ...(phone ? { left: SP[3] } : { right: 348 }),
                 display: "flex", alignItems: "center", justifyContent: "center",
                 boxShadow: "0 6px 18px rgba(0,0,0,0.45)",
                 color: sound ? INK.paper : INK.rule,
@@ -11485,7 +11512,7 @@ const drawRetreat = (opt, picked) => {
                 aria-label="Zoom in"
                 title="Zoom in"
                 style={{
-                  width: 34, height: 34, lineHeight: 1, fontSize: 19,
+                  width: phone ? FINGER : 34, height: phone ? FINGER : 34, lineHeight: 1, fontSize: 19,
                   backgroundColor: "transparent", border: "none",
                   color: zoom >= MAX_ZOOM ? INK.rule : INK.paper,
                   cursor: zoom >= MAX_ZOOM ? "default" : "pointer",
@@ -11500,7 +11527,7 @@ const drawRetreat = (opt, picked) => {
                 aria-label="Zoom out"
                 title="Zoom out"
                 style={{
-                  width: 34, height: 34, lineHeight: 1, fontSize: 19,
+                  width: phone ? FINGER : 34, height: phone ? FINGER : 34, lineHeight: 1, fontSize: 19,
                   backgroundColor: "transparent", border: "none",
                   color: zoom <= 1 ? INK.rule : INK.paper,
                   cursor: zoom <= 1 ? "default" : "pointer",
@@ -12749,16 +12776,22 @@ const drawRetreat = (opt, picked) => {
                 <div className="flex items-center justify-between"
                      style={{ padding: `${SP[2]}px ${SP[3]}px`,
                               borderBottom: showCampaign ? `1px solid ${INK.rule}` : "none" }}>
-                  <span style={{ ...serif, fontSize: "1.05rem", color: INK.paper }}>
-                    {draft ? "The draft" : `Round ${campaign.round}`}
-                    <span className="text-xs" style={{ color: INK.muted }}>
-                      {draft ? " · choosing ground"
-                             : ` · ${dateLabel(campaign.round)} · ${dateOf(campaign.round).season.toLowerCase()}`}
+                  {/* One line on a wide screen; on a phone the date and
+                      the season drop under the round, which is the only
+                      part of it anybody reads at a glance. Run together
+                      they wrapped mid-phrase and left "play" on its own. */}
+                  <span className="min-w-0">
+                    <span style={{ ...serif, fontSize: "1.05rem", color: INK.paper }}>
+                      {draft ? "The draft" : `Round ${campaign.round}`}
+                    </span>
+                    <span className={phone ? "block text-xs" : "text-xs"} style={{ color: INK.muted }}>
+                      {draft ? (phone ? "choosing ground" : " · choosing ground")
+                             : `${phone ? "" : " · "}${dateLabel(campaign.round)} · ${dateOf(campaign.round).season.toLowerCase()}`}
                       {!draft && turn.running ? " · in play" : ""}
                     </span>
                   </span>
                   <button onClick={() => setShowCampaign((v) => !v)} className="text-sm bg-transparent border-none"
-                          style={{ color: INK.muted, cursor: "pointer", minWidth: 32, minHeight: 32, padding: 0 }}
+                          style={{ color: INK.muted, cursor: "pointer", minWidth: FINGER, minHeight: FINGER, padding: 0 }}
                           aria-label="Toggle campaign panel">
                     {showCampaign ? "▾" : "▸"}
                   </button>
@@ -12920,7 +12953,8 @@ const drawRetreat = (opt, picked) => {
                                       backgroundColor: "rgba(255,255,255,0.025)" }}>
                           <button onClick={() => setShowSeason((v) => !v)}
                                   className="w-full bg-transparent border-none text-left flex items-baseline gap-2"
-                                  style={{ cursor: "pointer", padding: 0 }}>
+                                  style={{ cursor: "pointer", padding: 0,
+                                           minHeight: phone ? FINGER : undefined }}>
                             <span style={{ ...serif, fontSize: "0.95rem", color: INK.paper }}>
                               {d.season}
                             </span>
@@ -13160,7 +13194,7 @@ const drawRetreat = (opt, picked) => {
                           {/* Closed too soon, or joined late? Put it back up. */}
                           <button
                             onClick={() => setMatchups({ battles, moves: (turn.reveal || {}).moves || [] })}
-                            style={{ ...LABEL, border: `1px solid ${INK.rule}` }}
+                            style={tappable({ ...LABEL, border: `1px solid ${INK.rule}` }, phone)}
                           >
                             Show the matchups
                           </button>
@@ -13329,7 +13363,7 @@ const drawRetreat = (opt, picked) => {
 
                     {turn.running && isHost && (
                       <button onClick={stopCampaign} className="w-full py-1"
-                              style={{ ...LABEL, border: `1px solid ${INK.rule}`, color: INK.muted }}>
+                              style={tappable({ ...LABEL, border: `1px solid ${INK.rule}`, color: INK.muted, justifyContent: "center" }, phone)}>
                         Stop the round
                       </button>
                     )}

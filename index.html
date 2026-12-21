@@ -7,6 +7,21 @@
 <meta name="description" content="A campaign map for Warhammer: The Old World.">
 <meta name="theme-color" content="#101a1f">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+
+<!-- Added to a home screen, the campaign opens as its own app rather
+     than a tab with an address bar across the top of the map. Every
+     general plays on a phone, and the bar was costing them an inch of
+     chart on a screen that has none to spare.
+
+     iOS reads the two apple- lines below; everything else reads the
+     manifest. The older iOS meta is deprecated and kept because the
+     phones at this table are not all new. -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Old World">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- IM Fell English is the face Games Workshop set their own small
@@ -273,7 +288,7 @@
 <body>
   <div id="boot"><span>The Old World</span><span class="bar"><i></i></span></div>
   <div id="root"></div>
-  <script type="module" src="app.js?v=03790bf418"></script>
+  <script type="module" src="app.js?v=9f8f1ae1e2"></script>
   <noscript style="display:block;padding:2rem;font-family:Georgia,serif">
     This campaign map needs JavaScript switched on.
   </noscript>
