@@ -6343,6 +6343,52 @@ const serif = { fontFamily: "'IM Fell English', Georgia, 'Iowan Old Style', seri
 const sans = { fontFamily: "'EB Garamond', Georgia, serif" };
 const ghost = { backgroundColor: "transparent", color: INK.muted, border: `1px solid ${INK.rule}`, cursor: "pointer" };
 
+/* ---- the furniture ---------------------------------------------------
+   The map is a drawn chart and everything laid over it was, until now,
+   a dark-mode web panel: bright borders, filled buttons, a radius on
+   everything. The two never looked like one thing.
+
+   What follows is the small kit the chrome is built from instead: a
+   spacing scale so gaps are chosen rather than guessed, a surface that
+   reads as a sheet lying on the chart, and labels that read as printed
+   rather than clicked. The palette is the one the handbook and the
+   link tree already use, so the campaign looks the same wherever a
+   general meets it. */
+const SP = [0, 4, 8, 12, 16, 24, 32];           // the only gaps used
+const GOLD = "#b08d3c";                          // a rule, a seal, a figure that matters
+const BLOOD = "#7d2b2f";                         // battle, and nothing else
+
+/* A sheet laid on the chart: ink ground, a hairline edge, and the
+   shadow of something physically on top of the map. Square but for a
+   hint, because printed things do not have round corners. */
+const SHEET = {
+  backgroundColor: "rgba(17,27,32,0.97)",
+  border: `1px solid ${INK.rule}`,
+  borderRadius: 2,
+  boxShadow: "0 14px 40px rgba(0,0,0,0.55)",
+};
+
+/* The double rule the handbook sets its headings on. */
+const BAND = {
+  borderTop: `1px solid ${INK.rule}`,
+  borderBottom: `1px solid ${INK.rule}`,
+  height: 3,
+};
+
+/* A printed label rather than a button: no box until you reach for it. */
+const LABEL = {
+  ...caps,
+  backgroundColor: "transparent",
+  border: "1px solid transparent",
+  borderRadius: 2,
+  color: INK.muted,
+  cursor: "pointer",
+  letterSpacing: "0.08em",
+  fontSize: "0.78rem",
+  padding: "5px 9px",
+  transition: "color .14s ease, border-color .14s ease",
+};
+
 export default function OldWorldCampaignMap() {
   const [campaign, setCampaign] = useState(emptyCampaign);
 
@@ -10269,11 +10315,13 @@ const drawRetreat = (opt, picked) => {
       {me && !canPickAgain ? (
         <div className="flex items-center gap-2">
           <span
-            className="rounded px-2 py-1 text-xs"
+            className="px-2 py-1 text-xs"
             style={{
-              backgroundColor: meGeneral?.color || INK.rule,
-              color: INK.night,
-              border: `1px solid ${meGeneral?.color || INK.rule}`,
+              backgroundColor: "transparent",
+              color: INK.paper,
+              border: `1px solid ${INK.rule}`,
+              borderBottom: `2px solid ${meGeneral?.color || INK.rule}`,
+              borderRadius: 2,
             }}
           >
             {meGeneral?.name || "—"}
@@ -10302,11 +10350,13 @@ const drawRetreat = (opt, picked) => {
         <div className="flex gap-1 flex-wrap">
           {campaign.generals.map((g) => (
             <button key={g.id} onClick={() => { setSkipMe(false); const next = me === g.id ? null : g.id; if (released.includes(me)) passRelease(me, next); chooseMe(next); }}
-                    className="rounded px-2 py-1 text-xs"
+                    className="px-2 py-1 text-xs"
                     style={{
-                      backgroundColor: me === g.id ? g.color : "transparent",
-                      color: me === g.id ? INK.night : INK.muted,
-                      border: `1px solid ${me === g.id ? g.color : INK.rule}`,
+                      backgroundColor: "transparent",
+                      color: me === g.id ? INK.paper : INK.muted,
+                      border: `1px solid ${INK.rule}`,
+                      borderBottom: `2px solid ${me === g.id ? g.color : INK.rule}`,
+                      borderRadius: 2,
                       cursor: "pointer",
                     }}>
               {g.name}
@@ -10412,8 +10462,8 @@ const drawRetreat = (opt, picked) => {
               onClick={() => setMuted(sfx.toggleMute())}
               aria-label={muted ? "Turn sound on" : "Turn sound off"}
               title={muted ? "Turn sound on" : "Turn sound off"}
-              className="text-xs rounded px-2 py-1.5 shrink-0"
-              style={ghost}
+              className="shrink-0"
+              style={{ ...LABEL, color: muted ? INK.rule : INK.muted }}
             >
               {muted ? "♪ off" : "♪ on"}
             </button>
@@ -10439,8 +10489,9 @@ const drawRetreat = (opt, picked) => {
               title="How the campaign works"
               className="text-xs rounded shrink-0"
               style={{
-                ...ghost, color: INK.accent, width: 30, height: 30,
-                borderRadius: 999, lineHeight: 1, padding: 0,
+                backgroundColor: "transparent", cursor: "pointer",
+                color: GOLD, border: `1px solid ${GOLD}`,
+                width: 28, height: 28, borderRadius: 999, lineHeight: 1, padding: 0,
                 ...serif, fontSize: 14,
               }}
             >
@@ -10456,8 +10507,9 @@ const drawRetreat = (opt, picked) => {
                 onClick={() => setBuilderFor(me)}
                 aria-label="List builder"
                 title="Write your muster list"
-                className="text-xs rounded px-2 py-1.5 shrink-0"
-                style={{ ...ghost, color: builderFor ? INK.accent : INK.muted }}
+                className="shrink-0"
+                style={{ ...LABEL, color: builderFor ? INK.paper : INK.muted,
+                         borderBottomColor: builderFor ? GOLD : "transparent" }}
               >
                 ▤ list builder
               </button>
@@ -10477,8 +10529,8 @@ const drawRetreat = (opt, picked) => {
                 }}
                 aria-label="Campaign Points"
                 title="Campaign points"
-                className="text-xs rounded px-2 py-1.5 shrink-0"
-                style={{ ...ghost, color: cpOf(campaign, me) ? "#d0a04a" : INK.muted }}
+                className="shrink-0"
+                style={{ ...LABEL, color: cpOf(campaign, me) ? GOLD : INK.muted }}
               >
                 ⛁ <span className="hidden sm:inline">campaign points · </span>{cpOf(campaign, me)}
               </button>
@@ -10494,13 +10546,19 @@ const drawRetreat = (opt, picked) => {
                 onClick={() => setShowHub(true)}
                 aria-label="The workings"
                 title="Change values for the campaign"
-                className="text-xs rounded px-2 py-1.5 shrink-0"
-                style={{ ...ghost, color: tuneCount ? "#d0a04a" : INK.muted }}
+                className="shrink-0"
+                style={{ ...LABEL, fontSize: "0.72rem", color: tuneCount ? GOLD : INK.muted, opacity: 0.75 }}
               >
                 {"\u2699"} <span className="hidden sm:inline">workings</span>
                 {tuneCount ? ` · ${tuneCount}` : ""}
               </button>
             )}
+
+            {/* From here on the bar carries utilities rather than
+                places to go, so a hairline sets them apart and they
+                are drawn a shade back. */}
+            <span aria-hidden="true" className="shrink-0"
+                  style={{ width: 1, height: 16, backgroundColor: INK.rule, margin: `0 ${SP[1]}px` }} />
 
             {/* Generals, armies and admin are the host's controls. */}
             {isHost && (
@@ -10508,8 +10566,8 @@ const drawRetreat = (opt, picked) => {
                 onClick={() => setPanelOpen((v) => !v)}
                 aria-label="Admin"
                 title="Admin"
-                className="text-xs rounded px-2 py-1.5 shrink-0"
-                style={{ ...ghost, color: panelOpen ? INK.accent : INK.muted }}
+                className="shrink-0"
+                style={{ ...LABEL, fontSize: "0.72rem", color: panelOpen ? INK.paper : INK.muted, opacity: 0.75 }}
               >
                 ☰ admin
               </button>
@@ -10519,8 +10577,8 @@ const drawRetreat = (opt, picked) => {
               onClick={() => setFitMap((v) => !v)}
               aria-label={fitMap ? "Show the map full width" : "Fit the whole map on screen"}
               title={fitMap ? "Full width — bigger map, the page scrolls" : "Fit the whole map on one screen"}
-              className="text-xs rounded px-2 py-1.5 shrink-0"
-              style={{ ...ghost, color: fitMap ? INK.accent : INK.muted }}
+              className="shrink-0"
+              style={{ ...LABEL, fontSize: "0.72rem", color: fitMap ? INK.paper : INK.muted, opacity: 0.75 }}
             >
               {fitMap ? "▣ whole map" : "▭ full width"}
             </button>
@@ -10540,8 +10598,8 @@ const drawRetreat = (opt, picked) => {
               }}
               aria-label={isFull ? "Leave full screen" : "Fill the screen"}
               title={isFull ? "Leave full screen" : "Fill the screen"}
-              className="text-xs rounded px-2 py-1.5 shrink-0"
-              style={{ ...ghost, color: isFull ? INK.accent : INK.muted }}
+              className="shrink-0"
+              style={{ ...LABEL, fontSize: "0.72rem", color: isFull ? INK.paper : INK.muted, opacity: 0.75 }}
             >
               {isFull ? "⤡ exit" : "⤢ full screen"}
             </button>
@@ -11273,18 +11331,19 @@ const drawRetreat = (opt, picked) => {
               onClick={() => setBoardOpen((o) => !o)}
               aria-label="Leaderboard"
               title="Leaderboard"
-              className="absolute rounded px-3"
+              className="absolute px-3"
               style={{
                 /* Left of the round card, which owns the top-right
                    corner: it sits 14 from the edge and is 330 wide, so
                    its own left edge is 344 in. Clear that, or the card
                    loses the first letter of its heading. */
+                ...SHEET,
                 top: 14, right: 384, zIndex: 12, height: 34,
-                backgroundColor: boardOpen ? INK.accent : "rgba(16,26,31,0.86)",
-                color: boardOpen ? INK.night : INK.paper,
-                border: `1px solid ${boardOpen ? INK.accent : INK.rule}`,
+                boxShadow: "0 6px 18px rgba(0,0,0,0.45)",
+                borderBottom: boardOpen ? `2px solid ${GOLD}` : `1px solid ${INK.rule}`,
+                color: boardOpen ? INK.paper : INK.muted,
                 backdropFilter: "blur(2px)", cursor: "pointer",
-                ...sans, fontSize: 13, letterSpacing: "0.04em",
+                ...caps, fontSize: 12, letterSpacing: "0.1em",
               }}
             >
               Standings
@@ -11300,11 +11359,11 @@ const drawRetreat = (opt, picked) => {
               title={sound ? "Season music on \u2014 click to silence" : "Season music off \u2014 click to hear it"}
               className="absolute rounded"
               style={{
+                ...SHEET,
                 top: 14, right: 348, zIndex: 12, height: 34, width: 32,
                 display: "flex", alignItems: "center", justifyContent: "center",
-                backgroundColor: "rgba(16,26,31,0.86)",
-                color: sound ? INK.paper : INK.muted,
-                border: `1px solid ${INK.rule}`,
+                boxShadow: "0 6px 18px rgba(0,0,0,0.45)",
+                color: sound ? INK.paper : INK.rule,
                 backdropFilter: "blur(2px)", cursor: "pointer",
               }}
             >
@@ -11413,11 +11472,10 @@ const drawRetreat = (opt, picked) => {
 
             {/* --- zoom widget, top left of the map --- */}
             <div
-              className="absolute flex flex-col rounded overflow-hidden"
+              className="absolute flex flex-col overflow-hidden"
               style={{
-                top: 10, left: 10, zIndex: 12,
-                backgroundColor: "rgba(16,26,31,0.86)",
-                border: `1px solid ${INK.rule}`,
+                ...SHEET, top: SP[3], left: SP[3], zIndex: 12,
+                boxShadow: "0 6px 18px rgba(0,0,0,0.45)",
                 backdropFilter: "blur(2px)",
               }}
             >
@@ -11652,10 +11710,13 @@ const drawRetreat = (opt, picked) => {
                   onClick={(e) => { if (e.target === e.currentTarget) { setArmySel(null); setMarchNote(""); setOrderMode(null); setLeg1(null); } }}
                 >
                 <div
-                  className="rounded w-full flex flex-col"
+                  className="w-full flex flex-col"
                   style={{
-                    backgroundColor: INK.panel,
-                    border: `1px solid ${g.color}`,
+                    ...SHEET,
+                    /* Whose army this is, said by a band of his colour
+                       along the head of the card rather than by a line
+                       of it all the way round. */
+                    borderTop: `3px solid ${g.color}`,
                     boxShadow: "0 12px 34px rgba(0,0,0,0.55)",
                     maxWidth: 880,
                     maxHeight: "94vh",
@@ -12368,13 +12429,17 @@ const drawRetreat = (opt, picked) => {
                     className="rounded w-full flex flex-col"
                     style={{ backgroundColor: INK.night, border: `1px solid ${INK.rule}`, maxWidth: 940, maxHeight: "92vh" }}
                   >
-                    <div className="px-6 py-4 flex items-baseline gap-3" style={{ borderBottom: `1px solid ${INK.rule}` }}>
-                      <h2 style={{ ...serif, fontSize: "1.7rem", color: INK.paper }}>
+                    <div style={{ padding: `${SP[4]}px ${SP[5]}px`, borderBottom: `1px solid ${INK.rule}` }}>
+                      <div style={{ ...caps, fontSize: "0.74rem", letterSpacing: "0.1em",
+                                    color: INK.muted, marginBottom: SP[1] }}>
+                        Round {campaign.round}
+                      </div>
+                      <h2 style={{ ...serif, fontSize: "clamp(1.3rem, 5vw, 1.7rem)",
+                                   color: INK.paper, lineHeight: 1.15 }}>
                         {battles.length === 0
                           ? "No battles this round"
                           : battles.length === 1 ? "One battle to fight" : `${battles.length} battles to fight`}
                       </h2>
-                      <span className="text-sm" style={{ color: INK.muted }}>Round {campaign.round}</span>
                     </div>
 
                     <div className="px-6 py-4 overflow-y-auto" style={{ minHeight: 0 }}>
@@ -12413,7 +12478,9 @@ const drawRetreat = (opt, picked) => {
                           <div className="px-4 py-4 flex flex-wrap items-start" style={{ gap: 20 }}>
                             {(b.generals || []).map((gid, i) => [
                               i > 0 ? (
-                                <span key={`v-${gid}`} className="self-center shrink-0" style={{ ...serif, color: INK.muted, fontSize: "1.2rem" }}>v</span>
+                                <span key={`v-${gid}`} aria-hidden="true" className="self-center shrink-0"
+                                      style={{ ...caps, color: INK.rule, fontSize: "0.8rem",
+                                               letterSpacing: "0.12em", padding: `0 ${SP[1]}px` }}>v</span>
                               ) : null,
                               <Side key={gid} gid={gid} />,
                             ])}
@@ -12671,13 +12738,18 @@ const drawRetreat = (opt, picked) => {
                       overflowY: "auto",
                     }
     ),
-                  backgroundColor: INK.panel,
-                  border: `1px solid ${turn.running ? INK.accent : INK.rule}`,
-                  boxShadow: "0 12px 34px rgba(0,0,0,0.5)",
+                  ...SHEET,
+                  /* A round in play is marked by a gold rule along the
+                     head of the sheet, not by lighting up its whole
+                     edge: the chart underneath should stay the
+                     brightest thing on the screen. */
+                  borderTop: turn.running ? `2px solid ${GOLD}` : `1px solid ${INK.rule}`,
                 }}
               >
-                <div className="flex items-center justify-between px-3 py-2" style={{ borderBottom: showCampaign ? `1px solid ${INK.rule}` : "none" }}>
-                  <span style={{ ...serif, fontSize: "1rem", color: INK.paper }}>
+                <div className="flex items-center justify-between"
+                     style={{ padding: `${SP[2]}px ${SP[3]}px`,
+                              borderBottom: showCampaign ? `1px solid ${INK.rule}` : "none" }}>
+                  <span style={{ ...serif, fontSize: "1.05rem", color: INK.paper }}>
                     {draft ? "The draft" : `Round ${campaign.round}`}
                     <span className="text-xs" style={{ color: INK.muted }}>
                       {draft ? " · choosing ground"
@@ -13088,8 +13160,7 @@ const drawRetreat = (opt, picked) => {
                           {/* Closed too soon, or joined late? Put it back up. */}
                           <button
                             onClick={() => setMatchups({ battles, moves: (turn.reveal || {}).moves || [] })}
-                            className="text-xs rounded px-2 py-1"
-                            style={ghost}
+                            style={{ ...LABEL, border: `1px solid ${INK.rule}` }}
                           >
                             Show the matchups
                           </button>
@@ -13160,9 +13231,20 @@ const drawRetreat = (opt, picked) => {
                           <button key={battleKey(b)} onClick={() => { setBattleAt(battleKey(b)); setVictors([]); setRetreatPick({}); setTakeRegion(true);
                                             setBattleNote("");
                                             setTally(Object.fromEntries(b.generals.map((gid) => [gid, blankLine()]))); }}
-                                  className="w-full rounded py-2 text-sm"
-                                  style={{ backgroundColor: "#9c2b2f", color: INK.paper, border: "none", cursor: "pointer" }}>
-                            {battleLabel(b)} — {b.generals.length} armies
+                                  className="w-full text-left"
+                                  style={{ backgroundColor: "transparent",
+                                           border: `1px solid ${INK.rule}`,
+                                           borderLeft: `3px solid ${BLOOD}`,
+                                           borderRadius: 2,
+                                           cursor: "pointer",
+                                           padding: `${SP[2]}px ${SP[3]}px` }}>
+                            <span className="block" style={{ ...serif, fontSize: "1.05rem", color: INK.paper }}>
+                              {battleLabel(b)}
+                            </span>
+                            <span className="block" style={{ ...caps, fontSize: "0.72rem", letterSpacing: "0.08em",
+                                                             color: BLOOD, marginTop: 1 }}>
+                              {b.generals.length} armies — a battle awaits
+                            </span>
                           </button>
                         ))}
                       </>
@@ -13192,8 +13274,10 @@ const drawRetreat = (opt, picked) => {
                           );
                         })}
                         {isHost ? (
-                          <button onClick={endRound} className="w-full rounded py-2 text-sm"
-                                  style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer" }}>
+                          <button onClick={endRound} className="w-full py-2"
+                                  style={{ ...caps, fontSize: "0.82rem", letterSpacing: "0.1em",
+                                           backgroundColor: GOLD, color: "#17110a", border: "none",
+                                           borderRadius: 2, cursor: "pointer" }}>
                             Begin round {campaign.round + 1}
                           </button>
                         ) : (
@@ -13206,8 +13290,10 @@ const drawRetreat = (opt, picked) => {
                       <>
                         <p className="text-sm" style={{ color: INK.paper }}>All orders are in.</p>
                         {isHost ? (
-                          <button onClick={revealRound} className="w-full rounded py-2 text-sm"
-                                  style={{ backgroundColor: INK.accent, color: INK.night, border: "none", cursor: "pointer" }}>
+                          <button onClick={revealRound} className="w-full py-2"
+                                  style={{ ...caps, fontSize: "0.82rem", letterSpacing: "0.1em",
+                                           backgroundColor: GOLD, color: "#17110a", border: "none",
+                                           borderRadius: 2, cursor: "pointer" }}>
                             Reveal the round
                           </button>
                         ) : (
@@ -13242,7 +13328,8 @@ const drawRetreat = (opt, picked) => {
                     )}
 
                     {turn.running && isHost && (
-                      <button onClick={stopCampaign} className="w-full rounded py-1 text-xs" style={ghost}>
+                      <button onClick={stopCampaign} className="w-full py-1"
+                              style={{ ...LABEL, border: `1px solid ${INK.rule}`, color: INK.muted }}>
                         Stop the round
                       </button>
                     )}

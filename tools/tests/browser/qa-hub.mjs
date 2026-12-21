@@ -101,7 +101,7 @@ const toTable = async () => {
   /* The round's reveal shows the battles once; after it is closed they
      are behind "Show the matchups". Going back a second time has to
      ask for them again. */
-  const battle = new RegExp(`${region.name} \u2014 `);
+  const battle = region.name;
   if (!(await page.locator("button").filter({ hasText: battle }).first().isVisible().catch(() => false))) {
     await press(/^Show the matchups$/);
   }
@@ -176,7 +176,7 @@ const pricesOnAFreshLoad = async () => {
     await n.click({ force: true }); await p2.waitForTimeout(800); return true;
   };
   await tap(/^Close$/);
-  await tap(new RegExp(`${region.name} \u2014 `));
+  await tap(region.name);
   await tap(/^Open at the table$/);
   await tap(/^The game$/);
   await p2.waitForTimeout(900);

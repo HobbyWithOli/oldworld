@@ -81,7 +81,10 @@ const press = async (p, re) => {
 };
 const toTable = async (p) => {
   await press(p, /^Close$/);
-  await press(p, new RegExp(`^${region.name} \u2014 `));
+  await p.locator("button").filter({ hasText: region.name })
+                         .filter({ hasText: "a battle awaits" }).first()
+                         .click({ force: true });
+  await p.waitForTimeout(1200);
   await press(p, /^Open at the table$/);
   await press(p, /^The game$/);
   await p.waitForTimeout(1200);

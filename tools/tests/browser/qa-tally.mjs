@@ -60,6 +60,15 @@ const press = async (re) => {
   await n.click({ force: true }); await p.waitForTimeout(900); return true;
 };
 const body = async () => (await p.locator("body").innerText()).replace(/\s+/g, " ");
+/* The battle entry in the round panel: its province, then how many
+   armies stand on it. Matched as text, because a province name can
+   carry brackets that a regex would read as a group. */
+const pressBattle = async (name) => {
+  const n = p.locator("button").filter({ hasText: name })
+                               .filter({ hasText: "a battle awaits" }).first();
+  if (!(await n.count())) return false;
+  await n.click({ force: true }); await p.waitForTimeout(1100); return true;
+};
 const vpFor = async (who) => {
   const m = (await body()).match(new RegExp(`${who} (\\d+) VP`));
   return m ? Number(m[1]) : null;
@@ -67,7 +76,7 @@ const vpFor = async (who) => {
 
 stage = "to the table";
 await press(/^Close$/);
-await press(new RegExp(`^${region.name} \u2014 `));
+await pressBattle(region.name);
 ok("the card no longer offers a form to fill in", !/Record the result/.test(await body()));
 await press(/^Open at the table$/);
 await press(/^The game$/);
@@ -197,7 +206,7 @@ await fetch(`${DB}/${CODE}/oldworld-campaign-v3.json`, {
 await p.reload({ waitUntil: "domcontentloaded" });
 await p.waitForTimeout(3000);
 await press(/^Close$/);
-await press(new RegExp(`^${region.name} \u2014 `));
+await pressBattle(region.name);
 await press(/^Open at the table$/);
 await press(/^The game$/);
 await p.waitForTimeout(1000);
@@ -239,7 +248,7 @@ const atBattle = async (region, muster) => {
   await p.reload({ waitUntil: "domcontentloaded" });
   await p.waitForTimeout(3000);
   await press(/^Close$/);
-  await press(new RegExp(`^${region.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \u2014 `));
+  await pressBattle(region.name);
   await press(/^Open at the table$/);
   await press(/^The game$/);
   await p.waitForTimeout(900);
