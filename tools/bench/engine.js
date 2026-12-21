@@ -7884,6 +7884,48 @@ const tappable = (style, phone) => phone ? {
   paddingTop: 0,
   paddingBottom: 0
 } : style;
+const THUMB = 56;
+const barCell = (key, mark, name, on, onClick, tint) => _jsxs("button", {
+  onClick: onClick,
+  "aria-label": name,
+  title: name,
+  style: {
+    ...sans,
+    flex: "1 1 0",
+    minWidth: 0,
+    minHeight: THUMB,
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+    backgroundColor: on ? INK.panelHi : "transparent",
+    border: `1px solid ${on ? GOLD : INK.rule}`,
+    borderRadius: 2,
+    cursor: "pointer",
+    padding: "4px 2px",
+    color: tint || (on ? INK.paper : INK.muted)
+  },
+  children: [_jsx("span", {
+    style: {
+      fontSize: 18,
+      lineHeight: 1
+    },
+    children: mark
+  }), _jsx("span", {
+    style: {
+      ...caps,
+      fontSize: "0.58rem",
+      letterSpacing: "0.05em",
+      lineHeight: 1,
+      whiteSpace: "nowrap",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      maxWidth: "100%"
+    },
+    children: name
+  })]
+}, key);
 function OldWorldCampaignMap() {
   const [campaign, setCampaign] = useState(emptyCampaign);
   applyTuning(campaign.tuning);
@@ -12003,17 +12045,35 @@ function OldWorldCampaignMap() {
               minWidth: 0
             },
             "aria-label": "Campaign name"
-          }), _jsxs("div", {
-            className: phone ? "" : "flex items-center gap-x-3 gap-y-1 mb-1.5 flex-wrap",
-            style: phone ? {
-              overflowX: "auto",
-              overflowY: "hidden",
+          }), phone && _jsxs("div", {
+            style: {
               display: "flex",
-              alignItems: "center",
-              gap: 10,
-              paddingBottom: 2,
-              scrollbarWidth: "none",
-              WebkitOverflowScrolling: "touch"
+              gap: 5,
+              paddingBottom: 4,
+              alignItems: "stretch"
+            },
+            children: [barCell("sfx", muted ? "\u266a" : "\u266b", muted ? "muted" : "sound", false, () => {
+              const off = sfx.toggleMute();
+              setMuted(off);
+              setSound(!off);
+              setSoundOn(!off);
+            }, muted ? INK.rule : null), barCell("book", "\u2139", "handbook", rulesOpen, () => setRulesOpen(true), GOLD), barCell("board", "\u2691", "standings", boardOpen, () => setBoardOpen(v => !v)), meLoaded && !me && barCell("pick", "\u2726", "pick a general", false, () => {
+              setSkipMe(false);
+              setShowCampaign(true);
+            }, GOLD), !!me && barCell("list", "\u25a4", "lists", !!builderFor, () => setBuilderFor(me)), me && !draft && barCell("cp", "\u26c1", `points \u00b7 ${cpOf(campaign, me)}`, false, () => {
+              setShowChest(true);
+              setTimeout(() => {
+                const el = document.getElementById("war-chest");
+                if (el) el.scrollIntoView({
+                  behavior: "smooth",
+                  block: "center"
+                });
+              }, 60);
+            }, cpOf(campaign, me) ? GOLD : null)]
+          }), _jsxs("div", {
+            className: phone ? "hidden" : "flex items-center gap-x-3 gap-y-1 mb-1.5 flex-wrap",
+            style: phone ? {
+              display: "none"
             } : undefined,
             children: [!phone && _jsx("input", {
               value: campaign.title,
@@ -12991,6 +13051,7 @@ function OldWorldCampaignMap() {
               } : {
                 right: 384
               }),
+              display: phone ? "none" : undefined,
               boxShadow: "0 6px 18px rgba(0,0,0,0.45)",
               borderBottom: boardOpen ? `2px solid ${GOLD}` : `1px solid ${INK.rule}`,
               color: boardOpen ? INK.paper : INK.muted,
@@ -13067,12 +13128,20 @@ function OldWorldCampaignMap() {
               warlords: lead("warlords")
             };
             const rows = [...standings].sort((a, b) => b.regions - a.regions || b.won - a.won || b.slain - a.slain || a.name.localeCompare(b.name));
+            const num = phone ? 12 : 14;
+            const gut = phone ? "pl-1.5" : "pl-3";
+            const edge = phone ? "pl-1.5 pr-3" : "pl-3 pr-4";
+            const head = {
+              ...sans,
+              fontSize: phone ? 9.5 : 11,
+              color: INK.muted
+            };
             const cell = (v, best) => _jsx("td", {
-              className: "text-right tabular-nums py-2 pl-3",
+              className: `text-right tabular-nums py-2 ${gut}`,
               style: {
                 color: best && v === best ? INK.accent : INK.paper,
                 ...sans,
-                fontSize: 14
+                fontSize: num
               },
               children: v
             });
@@ -13083,187 +13152,185 @@ function OldWorldCampaignMap() {
               },
               onClick: () => setBoardOpen(false)
             }, "scrim"), _jsxs("div", {
-              className: "absolute rounded",
+              className: phone ? "fixed inset-0" : "absolute rounded",
               style: {
-                top: 56,
-                right: 14,
                 zIndex: 47,
-                width: 470,
-                maxWidth: "calc(100vw - 28px)",
-                maxHeight: "72vh",
                 overflowY: "auto",
                 backgroundColor: INK.night,
-                border: `1px solid ${INK.rule}`,
-                boxShadow: "0 16px 40px rgba(0,0,0,0.6)"
+                border: phone ? "none" : `1px solid ${INK.rule}`,
+                ...(phone ? {} : {
+                  top: 56,
+                  right: 14,
+                  width: 470,
+                  maxWidth: "calc(100vw - 28px)",
+                  maxHeight: "72vh",
+                  boxShadow: "0 16px 40px rgba(0,0,0,0.6)"
+                })
               },
               children: [_jsxs("div", {
-                className: "px-4 pt-3 pb-2",
+                className: `pb-2 ${phone ? "px-4 pt-4 sticky top-0 flex items-start gap-3" : "px-4 pt-3"}`,
                 style: {
-                  borderBottom: `1px solid ${INK.rule}`
+                  borderBottom: `1px solid ${INK.rule}`,
+                  backgroundColor: phone ? INK.night : undefined,
+                  zIndex: phone ? 2 : undefined
                 },
-                children: [_jsx("div", {
+                children: [_jsxs("div", {
+                  className: phone ? "flex-1 min-w-0" : undefined,
+                  children: [_jsx("div", {
+                    style: {
+                      ...serif,
+                      fontSize: phone ? "1.6rem" : "1.25rem",
+                      color: INK.paper
+                    },
+                    children: "Standings"
+                  }), _jsxs("div", {
+                    className: "text-xs",
+                    style: {
+                      color: INK.muted
+                    },
+                    children: ["Round ", campaign.round, " · ", unclaimed, " region", unclaimed === 1 ? "" : "s", " still unclaimed"]
+                  })]
+                }), phone && _jsx("button", {
+                  onClick: () => setBoardOpen(false),
+                  "aria-label": "Close",
+                  className: "shrink-0 bg-transparent border-none text-2xl leading-none px-2",
                   style: {
-                    ...serif,
-                    fontSize: "1.25rem",
-                    color: INK.paper
+                    color: INK.muted,
+                    cursor: "pointer",
+                    minHeight: FINGER,
+                    minWidth: FINGER
                   },
-                  children: "Standings"
-                }), _jsxs("div", {
-                  className: "text-xs",
-                  style: {
-                    color: INK.muted
-                  },
-                  children: ["Round ", campaign.round, " · ", unclaimed, " region", unclaimed === 1 ? "" : "s", " still unclaimed"]
+                  children: "×"
                 })]
-              }), _jsxs("table", {
-                className: "w-full px-4",
+              }), _jsx("div", {
                 style: {
-                  borderCollapse: "collapse"
+                  overflowX: "auto",
+                  WebkitOverflowScrolling: "touch"
                 },
-                children: [_jsx("thead", {
-                  children: _jsxs("tr", {
-                    style: {
-                      borderBottom: `1px solid ${INK.rule}`
-                    },
-                    children: [_jsx("th", {
-                      className: "text-left py-2 pl-4 font-normal",
+                children: _jsxs("table", {
+                  className: "w-full px-4",
+                  style: {
+                    borderCollapse: "collapse"
+                  },
+                  children: [_jsx("thead", {
+                    children: _jsxs("tr", {
                       style: {
-                        ...sans,
-                        fontSize: 11,
-                        color: INK.muted,
-                        letterSpacing: "0.08em"
+                        borderBottom: `1px solid ${INK.rule}`
                       },
-                      children: "GENERAL"
-                    }), _jsx("th", {
-                      className: "text-right py-2 pl-3 font-normal",
-                      style: {
-                        ...sans,
-                        fontSize: 11,
-                        color: INK.muted
-                      },
-                      title: "Territories held",
-                      children: "LAND"
-                    }), _jsx("th", {
-                      className: "text-right py-2 pl-3 font-normal",
-                      style: {
-                        ...sans,
-                        fontSize: 11,
-                        color: INK.muted
-                      },
-                      title: "Battles won / fought",
-                      children: "WON"
-                    }), _jsx("th", {
-                      className: "text-right py-2 pl-3 font-normal",
-                      style: {
-                        ...sans,
-                        fontSize: 11,
-                        color: INK.muted
-                      },
-                      title: "Enemy units slain",
-                      children: "SLAIN"
-                    }), _jsx("th", {
-                      className: "text-right py-2 pl-3 font-normal",
-                      style: {
-                        ...sans,
-                        fontSize: 11,
-                        color: INK.muted
-                      },
-                      title: "Slain for every one lost",
-                      children: "RATIO"
-                    }), _jsx("th", {
-                      className: "text-right py-2 pl-3 font-normal",
-                      style: {
-                        ...sans,
-                        fontSize: 11,
-                        color: INK.muted
-                      },
-                      title: "Victory points",
-                      children: "VP"
-                    }), _jsx("th", {
-                      className: "text-right py-2 pl-3 pr-4 font-normal",
-                      style: {
-                        ...sans,
-                        fontSize: 11,
-                        color: INK.muted
-                      },
-                      title: "Enemy generals felled",
-                      children: "GEN"
-                    })]
-                  })
-                }), _jsx("tbody", {
-                  children: rows.map(r => _jsxs("tr", {
-                    style: {
-                      borderBottom: `1px solid ${INK.rule}`
-                    },
-                    children: [_jsx("td", {
-                      className: "py-2 pl-4",
-                      children: _jsxs("span", {
-                        className: "flex items-center gap-2 min-w-0",
-                        children: [_jsx("span", {
-                          className: "rounded-sm shrink-0",
-                          style: {
-                            width: 12,
-                            height: 12,
-                            backgroundColor: r.color,
-                            border: `1px solid ${INK.stroke}`
-                          }
-                        }), _jsxs("span", {
-                          className: "min-w-0",
-                          children: [_jsx("span", {
-                            className: "block truncate",
-                            style: {
-                              ...serif,
-                              fontSize: 15,
-                              color: INK.paper
-                            },
-                            children: r.name
-                          }), r.faction && _jsx("span", {
-                            className: "block truncate text-xs",
-                            style: {
-                              color: INK.muted
-                            },
-                            children: r.faction
-                          }), musterFor(campaign, r.id) !== musterOf(campaign) && _jsxs("span", {
-                            className: "block truncate text-xs",
-                            style: {
-                              color: "#d0a04a"
-                            },
-                            children: [musterFor(campaign, r.id), " pts"]
-                          })]
-                        })]
-                      })
-                    }), cell(r.regions, bests.regions), _jsxs("td", {
-                      className: "text-right tabular-nums py-2 pl-3",
-                      style: {
-                        color: bests.won && r.won === bests.won ? INK.accent : INK.paper,
-                        ...sans,
-                        fontSize: 14
-                      },
-                      children: [r.won, _jsxs("span", {
+                      children: [_jsx("th", {
+                        className: `text-left py-2 font-normal ${phone ? "pl-3" : "pl-4"}`,
                         style: {
+                          ...head,
+                          letterSpacing: "0.08em"
+                        },
+                        children: "GENERAL"
+                      }), _jsx("th", {
+                        className: `text-right py-2 font-normal ${gut}`,
+                        style: head,
+                        title: "Territories held",
+                        children: "LAND"
+                      }), _jsx("th", {
+                        className: `text-right py-2 font-normal ${gut}`,
+                        style: head,
+                        title: "Battles won / fought",
+                        children: "WON"
+                      }), _jsx("th", {
+                        className: `text-right py-2 font-normal ${gut}`,
+                        style: head,
+                        title: "Enemy units slain",
+                        children: "SLAIN"
+                      }), _jsx("th", {
+                        className: `text-right py-2 font-normal ${gut}`,
+                        style: head,
+                        title: "Slain for every one lost",
+                        children: "RATIO"
+                      }), _jsx("th", {
+                        className: `text-right py-2 font-normal ${gut}`,
+                        style: head,
+                        title: "Victory points",
+                        children: "VP"
+                      }), _jsx("th", {
+                        className: `text-right py-2 font-normal ${edge}`,
+                        style: head,
+                        title: "Enemy generals felled",
+                        children: "GEN"
+                      })]
+                    })
+                  }), _jsx("tbody", {
+                    children: rows.map(r => _jsxs("tr", {
+                      style: {
+                        borderBottom: `1px solid ${INK.rule}`
+                      },
+                      children: [_jsx("td", {
+                        className: phone ? "py-2 pl-3" : "py-2 pl-4",
+                        children: _jsxs("span", {
+                          className: "flex items-center gap-2 min-w-0",
+                          children: [_jsx("span", {
+                            className: "rounded-sm shrink-0",
+                            style: {
+                              width: 12,
+                              height: 12,
+                              backgroundColor: r.color,
+                              border: `1px solid ${INK.stroke}`
+                            }
+                          }), _jsxs("span", {
+                            className: "min-w-0",
+                            children: [_jsx("span", {
+                              className: "block truncate",
+                              style: {
+                                ...serif,
+                                fontSize: phone ? 14 : 15,
+                                color: INK.paper
+                              },
+                              children: r.name
+                            }), r.faction && _jsx("span", {
+                              className: "block truncate text-xs",
+                              style: {
+                                color: INK.muted
+                              },
+                              children: r.faction
+                            }), musterFor(campaign, r.id) !== musterOf(campaign) && _jsxs("span", {
+                              className: "block truncate text-xs",
+                              style: {
+                                color: "#d0a04a"
+                              },
+                              children: [musterFor(campaign, r.id), " pts"]
+                            })]
+                          })]
+                        })
+                      }), cell(r.regions, bests.regions), _jsxs("td", {
+                        className: `text-right tabular-nums py-2 ${gut}`,
+                        style: {
+                          color: bests.won && r.won === bests.won ? INK.accent : INK.paper,
+                          ...sans,
+                          fontSize: num
+                        },
+                        children: [r.won, _jsxs("span", {
+                          style: {
+                            color: INK.muted
+                          },
+                          children: ["/", r.fought]
+                        })]
+                      }), cell(r.slain, bests.slain), _jsx("td", {
+                        className: `text-right tabular-nums py-2 ${gut}`,
+                        style: {
+                          ...sans,
+                          fontSize: num,
                           color: INK.muted
                         },
-                        children: ["/", r.fought]
+                        children: r.lost === 0 && r.slain === 0 ? "—" : r.lost === 0 ? "∞" : r.ratio.toFixed(2)
+                      }), cell(r.vp, bests.vp), _jsx("td", {
+                        className: `text-right tabular-nums py-2 ${edge}`,
+                        style: {
+                          color: bests.warlords && r.warlords === bests.warlords ? INK.accent : INK.paper,
+                          ...sans,
+                          fontSize: num
+                        },
+                        children: r.warlords
                       })]
-                    }), cell(r.slain, bests.slain), _jsx("td", {
-                      className: "text-right tabular-nums py-2 pl-3",
-                      style: {
-                        ...sans,
-                        fontSize: 14,
-                        color: INK.muted
-                      },
-                      children: r.lost === 0 && r.slain === 0 ? "—" : r.lost === 0 ? "∞" : r.ratio.toFixed(2)
-                    }), cell(r.vp, bests.vp), _jsx("td", {
-                      className: "text-right tabular-nums py-2 pl-3 pr-4",
-                      style: {
-                        color: bests.warlords && r.warlords === bests.warlords ? INK.accent : INK.paper,
-                        ...sans,
-                        fontSize: 14
-                      },
-                      children: r.warlords
-                    })]
-                  }, r.id))
-                })]
+                    }, r.id))
+                  })]
+                })
               }), !fought && _jsx("p", {
                 className: "px-4 py-3 text-xs",
                 style: {
@@ -14263,26 +14330,30 @@ function OldWorldCampaignMap() {
               })]
             })
           }), rulesOpen && _jsx("div", {
-            className: "fixed inset-0 flex items-start justify-center px-4 py-6 overflow-y-auto",
+            className: "fixed inset-0 flex items-start justify-center overflow-y-auto",
             style: {
               zIndex: 75,
-              backgroundColor: "rgba(6,10,13,0.93)"
+              backgroundColor: phone ? INK.night : "rgba(6,10,13,0.93)",
+              padding: phone ? 0 : "24px 16px"
             },
             onClick: e => {
               if (e.target === e.currentTarget) setRulesOpen(false);
             },
             children: _jsxs("div", {
-              className: "rounded w-full",
+              className: phone ? "w-full" : "rounded w-full",
               style: {
                 backgroundColor: INK.panel,
-                border: `1px solid ${INK.rule}`,
-                maxWidth: 760,
-                boxShadow: "0 18px 50px rgba(0,0,0,0.6)"
+                minHeight: phone ? "100%" : undefined,
+                border: phone ? "none" : `1px solid ${INK.rule}`,
+                maxWidth: phone ? "none" : 760,
+                boxShadow: phone ? "none" : "0 18px 50px rgba(0,0,0,0.6)"
               },
               children: [_jsxs("div", {
-                className: "flex items-start gap-3 px-6 pt-5 pb-4",
+                className: `flex items-start gap-3 pb-4 ${phone ? "px-4 pt-4 sticky top-0" : "px-6 pt-5"}`,
                 style: {
-                  borderBottom: `1px solid ${INK.rule}`
+                  borderBottom: `1px solid ${INK.rule}`,
+                  backgroundColor: phone ? INK.panel : undefined,
+                  zIndex: phone ? 2 : undefined
                 },
                 children: [_jsxs("div", {
                   className: "flex-1 min-w-0",
@@ -14311,7 +14382,7 @@ function OldWorldCampaignMap() {
                   children: "×"
                 })]
               }), _jsx("div", {
-                className: "px-6 py-5",
+                className: phone ? "px-4 py-4" : "px-6 py-5",
                 children: RULES.map(sec => _jsxs("section", {
                   className: "mb-6",
                   children: [_jsx("h3", {
@@ -14502,47 +14573,53 @@ function OldWorldCampaignMap() {
               });
             };
             return _jsx("div", {
-              className: "fixed inset-0 flex items-center justify-center px-4 py-6",
+              className: `fixed inset-0 flex items-center justify-center ${phone ? "" : "px-4 py-6"}`,
               style: {
                 zIndex: 60,
-                backgroundColor: "rgba(6,10,13,0.92)"
+                backgroundColor: phone ? INK.night : "rgba(6,10,13,0.92)"
               },
               onClick: e => {
                 if (e.target === e.currentTarget) setMatchups(null);
               },
               children: _jsxs("div", {
-                className: "rounded w-full flex flex-col",
+                className: `w-full flex flex-col ${phone ? "" : "rounded"}`,
                 style: {
                   backgroundColor: INK.night,
-                  border: `1px solid ${INK.rule}`,
-                  maxWidth: 940,
-                  maxHeight: "92vh"
+                  border: phone ? "none" : `1px solid ${INK.rule}`,
+                  maxWidth: phone ? "none" : 940,
+                  maxHeight: phone ? "100%" : "92vh",
+                  height: phone ? "100%" : undefined,
+                  minHeight: 0
                 },
-                children: [_jsxs("div", {
+                children: [_jsx("div", {
+                  className: "flex items-start gap-3 shrink-0",
                   style: {
-                    padding: `${SP[4]}px ${SP[5]}px`,
+                    padding: phone ? `${SP[3]}px ${SP[3]}px ${SP[2]}px` : `${SP[4]}px ${SP[5]}px`,
                     borderBottom: `1px solid ${INK.rule}`
                   },
-                  children: [_jsxs("div", {
-                    style: {
-                      ...caps,
-                      fontSize: "0.74rem",
-                      letterSpacing: "0.1em",
-                      color: INK.muted,
-                      marginBottom: SP[1]
-                    },
-                    children: ["Round ", campaign.round]
-                  }), _jsx("h2", {
-                    style: {
-                      ...serif,
-                      fontSize: "clamp(1.3rem, 5vw, 1.7rem)",
-                      color: INK.paper,
-                      lineHeight: 1.15
-                    },
-                    children: battles.length === 0 ? "No battles this round" : battles.length === 1 ? "One battle to fight" : `${battles.length} battles to fight`
-                  })]
+                  children: _jsxs("div", {
+                    className: "min-w-0 flex-1",
+                    children: [_jsxs("div", {
+                      style: {
+                        ...caps,
+                        fontSize: "0.74rem",
+                        letterSpacing: "0.1em",
+                        color: INK.muted,
+                        marginBottom: SP[1]
+                      },
+                      children: ["Round ", campaign.round]
+                    }), _jsx("h2", {
+                      style: {
+                        ...serif,
+                        fontSize: "clamp(1.3rem, 5vw, 1.7rem)",
+                        color: INK.paper,
+                        lineHeight: 1.15
+                      },
+                      children: battles.length === 0 ? "No battles this round" : battles.length === 1 ? "One battle to fight" : `${battles.length} battles to fight`
+                    })]
+                  })
                 }), _jsxs("div", {
-                  className: "px-6 py-4 overflow-y-auto",
+                  className: `overflow-y-auto ${phone ? "px-3 py-3" : "px-6 py-4"}`,
                   style: {
                     minHeight: 0
                   },
@@ -14588,19 +14665,21 @@ function OldWorldCampaignMap() {
                         });
                       })()]
                     }), _jsx("div", {
-                      className: "px-4 py-4 flex flex-wrap items-start",
+                      className: `py-4 ${phone ? "px-3 flex flex-col" : "px-4 flex flex-wrap items-start"}`,
                       style: {
-                        gap: 20
+                        gap: phone ? 10 : 20
                       },
                       children: (b.generals || []).map((gid, i) => [i > 0 ? _jsx("span", {
                         "aria-hidden": "true",
-                        className: "self-center shrink-0",
+                        className: phone ? "shrink-0" : "self-center shrink-0",
                         style: {
                           ...caps,
                           color: INK.rule,
                           fontSize: "0.8rem",
                           letterSpacing: "0.12em",
-                          padding: `0 ${SP[1]}px`
+                          padding: phone ? 0 : `0 ${SP[1]}px`,
+                          textAlign: phone ? "center" : undefined,
+                          display: phone ? "block" : undefined
                         },
                         children: "v"
                       }, `v-${gid}`) : null, _jsx(Side, {
@@ -15141,14 +15220,8 @@ function OldWorldCampaignMap() {
                     border: `1px solid ${INK.rule}`,
                     backgroundColor: "rgba(255,255,255,0.025)"
                   },
-                  children: [_jsxs("button", {
-                    onClick: () => setShowSeason(v => !v),
-                    className: "w-full bg-transparent border-none text-left flex items-baseline gap-2",
-                    style: {
-                      cursor: "pointer",
-                      padding: 0,
-                      minHeight: phone ? FINGER : undefined
-                    },
+                  children: [_jsxs("div", {
+                    className: "text-left flex items-baseline gap-2",
                     children: [_jsx("span", {
                       style: {
                         ...serif,
@@ -15162,14 +15235,8 @@ function OldWorldCampaignMap() {
                         color: INK.muted
                       },
                       children: [d.name, " · ", d.gloss]
-                    }), _jsx("span", {
-                      className: "text-xs",
-                      style: {
-                        color: INK.muted
-                      },
-                      children: showSeason ? "▾" : "▸"
                     })]
-                  }), showSeason && _jsxs("div", {
+                  }), true && _jsxs("div", {
                     className: "mt-2 flex flex-col gap-1.5",
                     children: [_jsx("p", {
                       className: "text-xs leading-snug",
@@ -15210,37 +15277,6 @@ function OldWorldCampaignMap() {
                         children: sr.battle.map((line, i) => _jsx("li", {
                           children: line
                         }, i))
-                      })]
-                    }), _jsxs("p", {
-                      className: "text-xs leading-snug",
-                      style: {
-                        color: INK.muted,
-                        opacity: 0.75
-                      },
-                      children: ["These stack with the Random Happenings, not instead of them.", " ", "The far north and the south shift them again — the briefing for a battle says what applies on that ground."]
-                    }), _jsxs("button", {
-                      onClick: () => {
-                        const v = !sound;
-                        setSound(v);
-                        setSoundOn(v);
-                        if (v) playSeasonCue(seasonOf(campaign.round));
-                      },
-                      className: "text-xs text-left bg-transparent border-none mt-0.5",
-                      style: {
-                        cursor: "pointer",
-                        padding: 0,
-                        color: INK.muted
-                      },
-                      children: [_jsx("span", {
-                        style: {
-                          color: sound ? "#8fb8d8" : INK.muted
-                        },
-                        children: sound ? "\u266a Sound on" : "\u266a Sound off"
-                      }), _jsx("span", {
-                        style: {
-                          opacity: 0.75
-                        },
-                        children: sound ? " \u2014 the season sounds when it turns. Silence it." : " \u2014 the season turns quietly. Let it sound."
                       })]
                     })]
                   })]
@@ -15560,16 +15596,51 @@ function OldWorldCampaignMap() {
                       color: INK.paper
                     },
                     children: battleLabel(b)
-                  }), _jsxs("span", {
+                  }), _jsx("span", {
+                    className: "flex items-center gap-1.5 flex-wrap",
+                    style: {
+                      marginTop: 3
+                    },
+                    children: b.generals.map((gid, i) => {
+                      const gg = campaign.generals.find(x => x.id === gid);
+                      return _jsxs("span", {
+                        className: "flex items-center gap-1.5",
+                        children: [i > 0 && _jsx("span", {
+                          style: {
+                            ...caps,
+                            fontSize: "0.68rem",
+                            color: INK.rule
+                          },
+                          children: "v"
+                        }), _jsx("span", {
+                          className: "rounded-sm",
+                          style: {
+                            width: 9,
+                            height: 9,
+                            flexShrink: 0,
+                            backgroundColor: gg ? gg.color : INK.rule,
+                            border: `1px solid ${INK.stroke}`
+                          }
+                        }), _jsx("span", {
+                          style: {
+                            ...serif,
+                            fontSize: "0.9rem",
+                            color: gid === me ? INK.paper : INK.muted
+                          },
+                          children: nameOf(gid)
+                        })]
+                      }, gid);
+                    })
+                  }), _jsx("span", {
                     className: "block",
                     style: {
                       ...caps,
-                      fontSize: "0.72rem",
+                      fontSize: "0.68rem",
                       letterSpacing: "0.08em",
                       color: BLOOD,
-                      marginTop: 1
+                      marginTop: 3
                     },
-                    children: [b.generals.length, " armies — a battle awaits"]
+                    children: b.generals.includes(me) ? "your battle" : "a battle awaits"
                   })]
                 }, battleKey(b)))]
               }) : turn.reveal ? _jsxs(_Fragment, {
@@ -15681,23 +15752,12 @@ function OldWorldCampaignMap() {
                     children: [g.name, orders[g.id] ? " ✓" : ""]
                   }, g.id))
                 })]
-              }), phone && _jsxs("div", {
+              }), phone && isHost && _jsx("div", {
                 className: "flex gap-2",
                 style: {
                   paddingTop: SP[1]
                 },
-                children: [_jsxs("button", {
-                  onClick: () => setRulesOpen(true),
-                  "aria-label": "How the campaign works",
-                  style: tappable({
-                    ...LABEL,
-                    flex: 1,
-                    justifyContent: "center",
-                    border: `1px solid ${INK.rule}`,
-                    color: GOLD
-                  }, phone),
-                  children: ["\u2139", " the handbook"]
-                }), isHost && _jsx("button", {
+                children: _jsx("button", {
                   onClick: () => setPanelOpen(true),
                   "aria-label": "Admin",
                   style: tappable({
@@ -15707,7 +15767,7 @@ function OldWorldCampaignMap() {
                     border: `1px solid ${INK.rule}`
                   }, phone),
                   children: "☰ admin"
-                })]
+                })
               }), turn.running && isHost && _jsx("button", {
                 onClick: stopCampaign,
                 className: "w-full py-1",
@@ -16082,7 +16142,7 @@ function OldWorldCampaignMap() {
               children
             }) => _jsx("button", {
               onClick: () => setBriefTab(id),
-              className: "flex-1 py-2 text-sm",
+              className: "py-2 text-sm",
               style: {
                 backgroundColor: briefTab === id ? PAPER : "transparent",
                 color: briefTab === id ? INKD : "#cdbf9f",
@@ -16090,7 +16150,14 @@ function OldWorldCampaignMap() {
                 borderBottom: briefTab === id ? "none" : `1px solid ${RULE}`,
                 borderRadius: briefTab === id ? "4px 4px 0 0" : 0,
                 cursor: "pointer",
-                minWidth: 80
+                flex: "1 1 0",
+                minWidth: 0,
+                minHeight: phone ? FINGER : undefined,
+                fontSize: phone ? "0.82rem" : undefined,
+                padding: phone ? "0 2px" : undefined,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap"
               },
               children: children
             });
@@ -16099,16 +16166,19 @@ function OldWorldCampaignMap() {
               className: "fixed inset-0 overflow-y-auto",
               style: {
                 zIndex: 70,
-                backgroundColor: "rgba(6,10,13,0.96)",
-                padding: "10px 8px 24px"
+                backgroundColor: phone ? PAPER : "rgba(6,10,13,0.96)",
+                padding: phone ? "0 0 24px" : "10px 8px 24px"
               },
               children: _jsxs("div", {
                 className: "mx-auto",
                 style: {
-                  maxWidth: 860
+                  maxWidth: phone ? "none" : 860
                 },
                 children: [_jsxs("div", {
-                  className: "no-print flex items-center gap-2 mb-2 flex-wrap",
+                  className: `no-print flex items-center gap-2 ${phone ? "px-3 pt-2 pb-1.5" : "mb-2 flex-wrap"}`,
+                  style: {
+                    backgroundColor: phone ? INK.night : undefined
+                  },
                   children: [_jsxs("span", {
                     className: "flex-1 min-w-0 text-sm truncate",
                     style: {
@@ -16117,14 +16187,18 @@ function OldWorldCampaignMap() {
                     children: [battleLabel(b), " · ", gens.map(g => g.name).join(" v ")]
                   }), _jsx("button", {
                     onClick: () => setBriefAt(null),
-                    className: "rounded py-1.5 px-3 text-sm",
-                    style: ghost,
+                    className: "rounded py-1.5 px-3 text-sm shrink-0",
+                    style: phone ? {
+                      ...ghost,
+                      minHeight: FINGER
+                    } : ghost,
                     children: "Close"
                   })]
                 }), _jsxs("div", {
-                  className: "no-print flex",
+                  className: `no-print flex ${phone ? "px-1" : ""}`,
                   style: {
-                    gap: 2
+                    gap: 2,
+                    backgroundColor: phone ? INK.night : undefined
                   },
                   children: [_jsx(Tab, {
                     id: "lists",
@@ -16859,15 +16933,16 @@ function OldWorldCampaignMap() {
                   })]
                 }), briefTab === "scenario" && _jsxs(_Fragment, {
                   children: [_jsx("div", {
-                    className: "no-print flex justify-end mb-1",
+                    className: `no-print flex ${phone ? "px-3 pt-2" : "justify-end mb-1"}`,
                     children: _jsx("button", {
                       onClick: () => window.print(),
-                      className: "rounded py-1.5 px-3 text-sm",
+                      className: `rounded py-1.5 px-3 text-sm ${phone ? "w-full" : ""}`,
                       style: {
                         backgroundColor: "#d0a04a",
                         color: INK.night,
                         border: "none",
-                        cursor: "pointer"
+                        cursor: "pointer",
+                        minHeight: phone ? FINGER : undefined
                       },
                       children: "Print or save as PDF"
                     })
@@ -17604,9 +17679,10 @@ function OldWorldCampaignMap() {
                 className: "rounded w-full flex flex-col",
                 style: {
                   backgroundColor: INK.panel,
-                  border: `1px solid #9c2b2f`,
-                  boxShadow: "0 16px 44px rgba(0,0,0,0.65)",
-                  maxWidth: 940,
+                  border: phone ? "none" : `1px solid #9c2b2f`,
+                  borderTop: phone ? `3px solid #9c2b2f` : `1px solid #9c2b2f`,
+                  boxShadow: phone ? "none" : "0 16px 44px rgba(0,0,0,0.65)",
+                  maxWidth: phone ? "none" : 940,
                   maxHeight: phone ? "100%" : "94vh",
                   height: phone ? "100%" : undefined,
                   minHeight: 0,
@@ -17673,321 +17749,326 @@ function OldWorldCampaignMap() {
                         children: children
                       })]
                     });
-                    return _jsxs("div", {
-                      className: "mt-3 rounded px-3 py-2",
-                      style: {
-                        backgroundColor: INK.panelHi,
-                        border: `1px solid #9c2b2f`
-                      },
-                      children: [_jsxs("div", {
-                        className: "flex items-baseline gap-2 flex-wrap",
-                        children: [_jsx("span", {
-                          style: {
-                            ...serif,
-                            fontSize: "1.15rem",
-                            color: "#d0a04a"
-                          },
-                          children: sc.motive.name
-                        }), _jsxs("span", {
-                          className: "text-sm",
-                          style: {
-                            color: INK.muted
-                          },
-                          children: [(() => {
-                            return musterPhrase(sc);
-                          })(), " · ", sc.rounds, " rounds · ", sc.table]
-                        }), _jsx("button", {
-                          onClick: () => setBriefAt(battleKey(b)),
-                          className: "ml-auto rounded px-2 py-1 text-xs bg-transparent",
-                          style: {
-                            border: "1px solid #d0a04a",
-                            color: "#d0a04a",
-                            cursor: "pointer"
-                          },
-                          children: "Open at the table"
-                        })]
-                      }), whyOf(b) && _jsx("p", {
-                        className: "text-sm leading-snug mt-1",
+                    return (_jsxs("div", {
+                        className: `mt-3 ${phone ? "px-3 py-2" : "rounded px-3 py-2"}`,
                         style: {
-                          color: INK.paper,
-                          opacity: 0.8
+                          backgroundColor: INK.panelHi,
+                          border: phone ? "none" : `1px solid #9c2b2f`,
+                          borderLeft: `3px solid #9c2b2f`,
+                          marginLeft: phone ? -SP[3] : undefined,
+                          marginRight: phone ? -SP[3] : undefined
                         },
-                        children: whyOf(b)
-                      }), _jsxs(Row, {
-                        label: "Victory",
-                        children: [sc.motive.table, sc.siege && _jsxs("span", {
-                          children: [" ", "A siege train stands with the attackers. Neither side controls the seat at the start of the game, and it is worth double victory points to both of you."]
-                        })]
-                      }), b.region && biomeOf(b.region) && _jsxs(Row, {
-                        label: `Set-up · ${biomeOf(b.region).name}${landClass(b.region) ? ` · ${landClass(b.region)}` : ""}`,
-                        children: [biomeOf(b.region).setup, TERRAIN_NOTES[b.region] && _jsxs("span", {
-                          style: {
-                            color: "#d0a04a"
-                          },
-                          children: [" ", TERRAIN_NOTES[b.region]]
-                        })]
-                      }), _jsxs(Row, {
-                        label: `Deployment · ${sc.deployment.name}`,
-                        children: [sc.deployment.note, _jsx("span", {
-                          style: {
-                            color: INK.muted
-                          },
-                          children: sc.deployment.page ? ` Generals Companion p${sc.deployment.page}.` : " Roll off: highest picks a zone, then the rest in order; lowest lays the first unit."
-                        })]
-                      }), _jsxs(Row, {
-                        label: "First turn",
-                        children: [sc.first ? `${names(sc.first)} — ${sc.firstWhy}.` : `Roll off for it — ${sc.firstWhy}.`, b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && _jsxs("span", {
-                          style: {
-                            color: INK.muted
-                          },
-                          children: [" ", names(b.motive.defenders), " defends."]
-                        }), b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && _jsxs("span", {
-                          style: {
-                            color: "#c9683f"
-                          },
-                          children: [" ", names(b.motive.cornered), " is the one with nowhere to go."]
-                        })]
-                      }), _jsx(Row, {
-                        label: `In play · ${sc.happening.name}`,
-                        children: sc.rolled ? _jsxs(_Fragment, {
+                        children: [_jsxs("div", {
+                          className: "flex items-baseline gap-2 flex-wrap",
                           children: [_jsx("span", {
+                            style: {
+                              ...serif,
+                              fontSize: "1.15rem",
+                              color: "#d0a04a"
+                            },
+                            children: sc.motive.name
+                          }), _jsxs("span", {
+                            className: "text-sm",
+                            style: {
+                              color: INK.muted
+                            },
+                            children: [(() => {
+                              return musterPhrase(sc);
+                            })(), " · ", sc.rounds, " rounds · ", sc.table]
+                          }), _jsx("button", {
+                            onClick: () => setBriefAt(battleKey(b)),
+                            className: `rounded px-2 py-1 text-xs bg-transparent ${phone ? "w-full mt-1" : "ml-auto"}`,
+                            style: {
+                              border: "1px solid #d0a04a",
+                              color: "#d0a04a",
+                              cursor: "pointer",
+                              minHeight: phone ? FINGER : undefined
+                            },
+                            children: "Open at the table"
+                          })]
+                        }), whyOf(b) && _jsx("p", {
+                          className: "text-sm leading-snug mt-1",
+                          style: {
+                            color: INK.paper,
+                            opacity: 0.8
+                          },
+                          children: whyOf(b)
+                        }), _jsxs(Row, {
+                          label: "Victory",
+                          children: [sc.motive.table, sc.siege && _jsxs("span", {
+                            children: [" ", "A siege train stands with the attackers. Neither side controls the seat at the start of the game, and it is worth double victory points to both of you."]
+                          })]
+                        }), b.region && biomeOf(b.region) && _jsxs(Row, {
+                          label: `Set-up · ${biomeOf(b.region).name}${landClass(b.region) ? ` · ${landClass(b.region)}` : ""}`,
+                          children: [biomeOf(b.region).setup, TERRAIN_NOTES[b.region] && _jsxs("span", {
                             style: {
                               color: "#d0a04a"
                             },
-                            children: sc.rolled.name
-                          }), " — ", sc.rolled.effect, _jsxs("span", {
+                            children: [" ", TERRAIN_NOTES[b.region]]
+                          })]
+                        }), _jsxs(Row, {
+                          label: `Deployment · ${sc.deployment.name}`,
+                          children: [sc.deployment.note, _jsx("span", {
                             style: {
                               color: INK.muted
                             },
-                            children: [" Rolled for this battle; it stands for the whole game. Generals Companion p", sc.happening.page, "."]
+                            children: sc.deployment.page ? ` Generals Companion p${sc.deployment.page}.` : " Roll off: highest picks a zone, then the rest in order; lowest lays the first unit."
                           })]
-                        }) : _jsxs(_Fragment, {
-                          children: [sc.happening.when, _jsxs("span", {
+                        }), _jsxs(Row, {
+                          label: "First turn",
+                          children: [sc.first ? `${names(sc.first)} — ${sc.firstWhy}.` : `Roll off for it — ${sc.firstWhy}.`, b.motive.key === "conquer-new-lands" && b.motive.defenders.length > 0 && _jsxs("span", {
                             style: {
                               color: INK.muted
                             },
-                            children: [" The six results are on the briefing, and in the Generals Companion on p", sc.happening.page, "."]
-                          })]
-                        })
-                      }), (() => {
-                        const ms = sc.musters || {};
-                        const vals = Object.values(ms);
-                        if (vals.length < 2 || vals.every(v => v === vals[0])) return null;
-                        const top = Math.max(...vals);
-                        const nameOf = gid => campaign.generals.find(g => g.id === gid)?.name || "A general";
-                        return _jsxs(Row, {
-                          label: "The muster",
-                          children: [b.generals.map(gid => {
-                            const bs = (sc.boons || {})[gid] || [];
-                            return _jsxs("span", {
-                              className: "block",
-                              children: [_jsx("span", {
-                                style: {
-                                  color: INK.paper
-                                },
-                                children: nameOf(gid)
-                              }), _jsxs("span", {
-                                style: {
-                                  color: ms[gid] === top ? "#d0a04a" : INK.muted
-                                },
-                                children: [" \u00b7 ", ms[gid], " points"]
-                              }), bs.length === 0 && ms[gid] === top && _jsx("span", {
-                                style: {
-                                  color: INK.muted
-                                },
-                                children: " — the largest army on the field."
-                              }), bs.map((x, i) => _jsxs("span", {
-                                className: "block pl-3",
-                                children: [_jsxs("span", {
-                                  style: {
-                                    color: "#6f9ec4"
-                                  },
-                                  children: [x.n, ". ", x.title]
-                                }), _jsxs("span", {
-                                  style: {
-                                    color: INK.paper,
-                                    opacity: 0.88
-                                  },
-                                  children: [" — ", x.effect]
-                                })]
-                              }, `b${i}`))]
-                            }, `mu-${gid}`);
-                          }), _jsx("span", {
-                            className: "block mt-1",
-                            style: {
-                              color: INK.muted
-                            },
-                            children: "One boon for every 250 points less than the larger army. No duplicates"
-                          })]
-                        });
-                      })(), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => g && ((campaign.retinue || {})[g.id] || []).some(k => (k.honours || []).length || (k.disgraces || []).length)).map(g => _jsx(Row, {
-                        label: `${g.name} · the lists`,
-                        children: ((campaign.retinue || {})[g.id] || []).filter(k => (k.honours || []).length || (k.disgraces || []).length).map(k => _jsxs("span", {
-                          className: "block",
-                          children: [_jsx("span", {
-                            style: {
-                              color: INK.paper
-                            },
-                            children: k.name
-                          }), (k.honours || []).map((h, i) => _jsxs("span", {
-                            style: {
-                              color: "#d0a04a"
-                            },
-                            children: [" · ", HONOURS[h - 1].name, ": ", HONOURS[h - 1].effect]
-                          }, `h${i}`)), (k.disgraces || []).map((d, i) => _jsxs("span", {
+                            children: [" ", names(b.motive.defenders), " defends."]
+                          }), b.motive.key === "nowhere-to-run" && b.motive.cornered.length === 1 && _jsxs("span", {
                             style: {
                               color: "#c9683f"
                             },
-                            children: [" · ", DISGRACES[d - 1].name, ": ", DISGRACES[d - 1].effect]
-                          }, `d${i}`))]
-                        }, k.id))
-                      }, `ret-${g.id}`)), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => isChaos(g) && gloryOf(campaign, g.id).gifts.length > 0).map(g => {
-                        const gl = gloryOf(campaign, g.id);
-                        const p = patronOf(g);
-                        return _jsx(Row, {
-                          label: `${gl.champion} · ${gl.gifts.length} ${p.gifts}`,
-                          children: _jsx("span", {
-                            style: {
-                              color: g.color
-                            },
-                            children: gl.gifts.map(gf => gf.note).filter(Boolean).join(" · ") || `Borne from the Gaze of the Gods, and kept.`
-                          })
-                        }, `gl-${g.id}`);
-                      }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isHighElf).map(g => {
-                        const r = rollOf(campaign, g.id);
-                        const can = me === g.id || isHost;
-                        const d = r.declared && DEEDS.find(x => x.n === r.declared.deed);
-                        const open = deedsOpen(r);
-                        return _jsxs("div", {
-                          className: "mt-2",
-                          children: [_jsxs("div", {
-                            className: "text-sm",
-                            style: {
-                              ...caps,
-                              color: INK.muted
-                            },
-                            children: [r.name || g.name, " · the Roll of Honour"]
-                          }), d ? _jsxs("p", {
-                            className: "text-sm leading-snug",
-                            style: {
-                              color: "#6fb3c9"
-                            },
-                            children: [d.name, " — “", d.says, "”", " ", _jsx("span", {
+                            children: [" ", names(b.motive.cornered), " is the one with nowhere to go."]
+                          })]
+                        }), _jsx(Row, {
+                          label: `In play · ${sc.happening.name}`,
+                          children: sc.rolled ? _jsxs(_Fragment, {
+                            children: [_jsx("span", {
                               style: {
-                                color: INK.paper,
-                                opacity: 0.85
+                                color: "#d0a04a"
                               },
-                              children: d.needs
-                            }), " ", _jsx("span", {
+                              children: sc.rolled.name
+                            }), " — ", sc.rolled.effect, _jsxs("span", {
                               style: {
                                 color: INK.muted
                               },
-                              children: r.declared.purpose === "redeem" ? `Declared as penance for ${BROKEN_WORDS[r.broken[r.broken.length - 1] - 1]?.name}.` : `Declared for a Glorious Honour: ${d.gain}`
-                            }), " ", can && _jsx("button", {
-                              onClick: () => declareDeed(g.id, null),
-                              className: "ml-2 bg-transparent border-none p-0 text-xs",
-                              style: {
-                                color: INK.muted,
-                                cursor: "pointer",
-                                textDecoration: "underline"
-                              },
-                              children: "take it back"
+                              children: [" Rolled for this battle; it stands for the whole game. Generals Companion p", sc.happening.page, "."]
                             })]
-                          }) : can ? _jsxs(_Fragment, {
-                            children: [_jsx("p", {
-                              className: "text-sm leading-snug",
+                          }) : _jsxs(_Fragment, {
+                            children: [sc.happening.when, _jsxs("span", {
                               style: {
-                                color: INK.paper,
-                                opacity: 0.85
+                                color: INK.muted
                               },
-                              children: "Name a deed, and the Roll will hold you to it. Fail and it costs you a Mark of Shame; there is no shame in promising nothing."
-                            }), open.map(dd => _jsxs("div", {
-                              className: "flex gap-1 flex-wrap mt-1",
-                              children: [_jsxs("button", {
-                                onClick: () => declareDeed(g.id, dd.n, "inscribe"),
-                                className: "flex-1 text-left rounded px-2 py-1 bg-transparent",
-                                style: {
-                                  border: `1px solid ${INK.rule}`,
-                                  cursor: "pointer",
-                                  minWidth: 220
-                                },
+                              children: [" The six results are on the briefing, and in the Generals Companion on p", sc.happening.page, "."]
+                            })]
+                          })
+                        }), (() => {
+                          const ms = sc.musters || {};
+                          const vals = Object.values(ms);
+                          if (vals.length < 2 || vals.every(v => v === vals[0])) return null;
+                          const top = Math.max(...vals);
+                          const nameOf = gid => campaign.generals.find(g => g.id === gid)?.name || "A general";
+                          return _jsxs(Row, {
+                            label: "The muster",
+                            children: [b.generals.map(gid => {
+                              const bs = (sc.boons || {})[gid] || [];
+                              return _jsxs("span", {
+                                className: "block",
                                 children: [_jsx("span", {
-                                  className: "block text-sm",
                                   style: {
                                     color: INK.paper
                                   },
-                                  children: dd.name
+                                  children: nameOf(gid)
                                 }), _jsxs("span", {
-                                  className: "block text-xs",
+                                  style: {
+                                    color: ms[gid] === top ? "#d0a04a" : INK.muted
+                                  },
+                                  children: [" \u00b7 ", ms[gid], " points"]
+                                }), bs.length === 0 && ms[gid] === top && _jsx("span", {
                                   style: {
                                     color: INK.muted
                                   },
-                                  children: [dd.needs, " ", dd.gain]
-                                })]
-                              }), r.broken.length > 0 && _jsx("button", {
-                                onClick: () => declareDeed(g.id, dd.n, "redeem"),
-                                className: "rounded px-2 py-1 bg-transparent text-xs",
+                                  children: " — the largest army on the field."
+                                }), bs.map((x, i) => _jsxs("span", {
+                                  className: "block pl-3",
+                                  children: [_jsxs("span", {
+                                    style: {
+                                      color: "#6f9ec4"
+                                    },
+                                    children: [x.n, ". ", x.title]
+                                  }), _jsxs("span", {
+                                    style: {
+                                      color: INK.paper,
+                                      opacity: 0.88
+                                    },
+                                    children: [" — ", x.effect]
+                                  })]
+                                }, `b${i}`))]
+                              }, `mu-${gid}`);
+                            }), _jsx("span", {
+                              className: "block mt-1",
+                              style: {
+                                color: INK.muted
+                              },
+                              children: "One boon for every 250 points less than the larger army. No duplicates"
+                            })]
+                          });
+                        })(), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => g && ((campaign.retinue || {})[g.id] || []).some(k => (k.honours || []).length || (k.disgraces || []).length)).map(g => _jsx(Row, {
+                          label: `${g.name} · the lists`,
+                          children: ((campaign.retinue || {})[g.id] || []).filter(k => (k.honours || []).length || (k.disgraces || []).length).map(k => _jsxs("span", {
+                            className: "block",
+                            children: [_jsx("span", {
+                              style: {
+                                color: INK.paper
+                              },
+                              children: k.name
+                            }), (k.honours || []).map((h, i) => _jsxs("span", {
+                              style: {
+                                color: "#d0a04a"
+                              },
+                              children: [" · ", HONOURS[h - 1].name, ": ", HONOURS[h - 1].effect]
+                            }, `h${i}`)), (k.disgraces || []).map((d, i) => _jsxs("span", {
+                              style: {
+                                color: "#c9683f"
+                              },
+                              children: [" · ", DISGRACES[d - 1].name, ": ", DISGRACES[d - 1].effect]
+                            }, `d${i}`))]
+                          }, k.id))
+                        }, `ret-${g.id}`)), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => isChaos(g) && gloryOf(campaign, g.id).gifts.length > 0).map(g => {
+                          const gl = gloryOf(campaign, g.id);
+                          const p = patronOf(g);
+                          return _jsx(Row, {
+                            label: `${gl.champion} · ${gl.gifts.length} ${p.gifts}`,
+                            children: _jsx("span", {
+                              style: {
+                                color: g.color
+                              },
+                              children: gl.gifts.map(gf => gf.note).filter(Boolean).join(" · ") || `Borne from the Gaze of the Gods, and kept.`
+                            })
+                          }, `gl-${g.id}`);
+                        }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isHighElf).map(g => {
+                          const r = rollOf(campaign, g.id);
+                          const can = me === g.id || isHost;
+                          const d = r.declared && DEEDS.find(x => x.n === r.declared.deed);
+                          const open = deedsOpen(r);
+                          return _jsxs("div", {
+                            className: "mt-2",
+                            children: [_jsxs("div", {
+                              className: "text-sm",
+                              style: {
+                                ...caps,
+                                color: INK.muted
+                              },
+                              children: [r.name || g.name, " · the Roll of Honour"]
+                            }), d ? _jsxs("p", {
+                              className: "text-sm leading-snug",
+                              style: {
+                                color: "#6fb3c9"
+                              },
+                              children: [d.name, " — “", d.says, "”", " ", _jsx("span", {
                                 style: {
-                                  border: `1px solid ${INK.rule}`,
-                                  color: "#6fb3c9",
-                                  cursor: "pointer"
+                                  color: INK.paper,
+                                  opacity: 0.85
                                 },
-                                title: "Make good on this deed to strike your most recent Mark of Shame instead of gaining a Glorious Honour",
-                                children: "as penance"
+                                children: d.needs
+                              }), " ", _jsx("span", {
+                                style: {
+                                  color: INK.muted
+                                },
+                                children: r.declared.purpose === "redeem" ? `Declared as penance for ${BROKEN_WORDS[r.broken[r.broken.length - 1] - 1]?.name}.` : `Declared for a Glorious Honour: ${d.gain}`
+                              }), " ", can && _jsx("button", {
+                                onClick: () => declareDeed(g.id, null),
+                                className: "ml-2 bg-transparent border-none p-0 text-xs",
+                                style: {
+                                  color: INK.muted,
+                                  cursor: "pointer",
+                                  textDecoration: "underline"
+                                },
+                                children: "take it back"
                               })]
-                            }, dd.n)), open.length === 0 && _jsx("p", {
+                            }) : can ? _jsxs(_Fragment, {
+                              children: [_jsx("p", {
+                                className: "text-sm leading-snug",
+                                style: {
+                                  color: INK.paper,
+                                  opacity: 0.85
+                                },
+                                children: "Name a deed, and the Roll will hold you to it. Fail and it costs you a Mark of Shame; there is no shame in promising nothing."
+                              }), open.map(dd => _jsxs("div", {
+                                className: "flex gap-1 flex-wrap mt-1",
+                                children: [_jsxs("button", {
+                                  onClick: () => declareDeed(g.id, dd.n, "inscribe"),
+                                  className: "flex-1 text-left rounded px-2 py-1 bg-transparent",
+                                  style: {
+                                    border: `1px solid ${INK.rule}`,
+                                    cursor: "pointer",
+                                    minWidth: 220
+                                  },
+                                  children: [_jsx("span", {
+                                    className: "block text-sm",
+                                    style: {
+                                      color: INK.paper
+                                    },
+                                    children: dd.name
+                                  }), _jsxs("span", {
+                                    className: "block text-xs",
+                                    style: {
+                                      color: INK.muted
+                                    },
+                                    children: [dd.needs, " ", dd.gain]
+                                  })]
+                                }), r.broken.length > 0 && _jsx("button", {
+                                  onClick: () => declareDeed(g.id, dd.n, "redeem"),
+                                  className: "rounded px-2 py-1 bg-transparent text-xs",
+                                  style: {
+                                    border: `1px solid ${INK.rule}`,
+                                    color: "#6fb3c9",
+                                    cursor: "pointer"
+                                  },
+                                  title: "Make good on this deed to strike your most recent Mark of Shame instead of gaining a Glorious Honour",
+                                  children: "as penance"
+                                })]
+                              }, dd.n)), open.length === 0 && _jsx("p", {
+                                className: "text-sm",
+                                style: {
+                                  color: INK.muted
+                                },
+                                children: "Every deed on the Roll is already written down in your name."
+                              })]
+                            }) : _jsx("p", {
                               className: "text-sm",
                               style: {
                                 color: INK.muted
                               },
-                              children: "Every deed on the Roll is already written down in your name."
+                              children: "No deed declared."
+                            }), (r.inscribed.length > 0 || r.broken.length > 0) && _jsxs("p", {
+                              className: "text-sm leading-snug mt-1",
+                              children: [r.inscribed.map(n => _jsxs("span", {
+                                style: {
+                                  color: "#6fb3c9"
+                                },
+                                children: [DEEDS[n - 1].name, ": ", DEEDS[n - 1].gain, " "]
+                              }, `i${n}`)), r.broken.map((n, i) => _jsxs("span", {
+                                style: {
+                                  color: "#c9683f"
+                                },
+                                children: [BROKEN_WORDS[n - 1].name, ": ", BROKEN_WORDS[n - 1].effect, " "]
+                              }, `b${i}`))]
                             })]
-                          }) : _jsx("p", {
-                            className: "text-sm",
-                            style: {
-                              color: INK.muted
-                            },
-                            children: "No deed declared."
-                          }), (r.inscribed.length > 0 || r.broken.length > 0) && _jsxs("p", {
-                            className: "text-sm leading-snug mt-1",
-                            children: [r.inscribed.map(n => _jsxs("span", {
+                          }, `roll-${g.id}`);
+                        }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => isGreenskin(g) && waaaghOf(campaign, g.id).size >= WAAAGH_TIERS[1].at).map(g => {
+                          const w = waaaghOf(campaign, g.id);
+                          const gained = WAAAGH_TIERS.slice(1, tierIndex(w.size) + 1);
+                          return _jsx(Row, {
+                            label: `${w.boss || g.name} · ${WAAAGH_TIERS[tierIndex(w.size)].name}`,
+                            children: _jsx("span", {
                               style: {
-                                color: "#6fb3c9"
+                                color: "#6f9c57"
                               },
-                              children: [DEEDS[n - 1].name, ": ", DEEDS[n - 1].gain, " "]
-                            }, `i${n}`)), r.broken.map((n, i) => _jsxs("span", {
+                              children: gained.map(t => t.gain).join(" ")
+                            })
+                          }, `w-${g.id}`);
+                        }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isWoodElf).map(g => {
+                          const st = favourStep(favourOf(campaign, g.id));
+                          return _jsx(Row, {
+                            label: `${g.name} · ${st.name}`,
+                            children: _jsx("span", {
                               style: {
-                                color: "#c9683f"
+                                color: st.n > 0 ? "#6f9c57" : st.n < 0 ? "#c9683f" : INK.paper
                               },
-                              children: [BROKEN_WORDS[n - 1].name, ": ", BROKEN_WORDS[n - 1].effect, " "]
-                            }, `b${i}`))]
-                          })]
-                        }, `roll-${g.id}`);
-                      }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(g => isGreenskin(g) && waaaghOf(campaign, g.id).size >= WAAAGH_TIERS[1].at).map(g => {
-                        const w = waaaghOf(campaign, g.id);
-                        const gained = WAAAGH_TIERS.slice(1, tierIndex(w.size) + 1);
-                        return _jsx(Row, {
-                          label: `${w.boss || g.name} · ${WAAAGH_TIERS[tierIndex(w.size)].name}`,
-                          children: _jsx("span", {
-                            style: {
-                              color: "#6f9c57"
-                            },
-                            children: gained.map(t => t.gain).join(" ")
-                          })
-                        }, `w-${g.id}`);
-                      }), b.generals.map(gid => campaign.generals.find(g => g.id === gid)).filter(isWoodElf).map(g => {
-                        const st = favourStep(favourOf(campaign, g.id));
-                        return _jsx(Row, {
-                          label: `${g.name} · ${st.name}`,
-                          children: _jsx("span", {
-                            style: {
-                              color: st.n > 0 ? "#6f9c57" : st.n < 0 ? "#c9683f" : INK.paper
-                            },
-                            children: st.table
-                          })
-                        }, g.id);
-                      })]
-                    });
+                              children: st.table
+                            })
+                          }, g.id);
+                        })]
+                      })
+                    );
                   })(), b.generals.map(gid => {
                     const g = campaign.generals.find(x => x.id === gid);
                     if (!g) return null;

@@ -182,11 +182,11 @@ if (ready) {
   const show = p.locator("button").filter({ hasText: /^Show the matchups$/ }).first();
   if (await show.count()) { await show.click(); await p.waitForTimeout(1400); }
   /* …and then the battle itself, which is a row inside them. */
-  /* The battle entry reads as two lines now — the province, then how
-     many armies are on it — so match the province and let the rest of
-     the entry be whatever it is. */
-  const row = p.locator("button").filter({ hasText: /Bretonnia \(South\)/ })
-                                 .filter({ hasText: /a battle awaits/ }).first();
+  /* The battle entry names its province, then its generals, then
+     either "a battle awaits" or "your battle" when the seat is one of
+     them. Match the province and accept either cue. */
+  const row = p.locator("button").filter({ hasText: "Bretonnia (South)" })
+                                 .filter({ hasText: /a battle awaits|your battle/ }).first();
   if (await row.count()) { await row.click(); await p.waitForTimeout(1800); }
   const card = (await p.locator("body").innerText()).replace(/\s+/g, " ");
   ok("the card calls the muster uneven", /uneven muster/.test(card));

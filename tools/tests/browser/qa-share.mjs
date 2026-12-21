@@ -82,7 +82,7 @@ const press = async (p, re) => {
 const toTable = async (p) => {
   await press(p, /^Close$/);
   await p.locator("button").filter({ hasText: region.name })
-                         .filter({ hasText: "a battle awaits" }).first()
+                         .filter({ hasText: /a battle awaits|your battle/ }).first()
                          .click({ force: true });
   await p.waitForTimeout(1200);
   await press(p, /^Open at the table$/);

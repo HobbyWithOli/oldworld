@@ -64,8 +64,10 @@ const body = async () => (await p.locator("body").innerText()).replace(/\s+/g, "
    armies stand on it. Matched as text, because a province name can
    carry brackets that a regex would read as a group. */
 const pressBattle = async (name) => {
+  /* The entry names its generals now and says "your battle" when the
+     seat is one of them, so the cue is either wording. */
   const n = p.locator("button").filter({ hasText: name })
-                               .filter({ hasText: "a battle awaits" }).first();
+                               .filter({ hasText: /a battle awaits|your battle/ }).first();
   if (!(await n.count())) return false;
   await n.click({ force: true }); await p.waitForTimeout(1100); return true;
 };

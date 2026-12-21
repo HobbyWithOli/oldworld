@@ -6399,6 +6399,36 @@ const tappable = (style, phone) =>
             paddingTop: 0, paddingBottom: 0 }
         : style;
 
+/* One cell of the phone's bar: a mark over its name, the whole of it
+   a target. A thumb is about 9mm across and a finger's 44 is the floor
+   for something you aim at, not the size for something you reach for
+   while holding the phone in the other hand and a brush in this one. */
+const THUMB = 56;
+const barCell = (key, mark, name, on, onClick, tint) => (
+  <button
+    key={key}
+    onClick={onClick}
+    aria-label={name}
+    title={name}
+    style={{
+      ...sans, flex: "1 1 0", minWidth: 0, minHeight: THUMB,
+      display: "flex", flexDirection: "column",
+      alignItems: "center", justifyContent: "center", gap: 3,
+      backgroundColor: on ? INK.panelHi : "transparent",
+      border: `1px solid ${on ? GOLD : INK.rule}`,
+      borderRadius: 2, cursor: "pointer", padding: "4px 2px",
+      color: tint || (on ? INK.paper : INK.muted),
+    }}
+  >
+    <span style={{ fontSize: 18, lineHeight: 1 }}>{mark}</span>
+    <span style={{ ...caps, fontSize: "0.58rem", letterSpacing: "0.05em", lineHeight: 1,
+                   whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                   maxWidth: "100%" }}>
+      {name}
+    </span>
+  </button>
+);
+
 export default function OldWorldCampaignMap() {
   const [campaign, setCampaign] = useState(emptyCampaign);
 
@@ -10496,6 +10526,12 @@ const drawRetreat = (opt, picked) => {
               height a map has to live in. Now it runs off the edge and
               scrolls sideways under the thumb, with the campaign's name
               on its own line above it. */}
+          {/* A phone is thumbs, not a mouse. Every way off the map is a
+              cell as tall as a thumb with its name under the mark,
+              across the top where it can be reached one-handed; the
+              screens behind them open full bleed, as the list builder
+              does, because a 360-wide window inside a 360-wide screen
+              only wastes the edges. */}
           <div ref={topBarRef}>
           {phone && (
             <input
@@ -10506,11 +10542,40 @@ const drawRetreat = (opt, picked) => {
               aria-label="Campaign name"
             />
           )}
+          {phone && (
+            <div style={{ display: "flex", gap: 5, paddingBottom: 4, alignItems: "stretch" }}>
+              {/* Lit means a screen is open behind it. The sound is a
+                  switch, not a screen, so it says which way it is set
+                  rather than standing lit from the moment you arrive.
+                  It governs both channels — the battle noises and the
+                  cue that marks the turn of the season. A phone has one
+                  button called sound, and a player pressing it in a
+                  quiet room means all of it. */}
+              {barCell("sfx", muted ? "\u266a" : "\u266b", muted ? "muted" : "sound", false,
+                       () => {
+                         const off = sfx.toggleMute();
+                         setMuted(off);
+                         setSound(!off);
+                         setSoundOn(!off);
+                       }, muted ? INK.rule : null)}
+              {barCell("book", "\u2139", "handbook", rulesOpen, () => setRulesOpen(true), GOLD)}
+              {barCell("board", "\u2691", "standings", boardOpen, () => setBoardOpen((v) => !v))}
+              {meLoaded && !me && barCell("pick", "\u2726", "pick a general", false,
+                                          () => { setSkipMe(false); setShowCampaign(true); }, GOLD)}
+              {!!me && barCell("list", "\u25a4", "lists", !!builderFor, () => setBuilderFor(me))}
+              {me && !draft && barCell("cp", "\u26c1", `points \u00b7 ${cpOf(campaign, me)}`,
+                                       false, () => {
+                                         setShowChest(true);
+                                         setTimeout(() => {
+                                           const el = document.getElementById("war-chest");
+                                           if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                                         }, 60);
+                                       }, cpOf(campaign, me) ? GOLD : null)}
+            </div>
+          )}
           <div
-               className={phone ? "" : "flex items-center gap-x-3 gap-y-1 mb-1.5 flex-wrap"}
-               style={phone ? { overflowX: "auto", overflowY: "hidden", display: "flex",
-                                alignItems: "center", gap: 10, paddingBottom: 2,
-                                scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } : undefined}>
+               className={phone ? "hidden" : "flex items-center gap-x-3 gap-y-1 mb-1.5 flex-wrap"}
+               style={phone ? { display: "none" } : undefined}>
             {!phone && (
               <input
                 value={campaign.title}
@@ -11435,6 +11500,9 @@ const drawRetreat = (opt, picked) => {
                    a phone — where clearing it means standing on the
                    other side of the map instead. */
                 ...(phone ? { left: SP[3] + FINGER + SP[2] } : { right: 384 }),
+                /* On a phone it is a cell in the bar instead, where a
+                   thumb can find it without covering the map. */
+                display: phone ? "none" : undefined,
                 boxShadow: "0 6px 18px rgba(0,0,0,0.45)",
                 borderBottom: boardOpen ? `2px solid ${GOLD}` : `1px solid ${INK.rule}`,
                 color: boardOpen ? INK.paper : INK.muted,
@@ -11488,8 +11556,16 @@ const drawRetreat = (opt, picked) => {
               const rows = [...standings].sort(
                 (a, b) => b.regions - a.regions || b.won - a.won || b.slain - a.slain || a.name.localeCompare(b.name)
               );
+              /* Seven columns and 360 points of screen. Rather than
+                 drop a figure somebody came to read, the type and the
+                 gutters come in on a phone, and the table may still be
+                 pushed sideways if a name runs long. */
+              const num = phone ? 12 : 14;
+              const gut = phone ? "pl-1.5" : "pl-3";
+              const edge = phone ? "pl-1.5 pr-3" : "pl-3 pr-4";
+              const head = { ...sans, fontSize: phone ? 9.5 : 11, color: INK.muted };
               const cell = (v, best) => (
-                <td className="text-right tabular-nums py-2 pl-3" style={{ color: best && v === best ? INK.accent : INK.paper, ...sans, fontSize: 14 }}>
+                <td className={`text-right tabular-nums py-2 ${gut}`} style={{ color: best && v === best ? INK.accent : INK.paper, ...sans, fontSize: num }}>
                   {v}
                 </td>
               );
@@ -11497,41 +11573,61 @@ const drawRetreat = (opt, picked) => {
                 <div key="scrim" className="fixed inset-0" style={{ zIndex: 46 }} onClick={() => setBoardOpen(false)} />,
                 <div
                   key="board"
-                  className="absolute rounded"
+                  className={phone ? "fixed inset-0" : "absolute rounded"}
                   style={{
-                    top: 56, right: 14, zIndex: 47, width: 470, maxWidth: "calc(100vw - 28px)",
-                    maxHeight: "72vh", overflowY: "auto",
-                    backgroundColor: INK.night, border: `1px solid ${INK.rule}`,
-                    boxShadow: "0 16px 40px rgba(0,0,0,0.6)",
+                    zIndex: 47, overflowY: "auto",
+                    backgroundColor: INK.night,
+                    border: phone ? "none" : `1px solid ${INK.rule}`,
+                    ...(phone
+                      ? {}
+                      : { top: 56, right: 14, width: 470, maxWidth: "calc(100vw - 28px)",
+                          maxHeight: "72vh", boxShadow: "0 16px 40px rgba(0,0,0,0.6)" }),
                   }}
                 >
-                  <div className="px-4 pt-3 pb-2" style={{ borderBottom: `1px solid ${INK.rule}` }}>
-                    <div style={{ ...serif, fontSize: "1.25rem", color: INK.paper }}>Standings</div>
-                    <div className="text-xs" style={{ color: INK.muted }}>
-                      Round {campaign.round} · {unclaimed} region{unclaimed === 1 ? "" : "s"} still unclaimed
+                  {/* The table is wide and the screen is not, so on a
+                      phone it takes the whole of it rather than being
+                      read through a slot. The heading stays put while
+                      the rows go by. */}
+                  <div className={`pb-2 ${phone ? "px-4 pt-4 sticky top-0 flex items-start gap-3" : "px-4 pt-3"}`}
+                       style={{ borderBottom: `1px solid ${INK.rule}`,
+                                backgroundColor: phone ? INK.night : undefined,
+                                zIndex: phone ? 2 : undefined }}>
+                    <div className={phone ? "flex-1 min-w-0" : undefined}>
+                      <div style={{ ...serif, fontSize: phone ? "1.6rem" : "1.25rem", color: INK.paper }}>Standings</div>
+                      <div className="text-xs" style={{ color: INK.muted }}>
+                        Round {campaign.round} · {unclaimed} region{unclaimed === 1 ? "" : "s"} still unclaimed
+                      </div>
                     </div>
+                    {phone && (
+                      <button onClick={() => setBoardOpen(false)} aria-label="Close"
+                              className="shrink-0 bg-transparent border-none text-2xl leading-none px-2"
+                              style={{ color: INK.muted, cursor: "pointer", minHeight: FINGER, minWidth: FINGER }}>
+                        ×
+                      </button>
+                    )}
                   </div>
 
+                  <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
                   <table className="w-full px-4" style={{ borderCollapse: "collapse" }}>
                     <thead>
                       <tr style={{ borderBottom: `1px solid ${INK.rule}` }}>
-                        <th className="text-left py-2 pl-4 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted, letterSpacing: "0.08em" }}>GENERAL</th>
-                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Territories held">LAND</th>
-                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Battles won / fought">WON</th>
-                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Enemy units slain">SLAIN</th>
-                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Slain for every one lost">RATIO</th>
-                        <th className="text-right py-2 pl-3 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Victory points">VP</th>
-                        <th className="text-right py-2 pl-3 pr-4 font-normal" style={{ ...sans, fontSize: 11, color: INK.muted }} title="Enemy generals felled">GEN</th>
+                        <th className={`text-left py-2 font-normal ${phone ? "pl-3" : "pl-4"}`} style={{ ...head, letterSpacing: "0.08em" }}>GENERAL</th>
+                        <th className={`text-right py-2 font-normal ${gut}`} style={head} title="Territories held">LAND</th>
+                        <th className={`text-right py-2 font-normal ${gut}`} style={head} title="Battles won / fought">WON</th>
+                        <th className={`text-right py-2 font-normal ${gut}`} style={head} title="Enemy units slain">SLAIN</th>
+                        <th className={`text-right py-2 font-normal ${gut}`} style={head} title="Slain for every one lost">RATIO</th>
+                        <th className={`text-right py-2 font-normal ${gut}`} style={head} title="Victory points">VP</th>
+                        <th className={`text-right py-2 font-normal ${edge}`} style={head} title="Enemy generals felled">GEN</th>
                       </tr>
                     </thead>
                     <tbody>
                       {rows.map((r) => (
                         <tr key={r.id} style={{ borderBottom: `1px solid ${INK.rule}` }}>
-                          <td className="py-2 pl-4">
+                          <td className={phone ? "py-2 pl-3" : "py-2 pl-4"}>
                             <span className="flex items-center gap-2 min-w-0">
                               <span className="rounded-sm shrink-0" style={{ width: 12, height: 12, backgroundColor: r.color, border: `1px solid ${INK.stroke}` }} />
                               <span className="min-w-0">
-                                <span className="block truncate" style={{ ...serif, fontSize: 15, color: INK.paper }}>{r.name}</span>
+                                <span className="block truncate" style={{ ...serif, fontSize: phone ? 14 : 15, color: INK.paper }}>{r.name}</span>
                                 {r.faction && <span className="block truncate text-xs" style={{ color: INK.muted }}>{r.faction}</span>}
                                 {musterFor(campaign, r.id) !== musterOf(campaign) && (
                                   <span className="block truncate text-xs" style={{ color: "#d0a04a" }}>
@@ -11542,21 +11638,22 @@ const drawRetreat = (opt, picked) => {
                             </span>
                           </td>
                           {cell(r.regions, bests.regions)}
-                          <td className="text-right tabular-nums py-2 pl-3" style={{ color: bests.won && r.won === bests.won ? INK.accent : INK.paper, ...sans, fontSize: 14 }}>
+                          <td className={`text-right tabular-nums py-2 ${gut}`} style={{ color: bests.won && r.won === bests.won ? INK.accent : INK.paper, ...sans, fontSize: num }}>
                             {r.won}<span style={{ color: INK.muted }}>/{r.fought}</span>
                           </td>
                           {cell(r.slain, bests.slain)}
-                          <td className="text-right tabular-nums py-2 pl-3" style={{ ...sans, fontSize: 14, color: INK.muted }}>
+                          <td className={`text-right tabular-nums py-2 ${gut}`} style={{ ...sans, fontSize: num, color: INK.muted }}>
                             {r.lost === 0 && r.slain === 0 ? "—" : r.lost === 0 ? "∞" : r.ratio.toFixed(2)}
                           </td>
                           {cell(r.vp, bests.vp)}
-                          <td className="text-right tabular-nums py-2 pl-3 pr-4" style={{ color: bests.warlords && r.warlords === bests.warlords ? INK.accent : INK.paper, ...sans, fontSize: 14 }}>
+                          <td className={`text-right tabular-nums py-2 ${edge}`} style={{ color: bests.warlords && r.warlords === bests.warlords ? INK.accent : INK.paper, ...sans, fontSize: num }}>
                             {r.warlords}
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
+                  </div>
 
                   {!fought && (
                     <p className="px-4 py-3 text-xs" style={{ color: INK.muted }}>
@@ -12361,18 +12458,27 @@ const drawRetreat = (opt, picked) => {
 
             {rulesOpen && (
               <div
-                className="fixed inset-0 flex items-start justify-center px-4 py-6 overflow-y-auto"
-                style={{ zIndex: 75, backgroundColor: "rgba(6,10,13,0.93)" }}
+                className="fixed inset-0 flex items-start justify-center overflow-y-auto"
+                style={{ zIndex: 75, backgroundColor: phone ? INK.night : "rgba(6,10,13,0.93)",
+                         padding: phone ? 0 : "24px 16px" }}
                 onClick={(e) => { if (e.target === e.currentTarget) setRulesOpen(false); }}
               >
+                {/* On a phone the book takes the screen, as the list
+                    builder does: a window inside a window only wastes
+                    the edges, and the text is what came for. */}
                 <div
-                  className="rounded w-full"
+                  className={phone ? "w-full" : "rounded w-full"}
                   style={{
-                    backgroundColor: INK.panel, border: `1px solid ${INK.rule}`,
-                    maxWidth: 760, boxShadow: "0 18px 50px rgba(0,0,0,0.6)",
+                    backgroundColor: INK.panel, minHeight: phone ? "100%" : undefined,
+                    border: phone ? "none" : `1px solid ${INK.rule}`,
+                    maxWidth: phone ? "none" : 760,
+                    boxShadow: phone ? "none" : "0 18px 50px rgba(0,0,0,0.6)",
                   }}
                 >
-                  <div className="flex items-start gap-3 px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${INK.rule}` }}>
+                  <div className={`flex items-start gap-3 pb-4 ${phone ? "px-4 pt-4 sticky top-0" : "px-6 pt-5"}`}
+                       style={{ borderBottom: `1px solid ${INK.rule}`,
+                                backgroundColor: phone ? INK.panel : undefined,
+                                zIndex: phone ? 2 : undefined }}>
                     <div className="flex-1 min-w-0">
                       <h2 style={{ ...serif, fontSize: "1.8rem", color: INK.paper }}>How the campaign works</h2>
                       <p className="text-sm mt-1" style={{ color: INK.muted }}>
@@ -12385,7 +12491,7 @@ const drawRetreat = (opt, picked) => {
                       ×
                     </button>
                   </div>
-                  <div className="px-6 py-5">
+                  <div className={phone ? "px-4 py-4" : "px-6 py-5"}>
                     {RULES.map((sec) => (
                       <section key={sec.h} className="mb-6">
                         <h3 style={{ ...serif, fontSize: "1.25rem", color: INK.accent, marginBottom: 6 }}>{sec.h}</h3>
@@ -12518,15 +12624,25 @@ const drawRetreat = (opt, picked) => {
 
               return (
                 <div
-                  className="fixed inset-0 flex items-center justify-center px-4 py-6"
-                  style={{ zIndex: 60, backgroundColor: "rgba(6,10,13,0.92)" }}
+                  className={`fixed inset-0 flex items-center justify-center ${phone ? "" : "px-4 py-6"}`}
+                  style={{ zIndex: 60, backgroundColor: phone ? INK.night : "rgba(6,10,13,0.92)" }}
                   onClick={(e) => { if (e.target === e.currentTarget) setMatchups(null); }}
                 >
+                  {/* The round's card for every battle at once. On a
+                      phone it takes the screen: it is a thing to read
+                      through, not to glance at past a scrim. */}
                   <div
-                    className="rounded w-full flex flex-col"
-                    style={{ backgroundColor: INK.night, border: `1px solid ${INK.rule}`, maxWidth: 940, maxHeight: "92vh" }}
+                    className={`w-full flex flex-col ${phone ? "" : "rounded"}`}
+                    style={{ backgroundColor: INK.night,
+                             border: phone ? "none" : `1px solid ${INK.rule}`,
+                             maxWidth: phone ? "none" : 940,
+                             maxHeight: phone ? "100%" : "92vh",
+                             height: phone ? "100%" : undefined, minHeight: 0 }}
                   >
-                    <div style={{ padding: `${SP[4]}px ${SP[5]}px`, borderBottom: `1px solid ${INK.rule}` }}>
+                    <div className="flex items-start gap-3 shrink-0"
+                         style={{ padding: phone ? `${SP[3]}px ${SP[3]}px ${SP[2]}px` : `${SP[4]}px ${SP[5]}px`,
+                                  borderBottom: `1px solid ${INK.rule}` }}>
+                      <div className="min-w-0 flex-1">
                       <div style={{ ...caps, fontSize: "0.74rem", letterSpacing: "0.1em",
                                     color: INK.muted, marginBottom: SP[1] }}>
                         Round {campaign.round}
@@ -12537,9 +12653,10 @@ const drawRetreat = (opt, picked) => {
                           ? "No battles this round"
                           : battles.length === 1 ? "One battle to fight" : `${battles.length} battles to fight`}
                       </h2>
+                      </div>
                     </div>
 
-                    <div className="px-6 py-4 overflow-y-auto" style={{ minHeight: 0 }}>
+                    <div className={`overflow-y-auto ${phone ? "px-3 py-3" : "px-6 py-4"}`} style={{ minHeight: 0 }}>
                       {battles.map((b) => (
                         <div key={battleKey(b)} className="mb-5 rounded" style={{ border: `1px solid ${INK.rule}` }}>
                           <div className="px-4 py-2" style={{ borderBottom: `1px solid ${INK.rule}` }}>
@@ -12572,12 +12689,21 @@ const drawRetreat = (opt, picked) => {
                               );
                             })()}
                           </div>
-                          <div className="px-4 py-4 flex flex-wrap items-start" style={{ gap: 20 }}>
+                          {/* Side by side where there is width for it.
+                              On a phone they stack, and the v goes on
+                              its own line between them rather than
+                              drifting out to the margin. */}
+                          <div className={`py-4 ${phone ? "px-3 flex flex-col" : "px-4 flex flex-wrap items-start"}`}
+                               style={{ gap: phone ? 10 : 20 }}>
                             {(b.generals || []).map((gid, i) => [
                               i > 0 ? (
-                                <span key={`v-${gid}`} aria-hidden="true" className="self-center shrink-0"
+                                <span key={`v-${gid}`} aria-hidden="true"
+                                      className={phone ? "shrink-0" : "self-center shrink-0"}
                                       style={{ ...caps, color: INK.rule, fontSize: "0.8rem",
-                                               letterSpacing: "0.12em", padding: `0 ${SP[1]}px` }}>v</span>
+                                               letterSpacing: "0.12em",
+                                               padding: phone ? 0 : `0 ${SP[1]}px`,
+                                               textAlign: phone ? "center" : undefined,
+                                               display: phone ? "block" : undefined }}>v</span>
                               ) : null,
                               <Side key={gid} gid={gid} />,
                             ])}
@@ -13015,10 +13141,11 @@ const drawRetreat = (opt, picked) => {
 
                 {showCampaign && !draft && (
                   <div className="px-3 py-3 flex flex-col gap-3">
-                    {/* What the season is doing, folded away until it is
-                        wanted. The going is the part that changes an
-                        order, so it leads; the battle rules are read
-                        again on the briefing when there is a battle. */}
+                    {/* What the season is doing. It stays open: the
+                        going is what decides an order, and a general
+                        reading the panel to pick a march should not
+                        have to open a drawer to find out that the
+                        roads are mud. */}
                     {(() => {
                       const sr = seasonRule(campaign.round);
                       const d = dateOf(campaign.round);
@@ -13026,21 +13153,15 @@ const drawRetreat = (opt, picked) => {
                         <div className="rounded px-2 py-2"
                              style={{ border: `1px solid ${INK.rule}`,
                                       backgroundColor: "rgba(255,255,255,0.025)" }}>
-                          <button onClick={() => setShowSeason((v) => !v)}
-                                  className="w-full bg-transparent border-none text-left flex items-baseline gap-2"
-                                  style={{ cursor: "pointer", padding: 0,
-                                           minHeight: phone ? FINGER : undefined }}>
+                          <div className="text-left flex items-baseline gap-2">
                             <span style={{ ...serif, fontSize: "0.95rem", color: INK.paper }}>
                               {d.season}
                             </span>
                             <span className="text-xs flex-1 truncate" style={{ color: INK.muted }}>
                               {d.name} · {d.gloss}
                             </span>
-                            <span className="text-xs" style={{ color: INK.muted }}>
-                              {showSeason ? "▾" : "▸"}
-                            </span>
-                          </button>
-                          {showSeason && (
+                          </div>
+                          {true && (
                             <div className="mt-2 flex flex-col gap-1.5">
                               <p className="text-xs leading-snug"
                                  style={{ ...serif, color: INK.paper, opacity: 0.8, fontStyle: "italic" }}>
@@ -13057,28 +13178,6 @@ const drawRetreat = (opt, picked) => {
                                   </ul>
                                 )}
                               </div>
-                              <p className="text-xs leading-snug" style={{ color: INK.muted, opacity: 0.75 }}>
-                                These stack with the Random Happenings, not instead of them.
-                                {" "}The far north and the south shift them again — the briefing
-                                for a battle says what applies on that ground.
-                              </p>
-                              {/* The cue, again. The button by the standings
-                                  is out of reach on a phone, where this panel
-                                  covers the map, and a noise you cannot stop
-                                  is worse than no noise at all. */}
-                              <button
-                                onClick={() => { const v = !sound; setSound(v); setSoundOn(v);
-                                                 if (v) playSeasonCue(seasonOf(campaign.round)); }}
-                                className="text-xs text-left bg-transparent border-none mt-0.5"
-                                style={{ cursor: "pointer", padding: 0, color: INK.muted }}>
-                                <span style={{ color: sound ? "#8fb8d8" : INK.muted }}>
-                                  {sound ? "\u266a Sound on" : "\u266a Sound off"}
-                                </span>
-                                <span style={{ opacity: 0.75 }}>
-                                  {sound ? " \u2014 the season sounds when it turns. Silence it."
-                                         : " \u2014 the season turns quietly. Let it sound."}
-                                </span>
-                              </button>
                             </div>
                           )}
                         </div>
@@ -13350,9 +13449,32 @@ const drawRetreat = (opt, picked) => {
                             <span className="block" style={{ ...serif, fontSize: "1.05rem", color: INK.paper }}>
                               {battleLabel(b)}
                             </span>
-                            <span className="block" style={{ ...caps, fontSize: "0.72rem", letterSpacing: "0.08em",
-                                                             color: BLOOD, marginTop: 1 }}>
-                              {b.generals.length} armies — a battle awaits
+                            {/* Who is in it. "2 armies" tells a general
+                                nothing about whether he is one of them,
+                                and the colours say it before the names
+                                are read. */}
+                            <span className="flex items-center gap-1.5 flex-wrap" style={{ marginTop: 3 }}>
+                              {b.generals.map((gid, i) => {
+                                const gg = campaign.generals.find((x) => x.id === gid);
+                                return (
+                                  <span key={gid} className="flex items-center gap-1.5">
+                                    {i > 0 && (
+                                      <span style={{ ...caps, fontSize: "0.68rem", color: INK.rule }}>v</span>
+                                    )}
+                                    <span className="rounded-sm" style={{ width: 9, height: 9, flexShrink: 0,
+                                                                          backgroundColor: gg ? gg.color : INK.rule,
+                                                                          border: `1px solid ${INK.stroke}` }} />
+                                    <span style={{ ...serif, fontSize: "0.9rem",
+                                                   color: gid === me ? INK.paper : INK.muted }}>
+                                      {nameOf(gid)}
+                                    </span>
+                                  </span>
+                                );
+                              })}
+                            </span>
+                            <span className="block" style={{ ...caps, fontSize: "0.68rem", letterSpacing: "0.08em",
+                                                             color: BLOOD, marginTop: 3 }}>
+                              {b.generals.includes(me) ? "your battle" : "a battle awaits"}
                             </span>
                           </button>
                         ))}
@@ -13441,26 +13563,16 @@ const drawRetreat = (opt, picked) => {
                         the campaign from a phone like everybody else —
                         so both live here, where the panel has the room
                         the bar did not. */}
-                    {phone && (
+                    {phone && isHost && (
                       <div className="flex gap-2" style={{ paddingTop: SP[1] }}>
                         <button
-                          onClick={() => setRulesOpen(true)}
-                          aria-label="How the campaign works"
+                          onClick={() => setPanelOpen(true)}
+                          aria-label="Admin"
                           style={tappable({ ...LABEL, flex: 1, justifyContent: "center",
-                                            border: `1px solid ${INK.rule}`, color: GOLD }, phone)}
+                                            border: `1px solid ${INK.rule}` }, phone)}
                         >
-                          {"\u2139"} the handbook
+                          ☰ admin
                         </button>
-                        {isHost && (
-                          <button
-                            onClick={() => setPanelOpen(true)}
-                            aria-label="Admin"
-                            style={tappable({ ...LABEL, flex: 1, justifyContent: "center",
-                                              border: `1px solid ${INK.rule}` }, phone)}
-                          >
-                            ☰ admin
-                          </button>
-                        )}
                       </div>
                     )}
 
@@ -13757,31 +13869,53 @@ const drawRetreat = (opt, picked) => {
               const aheadNow = drawn ? null : leader[0];
               const margin = drawn ? 0 : tot[leader[0]].vp - tot[leader[1] || leader[0]].vp;
 
+              /* Four tabs across the top, each the same width. A tab
+                 that sizes to its own name gives "The game" half the
+                 row and "Army" a corner, and at the table a thumb is
+                 aiming at whichever one it needs, not whichever one is
+                 widest. */
               const Tab = ({ id, children }) => (
                 <button onClick={() => setBriefTab(id)}
-                        className="flex-1 py-2 text-sm"
+                        className="py-2 text-sm"
                         style={{ backgroundColor: briefTab === id ? PAPER : "transparent",
                                  color: briefTab === id ? INKD : "#cdbf9f",
                                  border: "none", borderBottom: briefTab === id ? "none" : `1px solid ${RULE}`,
                                  borderRadius: briefTab === id ? "4px 4px 0 0" : 0,
-                                 cursor: "pointer", minWidth: 80 }}>
+                                 cursor: "pointer",
+                                 flex: "1 1 0", minWidth: 0, minHeight: phone ? FINGER : undefined,
+                                 fontSize: phone ? "0.82rem" : undefined, padding: phone ? "0 2px" : undefined,
+                                 overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {children}
                 </button>
               );
 
               return createPortal((
                 <div id="briefing-portal" className="fixed inset-0 overflow-y-auto"
-                     style={{ zIndex: 70, backgroundColor: "rgba(6,10,13,0.96)", padding: "10px 8px 24px" }}>
-                  <div className="mx-auto" style={{ maxWidth: 860 }}>
-                    <div className="no-print flex items-center gap-2 mb-2 flex-wrap">
+                     style={{ zIndex: 70,
+                              /* The paper runs to the bottom of the
+                                 screen rather than stopping short on a
+                                 dark strip; the head and the tabs keep
+                                 their own dark ground above it. */
+                              backgroundColor: phone ? PAPER : "rgba(6,10,13,0.96)",
+                              padding: phone ? "0 0 24px" : "10px 8px 24px" }}>
+                  {/* At the table this is the only thing on the screen,
+                      so on a phone it takes all of it: a sheet read at
+                      arm's length over a board has no use for a margin
+                      of dark around it. */}
+                  <div className="mx-auto" style={{ maxWidth: phone ? "none" : 860 }}>
+                    <div className={`no-print flex items-center gap-2 ${phone ? "px-3 pt-2 pb-1.5" : "mb-2 flex-wrap"}`}
+                         style={{ backgroundColor: phone ? INK.night : undefined }}>
                       <span className="flex-1 min-w-0 text-sm truncate" style={{ color: INK.muted }}>
                         {battleLabel(b)} · {gens.map((g) => g.name).join(" v ")}
                       </span>
-                      <button onClick={() => setBriefAt(null)} className="rounded py-1.5 px-3 text-sm" style={ghost}>
+                      <button onClick={() => setBriefAt(null)}
+                              className="rounded py-1.5 px-3 text-sm shrink-0"
+                              style={phone ? { ...ghost, minHeight: FINGER } : ghost}>
                         Close
                       </button>
                     </div>
-                    <div className="no-print flex" style={{ gap: 2 }}>
+                    <div className={`no-print flex ${phone ? "px-1" : ""}`}
+                         style={{ gap: 2, backgroundColor: phone ? INK.night : undefined }}>
                       <Tab id="lists">Lists</Tab>
                       <Tab id="army">Army</Tab>
                       <Tab id="scenario">Scenario</Tab>
@@ -14432,9 +14566,11 @@ const drawRetreat = (opt, picked) => {
 
                     {briefTab === "scenario" && (
                       <>
-                        <div className="no-print flex justify-end mb-1">
-                          <button onClick={() => window.print()} className="rounded py-1.5 px-3 text-sm"
-                                  style={{ backgroundColor: "#d0a04a", color: INK.night, border: "none", cursor: "pointer" }}>
+                        <div className={`no-print flex ${phone ? "px-3 pt-2" : "justify-end mb-1"}`}>
+                          <button onClick={() => window.print()}
+                                  className={`rounded py-1.5 px-3 text-sm ${phone ? "w-full" : ""}`}
+                                  style={{ backgroundColor: "#d0a04a", color: INK.night, border: "none",
+                                           cursor: "pointer", minHeight: phone ? FINGER : undefined }}>
                             Print or save as PDF
                           </button>
                         </div>
@@ -14899,9 +15035,14 @@ const drawRetreat = (opt, picked) => {
                   <div
                     className="rounded w-full flex flex-col"
                     style={{
-                      backgroundColor: INK.panel, border: `1px solid #9c2b2f`,
-                      boxShadow: "0 16px 44px rgba(0,0,0,0.65)",
-                      maxWidth: 940, maxHeight: phone ? "100%" : "94vh",
+                      backgroundColor: INK.panel,
+                      /* On a phone this is the screen, not a dialog on
+                         top of one, so the frame comes off and a band
+                         at the head carries the colour instead. */
+                      border: phone ? "none" : `1px solid #9c2b2f`,
+                      borderTop: phone ? `3px solid #9c2b2f` : `1px solid #9c2b2f`,
+                      boxShadow: phone ? "none" : "0 16px 44px rgba(0,0,0,0.65)",
+                      maxWidth: phone ? "none" : 940, maxHeight: phone ? "100%" : "94vh",
                       height: phone ? "100%" : undefined, minHeight: 0,
                       borderRadius: phone ? 0 : undefined,
                     }}
@@ -14945,7 +15086,18 @@ const drawRetreat = (opt, picked) => {
                               </div>
                             );
                             return (
-                              <div className="mt-3 rounded px-3 py-2" style={{ backgroundColor: INK.panelHi, border: `1px solid #9c2b2f` }}>
+                              /* On a phone the screen is already the
+                                 battle, so the card inside it loses its
+                                 frame — two boxes a few points apart,
+                                 both cut off by the same edge, is the
+                                 awkward part — and keeps one rule down
+                                 the side to say where it starts. */
+                              <div className={`mt-3 ${phone ? "px-3 py-2" : "rounded px-3 py-2"}`}
+                                   style={{ backgroundColor: INK.panelHi,
+                                            border: phone ? "none" : `1px solid #9c2b2f`,
+                                            borderLeft: `3px solid #9c2b2f`,
+                                            marginLeft: phone ? -SP[3] : undefined,
+                                            marginRight: phone ? -SP[3] : undefined }}>
                                 <div className="flex items-baseline gap-2 flex-wrap">
                                   <span style={{ ...serif, fontSize: "1.15rem", color: "#d0a04a" }}>{sc.motive.name}</span>
                                   <span className="text-sm" style={{ color: INK.muted }}>
@@ -14954,8 +15106,9 @@ const drawRetreat = (opt, picked) => {
                                     })()} · {sc.rounds} rounds · {sc.table}
                                   </span>
                                   <button onClick={() => setBriefAt(battleKey(b))}
-                                          className="ml-auto rounded px-2 py-1 text-xs bg-transparent"
-                                          style={{ border: "1px solid #d0a04a", color: "#d0a04a", cursor: "pointer" }}>
+                                          className={`rounded px-2 py-1 text-xs bg-transparent ${phone ? "w-full mt-1" : "ml-auto"}`}
+                                          style={{ border: "1px solid #d0a04a", color: "#d0a04a", cursor: "pointer",
+                                                   minHeight: phone ? FINGER : undefined }}>
                                     Open at the table
                                   </button>
                                 </div>

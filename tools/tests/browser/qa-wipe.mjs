@@ -194,14 +194,11 @@ if (await sk.count()) {
   await sk.evaluate((n) => n.dispatchEvent(new MouseEvent("click", { bubbles: true })));
   await ph.waitForTimeout(1200);
 }
-/* open the season fold, which is where the phone's toggle lives */
-const fold = ph.locator("button").filter({ hasText: /Plough-Tide|Fore-Mystery|Brew-Month|Fore-Witching/ }).first();
-if (await fold.count()) {
-  await fold.evaluate((n) => n.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-  await ph.waitForTimeout(700);
-}
+/* The season panel is always open now and carries no switch of its
+   own: the phone's one sound control is the cell in the bar, and it
+   governs the season cue as well as the battle noises. */
 const phoneToggle = await ph.evaluate(() => {
-  const b = [...document.querySelectorAll("button")].find((x) => /Sound (on|off)/.test(x.innerText));
+  const b = document.querySelector('button[aria-label="sound"], button[aria-label="muted"]');
   if (!b) return { found: false };
   const r = b.getBoundingClientRect();
   const hit = document.elementFromPoint(r.left + 6, r.top + r.height / 2);
